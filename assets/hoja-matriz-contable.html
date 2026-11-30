@@ -1843,6 +1843,131 @@ body.modoLectura #editBar, body.modoLectura .cresize, body.modoLectura .ftools {
 .ehPlanInfo span { display: block; font-size: 13px; opacity: .85; margin-top: 2px; line-height: 1.35; }
 .ehPlanBtn { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 10px 14px; font-weight: 800; font-size: 14px; background: #fde047; color: #422006; box-shadow: 0 4px 14px -4px rgba(250, 204, 21, .6); cursor: pointer; }
 .ehPlan.prueba .ehPlanBtn, .ehPlan.fin .ehPlanBtn, .ehPlan.basico .ehPlanBtn { background: #fde047; }
+/* CINTA ESTILO EXCEL (computadora): grupos como los de Excel, botones grandes con ícono arriba */
+#toolbar:not(.xlModo) .xlGrupo { display: none !important; }
+#toolbar.xlModo .rbSec:not(.xlGrupo) { display: none !important; }
+#toolbar.xlModo:not(.rbBuscando) .xlGrupo.rbTabSecOculta, #toolbar.xlModo .xlGrupo.rbOculta { display: none !important; }
+.xlRanura { display: contents; }
+.xlGuardado { display: none !important; }
+body.xlSinBarraFormulas #formulaBarRow { display: none !important; }
+.xlMenuPop { position: fixed; z-index: 100000; min-width: 210px; max-width: 340px; max-height: 62vh; overflow-y: auto; background: #fff; border: 1px solid rgba(20, 83, 45, .2); border-radius: 10px; box-shadow: 0 12px 30px -10px rgba(20, 83, 45, .45); padding: 4px; }
+.xlMenuPop button { display: block; width: 100%; text-align: left; border: none; background: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; color: #1f2d16; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; }
+.xlMenuPop button:hover { background: #ecfccb; }
+.xlMenuPop hr { border: none; border-top: 1px solid #e5e7eb; margin: 4px 2px; }
+body.dark .xlMenuPop { background: #1f2a22; border-color: rgba(163, 230, 53, .2); }
+body.dark .xlMenuPop button { color: #e5e7eb; }
+body.dark .xlMenuPop button:hover { background: rgba(163, 230, 53, .15); }
+.xlTabla { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+.xlTabla td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+.xlTabla td:last-child { text-align: right; font-weight: 700; }
+.xlNav { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.xlNavItem { border: 1px solid #d5ddd2; background: #f8faf7; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.xlNavItem.on { border-color: #1f7a44; background: #ecfccb; font-weight: 700; }
+.xlLista { margin: 4px 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+@media (min-width: 1000px) {
+  #toolbar.xlModo .xlGrupo .rbGrid, #toolbar.xlModo:not(.rbBuscando) .xlGrupo .rbGrid, #toolbar.xlModo:not(.rbBuscando) .xlGrupo:not(.open) .rbGrid {
+    display: grid !important; grid-auto-flow: column; grid-template-rows: repeat(3, 25px); grid-template-columns: none; grid-auto-columns: max-content;
+    gap: 1px 2px; padding: 4px 0 1px; align-content: start; align-items: center;
+  }
+  #toolbar.xlModo .xlGrupo .rbGrid button.xlG {
+    grid-row: span 3; height: 79px !important; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    text-align: center; white-space: normal; min-width: 50px; max-width: 86px; padding: 5px 5px 2px !important; line-height: 1.15; font-size: 12px;
+  }
+  #toolbar.xlModo .xlGrupo .rbGrid button.xlG .icoP { width: 28px; height: 28px; margin: 0 0 4px; stroke-width: 1.45; }
+  #toolbar.xlModo .xlGrupo .rbGrid button.xlG .emoMono { font-size: 24px; line-height: 28px; margin-bottom: 4px; display: block; }
+  #toolbar.xlModo .xlGrupo .rbGrid button.xlG.xlConMenu { padding-bottom: 0 !important; }
+  .xlIcoTxt { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #2f6d13; margin-right: 4px; }
+  #toolbar.xlModo .xlGrupo .rbGrid button.xlG .xlIcoTxt { display: block; font-size: 24px; line-height: 28px; margin: 0 0 4px; }
+  body.dark .xlIcoTxt { color: #a3e635; }
+  .xlFila { display: flex; align-items: center; gap: 2px; height: 25px; }
+  #toolbar.xlModo .xlFila button { padding: 0 6px !important; min-width: 25px; height: 24px; justify-content: center; }
+  #toolbar.xlModo .xlFila button.xlCompacto { font-size: 13px; }
+  .xlFila .icoP.icoSolo { margin: 0; }
+  .xlSelect { height: 24px; font-size: 12.5px; padding: 0 4px; border: 1px solid rgba(20, 83, 45, .25); border-radius: 6px; background: rgba(255, 255, 255, .85); color: #1f2d16; min-height: 0 !important; }
+  .xlSel_fuente { width: 128px; } .xlSel_tamano { width: 52px; } .xlSel_numero { width: 150px; }
+  body.dark .xlSelect { background: rgba(0, 0, 0, .25); color: #e5e7eb; border-color: rgba(163, 230, 53, .25); }
+  #toolbar.xlModo .xlAmas, #toolbar.xlModo .xlAmenos { font-weight: 700; position: relative; }
+  #toolbar.xlModo .xlAmas { font-size: 15px !important; }
+  #toolbar.xlModo .xlAmas::after { content: '▴'; font-size: 9px; position: relative; top: -5px; }
+  #toolbar.xlModo .xlAmenos { font-size: 12px !important; }
+  #toolbar.xlModo .xlAmenos::after { content: '▾'; font-size: 9px; position: relative; top: -4px; }
+  #toolbar.xlModo button.xlChk { display: flex; align-items: center; gap: 6px; }
+  .xlCaja { width: 13px; height: 13px; border: 1.5px solid #4b6b3a; border-radius: 3px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; background: #fff; }
+  .xlChk.on .xlCaja { background: #1f7a44; border-color: #1f7a44; color: #fff; }
+  .xlChk.on .xlCaja::after { content: '✓'; }
+  #toolbar.xlModo .xlGrupo { border-right: 1px solid rgba(20, 83, 45, .16); padding: 0 5px; }
+  #toolbar.xlModo .xlGrupo .rbSecTit { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  #toolbar.xlFavs .xlFila, #toolbar.xlFavs .xlChk, #toolbar.xlFavs .xlSelect { display: none !important; }
+}
+/* Accesibilidad: texto solo para lectores de pantalla y línea braille */
+.a11yOculto { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+[role="dialog"]:focus { outline: none; }
+.a11yLista li { margin-bottom: 3px; }
+.a11yInterr { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+.a11yInterr input { width: auto; margin: 0; }
+/* Letras de acceso (KeyTips) */
+#ktCapa { position: fixed; inset: 0; pointer-events: none; z-index: 100001; }
+.ktLetra { position: fixed; min-width: 18px; padding: 1px 4px; border-radius: 4px; background: #14532d; color: #fff; font: 700 11px/16px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+/* WordArt */
+.forma-float .ftexto[data-wa] { font-weight: 800; line-height: 1.05; font-family: Georgia, 'Times New Roman', serif; }
+.forma-float .ftexto[data-wa="relleno"] { text-shadow: 2px 3px 0 rgba(20, 83, 45, .25); }
+.forma-float .ftexto[data-wa="contorno"] { color: #fff !important; -webkit-text-stroke: 2px #1f7a44; }
+.forma-float .ftexto[data-wa="degradado"] { background: linear-gradient(90deg, #2563eb, #84cc16); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+.forma-float .ftexto[data-wa="neon"] { color: #ecfccb !important; text-shadow: 0 0 6px #22c55e, 0 0 14px #16a34a; }
+.forma-float .ftexto[data-wa="dorado"] { background: linear-gradient(180deg, #fde68a, #b45309); -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none; }
+.xlChips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.xlChipVar { border: 1px solid #cbd5c0; background: #f7fee7; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
+/* Organizar todo: vertical (lado a lado) */
+body.paraleloLado #panelParalelo.show { position: fixed; z-index: 30; border-top: none; border-left: 3px solid #217346; }
+/* Alto contraste */
+body.altoContraste { --fondoHC: #ffffff; }
+body.altoContraste #ribbonModal, body.altoContraste #toolbar, body.altoContraste #ribbonTrigger, body.altoContraste #rbBuscarWrap { background: #000 !important; }
+body.altoContraste #ribbonTrigger *, body.altoContraste .rbTab, body.altoContraste #toolbar .rbGrid button, body.altoContraste #toolbar .rbSecTit { color: #fff !important; }
+body.altoContraste .rbTab.on { background: #ffd400 !important; color: #000 !important; }
+body.altoContraste #toolbar .rbGrid button { border: 1px solid #fff !important; background: #000 !important; }
+body.altoContraste #toolbar .rbGrid button .icoP, body.altoContraste .rbTab .icoP { color: #ffd400 !important; }
+body.altoContraste #sheetTable td, body.altoContraste #sheetTable th { border-color: #000 !important; }
+body.altoContraste #sheetTable th, body.altoContraste #sheetTable td.rowhead { background: #000 !important; color: #fff !important; }
+body.altoContraste #sheetTable .cell { color: #000; }
+body.altoContraste *:focus-visible, body.altoContraste .cell:focus { outline: 3px solid #ffd400 !important; outline-offset: 1px; }
+body.altoContraste #mcrPanel { border: 3px solid #000; }
+body.altoContraste .xlIcoTxt { color: #ffd400 !important; }
+body.altoContraste .mcrNota, body.altoContraste .mcrF { color: #000 !important; }
+body.altoContraste .xlSelect { background: #fff !important; color: #000 !important; border: 2px solid #ffd400 !important; }
+/* Letra grande en toda la app (no solo en las celdas) */
+body.letraGrande #ribbonTrigger, body.letraGrande #ribbonOverlay, body.letraGrande #formulaBarRow, body.letraGrande #tabsRow, body.letraGrande #mcrPanel, body.letraGrande #toastPro, body.letraGrande .xlMenuPop, body.letraGrande #statusBar { zoom: 1.22; }
+/* Asistente de cierre */
+.acPasos { display: flex; gap: 4px; margin: 12px 0 6px; }
+.acPaso { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid #d5ddd2; background: #f8faf7; border-radius: 10px; padding: 6px 2px; font-weight: 800; color: #4b5563; font-size: 13px; }
+.acPaso span { font-size: 10.5px; font-weight: 600; text-align: center; line-height: 1.15; }
+.acPaso.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+.acPaso.on { outline: 2px solid #1f7a44; }
+.acTit { margin: 10px 0 6px; color: #14532d; }
+.acBotones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+/* Panel del administrador */
+.apTarjetas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.apTarjeta { display: flex; flex-direction: column; align-items: center; border: 1px solid #d5ddd2; background: #f8faf7; border-radius: 12px; padding: 8px 4px; }
+.apTarjeta b { font-size: 22px; color: #14532d; } .apTarjeta span { font-size: 11.5px; color: #4b5563; text-align: center; }
+.apTarjeta.on { outline: 2px solid #1f7a44; background: #ecfccb; }
+.apTarjeta.apPrueba b { color: #b45309; } .apTarjeta.apPro b { color: #15803d; } .apTarjeta.apBasico b { color: #6b7280; } .apTarjeta.apSemana b { color: #b91c1c; }
+.xlSoloAdmin { display: none !important; }
+body.esAdminPlanes .xlSoloAdmin { display: flex !important; }
+/* Liquidación, contador, planes, Python y scripts */
+.lqSal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ctVenc { display: grid; gap: 6px; margin-bottom: 10px; }
+.ctV { border: 1px solid #fde68a; background: #fffbeb; border-radius: 10px; padding: 7px 10px; display: flex; flex-direction: column; }
+.ctV span { font-size: 12.5px; color: #92400e; } .ctV em { font-size: 12px; color: #b91c1c; font-style: normal; font-weight: 700; }
+.ctEmp { border: 1px solid #d5ddd2; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.ctEmpTit { display: flex; flex-direction: column; } .ctEmpTit small { color: #6b7280; }
+.ctTareas { display: flex; gap: 12px; margin: 6px 0; font-size: 13px; } .ctTareas input { width: auto; margin: 0 3px 0 0; }
+.plOpciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+.plOpcion { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 2px solid #d5ddd2; background: #f8faf7; border-radius: 12px; padding: 9px 10px; }
+.plOpcion b { color: #14532d; } .plOpcion span { font-weight: 700; font-size: 13px; } .plOpcion small { color: #6b7280; font-size: 11.5px; }
+.plOpcion.contador { border-color: #c4b5fd; background: #f5f3ff; } .plOpcion.contador b { color: #5b21b6; }
+.pyCodigo { font-family: 'DejaVu Sans Mono', Consolas, Menlo, monospace !important; font-size: 13px !important; white-space: pre; tab-size: 4; }
+.pySalida { background: #0f2a1a; color: #d9f99d; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; white-space: pre-wrap; max-height: 180px; overflow: auto; margin: 4px 0; }
+.scAyuda summary { cursor: pointer; font-weight: 700; color: #1f7a44; margin-top: 8px; }
+.scAyuda pre { background: #f1f5f0; border-radius: 8px; padding: 8px; font-size: 12px; white-space: pre-wrap; }
 /* GOOGLE SHEETS (5) · vistas de filtro, rangos protegidos por persona, preguntas a Sibö */
 #bandaVistaFiltro { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9300; background: #374151; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font: 600 13px -apple-system, system-ui, sans-serif; display: none; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); max-width: 92vw; }
 #bandaVistaFiltro.ver { display: flex; }
@@ -7434,6 +7559,11 @@ if ((inner = matchFn('CAMPOVALOR|FIELDVALUE')) !== null) {
       // CAMPOVALOR(celda; "campo") — dato de una celda vinculada (cédula o moneda)
       args = splitArgs(inner);
       return valorCampoVinculado(args[0], String(resolveArg(args[1] || '')));
+    }
+if ((inner = matchFn('PY')) !== null) {
+      // PY("código de Python") — corre con Pyodide en el navegador
+      args = splitArgs(inner);
+      return evaluarPythonEnCelda(String(resolveArg(args[0] || '')).replace(/ ?⏎ ?/g, '\n'));
     }
 if ((inner = matchFn('TRADUCIR|TRANSLATE|GOOGLETRANSLATE')) !== null) {
       // TRADUCIR(texto; [idioma_origen]; [idioma_destino]) — necesita internet
@@ -26748,7 +26878,7 @@ document.getElementById('btnVencimientos').addEventListener('click', function ()
     var color = it.dias <= 3 ? '#b91c1c' : it.dias <= 10 ? '#b45309' : '#15803d';
     return '<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2ee;"><div style="min-width:62px;text-align:center;border-radius:10px;padding:6px 4px;background:' + color + '1a;color:' + color + ';font-weight:800;"><div style="font-size:18px;line-height:1">' + (it.dias === 0 ? 'HOY' : it.dias) + '</div><div style="font-size:10px;">' + (it.dias === 0 ? '' : (it.dias === 1 ? 'día' : 'días')) + '</div></div><div><div style="font-weight:700;">' + escHtml(it.nombre) + '</div><div class="mcrNota" style="margin:2px 0 0;">' + it.fecha.toLocaleDateString('es-CR') + (it.nota ? ' · ' + escHtml(it.nota) : '') + '</div></div></div>';
   }).join('');
-  abrirPanel('🗓 Próximos vencimientos', filas + '<div class="mcrNota">En la app del teléfono recibís un aviso 3 días antes y otro el mismo día (si diste permiso de notificaciones). Las fechas son las habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [{ texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } }, { texto: 'Cerrar', ok: true }]);
+  abrirPanel('🗓 Próximos vencimientos', filas + '<div class="mcrNota">En la app del teléfono recibís un aviso 3 días antes y otro el mismo día (si diste permiso de notificaciones). Las fechas son las habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [{ texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } }, { texto: '🔔 Avisarme', accion: function () { setTimeout(abrirAvisosVencimientos, 0); } }, { texto: 'Cerrar', ok: true }]);
 });
 
 document.getElementById('btnD101').addEventListener('click', function () {
@@ -28546,6 +28676,7 @@ function dibujarUnGrafico(g, el) {
     d = inter.d;
     if (tEl) tEl.textContent = '▶ ' + tituloVisibleGrafico(g) + ' — ' + inter.nombre;
   }
+  if (!g.alt && typeof a11yDescribirGrafico === 'function') { try { cvs.setAttribute('aria-label', a11yDescribirGrafico(g, d)); } catch (e) {} }
   if (!d.values.length || (g.tipo === 'prevision' && !d.values.concat(d.values2 || []).some(function (v) { return v !== null; }))) {
     var c2 = cvs.getContext('2d'); cvs.width = W; cvs.height = H; cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
     c2.fillStyle = '#fff'; c2.fillRect(0, 0, W, H); c2.fillStyle = '#999'; c2.font = '11px sans-serif'; c2.textAlign = 'center';
@@ -29095,6 +29226,7 @@ function pintarForma(g, el) {
   var t = el.querySelector('.ftexto');
   t.textContent = g.texto || '';
   t.style.fontSize = (g.tam || 13) + 'px'; t.style.color = g.forma === 'text' ? (g.color || '#111827') : '#111827';
+  if (g.wordart) t.setAttribute('data-wa', g.wordart); else t.removeAttribute('data-wa');
   el.querySelector('.ft-rel').style.display = (g.forma === 'rect' || g.forma === 'ellipse') ? '' : 'none';
   el.querySelector('.ft-flip').style.display = (g.forma === 'arrow' || g.forma === 'line') ? '' : 'none';
 }
@@ -30062,7 +30194,7 @@ function cfgGrafico(g) {
     ejeMin: g.ejeMin, ejeMax: g.ejeMax, ejeMin2: g.ejeMin2, ejeMax2: g.ejeMax2,
     ejeFormato: v('ejeFormato', 'auto'),          // auto | num | moneda | dolar | pct | miles | millones
     ejeLog: !!g.ejeLog,
-    paleta: PALETAS_GRAFICO[g.paleta] ? g.paleta : 'matriz',
+    paleta: (typeof a11yVisual !== 'undefined' && a11yVisual.daltonismo) ? 'accesible' : (PALETAS_GRAFICO[g.paleta] ? g.paleta : 'matriz'),
     series: g.seriesCfg || [],                    // [{ color, tipo: barra|linea|area, eje: 1|2 }]
     marcadores: v('marcadores', 'auto'),          // auto | si | no
     grosor: Number(v('grosor', 2)) || 2,
@@ -31959,7 +32091,8 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
     var texto = pdfPiePaginaTexto
       .replace(/\{pagina\}/g, String(numPagina))
       .replace(/\{total\}/g, String(totalPaginas))
-      .replace(/\{fecha\}/g, new Date().toLocaleDateString('es-CR'));
+      .replace(/\{fecha\}/g, new Date().toLocaleDateString('es-CR'))
+      .replace(/\{folio\}/g, String(numPagina + ((opcionesLibro && opcionesLibro.folioInicial) || 1) - 1));
     doc.setFontSize(8.5); doc.setFont('helvetica', 'normal');
     doc.setTextColor(140, 140, 140);
     doc.text(texto, pageW / 2, pageH - 7, { align: 'center' });
@@ -36234,13 +36367,14 @@ function rbAplicarPestana(tab) {
   var rbTabObj = RB_TABS.filter(function (x) { return x[0] === rbTabActual; })[0];
   if (rbTit && rbTabObj) rbTit.textContent = rbTabObj[1].replace(/^[^A-Za-zÁÉÍÓÚáéíóúñÑ]+\s*/, '');
   var tb = document.getElementById('toolbar'); if (!tb) return;
+  tb.classList.toggle('xlFavs', rbTabActual === 'fav');
   var favs = {}; try { qbLeer().forEach(function (i) { favs[i] = 1; }); } catch (e) {}
   document.querySelectorAll('#rbTabs .rbTab').forEach(function (b) { var on = b.getAttribute('data-tab') === rbTabActual; b.classList.toggle('on', on); if (on && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} } });
   tb.querySelectorAll('.rbSec').forEach(function (sec) {
     var esCR = sec.querySelector('.rbSecTit') && sec.querySelector('.rbSecTit').textContent.indexOf('Costa Rica') !== -1;
     var n = 0;
     sec.querySelectorAll('.rbGrid button').forEach(function (b) {
-      var pest = esCR ? 'cr' : (RB_MAPA[b.id] || 'inicio');
+      var pest = sec.dataset.xltab || (esCR ? 'cr' : (RB_MAPA[b.id] || 'inicio'));
       var ok = rbTabActual === 'fav' ? !!favs[b.id] : pest === rbTabActual;
       b.classList.toggle('rbTabOculto', !ok);
       if (ok && b.style.display !== 'none') n++;
@@ -39836,7 +39970,7 @@ Object.assign(I18N_EN, {"🗓 Vista de cronograma":"🗓 Timeline view","📝 Fo
 // ══════════════════════════════════════════════
 // GOOGLE SHEETS (segunda tanda) · nombres para el motor y la biblioteca fx
 // ══════════════════════════════════════════════
-['IMPORTHTML', 'IMPORTDATA', 'IMPORTARDATOS', 'IMPORTXML', 'ISEMAIL', 'ESCORREO', 'ISURL', 'ESURL'].forEach(function (n) { if (FN_MOTOR_NOMBRES.indexOf(n) === -1) FN_MOTOR_NOMBRES.push(n); });
+['PY', 'IMPORTHTML', 'IMPORTDATA', 'IMPORTARDATOS', 'IMPORTXML', 'ISEMAIL', 'ESCORREO', 'ISURL', 'ESURL'].forEach(function (n) { if (FN_MOTOR_NOMBRES.indexOf(n) === -1) FN_MOTOR_NOMBRES.push(n); });
 (function () {
   var agregar = function (cat, f) { if (fnData[cat] && !fnData[cat].some(function (x) { return x.n === f.n; })) fnData[cat].push(f); };
   agregar('Web', { n: 'IMPORTHTML', e: 'IMPORTHTML', d: 'Trae una tabla ("table") o una lista ("list") de una página web y la derrama en la hoja. Se actualiza cada 30 minutos.', s: 'IMPORTHTML(url; "table" o "list"; número)', x: '=IMPORTHTML("https://es.wikipedia.org/wiki/Provincias_de_Costa_Rica"; "table"; 1)' });
@@ -41867,7 +42001,7 @@ function calcularPlan(doc) {
   if (esAdminPlanes()) return { estado: 'pro', dias: 0, hasta: null, admin: true };
   if (!doc) return { estado: 'cargando', dias: 0, hasta: null };
   var ahora = Date.now(), pagado = fechaDeCampo(doc.pagadoHasta), inicio = fechaDeCampo(doc.inicioPrueba) || new Date();
-  if (pagado && pagado.getTime() > ahora) return { estado: 'pro', dias: Math.ceil((pagado.getTime() - ahora) / 86400000), hasta: pagado };
+  if (pagado && pagado.getTime() > ahora) return { estado: 'pro', dias: Math.ceil((pagado.getTime() - ahora) / 86400000), hasta: pagado, tipo: doc.tipoPlan || 'pro' };
   var finPrueba = inicio.getTime() + PLAN_DIAS_PRUEBA * 86400000;
   if (ahora < finPrueba) return { estado: 'prueba', dias: Math.ceil((finPrueba - ahora) / 86400000), hasta: new Date(finPrueba) };
   return { estado: 'basico', dias: 0, hasta: pagado || new Date(finPrueba) };
@@ -41890,7 +42024,7 @@ function cargarPlan() {
     }
     var d = snap.data() || {};
     if (!d.inicioPrueba) return; // la hora del servidor todavía viene en camino
-    planDoc = { inicioPrueba: fechaDeCampo(d.inicioPrueba).toISOString(), pagadoHasta: d.pagadoHasta ? fechaDeCampo(d.pagadoHasta).toISOString() : null };
+    planDoc = { inicioPrueba: fechaDeCampo(d.inicioPrueba).toISOString(), pagadoHasta: d.pagadoHasta ? fechaDeCampo(d.pagadoHasta).toISOString() : null, tipoPlan: d.tipoPlan || 'pro' };
     try { localStorage.setItem('mcr_plan_' + uid, JSON.stringify(planDoc)); } catch (e) {}
     var antes = planActual.estado;
     planActual = calcularPlan(planDoc);
@@ -41911,7 +42045,7 @@ function pintarChipPlan() {
   if (p.estado === 'cargando') { chip.style.display = 'none'; return; }
   if (p.estado === 'sinCuenta') { txt = '🎁 1 mes Pro gratis'; cls = 'prueba'; }
   else if (p.admin) { txt = '👑 Admin'; cls = 'pro'; }
-  else if (p.estado === 'pro') { txt = '⭐ Pro'; cls = 'pro'; }
+  else if (p.estado === 'pro') { txt = p.tipo === 'contador' ? '⭐ Contador' : '⭐ Pro'; cls = 'pro'; }
   else if (p.estado === 'prueba') { txt = '🎁 Prueba Pro · ' + p.dias + (p.dias === 1 ? ' día' : ' días'); cls = p.dias <= 5 ? 'pruebaFin' : 'prueba'; }
   else { txt = 'Básico · ⭐ Pro'; cls = 'basico'; }
   chip.textContent = txt; chip.className = cls; chip.style.display = '';
@@ -41928,7 +42062,11 @@ function abrirPlanes(motivo) {
   else html += '<div class="plEstado basico">Tu prueba terminó. La hoja, las fórmulas, los gráficos y tus datos siguen siendo tuyos y gratis; las funciones Pro quedan en pausa.</div>';
   html += '<div class="plTit">⭐ Plan Pro' + (enTienda ? '' : ' · ' + PLAN_PRECIO) + '</div><ul class="plLista">' +
     PLAN_FUNCIONES.map(function (f) { return '<li>' + escHtml(f.nombre) + '</li>'; }).join('') + '</ul>' +
-    '<div class="mcrNota">Siempre gratis: hoja de cálculo completa, más de 750 fórmulas, gráficos, plantillas contables, planilla, IVA, D-101 y guardar en la nube.</div>';
+    '<div class="mcrNota">Siempre gratis: hoja de cálculo completa, más de 750 fórmulas, gráficos, plantillas contables, planilla, IVA, D-101 y guardar en la nube.</div>' +
+    (enTienda ? '' : '<div class="plTit">Elegí tu plan</div><div class="plOpciones">' + PLANES_VENTA.map(function (x) {
+      return '<button type="button" class="plOpcion' + (x.tipo === 'contador' ? ' contador' : '') + '" data-plan="' + x.clave + '"><b>' + escHtml(x.nombre) + '</b><span>' + escHtml(x.precio) + '</span>' +
+        (x.tipo === 'contador' ? '<small>Todo Pro + modo contador sin límite de empresas</small>' : '<small>Todas las funciones Pro</small>') + '</button>';
+    }).join('') + '</div>');
   if (p.estado === 'basico' && enTienda) html += '<div class="mcrNota">Las funciones Pro no están activas en esta cuenta.</div>';
   var botones = [{ texto: 'Cerrar' }];
   if (p.estado === 'sinCuenta') botones.push({ texto: '🎁 Crear cuenta gratis', ok: true, accion: function () { cerrarPanel(); document.getElementById('btnAccount').click(); } });
@@ -41936,6 +42074,7 @@ function abrirPlanes(motivo) {
   if (p.estado === 'basico' || p.estado === 'prueba') botones.splice(1, 0, { texto: '🔄 Ya pagué', accion: function () { cargarPlan(); aviso('Revisando tu plan…'); return false; } });
   if (esAdminPlanes()) botones.splice(1, 0, { texto: '👑 Clientes', accion: function () { abrirAdminPlanes(); return false; } });
   abrirPanel('⭐ Planes de Matriz Contable CR', html, botones);
+  document.querySelectorAll('#mcrPanelBody .plOpcion').forEach(function (b) { b.onclick = function () { irAPagarPlanClave(b.dataset.plan); }; });
 }
 
 // Abre la página de pago (solo en la web; en la app de la tienda no se cobra)
@@ -42023,10 +42162,11 @@ function exigirPro(nombre) {
 // ── Panel del administrador: activar Pro a mano (después de un pago) ──
 function abrirAdminPlanes(filtro) {
   if (!esAdminPlanes() || !firestoreDB) return;
-  abrirPanel('👑 Clientes y planes', '<input id="apBuscar" class="mcrI" placeholder="Buscar por correo…" value="' + escHtml(filtro || '') + '"><div id="apLista"><div class="ctsCargando">Cargando…</div></div>', [{ texto: 'Cerrar' }]);
+  apFiltroEstado = '';
+  abrirPanel('👑 Clientes y planes', '<div id="apResumen"></div><input id="apBuscar" class="mcrI" placeholder="Buscar por correo…" value="' + escHtml(filtro || '') + '"><div id="apLista"><div class="ctsCargando">Cargando…</div></div>', [{ texto: 'Cerrar' }]);
   var pintar = function (docs) {
     var q = String(document.getElementById('apBuscar').value || '').toLowerCase().trim();
-    var filas = docs.filter(function (d) { return !q || String(d.data().email || '').indexOf(q) !== -1; }).slice(0, 150);
+    var filas = docs.filter(function (d) { return (!q || String(d.data().email || '').indexOf(q) !== -1) && apCumpleFiltro(d); }).slice(0, 150);
     document.getElementById('apLista').innerHTML = filas.length ? filas.map(function (d) {
       var x = d.data(), est = calcularPlanAjeno(x);
       return '<div class="fpItem"><div><b>' + escHtml(x.email || d.id) + '</b><br><small class="ap_' + est.estado + '">' + est.texto + '</small></div>' +
@@ -42048,6 +42188,7 @@ function abrirAdminPlanes(filtro) {
   };
   firestoreDB.collection('planes').orderBy('inicioPrueba', 'desc').limit(500).get().then(function (snap) {
     var docs = snap.docs;
+    pintarResumenPlanes(docs);
     pintar(docs);
     document.getElementById('apBuscar').oninput = function () { pintar(docs); };
   }).catch(function (e) { document.getElementById('apLista').innerHTML = '<div class="fpError">No se pudo leer: ' + escHtml(e && e.message) + '</div>'; });
@@ -42059,6 +42200,2048 @@ function calcularPlanAjeno(x) {
   if (ahora < fin) return { estado: 'prueba', texto: '🎁 Prueba · quedan ' + Math.ceil((fin - ahora) / 86400000) + ' días' };
   return { estado: 'basico', texto: 'Básico · prueba vencida el ' + new Date(fin).toLocaleDateString('es-CR') };
 }
+
+// ══════════════════════════════════════════════
+// CINTA ESTILO EXCEL (computadora / Windows)
+// En pantalla grande, la cinta se arma con las mismas pestañas y grupos de
+// Excel: Archivo, Inicio, Insertar, Dibujar, Disposición de página,
+// Fórmulas, Datos, Revisar, Vista y Ayuda (más Contabilidad CR y Favoritos).
+// Los botones que ya existían se MUEVEN a su grupo (conservan sus funciones);
+// al volver a pantalla pequeña regresan a su lugar del menú ☰.
+// ══════════════════════════════════════════════
+var XL_TABS = [
+  ['archivo', 'Archivo'], ['inicio', 'Inicio'], ['insertar', 'Insertar'], ['dibujar', 'Dibujar'],
+  ['disposicion', 'Disposición de página'], ['formulas', 'Fórmulas'], ['datos', 'Datos'], ['revisar', 'Revisar'],
+  ['vista', 'Vista'], ['ayuda', 'Ayuda'], ['cr', '🇨🇷 Contabilidad CR'], ['fav', '⭐ Favoritos']
+];
+function xlClic(id) { var el = document.getElementById(id); if (el) el.click(); else aviso('Esa herramienta no está disponible.'); }
+function xlFmt(fn) { cambiarFormatoInspector(fn); }
+function xlAcc(a) { accionInspector(a); }
+function xlSel() { return limitesDeSeleccionOCelda(); }
+function xlRangoTexto(b) { return cellId(b.minR, b.minC) + (b.maxR > b.minR || b.maxC > b.minC ? ':' + cellId(b.maxR, b.maxC) : ''); }
+function xlCategoriaFx(cat) {
+  return function () {
+    var lista = (fnData[cat] || []).slice().sort(function (a, b) { return a.n.localeCompare(b.n, 'es'); });
+    var items = lista.map(function (fx) { return [fx.n, function () { xlInsertarFuncion(fx); }, fx.d]; });
+    items.push('-'); items.push(['ƒx Ver la categoría completa…', function () { fnCurrentCat = cat; xlClic('btnFxLib'); }]);
+    return items;
+  };
+}
+// Inserta la función en la celda activa y abre la edición, como Excel.
+function xlInsertarFuncion(fx) {
+  var id = document.getElementById('cellRef').textContent; if (!id) return;
+  var txt = '=' + fx.n + '(';
+  try {
+    var rec = JSON.parse(localStorage.getItem('mcr_fx_recientes') || '[]').filter(function (n) { return n !== fx.n; });
+    rec.unshift(fx.n); localStorage.setItem('mcr_fx_recientes', JSON.stringify(rec.slice(0, 10)));
+  } catch (e) {}
+  var fi = document.getElementById('formulaInput');
+  fi.value = txt; fi.focus();
+  try { fi.setSelectionRange(txt.length, txt.length); } catch (e) {}
+  try { fi.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+  aviso('ƒx ' + fx.n + ' — ' + (fx.s || '') + '. Completá los argumentos y tocá Enter.');
+}
+function xlFxRecientes() {
+  var rec = []; try { rec = JSON.parse(localStorage.getItem('mcr_fx_recientes') || '[]'); } catch (e) {}
+  if (!rec.length) rec = ['SUMA', 'PROMEDIO', 'SI', 'BUSCARV', 'CONTAR.SI', 'SUMAR.SI', 'MAX', 'MIN', 'REDONDEAR', 'HOY'];
+  var todas = {}; Object.keys(fnData).forEach(function (c) { fnData[c].forEach(function (fx) { if (!todas[fx.n]) todas[fx.n] = fx; }); });
+  return rec.filter(function (n) { return todas[n]; }).map(function (n) { return [n, function () { xlInsertarFuncion(todas[n]); }, todas[n].d]; });
+}
+function xlGrafico(tipo) {
+  xlClic('btnChart');
+  var s = document.getElementById('chartType');
+  if (s && tipo) { s.value = tipo; s.dispatchEvent(new Event('change')); }
+}
+function xlMenuGraficos(tipos) {
+  return function () { return tipos.map(function (t) { return [t[1], function () { xlGrafico(t[0]); }]; }); };
+}
+function xlConfigPagina(fn, texto) {
+  var cfg = configPagina(); fn(cfg); guardarConfigPagina(cfg); autoSave();
+  try { if (typeof actualizarDisenoPagina === 'function' && document.body.classList.contains('modoDiseno')) actualizarDisenoPagina(); } catch (e) {}
+  if (texto) aviso('🖨 ' + texto);
+}
+function xlMinigrafico(tipo) {
+  var b = currentRangeBounds();
+  if (!b || (b.minR === b.maxR && b.minC === b.maxC)) { aviso('Seleccioná primero las celdas con los números (arrastrando) y volvé a tocar el minigráfico.'); return; }
+  var rango = xlRangoTexto(b);
+  preguntarPro('¿En qué celda va el minigráfico de ' + rango + '?', cellId(b.minR, b.maxC + 1)).then(function (destino) {
+    if (destino === null) return;
+    destino = String(destino).trim().toUpperCase();
+    if (!/^[A-Z]+\d+$/.test(destino)) { aviso('Esa celda no es válida.'); return; }
+    snapshot();
+    if (!sheetSparklines[activeSheet]) sheetSparklines[activeSheet] = {};
+    sheetSparklines[activeSheet][destino] = { rango: rango, tipo: tipo };
+    buildTable(); autoSave(); aviso('✓ Minigráfico en ' + destino);
+  });
+}
+function xlNotasOrdenadas() {
+  var n = sheetNotes[activeSheet] || {};
+  return Object.keys(n).filter(function (id) { var v = n[id]; return v && (!Array.isArray(v) || v.length); }).sort(function (a, b) {
+    var ma = /^([A-Z]+)(\d+)$/.exec(a), mb = /^([A-Z]+)(\d+)$/.exec(b); if (!ma || !mb) return 0;
+    return (parseInt(ma[2], 10) - parseInt(mb[2], 10)) || (colIndex(ma[1]) - colIndex(mb[1]));
+  });
+}
+function xlIrNota(paso) {
+  var lista = xlNotasOrdenadas(); if (!lista.length) { aviso('Esta hoja no tiene notas.'); return; }
+  var actual = document.getElementById('cellRef').textContent, i = lista.indexOf(actual);
+  i = i === -1 ? (paso > 0 ? 0 : lista.length - 1) : (i + paso + lista.length) % lista.length;
+  irAReferencia(lista[i]);
+}
+function xlBorrarNota() {
+  var ids = idsSeleccionActual(), n = sheetNotes[activeSheet] || {}, hay = ids.filter(function (id) { return n[id]; });
+  if (!hay.length) { aviso('La celda no tiene nota.'); return; }
+  snapshot(); hay.forEach(function (id) { delete n[id]; }); buildTable(); autoSave(); aviso('🗑 Nota eliminada');
+}
+function xlMostrarTodasNotas() {
+  var n = xlNotasOrdenadas().length;
+  if (!n) { aviso('Esta hoja no tiene notas.'); return; }
+  xlClic('btnPanelComentarios');
+}
+// Oculta o muestra los dibujos hechos a mano (no las firmas ni otras formas).
+function xlAlternarTinta() {
+  var lista = (sheetGraficos[activeSheet] || []).filter(function (g) { return g.kind === 'forma' && /^Dibujo/.test(g.nombre || ''); });
+  if (!lista.length) { aviso('No hay dibujos en esta hoja.'); return; }
+  var ocultar = lista.some(function (g) { return !g.oculto; });
+  snapshot(); lista.forEach(function (g) { if (ocultar) g.oculto = true; else delete g.oculto; });
+  aplicarOrdenObjetos(); autoSave(); aviso(ocultar ? '🙈 Dibujos ocultos' : '✏ Dibujos visibles');
+}
+function xlComprobarRendimiento() {
+  var d = sheetData[activeSheet] || {}, F = sheetFormats[activeSheet] || {};
+  var conDatos = 0, formulas = 0, volatiles = 0, sinDato = [];
+  Object.keys(d).forEach(function (k) { var v = d[k]; if (v === '' || v == null) return; conDatos++; if (String(v).charAt(0) === '=') { formulas++; if (/\b(HOY|AHORA|ALEATORIO|INDIRECTO|DESREF|TODAY|NOW|RAND|INDIRECT|OFFSET)\s*\(/i.test(v)) volatiles++; } });
+  Object.keys(F).forEach(function (k) { var v = d[k]; if ((v === '' || v == null) && F[k] && Object.keys(F[k]).length) sinDato.push(k); });
+  abrirPanel('⚡ Comprobar rendimiento',
+    '<div class="mcrNota">Hoja <b>' + escHtml(activeSheet) + '</b></div>' +
+    '<table class="xlTabla"><tr><td>Celdas con datos</td><td>' + conDatos.toLocaleString('es-CR') + '</td></tr>' +
+    '<tr><td>Fórmulas</td><td>' + formulas.toLocaleString('es-CR') + '</td></tr>' +
+    '<tr><td>Funciones volátiles (se recalculan siempre)</td><td>' + volatiles + '</td></tr>' +
+    '<tr><td>Celdas vacías con formato</td><td>' + sinDato.length.toLocaleString('es-CR') + '</td></tr></table>' +
+    (sinDato.length ? '<div class="mcrNota">Quitar el formato de las celdas vacías hace la hoja más liviana y rápida.</div>' : '<div class="mcrNota">✓ No hay formato sobrante en celdas vacías.</div>'),
+    sinDato.length ? [{ texto: 'Cerrar' }, { texto: 'Limpiar ' + sinDato.length + ' celdas', ok: true, accion: function () {
+      snapshot(); sinDato.forEach(function (k) { delete F[k]; }); renderAllCells(); autoSave(); aviso('⚡ Se limpiaron ' + sinDato.length + ' celdas vacías');
+    } }] : [{ texto: 'Cerrar' }]);
+}
+var XL_IDIOMAS = [['en', 'Inglés'], ['es', 'Español'], ['fr', 'Francés'], ['pt', 'Portugués'], ['de', 'Alemán'], ['it', 'Italiano'], ['zh-CN', 'Chino'], ['ja', 'Japonés']];
+function xlTraducir() {
+  var id = document.getElementById('cellRef').textContent, txt = String(computeValue(id) || '');
+  var op = function (sel) { return XL_IDIOMAS.map(function (l) { return '<option value="' + l[0] + '"' + (l[0] === sel ? ' selected' : '') + '>' + l[1] + '</option>'; }).join(''); };
+  abrirPanel('🌐 Traductor',
+    '<label class="mcrF">Texto (celda ' + escHtml(id) + ')</label><textarea id="xlTrOrigen" class="mcrI" rows="3">' + escHtml(txt) + '</textarea>' +
+    '<div class="mcrFila"><div><label class="mcrF">De</label><select id="xlTrDe" class="mcrI"><option value="Autodetect">Detectar</option>' + op('') + '</select></div>' +
+    '<div><label class="mcrF">A</label><select id="xlTrA" class="mcrI">' + op('en') + '</select></div></div>' +
+    '<button type="button" id="xlTrBtn" class="mcrBtnSec">🌐 Traducir</button><label class="mcrF">Traducción</label><textarea id="xlTrDestino" class="mcrI" rows="3" readonly></textarea>' +
+    '<div class="mcrNota">También en fórmula: =TRADUCIR(A1;"es";"en"). Necesita internet.</div>',
+    [{ texto: 'Cerrar' }, { texto: 'Poner en la celda de al lado', ok: true, accion: function () {
+      var t = document.getElementById('xlTrDestino').value; if (!t) return false;
+      var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return;
+      var dest = cellId(parseInt(m[2], 10) - 1, colIndex(m[1]) + 1);
+      snapshot(); if (!sheetData[activeSheet]) sheetData[activeSheet] = {}; sheetData[activeSheet][dest] = t; buildTable(); autoSave(); aviso('🌐 Traducción en ' + dest);
+    } }]);
+  document.getElementById('xlTrBtn').addEventListener('click', function () {
+    var q = document.getElementById('xlTrOrigen').value.trim(); if (!q) return;
+    var de = document.getElementById('xlTrDe').value, a = document.getElementById('xlTrA').value, out = document.getElementById('xlTrDestino');
+    out.value = 'Traduciendo…';
+    fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q.slice(0, 500)) + '&langpair=' + encodeURIComponent(de + '|' + a))
+      .then(function (r) { return r.json(); })
+      .then(function (j) { var t = j && j.responseData && j.responseData.translatedText; var tmp = document.createElement('textarea'); tmp.innerHTML = t || ''; out.value = tmp.value || 'No se pudo traducir.'; })
+      .catch(function () { out.value = 'Sin conexión: no se pudo traducir.'; });
+  });
+}
+function xlNavegacion() {
+  var nombres = [];
+  try { Object.keys(rangosNombrados || {}).forEach(function (n) { nombres.push(n); }); } catch (e) {}
+  var h = '<div class="mcrNota">Tocá un elemento para ir a él.</div><div class="xlNav">' + sheets.map(function (s) {
+    return '<button type="button" class="xlNavItem' + (s === activeSheet ? ' on' : '') + '" data-ir="' + escHtml(s) + '!A1">📄 ' + escHtml(s) + '</button>';
+  }).join('') + '</div>';
+  if (nombres.length) h += '<div class="insTit">Rangos con nombre</div><div class="xlNav">' + nombres.map(function (n) { return '<button type="button" class="xlNavItem" data-ir="' + escHtml(n) + '">🏷 ' + escHtml(n) + '</button>'; }).join('') + '</div>';
+  abrirPanel('🧭 Navegación', h);
+  document.querySelectorAll('#mcrPanelBody .xlNavItem').forEach(function (b) { b.addEventListener('click', function () { if (irAReferencia(b.dataset.ir)) cerrarPanel(); }); });
+}
+function xlZoomMenu() {
+  return [50, 75, 90, 100, 110, 125, 150, 200].map(function (z) { return [z + ' %', function () { zoomLevel = z; applyZoom(); autoSave(); }, '', zoomLevel === z]; });
+}
+function xlCrearNombresDesdeSeleccion() {
+  var b = currentRangeBounds();
+  if (!b || b.minR === b.maxR) { aviso('Seleccioná la tabla con los títulos en la primera fila (arrastrando).'); return; }
+  var creados = [];
+  for (var c = b.minC; c <= b.maxC; c++) {
+    var t = String(computeValue(cellId(b.minR, c)) || '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!t) continue; if (/^\d/.test(t)) t = '_' + t;
+    if (!nombreRangoEsValido(t)) t = t + '_';
+    if (nombreRangoEsValido(t) && crearRangoNombrado(t, { minR: b.minR + 1, maxR: b.maxR, minC: c, maxC: c, isMulti: true }, false)) creados.push(t);
+  }
+  if (!creados.length) { aviso('La primera fila no tiene títulos que sirvan de nombre.'); return; }
+  autoSave(); aviso('🏷 Nombres creados: ' + creados.join(', '));
+}
+function xlUsarNombre() {
+  var lista = []; try { lista = Object.keys(rangosNombrados || {}); } catch (e) {}
+  if (!lista.length) return [['(No hay nombres: usá Definir nombre)', function () { xlClic('raNombrar'); }]];
+  return lista.sort().map(function (n) { return [n, function () {
+    var fi = document.getElementById('formulaInput'), v = fi.value || '';
+    fi.value = (v.charAt(0) === '=' ? v : '=' + v) + n; fi.focus();
+    try { fi.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+  }]; });
+}
+function xlNovedades() {
+  abrirPanel('✨ Novedades de Matriz Contable CR',
+    '<ul class="xlLista"><li>Cinta estilo Excel en computadora: Archivo, Inicio, Insertar, Dibujar, Disposición de página, Fórmulas, Datos, Revisar, Vista y Ayuda.</li>' +
+    '<li>Prueba Pro de 1 mes y suscripción con PayPal.</li><li>Aplicación instalable en Windows (PWA).</li>' +
+    '<li>Importación de Excel más fiel: validaciones, formato condicional y gráficos.</li><li>Libros en la nube por hojas: más rápidos y livianos.</li></ul>');
+}
+function xlAbrirWeb(url) { try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; } }
+
+// ── Definición de la cinta ──
+// '#id' botón existente · '#id!' botón existente grande · '#id~' existente que se guarda oculto
+// { t, i, f } botón nuevo · g: grande · m: menú (función que devuelve [[texto, acción, ayuda, marcado], '-', …])
+// { fila: [...] } fila compacta · { sel: 'fuente'|'tamano'|'numero' } lista · { t, chk, f } casilla
+var XL_CINTA = [
+  ['archivo', [
+    ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { xlClic('btnTemplateGallery'); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { xlClic('btnMisMatrices'); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
+    ['Guardar y exportar', ['#btnExcelExport!', { t: 'Respaldo en Drive', i: '🗂', g: 1, f: function () { abrirRespaldoDrive(); } }, '#btnPdfReporte', '#btnBackup', '#btnRestore', '#btnExportPDF', '#btnExportD104']],
+    ['Imprimir', [{ t: 'Imprimir', i: '🖨', g: 1, f: function () { xlClic('btnImprimir'); } }]],
+    ['Información', ['#btnVersiones!', '#btnSello', '#btnInspeccionar', '#btnCifrarLibro', '#btnBloqueoBio']],
+    ['Cuenta', [{ t: 'Cuenta', i: '👤', g: 1, f: function () { xlClic('btnAccount'); } }, { t: 'Plan', i: '⭐', f: function () { if (typeof abrirPlanes === 'function') abrirPlanes(); } }, { t: 'Atajos de teclado', i: '⌨', f: function () { xlClic('btnAtajos'); } }, { t: 'Clientes y planes', i: '👑', soloAdmin: 1, f: function () { abrirAdminPlanes(); } }]]
+  ]],
+  ['inicio', [
+    ['Deshacer', ['#btnUndo', '#btnRedo', '#btnHistorialDeshacer']],
+    ['Portapapeles', ['#btnPaste!|Pegar', '#btnCut', '#btnCopy', '#btnPincel|Copiar formato', '#btnPasteEspecial|Pegado especial']],
+    ['Fuente', [
+      { fila: [{ sel: 'fuente' }, { sel: 'tamano' }, { t: 'A', i: '', tip: 'Aumentar tamaño de fuente', clase: 'xlAmas', f: function () { xlAcc('tam:1'); } }, { t: 'A', i: '', tip: 'Disminuir tamaño de fuente', clase: 'xlAmenos', f: function () { xlAcc('tam:-1'); } }] },
+      { fila: ['#btnBold', '#btnItalic', '#btnUnderline', '#btnStrike', { t: '▦', tip: 'Bordes', m: function () {
+        return [['▦ Todos los bordes', function () { xlAcc('bor:todos'); }], ['▢ Bordes externos', function () { xlAcc('bor:externo'); }], ['▁ Borde inferior', function () { xlAcc('bor:abajo'); }],
+          ['═ Borde de total (arriba, grueso)', function () { xlAcc('bor:doble'); }], ['✕ Sin borde', function () { xlAcc('bor:ninguno'); }], '-', ['Más bordes…', function () { xlClic('btnFormat'); }]];
+      } }, '#btnFillColor', '#btnFontColor'] },
+      { fila: ['#btnTextoAvanzado|Fuente…', '#btnInspector|Inspector'] }
+    ]],
+    ['Alineación', [
+      { fila: [{ t: '⬆', tip: 'Alinear arriba', f: function () { xlFmt(function (f) { f.valign = 'top'; }); } }, { t: '↕', tip: 'Alinear en el medio', f: function () { xlFmt(function (f) { f.valign = 'middle'; }); } },
+        { t: '⬇', tip: 'Alinear abajo', f: function () { xlFmt(function (f) { f.valign = 'bottom'; }); } }, { t: '⤢', tip: 'Orientación', m: function () {
+          return [['↗ Girar hacia arriba', function () { xlFmt(function (f) { f.rot = 'up'; }); }], ['↘ Girar hacia abajo', function () { xlFmt(function (f) { f.rot = 'down'; }); }],
+            ['⇣ Texto vertical (apilado)', function () { xlFmt(function (f) { f.rot = 'stack'; }); }], ['— Normal', function () { xlFmt(function (f) { delete f.rot; }); }], '-', ['Más opciones…', abrirTextoAvanzado]];
+        } }] },
+      { fila: [{ t: '⫷', tip: 'Alinear a la izquierda', f: function () { xlAcc('al:left'); } }, { t: '☰', tip: 'Centrar', f: function () { xlAcc('al:center'); } }, { t: '⫸', tip: 'Alinear a la derecha', f: function () { xlAcc('al:right'); } },
+        { t: '⇤', tip: 'Disminuir sangría', f: function () { xlFmt(function (f) { var n = (f.indent || 0) - 1; if (n > 0) f.indent = n; else delete f.indent; }); } },
+        { t: '⇥', tip: 'Aumentar sangría', f: function () { xlFmt(function (f) { f.indent = Math.min(8, (f.indent || 0) + 1); }); } }] },
+      { fila: [{ t: 'Ajustar texto', i: '↵', tip: 'Ajustar texto', f: function () { xlAcc('wrap'); } }, '#btnMerge|Combinar y centrar'] }
+    ]],
+    ['Número', [
+      { fila: [{ sel: 'numero' }] },
+      { fila: ['#btnCurrency', '#btnPercent', { t: '000', tip: 'Separador de miles', f: function () { xlFmt(function (f) { f.currency = false; f.percent = false; var nf = f.numFormat; if (!nf || nf.type === 'custom' || /^duracion/.test(nf.type)) f.numFormat = { type: 'number', decimals: 2, thousands: true }; else nf.thousands = nf.thousands === false; }); } }, { t: '+.0', tip: 'Aumentar decimales', f: function () { xlAcc('dec:1'); } }, { t: '−.0', tip: 'Disminuir decimales', f: function () { xlAcc('dec:-1'); } }] },
+      { fila: ['#btnFormat|Formato de número…'] }
+    ]],
+    ['Estilos', ['#btnCondFormat!|Formato condicional', '#btnTablaFormato!', '#btnEstilosCelda!|Estilos de celda', '#btnCondAvanzado']],
+    ['Celdas', [
+      { t: 'Insertar', i: '➕', g: 1, m: function () { return [['Insertar filas de hoja', function () { xlClic('cmInsertarFila'); }], ['Insertar columnas de hoja', function () { xlClic('cmInsertarCol'); }], ['Insertar hoja', function () { xlClic('addTabBtn'); }], '-', ['Agregar 10 filas al final', function () { xlClic('btnAddRow'); }], ['Agregar 4 columnas al final', function () { xlClic('btnAddCol'); }]]; } },
+      { t: 'Eliminar', i: '➖', g: 1, m: function () { return [['Eliminar filas de hoja', function () { xlClic('btnDelRow'); }], ['Eliminar columnas de hoja', function () { eliminarColumnaActual(); }]]; } },
+      { t: 'Formato', i: '📏', g: 1, m: function () { return [['Alto de fila…', function () { xlClic('btnAltoFila'); }], ['Autoajustar ancho de columna', function () { xlClic('raAutofit'); }], '-',
+        ['Ocultar filas', function () { xlClic('raOcultarFilas'); }], ['Ocultar columnas', function () { xlClic('raOcultarCols'); }], ['Mostrar todo lo oculto', function () { xlClic('btnMostrarOcultos'); }], ['Hojas y libro…', function () { xlClic('btnOcultarHojas'); }], '-',
+        ['Proteger hoja…', function () { xlClic('btnProtegerHoja'); }], ['Formato de celdas…', function () { xlClic('btnFormat'); }]]; } },
+      '#btnFilasColumnas'
+    ]],
+    ['Edición', [
+      '#btnAutoSum',
+      { t: 'Rellenar', i: '⤓', m: function () { return [['⤓ Hacia abajo', function () { xlClic('btnRellenarAbajo'); }], ['⤍ Hacia la derecha', function () { xlClic('btnRellenarDerecha'); }], ['⤒ Hacia arriba', function () { xlClic('btnRellenarArriba'); }], ['⤎ Hacia la izquierda', function () { xlClic('btnRellenarIzquierda'); }], '-', ['🔢 Series…', function () { xlClic('btnSeries'); }], ['⚡ Relleno rápido', function () { xlClic('raRellenoRapido'); }]]; } },
+      { t: 'Borrar', i: '🧽', m: function () { return [['Borrar contenido', function () { xlClic('btnClear'); }], ['Borrar formatos', function () { xlClic('btnBorrarFormato'); }], ['Borrar notas', xlBorrarNota]]; } },
+      { t: 'Ordenar y filtrar', i: '⇅', g: 1, m: function () { return [['A → Z (menor a mayor)', function () { xlOrdenar('asc'); }], ['Z → A (mayor a menor)', function () { xlOrdenar('desc'); }], ['Orden personalizado…', function () { xlClic('btnOrdenar'); }], '-', ['🔽 Filtro', function () { xlClic('btnAutofiltro'); }], ['Borrar filtros', xlBorrarFiltros], ['Volver a aplicar', function () { buildTable(); }]]; } },
+      { t: 'Buscar y seleccionar', i: '🔍', g: 1, m: function () { return [['🔎 Buscar y reemplazar…', function () { xlClic('btnBuscarReemplazar'); }], ['🔍 Buscar en todo el libro', function () { xlClic('btnBuscarGlobal'); }], ['🧭 Ir a…', function () { xlClic('btnIrA'); }], ['🎯 Ir a especial…', function () { xlClic('btnIrAEspecial'); }], '-', ['🧷 Selección múltiple', function () { xlClic('btnMultiSel'); }], ['☰ Panel de selección', function () { xlClic('btnPanelSeleccion'); }]]; } },
+      '#btnClear~', '#btnBorrarFormato~', '#btnRellenarAbajo~', '#btnRellenarDerecha~', '#btnRellenarArriba~', '#btnRellenarIzquierda~', '#btnBuscarReemplazar~', '#btnBuscarGlobal~', '#btnIrA~', '#btnIrAEspecial~', '#btnMultiSel~'
+    ]],
+    ['Complementos', ['#btnSibo!']]
+  ]],
+  ['insertar', [
+    ['Tablas', ['#btnTablaDinamica!|Tabla dinámica', { t: 'Tablas dinámicas recomendadas', i: '💡', g: 1, f: function () { xlClic('btnAnalizarDatos'); } }, '#btnInsertarTabla!|Tabla', '#btnFormularioPublico!|Formularios', '#btnTablaLibre', '#btnTablaFila']],
+    ['Ilustraciones', ['#btnImagen', '#btnFormas', '#btnSmartArt', { t: 'Íconos', i: '⭐', f: function () { xlClic('btnSimbolo'); } }]],
+    ['Controles', [{ t: 'Casilla', i: '☑', g: 1, f: function () { xlClic('raCheckbox'); } }, '#btnCtrlNumero', '#btnCtrlDeslizante', '#btnCtrlEstrellas']],
+    ['Gráficos', [
+      { t: 'Gráficos recomendados', i: '📊', g: 1, f: function () { xlClic('btnChart'); setTimeout(function () { try { mostrarRecomendados(); } catch (e) {} }, 60); } },
+      { fila: [{ t: '📊', tip: 'Columnas o barras', m: xlMenuGraficos([['bar', 'Columnas'], ['bar_grouped', 'Columnas agrupadas'], ['bar_stacked', 'Columnas apiladas'], ['bar_stacked100', 'Columnas 100 %'], ['bar_h', 'Barras horizontales'], ['bar_h_stacked', 'Barras apiladas'], ['bar3d', 'Barras 3D']]) },
+        { t: '📈', tip: 'Líneas o áreas', m: xlMenuGraficos([['line', 'Línea'], ['line_double', 'Varias líneas'], ['line_stacked', 'Líneas apiladas'], ['step', 'Escalón'], ['area', 'Área'], ['area_stacked', 'Área apilada']]) },
+        { t: '◔', tip: 'Circular o anillos', m: xlMenuGraficos([['pie', 'Torta'], ['donut', 'Dona'], ['pie_pie', 'Torta de torta'], ['pie3d', 'Torta 3D']]) }] },
+      { fila: [{ t: '▦', tip: 'Jerárquicos', m: xlMenuGraficos([['treemap', 'Rectángulos (treemap)'], ['sunburst', 'Proyección solar']]) },
+        { t: '⫶', tip: 'Estadísticos', m: xlMenuGraficos([['histogram', 'Histograma'], ['pareto', 'Pareto'], ['boxplot', 'Caja y bigotes']]) },
+        { t: '⋰', tip: 'Dispersión o burbujas', m: xlMenuGraficos([['scatter', 'Dispersión'], ['scatter_lines', 'Dispersión con líneas'], ['bubble', 'Burbuja']]) }] },
+      { fila: [{ t: '▥', tip: 'Cascada, embudo y más', m: xlMenuGraficos([['waterfall', 'Cascada'], ['funnel', 'Embudo'], ['velas', 'Cotizaciones'], ['radar', 'Radar'], ['heat', 'Mapa de calor'], ['gantt', 'Gantt'], ['prevision', 'Previsión']]) },
+        { t: '⫴', tip: 'Combinado', m: xlMenuGraficos([['combo', 'Columnas + línea (eje secundario)'], ['mixed', 'Mixto'], ['scorecard', 'Tarjeta de resultados']]) }] },
+      { t: 'Mapas', i: '🌐', g: 1, f: function () { xlGrafico('mapa_cr'); } },
+      '#btnGraficoDinamico!', '#btnChart~', '#btnGraficoInteractivo', '#btnDashboard', '#btnComparativoMensual'
+    ]],
+    ['Minigráficos', [{ t: 'Línea', i: '📈', g: 1, f: function () { xlMinigrafico('linea'); } }, { t: 'Columna', i: '📊', g: 1, f: function () { xlMinigrafico('barras'); } }, { t: 'Ganancia o pérdida', it: '±', g: 1, f: function () { xlMinigrafico('barras'); } }]],
+    ['Filtros', ['#btnSegmentacion!', '#btnEscalaTiempo!', '#btnSegmentadores']],
+    ['Vínculos', ['#btnVinculo!', '#btnAdminVinculos']],
+    ['Texto', [{ t: 'Cuadro de texto', i: '🅣', g: 1, f: function () { xlCuadroTexto(); } }, { t: 'Encabezado y pie de página', i: '📃', g: 1, f: function () { xlEncabezadoPie(); } },
+      { t: 'WordArt', it: 'A', m: function () { return XL_WORDART.map(function (w) { return [w[1], function () { xlWordArt(w[0]); }]; }); } }, '#btnFirmar', '#btnMisPlantillas']],
+    ['Símbolos', ['#btnEcuacion', '#btnSimbolo']]
+  ]],
+  ['dibujar', [
+    ['Herramientas de dibujo', ['#btnDibujar!', { t: 'Lápiz', i: '✏', g: 1, f: function () { abrirModoDibujo(false); } }, { t: 'Resaltador', i: '🖍', g: 1, f: function () { abrirModoDibujo(false); setTimeout(function () { var s = document.querySelector('#dibujoOverlay .dbGrosor'); if (s) { s.value = '18'; s.dispatchEvent(new Event('change')); } var c = document.querySelector('#dibujoOverlay .dbColor[data-c="#facc15"]'); if (c) c.click(); }, 30); } }]],
+    ['Convertir', [{ t: 'Entrada de lápiz a forma', i: '🔷', g: 1, f: function () { xlClic('btnFormas'); } }, { t: 'Entrada de lápiz a ecuación', it: 'π', g: 1, f: function () { xlClic('btnEcuacion'); } }]],
+    ['Firma', [{ t: 'Firmar', i: '✍', g: 1, f: function () { abrirModoDibujo(true); } }]]
+  ]],
+  ['disposicion', [
+    ['Temas', ['#btnTemas!', '#btnIconosClasicos', '#btnDarkMode2']],
+    ['Configurar página', [
+      { t: 'Márgenes', it: '▢', g: 1, m: function () { var m = configPagina().margen; return [['Normales', function () { xlConfigPagina(function (c) { c.margen = 12; }, 'Márgenes normales'); }, '', m === 12], ['Anchos', function () { xlConfigPagina(function (c) { c.margen = 20; }, 'Márgenes anchos'); }, '', m === 20], ['Estrechos', function () { xlConfigPagina(function (c) { c.margen = 6; }, 'Márgenes estrechos'); }, '', m === 6]]; } },
+      { t: 'Orientación', i: '🔄', g: 1, m: function () { var o = configPagina().orientacion; return [['Vertical', function () { xlConfigPagina(function (c) { c.orientacion = 'portrait'; }, 'Orientación vertical'); }, '', o === 'portrait'], ['Horizontal', function () { xlConfigPagina(function (c) { c.orientacion = 'landscape'; }, 'Orientación horizontal'); }, '', o === 'landscape']]; } },
+      { t: 'Tamaño', i: '📄', g: 1, m: function () { var p = configPagina().papel; return [['Carta', 'carta'], ['A4', 'a4'], ['Oficio (legal)', 'oficio']].map(function (x) { return [x[0], function () { xlConfigPagina(function (c) { c.papel = x[1]; }, 'Papel ' + x[0]); }, '', p === x[1]]; }); } },
+      { t: 'Área de impresión', i: '🖨', g: 1, m: function () { return [['Establecer área de impresión', function () { var b = currentRangeBounds(); if (!b || !b.isMulti) { aviso('Seleccioná primero el rango que querés imprimir.'); return; } xlConfigPagina(function (c) { c.area = xlRangoTexto(b); }, 'Área: ' + xlRangoTexto(b)); }], ['Borrar área de impresión', function () { xlConfigPagina(function (c) { c.area = ''; }, 'Se imprime toda la hoja'); }]]; } },
+      '#btnSaltoPagina!', '#btnFondoHoja!',
+      { t: 'Imprimir títulos', i: '🔁', g: 1, f: function () { var r; xlConfigPagina(function (c) { c.repetir = c.repetir === false; r = c.repetir; }); aviso(r ? '🔁 Los títulos se repiten en cada página' : 'Los títulos ya no se repiten'); } }
+    ]],
+    ['Ajustar área de impresión', [
+      { t: 'Ancho: 1 página', chk: function () { return configPagina().ajuste === 'ancho'; }, f: function () { xlConfigPagina(function (c) { c.ajuste = c.ajuste === 'ancho' ? 'normal' : 'ancho'; }); } },
+      { t: 'Alto: automático', chk: function () { return true; }, f: function () { aviso('El alto se ajusta solo: las filas que no caben siguen en otra página.'); } }
+    ]],
+    ['Opciones de la hoja', [
+      { t: 'Ver cuadrícula', chk: function () { return !vistaDeHoja().sinCuadricula; }, f: function () { xlClic('btnCuadricula'); } },
+      { t: 'Imprimir cuadrícula', chk: function () { return !!configPagina().cuadricula; }, f: function () { xlConfigPagina(function (c) { c.cuadricula = !c.cuadricula; }); } },
+      { t: 'Ver encabezados', chk: function () { return !vistaDeHoja().sinEncabezados; }, f: function () { xlClic('btnEncabezados'); } }
+    ]],
+    ['Organizar', [{ t: 'Traer adelante', i: '⬆', g: 1, m: function () { return [['Traer adelante', function () { xlOrdenObjeto('adelante'); }], ['Traer al frente', function () { xlOrdenObjeto('frente'); }]]; } },
+      { t: 'Enviar atrás', i: '⬇', g: 1, m: function () { return [['Enviar atrás', function () { xlOrdenObjeto('atras'); }], ['Enviar al fondo', function () { xlOrdenObjeto('fondo'); }]]; } }, '#btnPanelSeleccion!', '#btnDisenoPagina!']]
+  ]],
+  ['formulas', [
+    ['Biblioteca de funciones', [
+      { t: 'Insertar función', it: 'ƒx', g: 1, f: function () { xlClic('btnFxLib'); } }, '#btnFxLib~', { t: 'Autosuma', i: '∑', g: 1, f: function () { xlClic('btnAutoSum'); } },
+      { t: 'Usadas recientemente', i: '⭐', g: 1, m: xlFxRecientes },
+      { t: 'Financieras', i: '💰', g: 1, m: xlCategoriaFx('Financieras') }, { t: 'Lógicas', i: '❓', g: 1, m: xlCategoriaFx('Lógicas') },
+      { t: 'Texto', i: '🔤', g: 1, m: xlCategoriaFx('Texto') }, { t: 'Fecha y hora', i: '📅', g: 1, m: xlCategoriaFx('Fecha y Hora') },
+      { t: 'Búsqueda y referencia', i: '🔍', g: 1, m: xlCategoriaFx('Búsqueda y Referencia') }, { t: 'Matemáticas y trig.', i: '🧮', g: 1, m: xlCategoriaFx('Matemáticas') },
+      { t: 'Más funciones', i: '⋯', g: 1, m: function () { return ['Estadísticas', 'Información', 'Ingeniería', 'Base de Datos', 'Trigonométricas', 'Web', 'Cubo', 'Duración', 'Financieras CR'].filter(function (c) { return fnData[c]; }).map(function (c) { return ['▸ ' + c, function () { fnCurrentCat = c; xlClic('btnFxLib'); }]; }); } },
+      '#btnMisFunciones', '#btnListaFormulas'
+    ]],
+    ['Nombres definidos', ['#btnAdminNombres!', { t: 'Definir nombre', i: '🏷', f: function () { xlClic('raNombrar'); } }, { t: 'Utilizar en la fórmula', i: 'ƒ', m: xlUsarNombre }, { t: 'Crear desde la selección', i: '▦', f: xlCrearNombresDesdeSeleccion }, '#btnRangos']],
+    ['Auditoría de fórmulas', ['#btnRastrearPrec|Rastrear precedentes', '#btnRastrearDep|Rastrear dependientes', '#btnQuitarRastreo|Quitar flechas', '#btnVerFormulas|Mostrar fórmulas', '#btnRevisarErrores|Comprobación de errores', '#btnEvaluarFormula', '#btnInspeccion!|Ventana Inspección']],
+    ['Python', [{ t: 'Python', i: '🐍', g: 1, f: function () { abrirEditorPython(); } }]],
+    ['Cálculo', ['#btnCalculoModo!', '#btnCalcularAhora', { t: 'Calcular hoja', i: '🧮', f: function () { xlClic('btnCalcularAhora'); } }, '#btnIteracion']]
+  ]],
+  ['datos', [
+    ['Obtener datos externos', [
+      '#btnImportarWeb!', { t: 'Desde texto/CSV', i: '📄', g: 1, f: function () { xlClic('btnImportarCSV'); } },
+      { t: 'Desde otras fuentes', i: '🗂', g: 1, m: function () { return [['📊 Desde Excel o Numbers', function () { xlClic('btnExcelImport'); }], ['📄 Desde PDF', function () { xlClic('btnImportarPDF'); }], ['📷 Desde imagen', function () { xlClic('btnDesdeImagen'); }], ['📄 Desde XML de Hacienda', function () { xlClic('btnXmlHacienda'); }], ['🏦 Extracto bancario', function () { xlClic('btnImportExtracto'); }], ['📚 Combinar archivos u hojas', function () { xlClic('btnCombinar'); }]]; } },
+      '#btnImportarPDF~', '#btnDesdeImagen~', '#btnCombinar~'
+    ]],
+    ['Obtener y transformar', ['#btnConsultas!', '#btnRelacionar', '#btnFormularioDatos', '#btnTiposDatos']],
+    ['Consultas y conexiones', ['#btnActualizarConsultas!', '#btnRelaciones', '#btnAdminVinculos~']],
+    ['Ordenar y filtrar', [
+      { fila: [{ t: 'A→Z', tip: 'Ordenar de A a Z', f: function () { xlOrdenar('asc'); } }] },
+      { fila: [{ t: 'Z→A', tip: 'Ordenar de Z a A', f: function () { xlOrdenar('desc'); } }] },
+      '#btnOrdenar!', '#btnAutofiltro!|Filtro',
+      { t: 'Borrar', i: '✖', f: xlBorrarFiltros }, { t: 'Volver a aplicar', i: '🔄', f: function () { buildTable(); aviso('🔽 Filtros aplicados de nuevo'); } }, '#btnFiltroAvanzado', '#btnVistasFiltro'
+    ]],
+    ['Herramientas de datos', ['#btnTextoEnColumnas!', { t: 'Relleno rápido', i: '⚡', g: 1, f: function () { xlClic('raRellenoRapido'); } }, '#btnQuitarDuplicados!', '#btnValidacion!|Validación de datos', '#btnConsolidar', '#btnLimpiezaDatos', '#btnAnalizarDatos!']],
+    ['Previsión', [{ t: 'Análisis de hipótesis', i: '❓', g: 1, m: function () { return [['🧪 Administrador de escenarios', function () { xlClic('btnEscenarios'); }], ['🎯 Buscar objetivo', function () { xlClic('btnBuscarObjetivo'); }], ['📊 Tabla de datos', function () { xlClic('btnTablaDatos'); }], ['📊 Tabla de datos de 2 variables', function () { xlClic('btnTablaDatos2'); }], ['🔄 What-If', function () { xlClic('btnWhatIf'); }]]; } },
+      '#btnHojaPrevision!', '#btnEscenarios~', '#btnBuscarObjetivo~', '#btnTablaDatos~', '#btnTablaDatos2~', '#btnWhatIf~']],
+    ['Esquema', [{ t: 'Agrupar', i: '⊞', g: 1, m: function () { return [['Agrupar filas', function () { xlClic('raAgruparFilas'); }], ['Agrupar columnas', function () { xlClic('raAgruparCols'); }], ['Esquema automático', function () { xlClic('btnEsquemaAuto'); }]]; } },
+      { t: 'Desagrupar', i: '⊟', g: 1, m: function () { return [['Desagrupar', function () { xlClic('raDesagrupar'); }], ['Borrar esquema', function () { xlClic('btnBorrarEsquema'); }]]; } }, '#btnSubtotales!|Subtotal', '#btnEsquemaAuto~', '#btnBorrarEsquema~']]
+  ]],
+  ['revisar', [
+    ['Revisión', ['#btnOrtografia!', '#btnDiccionario!|Sinónimos y diccionario', '#btnEstadisticasLibro!']],
+    ['Rendimiento', [{ t: 'Comprobar rendimiento', i: '⚡', g: 1, f: xlComprobarRendimiento }]],
+    ['Accesibilidad', ['#btnAccesibilidad!', { t: 'Lector de pantalla y braille', i: '♿', g: 1, f: function () { a11yAyuda(); } }, { t: 'Leer fila', i: '🔊', f: function () { a11yMostrarLinea('fila'); } }, { t: 'Leer columna', i: '🔊', f: function () { a11yMostrarLinea('columna'); } }]],
+    ['Idioma', [{ t: 'Traducir', i: '🌐', g: 1, f: xlTraducir }]],
+    ['Cambios', [{ t: 'Mostrar cambios', i: '🕘', g: 1, f: function () { xlClic('btnAuditoria'); } }, '#btnCtrlCambios', '#btnHistorialCelda', '#btnActividad', '#btnAuditoria~']],
+    ['Comentarios', ['#btnNote!|Nuevo comentario', { t: 'Eliminar', i: '🗑', g: 1, f: xlBorrarNota }, { t: 'Anterior', i: '◀', g: 1, f: function () { xlIrNota(-1); } }, { t: 'Siguiente', i: '▶', g: 1, f: function () { xlIrNota(1); } },
+      '#btnPanelComentarios!|Mostrar comentarios', { t: 'Mostrar todos los comentarios', i: '💬', f: xlMostrarTodasNotas }]],
+    ['Notas', ['#btnNotaVoz!']],
+    ['Proteger', ['#btnProtegerHoja!', { t: 'Proteger libro', i: '🔐', g: 1, f: function () { xlClic('btnOcultarHojas'); } }, '#btnRangosPermitidos!', '#btnPermisos!', '#btnCeldasEditables', '#btnOcultarFormulas', '#btnRangosPersona']],
+    ['Entrada de lápiz', [{ t: 'Ocultar entrada de lápiz', i: '🙈', g: 1, f: xlAlternarTinta }]]
+  ]],
+  ['vista', [
+    ['Vista de hoja', [{ t: 'Vista de hoja', i: '👁', g: 1, m: xlVistaHojaMenu }, { t: 'Mantener', i: '📌', f: xlVistaHojaMantener }, { t: 'Salir', i: '✖', f: xlVistaHojaSalir }, { t: 'Nueva', i: '➕', f: xlVistaHojaNueva }, { t: 'Opciones', i: '⚙', f: function () { abrirPanelVistasFiltro(); } }]],
+    ['Vistas especiales', ['#btnVistaLectura!', '#btnVistaAgrupada', '#btnCronograma']],
+    ['Vistas de libro', [{ t: 'Normal', i: '▦', g: 1, f: function () { if (document.getElementById('btnDisenoPagina').classList.contains('active')) xlClic('btnDisenoPagina'); } },
+      { t: 'Ver salto de página', i: '📄', g: 1, f: function () { xlClic('btnSaltoPagina'); } }, { t: 'Diseño de página', i: '📃', g: 1, f: function () { xlClic('btnDisenoPagina'); } }, '#btnVistas!|Vistas personalizadas']],
+    ['Modo oscuro', ['#btnDarkMode!|Cambiar modos']],
+    ['Mostrar', [{ t: 'Navegación', i: '🧭', g: 1, f: xlNavegacion },
+      { t: 'Líneas de cuadrícula', chk: function () { return !vistaDeHoja().sinCuadricula; }, f: function () { xlClic('btnCuadricula'); } },
+      { t: 'Barra de fórmulas', chk: function () { return !document.body.classList.contains('xlSinBarraFormulas'); }, f: function () { document.body.classList.toggle('xlSinBarraFormulas'); } },
+      { t: 'Encabezados', chk: function () { return !vistaDeHoja().sinEncabezados; }, f: function () { xlClic('btnEncabezados'); } },
+      '#btnEnfoque|Celda de enfoque', '#btnCuadricula~', '#btnEncabezados~', '#btnMostrarOcultos']],
+    ['Zoom', [{ t: 'Zoom', i: '🔍', g: 1, m: xlZoomMenu }, '#btnZoom100!|100 %', '#btnZoomSel!']],
+    ['Ventana', [{ t: 'Nueva ventana', i: '🪟', g: 1, f: function () { xlAbrirWeb(location.href); } },
+      { t: 'Inmovilizar', i: '❄', g: 1, m: function () { return [['❄ Inmovilizar paneles (hasta la celda)', function () { xlClic('btnFreeze'); }], ['🔒 Inmovilizar fila superior', function () { xlClic('btnCongelarFilas'); }], ['🔒 Inmovilizar primera columna', function () { xlClic('btnCongelarColumnas'); }], ['🔓 Movilizar paneles', function () { xlClic('btnDescongelar'); }]]; } },
+      { t: 'Organizar todo', i: '🪟', g: 1, m: function () { return [['Horizontal (una debajo de la otra)', function () { xlOrganizar('horizontal'); }], ['Vertical (lado a lado)', function () { xlOrganizar('vertical'); }]]; } },
+      '#btnDividir|Dividir', '#btnOcultarHojas|Ocultar / mostrar', '#btnParalelo', { t: 'Desplazamiento sincrónico', chk: function () { return !!(paralelo.hoja && paralelo.sincronizar); }, f: xlSincronico }, '#btnCompararLibros', '#btnFreeze~', '#btnCongelarFilas~', '#btnCongelarColumnas~', '#btnDescongelar~']],
+    ['Accesibilidad', [{ t: 'Alto contraste', chk: function () { return a11yVisual.contraste; }, f: function () { a11yAlternar('contraste'); } },
+      { t: 'Letra grande', chk: function () { return a11yVisual.letra; }, f: function () { a11yAlternar('letra'); } },
+      { t: 'Colores para daltonismo', chk: function () { return a11yVisual.daltonismo; }, f: function () { a11yAlternar('daltonismo'); } }]],
+    ['Macros', ['#btnMacros!', { t: 'Scripts', i: '⚙', g: 1, m: scriptsMenu }]],
+    ['Opciones', ['#btnTecladoPro']]
+  ]],
+  ['ayuda', [
+    ['Ayuda', [{ t: 'Ayuda', i: '❔', g: 1, f: function () { xlClic('btnAyuda'); } },
+      { t: 'Contactar con soporte', i: '📞', g: 1, f: function () { xlAbrirWeb('mailto:kchinchilla.pos@gmail.com?subject=' + encodeURIComponent('Soporte Matriz Contable CR')); } },
+      { t: 'Comentarios', i: '💬', g: 1, f: function () { xlAbrirWeb('mailto:kchinchilla.pos@gmail.com?subject=' + encodeURIComponent('Comentarios sobre Matriz Contable CR')); } },
+      { t: 'Mostrar aprendizaje', i: '🎓', g: 1, f: function () { xlClic('btnAyuda'); } },
+      { t: 'Novedades', i: '✨', g: 1, f: xlNovedades },
+      { t: 'Atajos de teclado', i: '⌨', g: 1, f: function () { xlClic('btnAtajos'); } }]],
+    ['Comunidad', [{ t: 'Sitio web', i: '🌐', g: 1, f: function () { xlAbrirWeb('https://kenychinchilla.com'); } }]]
+  ]],
+  ['cr', [
+    ['Contador', [{ t: 'Mis empresas', i: '🏢', g: 1, f: function () { abrirModoContador(); } }]],
+    ['Libros contables', ['#btnPlantillas!', { t: 'Libros legales', i: '📕', g: 1, f: function () { abrirLibrosLegales(); } }, '#btnCatalogoNegocio', '#btnLibroMayorAuto', '#btnBalanceAuto', '#btnAsientosFacturas', '#btnKardex', '#btnActivosFijos', '#btnRegistrarCompra']],
+    ['Impuestos', ['#btnResumenIVA!', { t: 'Libros de compras y ventas', i: '📚', g: 1, f: function () { abrirLibrosCompraVenta(); } }, '#btnD104', '#btnD101', '#btnD105', '#btnRegimenSimplificado', '#btnXmlHacienda', '#btnLeerXml', '#btnValidarHacienda', '#btnExportXML']],
+    ['Hacienda y tipo de cambio', ['#btnTipoCambio!', '#btnPadronHacienda', '#btnVencimientos', { t: 'Avisos de vencimientos', i: '🔔', f: function () { abrirAvisosVencimientos(); } }, '#btnDiferencial']],
+    ['Planilla', [{ t: 'Liquidación laboral', i: '🤝', g: 1, f: function () { abrirLiquidacion(); } }, '#btnPlanilla!', '#btnPlanillas', '#btnCalcAportes', '#btnValidarMontos', '#btnExportNominaCCSS', '#btnReporteCCSS', '#btnValidarCCSS', '#btnCargarPadron', '#btnAlertasCCSS', '#btnHistorialAportes']],
+    ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
+    ['Estados financieros', ['#btnEstadosFinancieros!', '#btnEEFFNiif', '#btnFlujoAuto', '#btnFlujoCaja', '#btnFlujoCajaProyectado', '#btnFlujo', '#btnBalanceComp', '#btnRatios', '#btnComparativo', '#btnHistorico', '#btnPresupuesto']],
+    ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
+  ]]
+];
+function xlBorrarFiltros() {
+  var af = sheetAutoFiltro[activeSheet];
+  if (!af) { aviso('No hay filtros en esta hoja.'); return; }
+  snapshot(); af.filtros = {}; af.colores = {}; delete af.escala; buildTable(); autoSave(); aviso('🔽 Filtros borrados');
+}
+
+// ── Construcción ──
+var xlEstado = { hecho: false, activo: false, piezas: [], grupos: [], chks: [], selects: {} };
+var xlContadorId = 0;
+function xlNuevoId(t) { return 'xl_' + String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '').slice(0, 24) + '_' + (++xlContadorId); }
+function xlMenu(anc, items) {
+  xlCerrarMenu();
+  var m = document.createElement('div'); m.id = 'xlMenuPop'; m.className = 'xlMenuPop';
+  items.forEach(function (it) {
+    if (it === '-') { m.appendChild(document.createElement('hr')); return; }
+    var b = document.createElement('button'); b.type = 'button';
+    b.textContent = (it[3] ? '✓ ' : '') + it[0]; if (it[2]) b.title = it[2];
+    b.addEventListener('click', function (e) { e.stopPropagation(); xlCerrarMenu(); try { it[1](); } catch (er) { aviso('No se pudo: ' + er.message); } });
+    m.appendChild(b);
+  });
+  document.body.appendChild(m);
+  var r = anc.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left)) + 'px';
+  m.style.top = (r.bottom + h + 6 > innerHeight ? Math.max(6, r.top - h - 2) : r.bottom + 2) + 'px';
+  setTimeout(function () { document.addEventListener('pointerdown', xlCierreFuera, true); }, 0);
+}
+function xlCierreFuera(e) { var m = document.getElementById('xlMenuPop'); if (m && !m.contains(e.target)) xlCerrarMenu(); }
+function xlCerrarMenu() { var m = document.getElementById('xlMenuPop'); if (m) m.remove(); document.removeEventListener('pointerdown', xlCierreFuera, true); }
+function xlCrearBoton(o, tab) {
+  var b = document.createElement('button'); b.type = 'button'; b.id = xlNuevoId(o.t);
+  b.className = 'xlNuevo' + (o.g ? ' xlG' : '') + (o.m ? ' xlConMenu' : '') + (o.clase ? ' ' + o.clase : '') + (o.soloAdmin ? ' xlSoloAdmin' : '');
+  if (o.it) { b.innerHTML = '<span class="xlIcoTxt">' + escHtml(o.it) + '</span>'; b.appendChild(document.createTextNode(o.t + (o.m ? ' ▾' : ''))); }
+  else b.textContent = (o.i ? o.i + ' ' : '') + o.t + (o.m ? ' ▾' : '');
+  b.title = o.tip || o.t;
+  b.addEventListener('click', function (e) {
+    if (o.m) { e.stopPropagation(); var it = o.m(); if (it && it.length) xlMenu(b, it); else aviso('No hay opciones disponibles.'); return; }
+    try { o.f(); } catch (er) { aviso('No se pudo: ' + er.message); }
+  });
+  // En el celular (que no tiene Dibujar, Disposición ni Ayuda) va a la pestaña más parecida.
+  RB_MAPA[b.id] = { dibujar: 'insertar', disposicion: 'vista', ayuda: 'archivo' }[tab] || tab;
+  return b;
+}
+function xlCrearCasilla(o) {
+  var b = document.createElement('button'); b.type = 'button'; b.id = xlNuevoId(o.t); b.className = 'xlChk'; b.title = o.t;
+  b.innerHTML = '<span class="xlCaja"></span><span>' + escHtml(o.t) + '</span>';
+  b.addEventListener('click', function () { try { o.f(); } catch (er) {} setTimeout(xlRefrescar, 80); });
+  xlEstado.chks.push({ el: b, chk: o.chk });
+  return b;
+}
+function xlCrearSelect(tipo) {
+  var s = document.createElement('select'); s.className = 'xlSelect xlSel_' + tipo;
+  if (tipo === 'fuente') { s.title = 'Fuente'; s.innerHTML = '<option value="__def">Predeterminada</option>' + FUENTES_HOJA.map(function (n) { return '<option value="' + n + '" style="font-family:' + n + '">' + n + '</option>'; }).join(''); }
+  else if (tipo === 'tamano') { s.title = 'Tamaño de fuente'; s.innerHTML = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36].map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join(''); }
+  else { s.title = 'Formato de número'; s.innerHTML = [['general', 'General'], ['number', 'Número'], ['currency', 'Moneda ₡'], ['currency_usd', 'Dólares $'], ['accounting', 'Contabilidad'], ['percent', 'Porcentaje'], ['custom_fecha', 'Fecha'], ['duracion_hm', 'Duración']].map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join(''); }
+  s.addEventListener('change', function () {
+    var v = s.value;
+    if (tipo === 'fuente') xlFmt(function (f) { if (v === '__def') delete f.fontFamily; else f.fontFamily = v; });
+    else if (tipo === 'tamano') xlFmt(function (f) { var n = parseInt(v, 10); f.fontSize = n === 12 ? null : n; });
+    else xlAcc('num:' + v);
+  });
+  xlEstado.selects[tipo] = s;
+  return s;
+}
+function xlGrupoNuevo(tab, nombre) {
+  var sec = document.createElement('div'); sec.className = 'rbSec xlGrupo open'; sec.dataset.xltab = tab;
+  sec.innerHTML = '<div class="rbSecHead"><span class="rbSecIco"></span><span class="rbSecTit">' + escHtml(nombre) + '</span><span class="rbSecN"></span><span class="rbChev"></span></div><div class="rbGrid"></div>';
+  xlEstado.grupos.push(sec);
+  return sec;
+}
+// Guarda el lugar original del botón (un hueco invisible) y lo pone en su ranura de la cinta.
+function xlRegistrarPieza(el, ranura, grande, etiqueta) {
+  var hueco = document.createElement('span'); hueco.className = 'xlHueco'; hueco.hidden = true;
+  el.parentNode.insertBefore(hueco, el);
+  xlEstado.piezas.push({ el: el, hueco: hueco, ranura: ranura, grande: grande, etiqueta: etiqueta });
+}
+// Nombre al estilo Excel mientras el botón está en la cinta (se devuelve el original al salir).
+function xlPonerEtiqueta(p) {
+  var el = p.el, nodo = null;
+  for (var i = el.childNodes.length - 1; i >= 0; i--) { var n = el.childNodes[i]; if (n.nodeType === 3 && /\S/.test(n.data)) { nodo = n; break; } }
+  if (nodo) { p.textoOrig = nodo.data; p.nodo = nodo; nodo.data = (/^\s/.test(nodo.data) || nodo.previousSibling ? ' ' : '') + p.etiqueta; }
+  else { p.nodo = document.createTextNode(' ' + p.etiqueta); p.agregado = true; el.appendChild(p.nodo); }
+  el._icoHecho = el.textContent;
+}
+function xlQuitarEtiqueta(p) {
+  if (!p.nodo) return;
+  if (p.agregado) p.nodo.remove(); else if (p.nodo.parentNode === p.el) p.nodo.data = p.textoOrig;
+  p.nodo = null; p.agregado = false; p.el._icoHecho = p.el.textContent;
+}
+function xlConstruir() {
+  if (xlEstado.hecho) return;
+  var tb = document.getElementById('toolbar'), vacio = document.getElementById('rbVacio'); if (!tb || !vacio) return;
+  // Sección del menú del celular donde viven los botones nuevos cuando la pantalla es pequeña.
+  var casaMovil = document.createElement('div'); casaMovil.className = 'rbSec xlCasaMovil';
+  casaMovil.innerHTML = '<div class="rbSecHead" role="button" tabindex="0"><span class="rbSecIco">🧰</span><span class="rbSecTit">Más herramientas</span><span class="rbSecN"></span><span class="rbChev">▾</span></div><div class="rbGrid"></div>';
+  casaMovil.querySelector('.rbSecHead').addEventListener('click', function () { casaMovil.classList.toggle('open'); });
+  tb.insertBefore(casaMovil, vacio);
+  var usados = {};
+  function existente(spec) {
+    var id = spec.split('|')[0].replace(/^#|[!~]$/g, ''), el = document.getElementById(id);
+    if (!el || usados[id] || !tb.contains(el)) return null;
+    usados[id] = 1; return el;
+  }
+  function colocar(item, cont, tab) {
+    if (typeof item === 'string') {
+      var el = existente(item); if (!el) return;
+      var partes = item.split('|'), cod = partes[0];
+      if (cod.slice(-1) === '~') { xlRegistrarPieza(el, null, false); return; }
+      var ranura = document.createElement('span'); ranura.className = 'xlRanura'; cont.appendChild(ranura);
+      xlRegistrarPieza(el, ranura, cod.slice(-1) === '!', partes[1]);
+      return;
+    }
+    if (item.fila) {
+      var fila = document.createElement('div'); fila.className = 'xlFila'; cont.appendChild(fila);
+      item.fila.forEach(function (x) { colocar(x, fila, tab); });
+      return;
+    }
+    if (item.sel) { cont.appendChild(xlCrearSelect(item.sel)); return; }
+    if (item.chk) { cont.appendChild(xlCrearCasilla(item)); return; }
+    var b = xlCrearBoton(item, tab);
+    if (cont.classList.contains('xlFila')) { b.classList.add('xlCompacto'); cont.appendChild(b); return; }
+    // Botón nuevo suelto: su "casa" en el celular es la sección Más herramientas.
+    casaMovil.querySelector('.rbGrid').appendChild(b);
+    var r2 = document.createElement('span'); r2.className = 'xlRanura'; cont.appendChild(r2);
+    xlRegistrarPieza(b, r2, !!item.g);
+  }
+  // Los grupos van al PRINCIPIO de la cinta: así cada botón movido sigue siendo el primero
+  // con su id en el documento (hay copias viejas con el mismo id más abajo) y
+  // document.getElementById('btn…') sigue encontrando el botón que funciona.
+  var ancla = document.getElementById('rbBuscarWrap').nextSibling;
+  XL_CINTA.forEach(function (pest) {
+    pest[1].forEach(function (g) {
+      var sec = xlGrupoNuevo(pest[0], g[0]), grid = sec.querySelector('.rbGrid');
+      g[1].forEach(function (it) { colocar(it, grid, pest[0]); });
+      tb.insertBefore(sec, ancla);
+    });
+  });
+  // Lo que quedó sin lugar va a un grupo "Más" de su pestaña, para no perder nada.
+  var sobrantes = {};
+  tb.querySelectorAll('.rbSec:not(.xlGrupo):not(.xlCasaMovil) .rbGrid button[id]').forEach(function (b) {
+    if (usados[b.id] || document.getElementById(b.id) !== b) return;
+    usados[b.id] = 1;
+    var tit = (b.closest('.rbSec').querySelector('.rbSecTit') || {}).textContent || '';
+    var tab = /Costa Rica/.test(tit) ? 'cr' : (RB_MAPA[b.id] || 'inicio');
+    (sobrantes[tab] = sobrantes[tab] || []).push(b);
+  });
+  XL_TABS.forEach(function (t) {
+    var lista = sobrantes[t[0]]; if (!lista) return;
+    var sec = xlGrupoNuevo(t[0], 'Más'), grid = sec.querySelector('.rbGrid');
+    lista.forEach(function (b) { var r = document.createElement('span'); r.className = 'xlRanura'; grid.appendChild(r); xlRegistrarPieza(b, r, false); });
+    var ultimo = null; xlEstado.grupos.forEach(function (gg) { if (gg.dataset.xltab === t[0] && gg !== sec) ultimo = gg; });
+    tb.insertBefore(sec, ultimo ? ultimo.nextSibling : ancla);
+  });
+  xlEstado.hecho = true;
+}
+// Pestañas: en computadora las de Excel; en el celular, las de siempre del menú ☰.
+var XL_TABS_MOVIL = RB_TABS.slice();
+function xlPonerPestanas(lista) {
+  RB_TABS.length = 0; lista.forEach(function (t) { RB_TABS.push(t); });
+  if (!lista.some(function (t) { return t[0] === rbTabActual; })) rbTabActual = lista === XL_TABS ? 'inicio' : 'cr';
+  var cont = document.getElementById('rbTabs'); cont.innerHTML = '';
+  RB_TABS.forEach(function (t) {
+    var bt = document.createElement('button'); bt.className = 'rbTab'; bt.setAttribute('data-tab', t[0]); bt.textContent = t[1];
+    bt.addEventListener('click', function (e) { e.stopPropagation(); rbAplicarPestana(t[0]); xlRefrescar(); });
+    cont.appendChild(bt);
+  });
+}
+function xlActivar() {
+  xlConstruir(); if (xlEstado.activo) return;
+  xlEstado.piezas.forEach(function (p) {
+    if (p.ranura) { p.ranura.appendChild(p.el); if (p.grande) p.el.classList.add('xlG'); if (p.etiqueta) xlPonerEtiqueta(p); }
+    else { p.el.classList.add('xlGuardado'); }
+  });
+  document.getElementById('toolbar').classList.add('xlModo');
+  var bus = document.getElementById('rbBuscar'); if (bus) { bus.dataset.phOrig = bus.dataset.phOrig || bus.placeholder; bus.placeholder = '💡 ¿Qué desea hacer?'; }
+  xlEstado.activo = true;
+  xlPonerPestanas(XL_TABS);
+  if (!xlEstado.yaActivo) { xlEstado.yaActivo = true; if (rbTabActual === 'cr') rbTabActual = 'inicio'; }
+  rbAplicarPestana(); xlRefrescar();
+}
+function xlDesactivar() {
+  if (!xlEstado.activo) return;
+  xlCerrarMenu();
+  xlEstado.piezas.forEach(function (p) { xlQuitarEtiqueta(p); p.el.classList.remove('xlG', 'xlGuardado'); p.hueco.parentNode.insertBefore(p.el, p.hueco); });
+  document.getElementById('toolbar').classList.remove('xlModo');
+  var bus = document.getElementById('rbBuscar'); if (bus && bus.dataset.phOrig) bus.placeholder = bus.dataset.phOrig;
+  xlEstado.activo = false;
+  xlPonerPestanas(XL_TABS_MOVIL);
+  rbAplicarPestana();
+}
+// Casillas (Ver cuadrícula, etc.) y listas de Fuente/Tamaño/Número según la celda activa.
+function xlRefrescar() {
+  try { document.body.classList.toggle('esAdminPlanes', esAdminPlanes()); } catch (e) {}
+  if (!xlEstado.activo) return;
+  xlEstado.chks.forEach(function (c) { var on = false; try { on = !!c.chk(); } catch (e) {} c.el.classList.toggle('on', on); });
+  if (rbTabActual !== 'inicio') return;
+  var f = {}; try { f = formatoActualInspector(); } catch (e) {}
+  var S = xlEstado.selects, ae = document.activeElement;
+  if (S.fuente && ae !== S.fuente) S.fuente.value = f.fontFamily && FUENTES_HOJA.indexOf(f.fontFamily) !== -1 ? f.fontFamily : '__def';
+  if (S.tamano && ae !== S.tamano) S.tamano.value = String(f.fontSize || 12);
+  if (S.numero && ae !== S.numero) { var nf = f.numFormat || {}; var t = f.currency ? 'currency' : f.percent ? 'percent' : (nf.type === 'custom' && /d/.test(nf.codigo || '') ? 'custom_fecha' : (nf.type || 'general')); S.numero.value = S.numero.querySelector('option[value="' + t + '"]') ? t : 'general'; }
+}
+(function () {
+  var mq = window.matchMedia('(min-width: 1000px)');
+  function aplicar() { try { if (mq.matches) xlActivar(); else xlDesactivar(); } catch (e) { console.warn('Cinta Excel:', e); } }
+  // Se arma cuando todo lo demás ya puso sus botones en el menú.
+  setTimeout(function () {
+    aplicar();
+    if (mq.addEventListener) mq.addEventListener('change', aplicar); else if (mq.addListener) mq.addListener(aplicar);
+  }, 0);
+  var ultimaCelda = '';
+  setInterval(function () {
+    if (!xlEstado.activo || document.hidden) return;
+    var c = (document.getElementById('cellRef') || {}).textContent || '';
+    if (c !== ultimaCelda) { ultimaCelda = c; xlRefrescar(); }
+  }, 400);
+  document.addEventListener('click', function (e) { if (xlEstado.activo && e.target.closest && e.target.closest('#toolbar')) setTimeout(xlRefrescar, 120); }, true);
+})();
+
+// ══════════════════════════════════════════════
+// ACCESIBILIDAD: lector de pantalla y línea braille
+// VoiceOver, NVDA, JAWS y TalkBack mandan a la línea braille lo que la página
+// "dice". Aquí: 1) la cuadrícula se marca como hoja de cálculo, 2) se anuncia la
+// celda activa al moverse, 3) los botones de solo ícono y las ventanas tienen
+// nombre, 4) atajos para leer la fila o la columna con sus títulos.
+// ══════════════════════════════════════════════
+var a11y = { anunciar: true, ultimo: '' };
+try { a11y.anunciar = localStorage.getItem('mcr_a11y_anunciar') !== 'no'; } catch (e) {}
+function a11yRegion() {
+  var r = document.getElementById('a11yAnuncio');
+  if (!r) {
+    r = document.createElement('div'); r.id = 'a11yAnuncio'; r.className = 'a11yOculto';
+    r.setAttribute('aria-live', 'polite'); r.setAttribute('aria-atomic', 'true'); r.setAttribute('role', 'status');
+    document.body.appendChild(r);
+  }
+  return r;
+}
+// Dice un texto al lector de pantalla (y a la línea braille). Se vacía y se vuelve a
+// poner para que el mismo texto dos veces seguidas también se anuncie.
+function a11yDecir(texto) {
+  var r = a11yRegion(); r.textContent = '';
+  setTimeout(function () { r.textContent = texto; }, 30);
+}
+function a11yTextoCelda(hoja, id) {
+  var raw = (sheetData[hoja] || {})[id];
+  if (hoja === activeSheet) {
+    var el = document.getElementById('cell_' + id);
+    // Si la celda está en edición muestra la fórmula: en ese caso se usa el resultado.
+    if (el) { var t = el.textContent.replace(/\s+/g, ' ').trim(); if (t && !(raw && String(raw).charAt(0) === '=' && t === String(raw).trim())) return t; }
+  }
+  var v = computeValueEnHoja(hoja, id);
+  if (typeof v === 'number' && typeof fmtNum === 'function') { try { return fmtNum(v); } catch (e) {} }
+  return v === undefined || v === null ? '' : String(v);
+}
+function a11yEsTitulo(txt) { return !!txt && isNaN(parseFloat(limpiaNum(txt))) && String(txt).charAt(0) !== '#'; }
+// Fila de títulos de la tabla donde está la celda: la del autofiltro, la que está
+// inmovilizada o la fila de texto más cercana hacia arriba.
+function a11yFilaTitulos(r, c) {
+  var af = sheetAutoFiltro[activeSheet];
+  if (af && r > af.fila && c >= af.colIni && c <= af.colFin) return af.fila;
+  var fr = (sheetFreeze[activeSheet] || {}).row || 0;
+  if (fr > 0 && r >= fr) return fr - 1;
+  // La primera celda del bloque de datos de esa columna (hacia arriba, sin huecos), si es texto.
+  var arriba = -1;
+  for (var rr = r - 1; rr >= Math.max(0, r - 500); rr--) {
+    if (!a11yTextoCelda(activeSheet, cellId(rr, c))) break;
+    arriba = rr;
+  }
+  if (arriba >= 0 && a11yEsTitulo(a11yTextoCelda(activeSheet, cellId(arriba, c)))) return arriba;
+  return -1;
+}
+function a11yTituloColumna(r, c) {
+  var hr = a11yFilaTitulos(r, c); if (hr < 0 || hr === r) return '';
+  return a11yTextoCelda(activeSheet, cellId(hr, c));
+}
+function a11yTituloFila(r, c) {
+  var fc = (sheetFreeze[activeSheet] || {}).col || 0, col = fc > 0 ? fc - 1 : 0;
+  if (c <= col) return '';
+  var t = a11yTextoCelda(activeSheet, cellId(r, col));
+  return a11yEsTitulo(t) ? t : '';
+}
+function a11yDescribirCelda(id, conTitulos) {
+  var m = /^([A-Z]+)(\d+)$/.exec(id || ''); if (!m) return id || '';
+  var c = colIndex(m[1]), r = parseInt(m[2], 10) - 1;
+  var partes = [id];
+  if (conTitulos !== false) {
+    var tc = a11yTituloColumna(r, c), tf = a11yTituloFila(r, c);
+    if (tc) partes.push('columna ' + tc);
+    if (tf) partes.push('fila ' + tf);
+  }
+  var val = a11yTextoCelda(activeSheet, id);
+  partes.push(val ? val : 'vacía');
+  var raw = (sheetData[activeSheet] || {})[id];
+  if (raw && String(raw).charAt(0) === '=') partes.push('fórmula ' + raw);
+  var notas = hiloDeNotas(activeSheet, id);
+  if (notas.length) partes.push('nota: ' + notas.map(function (n) { return n.texto; }).join('; '));
+  if (typeof getValidationListForCell === 'function') { try { if (getValidationListForCell(id)) partes.push('con lista, Alt flecha abajo para abrirla'); } catch (e) {} }
+  if (sheetProtegida[activeSheet]) partes.push('hoja protegida');
+  return partes.join(', ');
+}
+// Pone el nombre en la celda activa (lo que la línea braille muestra al enfocarla)
+// y lo anuncia. Solo la celda activa lleva etiqueta, para no hacer lenta la hoja.
+function a11yCeldaActiva() {
+  var id = (document.getElementById('cellRef') || {}).textContent || '';
+  if (!/^[A-Z]+\d+$/.test(id)) return;
+  var desc = a11yDescribirCelda(id);
+  var prev = document.querySelector('#sheetTable .cell[aria-selected="true"]');
+  if (prev && prev.id !== 'cell_' + id) { prev.removeAttribute('aria-selected'); prev.removeAttribute('aria-label'); }
+  var el = document.getElementById('cell_' + id);
+  if (el) { el.setAttribute('aria-selected', 'true'); el.setAttribute('aria-label', desc); }
+  var clave = activeSheet + '|' + desc;
+  if (a11y.anunciar && clave !== a11y.ultimo) { a11y.ultimo = clave; a11yDecir(desc); }
+}
+// Marca la cuadrícula como hoja de cálculo (filas, encabezados y celdas) después de
+// cada dibujo de la tabla. Se hace con atributos sobre lo ya dibujado.
+function a11yMarcarCuadricula() {
+  var t = document.getElementById('sheetTable'); if (!t) return;
+  t.setAttribute('role', 'grid');
+  t.setAttribute('aria-label', 'Hoja ' + activeSheet);
+  t.setAttribute('aria-rowcount', String(ROWS + 1)); t.setAttribute('aria-colcount', String(COLS + 1));
+  t.setAttribute('aria-multiselectable', 'true');
+  a11yMarcarFilas(t);
+}
+function a11yMarcarFilas(t) {
+  t = t || document.getElementById('sheetTable'); if (!t) return;
+  var filas = t.rows;
+  for (var i = 0; i < filas.length; i++) {
+    var tr = filas[i]; if (tr._a11y) continue; tr._a11y = 1;
+    var r = tr.getAttribute('data-r');
+    if (r === null) {
+      // Encabezado de columnas (A, B, C…), espaciadores y guías de esquema
+      if (tr.querySelector('th[data-col]')) {
+        tr.setAttribute('role', 'row'); tr.setAttribute('aria-rowindex', '1');
+        for (var j = 0; j < tr.cells.length; j++) { var th = tr.cells[j]; th.setAttribute('role', th.hasAttribute('data-col') ? 'columnheader' : (th.classList.contains('selTodo') ? 'button' : 'presentation')); }
+      } else tr.setAttribute('role', 'presentation');
+      continue;
+    }
+    tr.setAttribute('role', 'row'); tr.setAttribute('aria-rowindex', String(parseInt(r, 10) + 2));
+    for (var k = 0; k < tr.cells.length; k++) {
+      var td = tr.cells[k];
+      if (td.classList.contains('rowhead')) { td.setAttribute('role', 'rowheader'); continue; }
+      var cel = td.firstElementChild;
+      if (cel && cel.classList.contains('cell')) {
+        td.setAttribute('role', 'gridcell'); td.setAttribute('aria-colindex', String(parseInt(cel.getAttribute('data-c'), 10) + 2));
+        cel.setAttribute('role', 'textbox'); cel.setAttribute('aria-roledescription', 'celda');
+      } else td.setAttribute('role', 'presentation');
+    }
+  }
+}
+// Lee la fila o la columna de la celda activa: "Ventas: 850 000, Mes: Julio…"
+function a11yLeerLinea(tipo) {
+  var id = (document.getElementById('cellRef') || {}).textContent || '', m = /^([A-Z]+)(\d+)$/.exec(id);
+  if (!m) return '';
+  var c0 = colIndex(m[1]), r0 = parseInt(m[2], 10) - 1, d = sheetData[activeSheet] || {}, maxR = 0, maxC = 0;
+  Object.keys(d).forEach(function (k) { if (d[k] === '' || d[k] == null) return; var mm = /^([A-Z]+)(\d+)$/.exec(k); if (!mm) return; maxR = Math.max(maxR, parseInt(mm[2], 10) - 1); maxC = Math.max(maxC, colIndex(mm[1])); });
+  var partes = [];
+  if (tipo === 'fila') {
+    for (var c = 0; c <= maxC; c++) {
+      var v = a11yTextoCelda(activeSheet, cellId(r0, c)); if (!v) continue;
+      var tc = a11yTituloColumna(r0, c);
+      partes.push((tc ? tc : colLetter(c)) + ': ' + v);
+    }
+    return 'Fila ' + (r0 + 1) + (partes.length ? '. ' + partes.join('; ') : ', vacía');
+  }
+  var hr = a11yFilaTitulos(r0, c0), tit = hr >= 0 ? a11yTextoCelda(activeSheet, cellId(hr, c0)) : '';
+  for (var r = (hr >= 0 ? hr + 1 : 0); r <= maxR; r++) {
+    var v2 = a11yTextoCelda(activeSheet, cellId(r, c0)); if (!v2) continue;
+    var tf = a11yTituloFila(r, c0);
+    partes.push((tf ? tf : 'fila ' + (r + 1)) + ': ' + v2);
+  }
+  return 'Columna ' + colLetter(c0) + (tit ? ', ' + tit : '') + (partes.length ? '. ' + partes.join('; ') : ', vacía');
+}
+function a11yMostrarLinea(tipo) {
+  var txt = a11yLeerLinea(tipo); if (!txt) { aviso('Tocá primero una celda.'); return; }
+  var trozos = txt.split(/\. |; /);
+  abrirPanel(tipo === 'fila' ? '♿ Leer fila' : '♿ Leer columna',
+    '<div class="mcrNota">Atajo: ' + (tipo === 'fila' ? 'Alt+Mayús+F' : 'Alt+Mayús+C') + ' (en Mac, Opción+Mayús).</div><ul class="xlLista a11yLista">' + trozos.map(function (x) { return '<li>' + escHtml(x) + '</li>'; }).join('') + '</ul>');
+  a11yDecir(txt);
+}
+function a11yAyuda() {
+  abrirPanel('♿ Lector de pantalla y braille',
+    '<p class="mcrNota">La matriz funciona con VoiceOver (iPhone, iPad y Mac), NVDA o JAWS (Windows) y TalkBack (Android). La línea braille se conecta al lector de pantalla del aparato y muestra lo mismo que el lector dice.</p>' +
+    '<ul class="xlLista"><li><b>Flechas</b>: moverse de celda. Se anuncia la celda, el título de su columna y de su fila, el valor, la fórmula y la nota.</li>' +
+    '<li><b>Alt+Mayús+A</b>: repetir la celda actual.</li><li><b>Alt+Mayús+F</b>: leer toda la fila con sus títulos.</li>' +
+    '<li><b>Alt+Mayús+C</b>: leer toda la columna con su título.</li><li><b>F2</b> o <b>Enter</b>: editar la celda · <b>Esc</b>: cancelar.</li>' +
+    '<li><b>Alt+Flecha abajo</b>: abrir la lista desplegable de una celda.</li>' +
+    '<li><b>F6</b> / <b>Mayús+F6</b>: saltar entre la cinta, la barra de fórmulas, la hoja y las pestañas de hojas.</li>' +
+    '<li><b>Alt</b> (solo) o <b>F10</b> en la computadora: letras de acceso de la cinta, como en Excel.</li></ul>' +
+    '<label class="a11yInterr"><input type="checkbox" id="a11yChkAnunciar"' + (a11y.anunciar ? ' checked' : '') + '> Anunciar la celda al moverse</label>' +
+    ['contraste|Alto contraste', 'letra|Letra grande', 'daltonismo|Colores para daltonismo en los gráficos'].map(function (x) { var p = x.split('|'); return '<label class="a11yInterr"><input type="checkbox" class="a11yChkVis" data-k="' + p[0] + '"' + (a11yVisual[p[0]] ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join(''));
+  document.querySelectorAll('#mcrPanelBody .a11yChkVis').forEach(function (c) { c.addEventListener('change', function () { if (!!a11yVisual[c.dataset.k] !== c.checked) a11yAlternar(c.dataset.k); }); });
+  document.getElementById('a11yChkAnunciar').addEventListener('change', function (e) {
+    a11y.anunciar = e.target.checked; try { localStorage.setItem('mcr_a11y_anunciar', a11y.anunciar ? 'si' : 'no'); } catch (er) {}
+  });
+}
+// Nombres para botones que solo tienen ícono y para las ventanas.
+var A11Y_DIALOGOS = '#mcrPanelOv, [id$="Overlay"]';
+var A11Y_NOMBRES = { btnBold: 'Negrita', btnItalic: 'Cursiva', btnUnderline: 'Subrayado', btnStrike: 'Tachado', btnCurrency: 'Formato de moneda en colones', btnPercent: 'Formato de porcentaje', btnDarkMode: 'Modo oscuro', btnUndo: 'Deshacer', btnRedo: 'Rehacer' };
+function a11yNombrar(raiz) {
+  Object.keys(A11Y_NOMBRES).forEach(function (id) { var el = document.getElementById(id); if (el && !el.hasAttribute('aria-label')) el.setAttribute('aria-label', A11Y_NOMBRES[id]); });
+  (raiz || document).querySelectorAll('button:not([aria-label]), [role="button"]:not([aria-label])').forEach(function (b) {
+    var visible = (b.textContent || '').replace(/[\s▾▴▸]+/g, '');
+    var oc = b.querySelector('.emoOculto, .emoMono'); if (oc) visible = visible.replace(oc.textContent, '');
+    if (visible.length > 1 && !/^[^\wÁÉÍÓÚáéíóúñÑ]+$/.test(visible)) return;
+    var n = b.getAttribute('title') || b.getAttribute('data-tip');
+    if (n) b.setAttribute('aria-label', n);
+  });
+  (raiz || document).querySelectorAll('.emoOculto, .emoMono').forEach(function (e) { if (!e.hasAttribute('aria-hidden')) e.setAttribute('aria-hidden', 'true'); });
+}
+function a11yDialogos() {
+  document.querySelectorAll(A11Y_DIALOGOS).forEach(function (ov) {
+    if (ov._a11y) return; ov._a11y = 1;
+    if (ov.id === 'ribbonOverlay') return;
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    var tit = ov.id === 'mcrPanelOv' ? document.getElementById('mcrPanelTitulo') : ov.querySelector('h2, h3, h4, [class*="Titulo"], [class*="Head"]');
+    if (tit) { if (!tit.id) tit.id = 'a11yTit_' + ov.id; ov.setAttribute('aria-labelledby', tit.id); }
+    else ov.setAttribute('aria-label', 'Ventana');
+    new MutationObserver(function () {
+      var abierto = ov.classList.contains('show');
+      if (abierto && !ov._abierto) {
+        var t2 = ov.getAttribute('aria-labelledby') ? (document.getElementById(ov.getAttribute('aria-labelledby')) || {}).textContent : '';
+        a11yDecir('Ventana ' + String(t2 || '').trim());
+        ov._volverA = document.activeElement;
+        // Se enfoca la ventana (no un campo, para no abrir el teclado del celular)
+        setTimeout(function () { if (ov.classList.contains('show') && !ov.contains(document.activeElement)) { if (!ov.hasAttribute('tabindex')) ov.setAttribute('tabindex', '-1'); try { ov.focus({ preventScroll: true }); } catch (e) {} } }, 80);
+      } else if (!abierto && ov._abierto) {
+        var v = ov._volverA; ov._volverA = null;
+        if (v && document.contains(v) && (document.activeElement === document.body || ov.contains(document.activeElement))) { try { v.focus({ preventScroll: true }); } catch (e) {} }
+      }
+      ov._abierto = abierto;
+    }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  });
+}
+function a11yPestanas() {
+  var cont = document.getElementById('rbTabs'); if (!cont) return;
+  cont.setAttribute('role', 'tablist'); cont.setAttribute('aria-label', 'Pestañas de herramientas');
+  cont.querySelectorAll('.rbTab').forEach(function (b) { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', b.classList.contains('on') ? 'true' : 'false'); });
+  var tb = document.getElementById('toolbar'); if (tb) { tb.setAttribute('role', 'toolbar'); tb.setAttribute('aria-label', 'Cinta de herramientas'); }
+  document.querySelectorAll('#toolbar .xlGrupo').forEach(function (g) { g.setAttribute('role', 'group'); var t = g.querySelector('.rbSecTit'); if (t) g.setAttribute('aria-label', t.textContent); });
+}
+(function () {
+  a11yRegion();
+  // 1) Cuadrícula: después de cada dibujo (y de las filas que agrega el desplazamiento)
+  if (typeof buildTable === 'function') {
+    var bt = buildTable;
+    buildTable = function () { var r = bt.apply(this, arguments); try { a11yMarcarCuadricula(); a11yCeldaActiva(); } catch (e) {} return r; };
+  }
+  var tabla = document.getElementById('sheetTable');
+  if (tabla) new MutationObserver(function (lista) {
+    // Solo cuando se agregan filas (al desplazarse en hojas grandes), no al cambiar el contenido de una celda
+    for (var i = 0; i < lista.length; i++) { var t = lista[i].target; if (t === tabla || t.tagName === 'TBODY' || t.tagName === 'THEAD') { a11yMarcarFilas(tabla); return; } }
+  }).observe(tabla, { childList: true, subtree: true });
+  // 2) Celda activa: cada vez que cambia el cuadro de nombre
+  var ref = document.getElementById('cellRef');
+  if (ref) new MutationObserver(function () { clearTimeout(a11y.t); a11y.t = setTimeout(a11yCeldaActiva, 60); }).observe(ref, { childList: true, characterData: true, subtree: true });
+  // 3) Nombres y ventanas
+  var colaNombres = false;
+  new MutationObserver(function (lista) {
+    if (colaNombres) return;
+    var fuera = false; for (var i = 0; i < lista.length && !fuera; i++) { var t = lista[i].target; fuera = !(t.closest && t.closest('#sheetTable, #a11yAnuncio, #toastPro')); }
+    if (!fuera) return; colaNombres = true; setTimeout(function () { colaNombres = false; a11yNombrar(); a11yDialogos(); }, 400); }).observe(document.body, { childList: true, subtree: true });
+  if (typeof rbAplicarPestana === 'function') {
+    var rap = rbAplicarPestana;
+    rbAplicarPestana = function () { var r = rap.apply(this, arguments); try { a11yPestanas(); } catch (e) {} return r; };
+  }
+  // 4) Atajos para leer
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+    var cod = e.code;
+    if (cod !== 'KeyF' && cod !== 'KeyC' && cod !== 'KeyA') return;
+    e.preventDefault(); e.stopPropagation();
+    if (cod === 'KeyA') { a11y.ultimo = ''; a11yCeldaActiva(); var id = (document.getElementById('cellRef') || {}).textContent; a11yDecir(a11yDescribirCelda(id)); }
+    else a11yDecir(a11yLeerLinea(cod === 'KeyF' ? 'fila' : 'columna'));
+  }, true);
+  setTimeout(function () { try { a11yMarcarCuadricula(); a11yNombrar(); a11yDialogos(); a11yPestanas(); a11yCeldaActiva(); } catch (e) { console.warn('a11y', e); } }, 300);
+})();
+
+// ══════════════════════════════════════════════
+// 1) LETRAS DE ACCESO (KeyTips), como Excel: Alt (o F10) muestra una letra en cada
+// pestaña; con la letra se abre la pestaña y aparecen letras en sus botones.
+// ══════════════════════════════════════════════
+var KT_PESTANAS = { archivo: 'A', inicio: 'O', insertar: 'B', dibujar: 'J', disposicion: 'C', formulas: 'U', datos: 'D', revisar: 'R', vista: 'N', ayuda: 'Y', cr: 'K', fav: 'F' };
+var kt = { activo: false, nivel: 0, buffer: '', items: [], altSolo: false };
+function ktNormal(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, ''); }
+function ktEtiqueta(el) {
+  if (el.tagName === 'SELECT') return el.title || 'Lista';
+  var oc = el.querySelector('.emoOculto, .emoMono'), t = el.textContent || '';
+  if (oc) t = t.replace(oc.textContent, '');
+  t = t.replace(/[▾▴]/g, '').trim();
+  return t.length > 1 ? t : (el.getAttribute('aria-label') || el.title || t);
+}
+function ktAsignar(els) {
+  var usados = {}, codigos = [], ok = els.length <= 24;
+  if (ok) {
+    els.forEach(function (el) {
+      var L = ktNormal(ktEtiqueta(el)), c = null;
+      for (var i = 0; i < L.length && !c; i++) if (!usados[L[i]]) c = L[i];
+      if (!c) for (var k = 65; k <= 90 && !c; k++) if (!usados[String.fromCharCode(k)]) c = String.fromCharCode(k);
+      if (!c) ok = false; else { usados[c] = 1; codigos.push(c); }
+    });
+  }
+  if (ok) return codigos;
+  usados = {}; codigos = [];
+  els.forEach(function (el) {
+    var L = ktNormal(ktEtiqueta(el)) || 'X', c = null, p = L[0];
+    for (var i = 1; i < L.length && !c; i++) if (!usados[p + L[i]]) c = p + L[i];
+    for (var k = 65; k <= 90 && !c; k++) if (!usados[p + String.fromCharCode(k)]) c = p + String.fromCharCode(k);
+    for (var a = 65; a <= 90 && !c; a++) for (var b = 65; b <= 90 && !c; b++) { var x = String.fromCharCode(a) + String.fromCharCode(b); if (!usados[x]) c = x; }
+    usados[c] = 1; codigos.push(c);
+  });
+  return codigos;
+}
+function ktCapa() {
+  var c = document.getElementById('ktCapa');
+  if (!c) { c = document.createElement('div'); c.id = 'ktCapa'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); }
+  return c;
+}
+function ktPintar() {
+  var capa = ktCapa(); capa.innerHTML = '';
+  kt.items.forEach(function (it) {
+    if (kt.buffer && it.codigo.indexOf(kt.buffer) !== 0) return;
+    var r = it.el.getBoundingClientRect(); if (!r.width) return;
+    var b = document.createElement('span'); b.className = 'ktLetra'; b.textContent = it.codigo;
+    b.style.left = Math.round(r.left + r.width / 2 - 9) + 'px';
+    b.style.top = Math.round(kt.nivel === 1 ? r.bottom - 8 : Math.min(r.bottom - 10, r.top + 16)) + 'px';
+    capa.appendChild(b);
+  });
+}
+function ktNivel1() {
+  kt.activo = true; kt.nivel = 1; kt.buffer = '';
+  kt.items = [];
+  document.querySelectorAll('#rbTabs .rbTab').forEach(function (b) { var c = KT_PESTANAS[b.dataset.tab]; if (c) kt.items.push({ el: b, codigo: c }); });
+  ktPintar();
+  a11yDecir('Letras de acceso: escribí la letra de una pestaña. Esc para salir.');
+}
+function ktNivel2() {
+  kt.nivel = 2; kt.buffer = '';
+  var els = [];
+  document.querySelectorAll('#toolbar .xlGrupo').forEach(function (g) {
+    if (getComputedStyle(g).display === 'none') return;
+    g.querySelectorAll('.rbGrid button, .rbGrid select').forEach(function (el) { if (el.offsetParent && !el.disabled) els.push(el); });
+  });
+  var cods = ktAsignar(els);
+  kt.items = els.map(function (el, i) { return { el: el, codigo: cods[i] }; });
+  ktPintar();
+}
+function ktSalir() { kt.activo = false; kt.nivel = 0; kt.buffer = ''; kt.items = []; var c = document.getElementById('ktCapa'); if (c) c.innerHTML = ''; }
+function ktTecla(letra) {
+  kt.buffer += letra;
+  var cand = kt.items.filter(function (it) { return it.codigo.indexOf(kt.buffer) === 0; });
+  if (!cand.length) { kt.buffer = ''; ktPintar(); return; }
+  var exacto = cand.filter(function (it) { return it.codigo === kt.buffer; })[0];
+  if (exacto && cand.length === 1) {
+    var el = exacto.el;
+    if (kt.nivel === 1) { el.click(); setTimeout(ktNivel2, 60); return; }
+    ktSalir();
+    if (el.tagName === 'SELECT') { el.focus(); try { el.showPicker && el.showPicker(); } catch (e) {} }
+    else el.click();
+    return;
+  }
+  ktPintar();
+}
+(function () {
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Alt') { kt.altSolo = !e.repeat && !e.ctrlKey && !e.metaKey && !e.shiftKey; return; }
+    kt.altSolo = false;
+    if (e.key === 'F10' && !e.shiftKey && xlEstado.activo) { e.preventDefault(); if (kt.activo) ktSalir(); else ktNivel1(); return; }
+    if (!kt.activo) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (kt.nivel === 2) ktNivel1(); else ktSalir(); return; }
+    if (/^[a-zñ]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); ktTecla(ktNormal(e.key) || 'N'); return; }
+    if (['Shift', 'CapsLock'].indexOf(e.key) === -1) ktSalir();
+  }, true);
+  document.addEventListener('keyup', function (e) {
+    if (e.key !== 'Alt' || !kt.altSolo) return;
+    kt.altSolo = false;
+    if (!xlEstado.activo) return;
+    var ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    e.preventDefault();
+    if (kt.activo) ktSalir(); else ktNivel1();
+  }, true);
+  document.addEventListener('pointerdown', function () { if (kt.activo) ktSalir(); }, true);
+  window.addEventListener('resize', function () { if (kt.activo) ktSalir(); });
+  window.addEventListener('blur', function () { if (kt.activo) ktSalir(); kt.altSolo = false; });
+})();
+
+// ══════════════════════════════════════════════
+// 2) Cuadro de texto, WordArt, encabezado y pie, orden de objetos y ventanas
+// ══════════════════════════════════════════════
+var xlObjSel = null;
+document.addEventListener('pointerdown', function (e) {
+  var o = e.target.closest && e.target.closest('.chart-float, .forma-float');
+  if (o && o.dataset.id) xlObjSel = o.dataset.id;
+}, true);
+function xlCuadroTexto() { insertarForma('text'); aviso('🅣 Cuadro de texto: tocalo dos veces para escribir, arrastralo para moverlo.'); }
+var XL_WORDART = [['relleno', 'Relleno verde con sombra'], ['contorno', 'Contorno'], ['degradado', 'Degradado'], ['neon', 'Brillo (neón)'], ['dorado', 'Dorado']];
+function xlWordArt(estilo) {
+  preguntarPro('Texto del WordArt:', 'Su texto aquí').then(function (t) {
+    if (t === null || !String(t).trim()) return;
+    insertarForma('text');
+    var lista = sheetGraficos[activeSheet] || [], g = lista[lista.length - 1]; if (!g) return;
+    g.texto = String(t).trim(); g.tam = 40; g.w = Math.min(640, 40 + g.texto.length * 24); g.h = 80; g.wordart = estilo;
+    g.color = { relleno: '#1f7a44', contorno: '#1f7a44', degradado: '#2563eb', neon: '#16a34a', dorado: '#b45309' }[estilo] || '#1f7a44';
+    autoSave(); renderizarGraficos();
+  });
+}
+function xlEncabezadoPie() {
+  var vars = '<div class="xlChips">' + [['{pagina}', 'Número de página'], ['{total}', 'Total de páginas'], ['{fecha}', 'Fecha']].map(function (v) { return '<button type="button" class="xlChipVar" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
+  abrirPanel('📃 Encabezado y pie de página',
+    '<label class="mcrF">Encabezado</label><input id="xlEnc" class="mcrI" placeholder="MATRIZ CONTABLE CR" value="' + escHtml(pdfEncabezadoTexto || '') + '">' + vars.replace(/xlChipVar/g, 'xlChipVar xlEn') +
+    '<label class="mcrF">Pie de página</label><input id="xlPie" class="mcrI" placeholder="Página {pagina} de {total}" value="' + escHtml(pdfPiePaginaTexto || '') + '">' + vars.replace(/xlChipVar/g, 'xlChipVar xlPi') +
+    '<div class="mcrNota">Sale en el PDF y al imprimir. Se guarda para todo el libro.</div>',
+    [{ texto: 'Cancelar' }, { texto: 'Guardar', ok: true, accion: function () {
+      pdfEncabezadoTexto = document.getElementById('xlEnc').value; pdfPiePaginaTexto = document.getElementById('xlPie').value;
+      [['pdfEncabezadoInput', pdfEncabezadoTexto], ['dpEnc', pdfEncabezadoTexto], ['pdfPiePaginaInput', pdfPiePaginaTexto], ['dpPie', pdfPiePaginaTexto]].forEach(function (x) { var el = document.getElementById(x[0]); if (el) el.value = x[1]; });
+      autoSave(); aviso('📃 Encabezado y pie guardados');
+    } }]);
+  document.querySelectorAll('#mcrPanelBody .xlChipVar').forEach(function (b) {
+    b.addEventListener('click', function () { var inp = document.getElementById(b.classList.contains('xlEn') ? 'xlEnc' : 'xlPie'); inp.value = (inp.value ? inp.value + ' ' : '') + b.dataset.v; inp.focus(); });
+  });
+}
+function xlOrdenObjeto(modo) {
+  var lista = sheetGraficos[activeSheet] || [], id = (typeof formaSeleccionadaId !== 'undefined' && formaSeleccionadaId) || xlObjSel;
+  var i = -1; lista.forEach(function (g, k) { if (g.id === id) i = k; });
+  if (i < 0) { aviso('Tocá primero la forma, imagen o gráfico que querés mover.'); return; }
+  snapshot();
+  var g = lista.splice(i, 1)[0];
+  if (modo === 'frente') lista.push(g);
+  else if (modo === 'fondo') lista.unshift(g);
+  else if (modo === 'adelante') lista.splice(Math.min(lista.length, i + 1), 0, g);
+  else lista.splice(Math.max(0, i - 1), 0, g);
+  aplicarOrdenObjetos(); autoSave();
+  aviso({ frente: '⬆ Traído al frente', fondo: '⬇ Enviado al fondo', adelante: '⬆ Traído adelante', atras: '⬇ Enviado atrás' }[modo]);
+}
+// Organizar todo: la otra hoja abajo (horizontal) o al lado (vertical)
+function xlAjustarLado() {
+  var p = document.getElementById('panelParalelo'), w = document.getElementById('gridWrap');
+  if (!document.body.classList.contains('paraleloLado') || !p || !w) return;
+  w.style.width = ''; var r = w.getBoundingClientRect(), mitad = Math.round(r.width / 2);
+  w.style.width = mitad + 'px';
+  p.style.left = (r.left + mitad + 2) + 'px'; p.style.top = r.top + 'px'; p.style.width = (r.width - mitad - 2) + 'px'; p.style.height = r.height + 'px';
+}
+function xlOrganizar(modo) {
+  if (!paralelo.hoja) abrirParalelo();
+  var lado = modo === 'vertical';
+  document.body.classList.toggle('paraleloLado', lado);
+  var p = document.getElementById('panelParalelo'), w = document.getElementById('gridWrap');
+  if (!lado) { ['left', 'top', 'width', 'height'].forEach(function (k) { p.style[k] = ''; }); w.style.width = ''; }
+  else setTimeout(xlAjustarLado, 30);
+  aviso(lado ? '🪟 Hojas lado a lado' : '🪟 Hojas una debajo de la otra');
+}
+window.addEventListener('resize', function () { xlAjustarLado(); });
+(function () {
+  if (typeof cerrarParalelo !== 'function') return;
+  var cp = cerrarParalelo;
+  cerrarParalelo = function () { var r = cp.apply(this, arguments); document.body.classList.remove('paraleloLado'); var p = document.getElementById('panelParalelo'), w = document.getElementById('gridWrap'); if (p) ['left', 'top', 'width', 'height'].forEach(function (k) { p.style[k] = ''; }); if (w) w.style.width = ''; return r; };
+})();
+function xlSincronico() {
+  if (!paralelo.hoja) { abrirParalelo(); paralelo.sincronizar = true; }
+  else paralelo.sincronizar = !paralelo.sincronizar;
+  var c = document.getElementById('paraleloSinc'); if (c) { c.checked = paralelo.sincronizar; c.dispatchEvent(new Event('change')); }
+  aviso(paralelo.sincronizar ? '↕ Desplazamiento sincrónico activado' : 'Desplazamiento sincrónico apagado');
+}
+
+// ══════════════════════════════════════════════
+// 3) VISTA DE HOJA (como Excel): ver filtros propios sin cambiarle la hoja a los demás
+// ══════════════════════════════════════════════
+function xlVistaHojaMenu() {
+  var h = activeSheet, lista = vistasFiltroHoja(h), act = vistaFiltroActiva[h];
+  var items = [['Predeterminada (la de todos)', function () { if (act) cerrarVistaFiltro(h); }, '', !act]];
+  lista.forEach(function (v) { items.push([v.nombre, function () { abrirVistaFiltro(v.id, h); }, '', v.id === act]); });
+  return items;
+}
+function xlVistaHojaNueva() {
+  var v = crearVistaFiltro('Temporal');
+  if (v) aviso('👁 Vista temporal: lo que filtrés solo lo ves vos');
+}
+function xlVistaHojaMantener() {
+  var v = vistaFiltroObj(activeSheet);
+  if (!v) { aviso('Primero creá una vista con "Nueva".'); return; }
+  preguntarPro('Nombre de la vista:', v.nombre === 'Temporal' ? 'Mi vista' : v.nombre).then(function (n) {
+    if (n === null || !String(n).trim()) return;
+    v.nombre = String(n).trim(); autoSave(); pintarBandaVistaFiltro(); aviso('👁 Vista "' + v.nombre + '" guardada');
+  });
+}
+function xlVistaHojaSalir() { if (vistaFiltroActiva[activeSheet]) { cerrarVistaFiltro(activeSheet); aviso('Volviste a la vista de todos'); } else aviso('Ya estás en la vista de todos.'); }
+// Ordenar cambia la hoja para todos: dentro de una vista propia se avisa antes.
+function xlOrdenar(dir) {
+  var seguir = function () { xlAcc('orden:' + dir); };
+  if (hayVistaFiltroAbierta()) confirmarPro('Estás en una vista propia. Filtrar solo lo ves vos, pero ORDENAR cambia el orden de la hoja para todos. ¿Ordenar igual?').then(function (ok) { if (ok) seguir(); });
+  else seguir();
+}
+
+// ══════════════════════════════════════════════
+// 4) y 5) Alto contraste, letra grande y colores para daltonismo
+// ══════════════════════════════════════════════
+var a11yVisual = { contraste: false, letra: false, daltonismo: false };
+try { var _av = JSON.parse(localStorage.getItem('mcr_a11y_visual') || '{}'); Object.keys(a11yVisual).forEach(function (k) { a11yVisual[k] = !!_av[k]; }); } catch (e) {}
+function a11yAplicarVisual() {
+  document.body.classList.toggle('altoContraste', a11yVisual.contraste);
+  document.body.classList.toggle('letraGrande', a11yVisual.letra);
+  try { localStorage.setItem('mcr_a11y_visual', JSON.stringify(a11yVisual)); } catch (e) {}
+}
+function a11yAlternar(k) {
+  a11yVisual[k] = !a11yVisual[k]; a11yAplicarVisual();
+  if (k === 'daltonismo') { try { renderizarGraficos(); } catch (e) {} }
+  if (k === 'letra') setTimeout(function () { try { xlAjustarLado(); } catch (e) {} }, 50);
+  aviso({ contraste: '◐ Alto contraste', letra: '🔠 Letra grande', daltonismo: '🎨 Colores para daltonismo' }[k] + (a11yVisual[k] ? ' activado' : ' apagado'));
+}
+a11yAplicarVisual();
+var A11Y_TIPOS_GRAFICO = { bar: 'columnas', bar_grouped: 'columnas agrupadas', bar_stacked: 'columnas apiladas', bar_h: 'barras', line: 'líneas', line_double: 'líneas', area: 'área', pie: 'torta', donut: 'dona', scatter: 'dispersión', waterfall: 'cascada', funnel: 'embudo', combo: 'combinado', mixed: 'combinado', radar: 'radar', histogram: 'histograma', pareto: 'Pareto', mapa_cr: 'mapa de Costa Rica' };
+// Texto que el lector de pantalla y la línea braille leen del gráfico
+function a11yDescribirGrafico(g, d) {
+  var tipo = A11Y_TIPOS_GRAFICO[g.tipo] || 'gráfico';
+  var tit = ''; try { tit = tituloVisibleGrafico(g); } catch (e) { tit = g.titulo || ''; }
+  var labs = d.labels || [], vals = d.values || [], v2 = d.values2 || null, n = Math.min(vals.length, 24), partes = [];
+  for (var i = 0; i < n; i++) {
+    var val = vals[i]; if (val === null || val === undefined) continue;
+    var txt = (labs[i] !== undefined && labs[i] !== '' ? labs[i] : 'dato ' + (i + 1)) + ' ' + (typeof fmtNum === 'function' && !isNaN(val) ? fmtNum(val) : val);
+    if (v2 && v2[i] !== null && v2[i] !== undefined) txt += ' y ' + (typeof fmtNum === 'function' && !isNaN(v2[i]) ? fmtNum(v2[i]) : v2[i]);
+    partes.push(txt);
+  }
+  var nums = vals.filter(function (x) { return typeof x === 'number' && !isNaN(x); });
+  var extra = '';
+  if (nums.length > 1) {
+    var max = Math.max.apply(null, nums), min = Math.min.apply(null, nums);
+    extra = '. Mayor: ' + labs[vals.indexOf(max)] + ' (' + fmtNum(max) + '); menor: ' + labs[vals.indexOf(min)] + ' (' + fmtNum(min) + ')';
+  }
+  return 'Gráfico de ' + tipo + (tit ? ': ' + tit : '') + '. ' + partes.join('; ') + (vals.length > n ? '; y ' + (vals.length - n) + ' más' : '') + extra;
+}
+
+// ══════════════════════════════════════════════
+// 6) F6: saltar entre zonas (cinta, barra de fórmulas, hoja, pestañas de hojas)
+// ══════════════════════════════════════════════
+function zonasF6() {
+  var z = [];
+  var tab = document.querySelector('#rbTabs .rbTab.on') || document.querySelector('#rbTabs .rbTab');
+  if (tab && tab.offsetParent) z.push({ n: 'Cinta de herramientas', el: tab, contiene: document.getElementById('ribbonModal') });
+  var fi = document.getElementById('formulaInput');
+  if (fi && fi.offsetParent) z.push({ n: 'Barra de fórmulas', el: fi, contiene: document.getElementById('formulaBarRow') || fi });
+  var id = (document.getElementById('cellRef') || {}).textContent, cel = id && document.getElementById('cell_' + id);
+  z.push({ n: 'Hoja ' + activeSheet, el: cel || document.querySelector('#sheetTable .cell'), contiene: document.getElementById('gridWrap') });
+  var ht = document.querySelector('#tabsRow .tab.active') || document.querySelector('#tabsRow .tab[data-sheet="' + activeSheet + '"]') || document.querySelector('#tabsRow .tab');
+  if (ht && ht.offsetParent) { if (!ht.hasAttribute('tabindex')) ht.setAttribute('tabindex', '0'); z.push({ n: 'Pestañas de hojas', el: ht, contiene: document.getElementById('tabsRow') }); }
+  return z;
+}
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'F6' || e.ctrlKey || e.metaKey || e.altKey) return;
+  var z = zonasF6(); if (!z.length) return;
+  e.preventDefault();
+  var ae = document.activeElement, i = -1;
+  z.forEach(function (x, k) { if (x.contiene && x.contiene.contains(ae)) i = k; });
+  var sig = z[(i + (e.shiftKey ? -1 : 1) + z.length) % z.length];
+  if (sig.el) { try { sig.el.focus({ preventScroll: false }); } catch (er) {} }
+  a11yDecir(sig.n);
+}, true);
+
+// ══════════════════════════════════════════════
+// 7) ASISTENTE DE CIERRE DE MES, paso a paso
+// ══════════════════════════════════════════════
+function asistenteCierre(clave, paso) {
+  if (sheets.indexOf('Diario') === -1 || sheets.indexOf('Catalogo') === -1) { if (!asegurarSistemaContable()) return; }
+  var hoy = new Date();
+  clave = clave || claveMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
+  paso = paso || 1;
+  var k = 'mcr_asistCierre_' + clave, est = {}; try { est = JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) {}
+  var guardar = function () { try { localStorage.setItem(k, JSON.stringify(est)); } catch (e) {} };
+  var R = resumenDelMes(clave), cerrado = !!mesesCerrados()[clave];
+  var partesMes = clave.split('-'), nombreMes = MESES_ES[parseInt(partesMes[1], 10) - 1] + ' ' + partesMes[0];
+  var diarioOk = R.filas > 0 && R.descuadrados.length === 0 && R.sinCodigo === 0;
+  var hojasPlanilla = sheets.filter(function (s) { return /planilla|n[oó]mina/i.test(s); });
+  var pasos = [
+    { t: 'Diario', ok: diarioOk, html: '<p>Revisa que el Diario de ' + nombreMes + ' tenga movimientos y que cada asiento cuadre.</p><ul class="xlLista">' +
+      '<li>' + (R.filas ? '✓' : '⚠') + ' Líneas del mes: <b>' + R.filas + '</b></li>' +
+      '<li>' + (R.descuadrados.length ? '⚠ Asientos que no cuadran: <b>' + escHtml(R.descuadrados.slice(0, 8).join(', ')) + '</b>' : '✓ Todos los asientos cuadran') + '</li>' +
+      '<li>' + (R.sinCodigo ? '⚠ Líneas sin cuenta del Catálogo: <b>' + R.sinCodigo + '</b>' : '✓ Todas las líneas tienen cuenta') + '</li></ul>',
+      botones: [['📒 Ir al Diario', function () { cerrarPanel(); irAReferencia('Diario!A1'); }]] },
+    { t: 'Conciliación bancaria', ok: !!est.conciliado, html: '<p>Compará el saldo de Bancos en libros con el estado de cuenta del banco.</p>',
+      botones: [['🏦 Abrir conciliación', function () { cerrarPanel(); xlClic('btnConciliacion'); }]], marca: ['conciliado', 'Ya concilié los bancos de este mes'] },
+    { t: 'IVA del mes', ok: !!est.iva, html: '<table class="xlTabla"><tr><td>IVA cobrado (ventas)</td><td>₡' + fmtNum(R.ivaCobrado) + '</td></tr><tr><td>IVA soportado (compras)</td><td>₡' + fmtNum(R.ivaSoportado) + '</td></tr>' +
+      '<tr><td><b>' + (R.ivaCobrado - R.ivaSoportado >= 0 ? 'IVA a pagar' : 'Saldo a favor') + '</b></td><td><b>₡' + fmtNum(Math.abs(R.ivaCobrado - R.ivaSoportado)) + '</b></td></tr></table><p class="mcrNota">Se declara y paga a más tardar el 15 del mes siguiente (D-104).</p>',
+      botones: [['🧾 Resumen IVA', function () { cerrarPanel(); xlClic('btnResumenIVA'); }], ['📋 Borrador D-104', function () { cerrarPanel(); xlClic('btnD104'); }]], marca: ['iva', 'Revisé el IVA del mes'] },
+    { t: 'Planilla', ok: !!est.planilla, html: '<p>' + (hojasPlanilla.length ? 'Hojas de planilla en el libro: <b>' + escHtml(hojasPlanilla.join(', ')) + '</b>.' : 'No hay hojas de planilla en este libro.') + ' Revisá salarios, CCSS y renta del mes.</p>',
+      botones: [['👥 Planilla CCSS/ISR', function () { cerrarPanel(); xlClic('btnPlanilla'); }]], marca: ['planilla', 'Planilla revisada (o no tengo empleados)'] },
+    { t: 'Paquete para el contador', ok: !!est.paquete, html: '<p>Genera el reporte con todo lo del mes para tu contador.</p>' + (cerrado ? '<p class="mcrNota">🔒 El mes ya está cerrado.</p>' : '<p class="mcrNota">Al final podés cerrar el mes: sus asientos quedan bloqueados contra cambios accidentales.</p>'),
+      botones: [['📑 Reporte para el contador', function () { est.paquete = true; guardar(); cerrarPanel(); xlClic('btnReporteContador'); }]] }
+  ];
+  var p = pasos[paso - 1];
+  var meses = ''; for (var i = 0; i < 14; i++) { var f = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), c = claveMes(f); meses += '<option value="' + c + '"' + (c === clave ? ' selected' : '') + '>' + MESES_ES[f.getMonth()] + ' ' + f.getFullYear() + '</option>'; }
+  var html = '<label class="mcrF">Mes</label><select id="acMes" class="mcrI">' + meses + '</select>' +
+    '<div class="acPasos">' + pasos.map(function (x, j) { return '<button type="button" class="acPaso' + (j + 1 === paso ? ' on' : '') + (x.ok ? ' ok' : '') + '" data-p="' + (j + 1) + '">' + (x.ok ? '✓' : (j + 1)) + '<span>' + x.t + '</span></button>'; }).join('') + '</div>' +
+    '<h4 class="acTit">Paso ' + paso + ' de 5 · ' + p.t + '</h4>' + p.html +
+    '<div class="acBotones">' + p.botones.map(function (b, j) { return '<button type="button" class="mcrBtnSec" data-b="' + j + '">' + b[0] + '</button>'; }).join('') + '</div>' +
+    (p.marca ? '<label class="a11yInterr"><input type="checkbox" id="acMarca"' + (est[p.marca[0]] ? ' checked' : '') + '> ' + p.marca[1] + '</label>' : '');
+  var botones = [{ texto: 'Cerrar' }];
+  if (paso > 1) botones.push({ texto: '← Atrás', accion: function () { setTimeout(function () { asistenteCierre(clave, paso - 1); }, 0); } });
+  if (paso < 5) botones.push({ texto: 'Siguiente →', ok: true, accion: function () { setTimeout(function () { asistenteCierre(clave, paso + 1); }, 0); } });
+  else botones.push({ texto: cerrado ? '✓ Listo' : '🔒 Cerrar el mes', ok: true, accion: function () {
+    if (cerrado) return;
+    var pend = pasos.filter(function (x) { return !x.ok; }).map(function (x) { return x.t; });
+    if (pend.length && !confirm('Quedan pasos pendientes: ' + pend.join(', ') + '. ¿Cerrar el mes de todos modos?')) return false;
+    snapshot(); cerrarMes(clave, true); autoSave(); aviso('🔒 ' + nombreMes + ' cerrado');
+  } });
+  abrirPanel('🧭 Asistente de cierre de mes', html, botones);
+  document.getElementById('acMes').onchange = function () { asistenteCierre(this.value, 1); };
+  document.querySelectorAll('#mcrPanelBody .acPaso').forEach(function (b) { b.onclick = function () { asistenteCierre(clave, parseInt(b.dataset.p, 10)); }; });
+  document.querySelectorAll('#mcrPanelBody .acBotones button').forEach(function (b) { b.onclick = function () { p.botones[parseInt(b.dataset.b, 10)][1](); }; });
+  var m = document.getElementById('acMarca'); if (m) m.onchange = function () { est[p.marca[0]] = m.checked; guardar(); asistenteCierre(clave, paso); };
+}
+
+// ══════════════════════════════════════════════
+// 8) AVISOS DE VENCIMIENTOS: correo (todos los días lo revisa el servidor) y aviso en la app
+// ══════════════════════════════════════════════
+var AVISOS_VENC_URL = 'https://matriz-contable-app.vercel.app/api/avisos-vencimientos';
+function vencimientosCR(hoy) {
+  hoy = new Date(hoy || Date.now()); hoy.setHours(0, 0, 0, 0);
+  var prox = function (dia, meses) { var y = hoy.getFullYear(), c = []; meses.forEach(function (m) { var d = new Date(y, m, dia); if (d < hoy) d = new Date(y + 1, m, dia); c.push(d); }); c.sort(function (a, b) { return a - b; }); return c[0]; };
+  var todos = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  var it = [
+    { id: 'planilla', nombre: 'Planilla CCSS mensual', fecha: prox(5, todos) },
+    { id: 'iva', nombre: 'IVA (D-104) mensual', fecha: prox(15, todos) },
+    { id: 'parcial', nombre: 'Pago parcial de renta', fecha: [prox(30, [5, 8]), prox(31, [11])].sort(function (a, b) { return a - b; })[0] },
+    { id: 'd151', nombre: 'D-151 informativa anual', fecha: prox(28, [1]) },
+    { id: 'renta', nombre: 'Renta D-101 anual', fecha: prox(15, [2]) }
+  ];
+  it.forEach(function (x) { x.dias = Math.round((x.fecha - hoy) / 86400000); });
+  return it.sort(function (a, b) { return a.dias - b.dias; });
+}
+function avisosVencLocal() { try { return JSON.parse(localStorage.getItem('mcr_avisos_venc') || '{}'); } catch (e) { return {}; } }
+function abrirAvisosVencimientos() {
+  var L = avisosVencLocal(), dias = L.dias || 3;
+  var html = '<p class="mcrNota">Te avisamos antes de cada vencimiento (IVA, CCSS, renta) y el mismo día.</p>' +
+    '<label class="mcrF">¿Con cuántos días de anticipación?</label><select id="avDias" class="mcrI">' + [1, 2, 3, 5, 7].map(function (n) { return '<option value="' + n + '"' + (n === dias ? ' selected' : '') + '>' + n + (n === 1 ? ' día' : ' días') + '</option>'; }).join('') + '</select>' +
+    '<label class="a11yInterr"><input type="checkbox" id="avApp"' + (L.app !== false ? ' checked' : '') + '> 📱 Aviso en la app y notificación del navegador</label>' +
+    '<label class="a11yInterr"><input type="checkbox" id="avCorreo"' + (L.correo ? ' checked' : '') + '> ✉ Correo a ' + escHtml((currentUser && currentUser.email) || 'tu cuenta') + '</label>' +
+    '<div class="mcrNota" id="avEstado">' + (currentUser ? '' : 'Para recibir correos tenés que iniciar sesión.') + '</div>';
+  abrirPanel('🔔 Avisos de vencimientos', html, [{ texto: 'Cerrar' }, { texto: 'Probar correo', accion: function () { avisosVencServidor('probar'); return false; } }, { texto: 'Guardar', ok: true, accion: function () {
+    var n = { dias: parseInt(document.getElementById('avDias').value, 10), app: document.getElementById('avApp').checked, correo: document.getElementById('avCorreo').checked };
+    if (n.correo && !currentUser) { aviso('Iniciá sesión para recibir correos'); return false; }
+    try { localStorage.setItem('mcr_avisos_venc', JSON.stringify(n)); } catch (e) {}
+    if (n.app && window.Notification && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (e) {} }
+    if (currentUser) avisosVencServidor('guardar', n);
+    aviso('🔔 Avisos guardados'); avisosVencRevisar(true);
+  } }]);
+}
+function avisosVencServidor(accion, datos) {
+  if (!currentUser || !currentUser.getIdToken) { aviso('Iniciá sesión primero'); return; }
+  var est = document.getElementById('avEstado'); if (est) est.textContent = accion === 'probar' ? 'Enviando correo de prueba…' : 'Guardando…';
+  currentUser.getIdToken().then(function (tok) {
+    return fetch(AVISOS_VENC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ accion: accion, idToken: tok }, datos || {})) });
+  }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
+    .then(function () { var e2 = document.getElementById('avEstado'); if (e2) e2.textContent = accion === 'probar' ? '✓ Correo de prueba enviado. Revisá tu bandeja (y spam).' : '✓ Guardado en tu cuenta'; })
+    .catch(function (e) { var e2 = document.getElementById('avEstado'); if (e2) e2.textContent = 'No se pudo: ' + e.message; });
+}
+// Al abrir la app (y cada hora) avisa lo que vence pronto, una vez al día por vencimiento.
+function avisosVencRevisar(forzar) {
+  var L = avisosVencLocal(); if (L.app === false || !L.dias) return;
+  var hoyTxt = new Date().toISOString().slice(0, 10), vistos = {}; try { vistos = JSON.parse(localStorage.getItem('mcr_avisos_venc_vistos') || '{}'); } catch (e) {}
+  vencimientosCR().forEach(function (v) {
+    if (v.dias > L.dias) return;
+    var clave = v.id + '|' + v.fecha.toISOString().slice(0, 10);
+    if (vistos[clave] === hoyTxt && !forzar) return;
+    vistos[clave] = hoyTxt;
+    var msg = (v.dias === 0 ? 'HOY vence: ' : 'En ' + v.dias + (v.dias === 1 ? ' día' : ' días') + ' vence: ') + v.nombre + ' (' + v.fecha.toLocaleDateString('es-CR') + ')';
+    aviso('🗓 ' + msg);
+    if (window.Notification && Notification.permission === 'granted') { try { new Notification('Matriz Contable CR', { body: msg, icon: 'icon-192.png' }); } catch (e) {} }
+  });
+  try { localStorage.setItem('mcr_avisos_venc_vistos', JSON.stringify(vistos)); } catch (e) {}
+}
+setTimeout(function () { avisosVencRevisar(false); }, 6000);
+setInterval(function () { try { document.body.classList.toggle('esAdminPlanes', esAdminPlanes()); } catch (e) {} }, 3000);
+setInterval(function () { avisosVencRevisar(false); }, 3600000);
+
+// ══════════════════════════════════════════════
+// 9) PANEL DEL ADMINISTRADOR: resumen de cuentas y planes
+// ══════════════════════════════════════════════
+function resumenPlanesAdmin(docs) {
+  var ahora = Date.now(), semana = 7 * 86400000, R = { total: docs.length, prueba: 0, pro: 0, paypal: 0, basico: 0, vencenPrueba: [], vencenPro: [], nuevas: 0 };
+  docs.forEach(function (d) {
+    var x = d.data(), est = calcularPlanAjeno(x), ini = fechaDeCampo(x.inicioPrueba), pag = fechaDeCampo(x.pagadoHasta);
+    R[est.estado]++;
+    if (est.estado === 'pro' && /ACTIVE/i.test(x.paypalEstado || '')) R.paypal++;
+    if (ini && ahora - ini.getTime() < semana) R.nuevas++;
+    if (est.estado === 'prueba' && ini) { var fin = ini.getTime() + PLAN_DIAS_PRUEBA * 86400000; if (fin - ahora < semana) R.vencenPrueba.push(x.email || d.id); }
+    if (est.estado === 'pro' && pag && pag.getTime() - ahora < semana) R.vencenPro.push(x.email || d.id);
+  });
+  return R;
+}
+function pintarResumenPlanes(docs) {
+  var cont = document.getElementById('apResumen'); if (!cont) return;
+  var R = resumenPlanesAdmin(docs);
+  var tarjeta = function (n, t, clase, filtro) { return '<button type="button" class="apTarjeta ' + clase + '" data-f="' + filtro + '"><b>' + n + '</b><span>' + t + '</span></button>'; };
+  cont.innerHTML = '<div class="apTarjetas">' + tarjeta(R.total, 'Cuentas', '', '') + tarjeta(R.prueba, 'En prueba', 'apPrueba', 'prueba') + tarjeta(R.pro, 'Pagando (Pro)', 'apPro', 'pro') +
+    tarjeta(R.basico, 'Prueba vencida', 'apBasico', 'basico') + tarjeta(R.vencenPrueba.length + R.vencenPro.length, 'Vencen esta semana', 'apSemana', 'semana') + tarjeta(R.nuevas, 'Nuevas (7 días)', '', 'nuevas') + '</div>' +
+    '<div class="mcrNota">Ingreso estimado: <b>$' + (R.pro * 21) + ' USD/mes</b> (' + R.pro + ' × $21) · ' + R.paypal + ' con suscripción PayPal activa.</div>';
+  cont.querySelectorAll('.apTarjeta').forEach(function (b) { b.onclick = function () { apFiltroEstado = b.dataset.f; cont.querySelectorAll('.apTarjeta').forEach(function (x) { x.classList.toggle('on', x === b && !!b.dataset.f); }); var i = document.getElementById('apBuscar'); if (i) i.dispatchEvent(new Event('input')); }; });
+}
+var apFiltroEstado = '';
+function apCumpleFiltro(d) {
+  if (!apFiltroEstado) return true;
+  var x = d.data(), est = calcularPlanAjeno(x), ahora = Date.now(), semana = 7 * 86400000;
+  if (apFiltroEstado === 'nuevas') { var ini = fechaDeCampo(x.inicioPrueba); return !!ini && ahora - ini.getTime() < semana; }
+  if (apFiltroEstado === 'semana') {
+    var i2 = fechaDeCampo(x.inicioPrueba), p = fechaDeCampo(x.pagadoHasta);
+    if (est.estado === 'prueba' && i2) return i2.getTime() + PLAN_DIAS_PRUEBA * 86400000 - ahora < semana;
+    return est.estado === 'pro' && !!p && p.getTime() - ahora < semana;
+  }
+  return est.estado === apFiltroEstado;
+}
+
+// ══════════════════════════════════════════════
+// 1) LIQUIDACIÓN LABORAL (Código de Trabajo de Costa Rica, arts. 28, 29, 153 y Ley de aguinaldo)
+// Cálculo de referencia: preaviso, cesantía, vacaciones y aguinaldo proporcional.
+// ══════════════════════════════════════════════
+var CESANTIA_DIAS_POR_ANO = [0, 19.5, 20, 20.5, 21, 21.24, 21.5, 22, 22, 22, 21, 21, 20.5, 20];
+var MOTIVOS_LIQ = {
+  despido: { n: 'Despido con responsabilidad patronal', preaviso: true, cesantia: true },
+  mutuo: { n: 'Mutuo acuerdo (con cesantía)', preaviso: false, cesantia: true },
+  renuncia: { n: 'Renuncia', preaviso: false, cesantia: false },
+  justa: { n: 'Despido sin responsabilidad (falta grave)', preaviso: false, cesantia: false },
+  pension: { n: 'Pensión, enfermedad o fallecimiento (art. 85)', preaviso: false, cesantia: true }
+};
+function fechaLiq(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function mesesEntre(a, b) { var m = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); var d = b.getDate() - a.getDate(); return m + d / 30; }
+function calcularLiquidacion(o) {
+  var ini = fechaLiq(o.ingreso), fin = fechaLiq(o.salida); if (!ini || !fin || fin < ini) throw new Error('Revisá las fechas de ingreso y salida.');
+  var sal = (o.salarios || []).filter(function (x) { return x > 0; }); if (!sal.length) throw new Error('Escribí al menos un salario mensual.');
+  var prom = sal.reduce(function (a, b) { return a + b; }, 0) / sal.length, diario = prom / 30;
+  var meses = mesesEntre(ini, fin), anos = meses / 12, M = MOTIVOS_LIQ[o.motivo] || MOTIVOS_LIQ.despido, R = { promedio: prom, diario: diario, meses: meses, anos: anos, lineas: [] };
+  // Preaviso (art. 28): solo si el patrono despide sin justa causa y no lo dio
+  var diasPre = 0;
+  if (M.preaviso && !o.preavisoDado) diasPre = meses >= 12 ? 30 : meses >= 6 ? 15 : meses >= 3 ? 7 : 0;
+  R.lineas.push({ c: 'Preaviso', d: diasPre, m: diasPre * diario, nota: M.preaviso ? (o.preavisoDado ? 'Ya se dio el preaviso' : diasPre ? diasPre + ' días (art. 28)' : 'Menos de 3 meses: no corresponde') : 'No corresponde por el motivo de salida' });
+  // Cesantía (art. 29): tabla de días por año, con un máximo de 8 años
+  var diasCes = 0, notaCes = 'No corresponde por el motivo de salida';
+  if (M.cesantia) {
+    if (meses < 3) { diasCes = 0; notaCes = 'Menos de 3 meses: no corresponde'; }
+    else if (meses < 6) { diasCes = 7; notaCes = 'Entre 3 y 6 meses: 7 días'; }
+    else if (meses < 12) { diasCes = 14; notaCes = 'Entre 6 meses y 1 año: 14 días'; }
+    else { var f = CESANTIA_DIAS_POR_ANO[Math.min(13, Math.floor(anos))]; diasCes = f * Math.min(anos, 8); notaCes = f + ' días por año × ' + Math.min(anos, 8).toFixed(2) + ' años' + (anos > 8 ? ' (tope de 8 años)' : ''); }
+  }
+  R.lineas.push({ c: 'Cesantía', d: diasCes, m: diasCes * diario, nota: notaCes });
+  // Vacaciones no disfrutadas (art. 153): 1 día por mes trabajado si no se completaron 50 semanas
+  var diasVac = o.vacaciones === '' || o.vacaciones === null || isNaN(o.vacaciones) ? Math.floor(meses % 12) : Number(o.vacaciones);
+  R.lineas.push({ c: 'Vacaciones no disfrutadas', d: diasVac, m: diasVac * diario, nota: diasVac + ' días' });
+  // Aguinaldo proporcional: lo ganado desde el 1 de diciembre anterior ÷ 12
+  var dic = new Date(fin.getMonth() === 11 ? fin.getFullYear() : fin.getFullYear() - 1, 11, 1); if (dic < ini) dic = ini;
+  var devengado = o.devengado > 0 ? o.devengado : prom * Math.max(0, mesesEntre(dic, fin));
+  R.lineas.push({ c: 'Aguinaldo proporcional', d: null, m: devengado / 12, nota: 'Devengado desde el ' + dic.toLocaleDateString('es-CR') + ': ₡' + fmtNum(Math.round(devengado)) + ' ÷ 12' });
+  R.total = R.lineas.reduce(function (a, l) { return a + l.m; }, 0);
+  R.motivo = M.n;
+  return R;
+}
+function abrirLiquidacion() {
+  var hoy = new Date().toISOString().slice(0, 10);
+  var html = '<label class="mcrF">Nombre de la persona trabajadora</label><input id="lqNombre" class="mcrI" placeholder="Nombre completo">' +
+    '<div class="mcrFila"><div><label class="mcrF">Fecha de ingreso</label><input id="lqIni" class="mcrI" type="date"></div><div><label class="mcrF">Fecha de salida</label><input id="lqFin" class="mcrI" type="date" value="' + hoy + '"></div></div>' +
+    '<label class="mcrF">Motivo de la salida</label><select id="lqMotivo" class="mcrI">' + Object.keys(MOTIVOS_LIQ).map(function (k) { return '<option value="' + k + '">' + MOTIVOS_LIQ[k].n + '</option>'; }).join('') + '</select>' +
+    '<label class="mcrF">Salarios brutos de los últimos 6 meses (₡)</label><div class="lqSal">' + [1, 2, 3, 4, 5, 6].map(function (i) { return '<input class="mcrI lqS" type="number" min="0" placeholder="Mes ' + i + '">'; }).join('') + '</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Días de vacaciones pendientes</label><input id="lqVac" class="mcrI" type="number" min="0" placeholder="Automático"></div>' +
+    '<div><label class="mcrF">Devengado desde 1 dic (₡)</label><input id="lqDev" class="mcrI" type="number" min="0" placeholder="Automático"></div></div>' +
+    '<label class="a11yInterr"><input type="checkbox" id="lqPre"> Ya se le dio el preaviso</label>' +
+    '<div id="lqRes"></div><div class="mcrNota">Cálculo de referencia según el Código de Trabajo. Verificalo con la calculadora del MTSS o con tu abogado antes de pagar.</div>';
+  var leer = function () {
+    return { nombre: document.getElementById('lqNombre').value.trim(), ingreso: document.getElementById('lqIni').value, salida: document.getElementById('lqFin').value, motivo: document.getElementById('lqMotivo').value,
+      salarios: [].slice.call(document.querySelectorAll('.lqS')).map(function (x) { return parseFloat(x.value) || 0; }),
+      vacaciones: document.getElementById('lqVac').value === '' ? '' : parseFloat(document.getElementById('lqVac').value), devengado: parseFloat(document.getElementById('lqDev').value) || 0,
+      preavisoDado: document.getElementById('lqPre').checked };
+  };
+  abrirPanel('🤝 Liquidación laboral', html, [{ texto: 'Cerrar' }, { texto: 'Calcular', accion: function () {
+    try { var R = calcularLiquidacion(leer()); document.getElementById('lqRes').innerHTML = '<table class="xlTabla">' + R.lineas.map(function (l) { return '<tr><td>' + escHtml(l.c) + '<br><small>' + escHtml(l.nota) + '</small></td><td>₡' + fmtNum(Math.round(l.m)) + '</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td><b>₡' + fmtNum(Math.round(R.total)) + '</b></td></tr></table>'; }
+    catch (e) { aviso(e.message); }
+    return false;
+  } }, { texto: 'Crear hoja', ok: true, accion: function () {
+    var o = leer(), R; try { R = calcularLiquidacion(o); } catch (e) { aviso(e.message); return false; }
+    crearHojaLiquidacion(o, R);
+  } }]);
+}
+function crearHojaLiquidacion(o, R) {
+  snapshot();
+  var nombre = crearHojaDestino('Liquidación' + (o.nombre ? ' ' + o.nombre.split(' ')[0] : ''));
+  var d = sheetData[nombre], F = sheetFormats[nombre] = sheetFormats[nombre] || {};
+  var poner = function (r, c, v, fmt) { d[cellId(r, c)] = String(v); if (fmt) F[cellId(r, c)] = fmt; };
+  var mon = { numFormat: { type: 'currency', decimals: 2, thousands: true } };
+  poner(0, 0, 'LIQUIDACIÓN DE DERECHOS LABORALES', { bold: true, fontSize: 16 });
+  poner(1, 0, 'Persona trabajadora:'); poner(1, 1, o.nombre || '');
+  poner(2, 0, 'Fecha de ingreso:'); poner(2, 1, o.ingreso.split('-').reverse().join('/'));
+  poner(3, 0, 'Fecha de salida:'); poner(3, 1, o.salida.split('-').reverse().join('/'));
+  poner(4, 0, 'Motivo:'); poner(4, 1, R.motivo);
+  poner(5, 0, 'Tiempo laborado:'); poner(5, 1, Math.floor(R.meses / 12) + ' año(s) y ' + Math.floor(R.meses % 12) + ' mes(es)');
+  poner(6, 0, 'Salario promedio (últimos meses):'); poner(6, 1, Math.round(R.promedio * 100) / 100, mon);
+  poner(7, 0, 'Salario diario (promedio ÷ 30):'); poner(7, 1, Math.round(R.diario * 100) / 100, mon);
+  ['Concepto', 'Días', 'Monto', 'Detalle'].forEach(function (t, c) { poner(9, c, t, { bold: true, bgColor: '#e2efda' }); });
+  R.lineas.forEach(function (l, i) { poner(10 + i, 0, l.c); if (l.d !== null) poner(10 + i, 1, Math.round(l.d * 100) / 100); poner(10 + i, 2, Math.round(l.m * 100) / 100, mon); poner(10 + i, 3, l.nota); });
+  var rt = 10 + R.lineas.length;
+  poner(rt, 0, 'TOTAL A PAGAR', { bold: true }); d[cellId(rt, 2)] = '=SUMA(C11:C' + rt + ')'; F[cellId(rt, 2)] = { bold: true, numFormat: mon.numFormat, borders: { top: true, width: 2, color: '#111827' } };
+  poner(rt + 2, 0, 'Montos brutos de referencia. Las cargas sociales y la renta se calculan aparte según corresponda.', { italic: true, color: '#6b7280' });
+  poner(rt + 5, 0, '______________________________'); poner(rt + 5, 2, '______________________________');
+  poner(rt + 6, 0, 'Patrono'); poner(rt + 6, 2, 'Persona trabajadora');
+  activeSheet = nombre; buildTable(); renderTabs(); autoSave();
+  aviso('🤝 Hoja "' + nombre + '" creada');
+}
+
+// ══════════════════════════════════════════════
+// 2) LIBROS DE COMPRAS Y VENTAS desde los XML de Hacienda, con resumen para el D-104
+// ══════════════════════════════════════════════
+function leerComprobanteLibro(texto) {
+  var doc = new DOMParser().parseFromString(texto, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) return null;
+  var raiz = doc.documentElement; if (!raiz || !/Factura|Tiquete|NotaCredito|NotaDebito/i.test(raiz.localName)) return null;
+  var t = function (padre, n) { var x = padre && padre.getElementsByTagNameNS('*', n)[0]; return x ? x.textContent.trim() : ''; };
+  var emisor = raiz.getElementsByTagNameNS('*', 'Emisor')[0], receptor = raiz.getElementsByTagNameNS('*', 'Receptor')[0], res = raiz.getElementsByTagNameNS('*', 'ResumenFactura')[0];
+  if (!emisor || !res) return null;
+  var idDe = function (n) { var i = n && n.getElementsByTagNameNS('*', 'Identificacion')[0]; return i ? t(i, 'Numero') : ''; };
+  var moneda = t(res, 'CodigoMoneda') || 'CRC', tc = parseFloat(t(res, 'TipoCambio')) || 1, factor = moneda === 'CRC' ? 1 : tc;
+  var signo = /NotaCredito/i.test(raiz.localName) ? -1 : 1;
+  var porTarifa = {}, exento = 0;
+  Array.prototype.forEach.call(raiz.getElementsByTagNameNS('*', 'LineaDetalle'), function (l) {
+    var sub = parseFloat(t(l, 'SubTotal')) || parseFloat(t(l, 'MontoTotal')) || 0;
+    var imp = l.getElementsByTagNameNS('*', 'Impuesto')[0];
+    if (!imp) { exento += sub; return; }
+    var tar = parseFloat(t(imp, 'Tarifa')); var monto = parseFloat(t(imp, 'Monto')) || 0;
+    if (isNaN(tar) || tar === 0) { exento += sub; return; }
+    var k = String(tar); porTarifa[k] = porTarifa[k] || { base: 0, iva: 0 }; porTarifa[k].base += sub; porTarifa[k].iva += monto;
+  });
+  Object.keys(porTarifa).forEach(function (k) { porTarifa[k].base = r2c(porTarifa[k].base * factor * signo); porTarifa[k].iva = r2c(porTarifa[k].iva * factor * signo); });
+  return { tipo: raiz.localName, clave: t(raiz, 'Clave'), consecutivo: t(raiz, 'NumeroConsecutivo'), fecha: t(raiz, 'FechaEmision').slice(0, 10),
+    emisor: t(emisor, 'Nombre'), cedEmisor: idDe(emisor), receptor: receptor ? t(receptor, 'Nombre') : '', cedReceptor: idDe(receptor),
+    porTarifa: porTarifa, exento: r2c(exento * factor * signo), total: r2c((parseFloat(t(res, 'TotalComprobante')) || 0) * factor * signo), moneda: moneda };
+}
+var TARIFAS_LIBRO = ['13', '4', '2', '1', '0.5'];
+function abrirLibrosCompraVenta() {
+  var miCed = ''; try { miCed = localStorage.getItem('mcr_mi_cedula') || ''; } catch (e) {}
+  var hoy = new Date(), mesDef = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  abrirPanel('📚 Libros de compras y ventas',
+    '<p class="mcrNota">Elegí los XML de las facturas del mes (las que emitiste y las que te llegaron). Se leen en tu dispositivo; no se suben a ningún lado.</p>' +
+    '<label class="mcrF">Tu cédula (para saber cuáles son ventas)</label><input id="lbCed" class="mcrI" inputmode="numeric" value="' + escHtml(miCed) + '" placeholder="Ej: 3101123456">' +
+    '<label class="mcrF">Mes</label><input id="lbMes" class="mcrI" type="month" value="' + mesDef.getFullYear() + '-' + String(mesDef.getMonth() + 1).padStart(2, '0') + '">',
+    [{ texto: 'Cancelar' }, { texto: '📄 Elegir XML', ok: true, accion: function () {
+      var ced = document.getElementById('lbCed').value.replace(/\D/g, ''), mes = document.getElementById('lbMes').value;
+      if (!ced) { aviso('Escribí tu cédula'); return false; }
+      try { localStorage.setItem('mcr_mi_cedula', ced); } catch (e) {}
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xml,text/xml,application/xml'; inp.multiple = true;
+      inp.onchange = async function () {
+        var lista = [], malos = 0;
+        for (var i = 0; i < inp.files.length; i++) { try { var c = leerComprobanteLibro(await leerArchivoTexto(inp.files[i])); if (c && c.clave) lista.push(c); else malos++; } catch (e) { malos++; } }
+        crearLibrosCompraVenta(lista, ced, mes, malos);
+      };
+      inp.click();
+    } }]);
+}
+function crearLibrosCompraVenta(lista, ced, mes, malos) {
+  var vistos = {}, ventas = [], compras = [], fuera = 0;
+  lista.forEach(function (c) {
+    if (vistos[c.clave]) return; vistos[c.clave] = 1;
+    if (mes && c.fecha.slice(0, 7) !== mes) { fuera++; return; }
+    if (c.cedEmisor.replace(/\D/g, '') === ced) ventas.push(c); else compras.push(c);
+  });
+  if (!ventas.length && !compras.length) { aviso('No hay comprobantes de ese mes' + (malos ? ' (' + malos + ' archivos no se pudieron leer)' : '')); return; }
+  snapshot();
+  var tot = { ventas: {}, compras: {} };
+  var armar = function (titulo, filas, esVenta) {
+    var h = crearHojaDestino(titulo), d = sheetData[h], F = sheetFormats[h] = sheetFormats[h] || {};
+    var enc = ['Fecha', 'Consecutivo', esVenta ? 'Cliente' : 'Proveedor', 'Cédula'].concat(TARIFAS_LIBRO.reduce(function (a, k) { return a.concat(['Base ' + k + ' %', 'IVA ' + k + ' %']); }, [])).concat(['Exento', 'Total', 'Clave']);
+    d.A1 = titulo + ' — ' + mes; F.A1 = { bold: true, fontSize: 15 };
+    enc.forEach(function (t, c) { d[cellId(2, c)] = t; F[cellId(2, c)] = { bold: true, bgColor: '#e2efda' }; });
+    filas.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+    var T = tot[esVenta ? 'ventas' : 'compras'];
+    filas.forEach(function (c, i) {
+      var r = 3 + i, col = 0, put = function (v) { if (v !== '' && v !== null && v !== undefined) d[cellId(r, col)] = String(v); col++; };
+      put(c.fecha.split('-').reverse().join('/')); put(c.consecutivo); put(esVenta ? c.receptor : c.emisor); put(esVenta ? c.cedReceptor : c.cedEmisor);
+      TARIFAS_LIBRO.forEach(function (k) { var x = c.porTarifa[k] || { base: 0, iva: 0 }; put(x.base || ''); put(x.iva || ''); T[k] = T[k] || { base: 0, iva: 0 }; T[k].base += x.base; T[k].iva += x.iva; });
+      put(c.exento || ''); put(c.total); put(c.clave);
+      T.exento = (T.exento || 0) + c.exento;
+    });
+    var rt = 3 + filas.length; d[cellId(rt, 0)] = 'TOTALES'; F[cellId(rt, 0)] = { bold: true };
+    for (var c2 = 4; c2 < enc.length - 1; c2++) { var L = colLetter(c2); d[cellId(rt, c2)] = '=SUMA(' + L + '4:' + L + rt + ')'; F[cellId(rt, c2)] = { bold: true, numFormat: { type: 'number', decimals: 2, thousands: true } }; }
+    for (var r2 = 3; r2 < rt; r2++) for (var c3 = 4; c3 < enc.length - 1; c3++) F[cellId(r2, c3)] = { numFormat: { type: 'number', decimals: 2, thousands: true } };
+    if (!sheetFreeze[h] || !sheetFreeze[h].row) sheetFreeze[h] = { row: 3, col: 0 };
+    return h;
+  };
+  var hv = ventas.length ? armar('Libro de ventas', ventas, true) : null, hc = compras.length ? armar('Libro de compras', compras, false) : null;
+  // Resumen para el D-104
+  var hr = crearHojaDestino('D-104 desde libros'), d = sheetData[hr], F = sheetFormats[hr] = sheetFormats[hr] || {};
+  var put = function (r, c, v, f) { d[cellId(r, c)] = String(v); if (f) F[cellId(r, c)] = f; }, num = { numFormat: { type: 'number', decimals: 2, thousands: true } };
+  put(0, 0, 'Resumen para el D-104 — ' + mes, { bold: true, fontSize: 15 });
+  ['Tarifa', 'Ventas (base)', 'IVA cobrado (débito)', 'Compras (base)', 'IVA pagado (crédito)'].forEach(function (t, c) { put(2, c, t, { bold: true, bgColor: '#e2efda' }); });
+  var r = 3, sumD = 0, sumC = 0;
+  TARIFAS_LIBRO.forEach(function (k) {
+    var v = tot.ventas[k] || { base: 0, iva: 0 }, c = tot.compras[k] || { base: 0, iva: 0 };
+    if (!v.base && !c.base) return;
+    put(r, 0, k + ' %'); put(r, 1, r2c(v.base), num); put(r, 2, r2c(v.iva), num); put(r, 3, r2c(c.base), num); put(r, 4, r2c(c.iva), num);
+    sumD += v.iva; sumC += c.iva; r++;
+  });
+  put(r, 0, 'Exento'); put(r, 1, r2c(tot.ventas.exento || 0), num); put(r, 3, r2c(tot.compras.exento || 0), num); r++;
+  put(r + 1, 0, 'Débito fiscal (IVA cobrado)', { bold: true }); put(r + 1, 2, r2c(sumD), num);
+  put(r + 2, 0, 'Crédito fiscal (IVA pagado)', { bold: true }); put(r + 2, 2, r2c(sumC), num);
+  put(r + 3, 0, sumD - sumC >= 0 ? 'IVA A PAGAR' : 'SALDO A FAVOR', { bold: true }); put(r + 3, 2, r2c(Math.abs(sumD - sumC)), { bold: true, numFormat: num.numFormat });
+  put(r + 5, 0, 'Borrador de ayuda: la declaración se presenta en TRIBU-CR. Revisá la proporcionalidad del crédito si tenés ventas exentas.', { italic: true, color: '#6b7280' });
+  activeSheet = hr; buildTable(); renderTabs(); autoSave();
+  aviso('📚 ' + ventas.length + ' ventas y ' + compras.length + ' compras' + (fuera ? ' · ' + fuera + ' de otro mes' : '') + (malos ? ' · ' + malos + ' sin leer' : ''));
+}
+
+// ══════════════════════════════════════════════
+// 3) LIBROS LEGALES para imprimir: Diario, Mayor e Inventarios y Balances, foliados
+// ══════════════════════════════════════════════
+function columnasDiarioLegal() {
+  var d = sheetData.Diario || {}, cols = {}, fila = -1;
+  for (var r = 0; r < 12 && fila < 0; r++) {
+    var hay = {};
+    for (var c = 0; c < 15; c++) { var v = String(d[cellId(r, c)] || '').toLowerCase(); if (v) hay[c] = v; }
+    var debe = Object.keys(hay).filter(function (c) { return /^debe/.test(hay[c]); })[0], haber = Object.keys(hay).filter(function (c) { return /^haber/.test(hay[c]); })[0];
+    if (debe !== undefined && haber !== undefined) {
+      fila = r; cols.debe = +debe; cols.haber = +haber;
+      Object.keys(hay).forEach(function (c) { var v = hay[c]; if (/fecha/.test(v)) cols.fecha = +c; else if (/asiento|n[°º.o]/.test(v)) cols.asiento = +c; else if (/c[oó]digo|cuenta/.test(v) && cols.cuenta === undefined) cols.cuenta = +c; else if (/descrip|detalle|concepto|glosa/.test(v)) cols.desc = +c; });
+    }
+  }
+  return fila < 0 ? null : { fila: fila, cols: cols };
+}
+function abrirLibrosLegales() {
+  if (sheets.indexOf('Diario') === -1) { aviso('Hace falta la hoja Diario (Plantillas → Libros Contables Conectados).'); return; }
+  var emp = {}; try { emp = JSON.parse(localStorage.getItem('mcr_empresa_legal') || '{}'); } catch (e) {}
+  var y = new Date().getFullYear();
+  abrirPanel('📕 Libros legales',
+    '<label class="mcrF">Libro</label><select id="llTipo" class="mcrI"><option value="diario">Libro Diario</option><option value="mayor">Libro Mayor</option><option value="inventarios">Inventarios y Balances</option></select>' +
+    '<label class="mcrF">Empresa o persona</label><input id="llEmp" class="mcrI" value="' + escHtml(emp.nombre || '') + '">' +
+    '<label class="mcrF">Cédula</label><input id="llCed" class="mcrI" value="' + escHtml(emp.cedula || '') + '">' +
+    '<div class="mcrFila"><div><label class="mcrF">Desde</label><input id="llDesde" class="mcrI" type="date" value="' + y + '-01-01"></div><div><label class="mcrF">Hasta</label><input id="llHasta" class="mcrI" type="date" value="' + y + '-12-31"></div></div>' +
+    '<label class="mcrF">Primer folio</label><input id="llFolio" class="mcrI" type="number" min="1" value="' + (emp.folio || 1) + '">' +
+    '<div class="mcrNota">Crea una hoja lista para imprimir con encabezado de la empresa y el número de folio en cada página. Después se imprime o se exporta a PDF.</div>',
+    [{ texto: 'Cancelar' }, { texto: 'Crear libro', ok: true, accion: function () {
+      var o = { tipo: document.getElementById('llTipo').value, nombre: document.getElementById('llEmp').value.trim(), cedula: document.getElementById('llCed').value.trim(),
+        desde: fechaLiq(document.getElementById('llDesde').value), hasta: fechaLiq(document.getElementById('llHasta').value), folio: Math.max(1, parseInt(document.getElementById('llFolio').value, 10) || 1) };
+      if (!o.nombre) { aviso('Escribí el nombre de la empresa'); return false; }
+      try { localStorage.setItem('mcr_empresa_legal', JSON.stringify({ nombre: o.nombre, cedula: o.cedula, folio: o.folio })); } catch (e) {}
+      try { crearLibroLegal(o); } catch (e) { aviso(e.message); return false; }
+    } }]);
+}
+function fechaDeCeldaLegal(v) {
+  if (v === undefined || v === null || v === '') return null;
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v)); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  var n = parseFloat(v); if (!isNaN(n) && n > 20000 && n < 80000) return new Date(Math.round((n - 25569) * 86400000) + new Date().getTimezoneOffset() * 60000);
+  var d = new Date(v); return isNaN(d) ? null : d;
+}
+function crearLibroLegal(o) {
+  var info = columnasDiarioLegal(); if (!info && o.tipo !== 'inventarios') throw new Error('No encontré las columnas Debe y Haber en la hoja Diario.');
+  snapshot();
+  var titulo = { diario: 'Libro Diario', mayor: 'Libro Mayor', inventarios: 'Inventarios y Balances' }[o.tipo];
+  var h = crearHojaDestino(titulo + ' legal'), d = sheetData[h], F = sheetFormats[h] = sheetFormats[h] || {};
+  var put = function (r, c, v, f) { if (v === '' || v === null || v === undefined) return; d[cellId(r, c)] = String(v); if (f) F[cellId(r, c)] = f; };
+  var num = { numFormat: { type: 'number', decimals: 2, thousands: true } }, encab = { bold: true, bgColor: '#e5e7eb' };
+  put(0, 0, o.nombre.toUpperCase(), { bold: true, fontSize: 14 }); put(1, 0, 'Cédula: ' + o.cedula); put(2, 0, titulo.toUpperCase() + ' · del ' + o.desde.toLocaleDateString('es-CR') + ' al ' + o.hasta.toLocaleDateString('es-CR'), { bold: true });
+  var r = 4;
+  if (o.tipo !== 'inventarios') {
+    var D = sheetData.Diario, C = info.cols, filas = [], maxFilaD = 0;
+    Object.keys(D).forEach(function (k) { if (D[k] !== '' && D[k] != null) maxFilaD = Math.max(maxFilaD, filaDe(k)); });
+    for (var i = info.fila + 1; i < ROWS + 2000; i++) {
+      var de = parseFloat(limpiaNum(computeValueEnHoja('Diario', cellId(i, C.debe)))) || 0, ha = parseFloat(limpiaNum(computeValueEnHoja('Diario', cellId(i, C.haber)))) || 0;
+      var fe = C.fecha !== undefined ? fechaDeCeldaLegal(computeValueEnHoja('Diario', cellId(i, C.fecha))) : null;
+      if (i > maxFilaD) break;
+      if (!de && !ha) continue;
+      if (fe && (fe < o.desde || fe > o.hasta)) continue;
+      filas.push({ fecha: fe, asiento: C.asiento !== undefined ? computeValueEnHoja('Diario', cellId(i, C.asiento)) : '', cuenta: C.cuenta !== undefined ? computeValueEnHoja('Diario', cellId(i, C.cuenta)) : '', desc: C.desc !== undefined ? computeValueEnHoja('Diario', cellId(i, C.desc)) : '', debe: de, haber: ha });
+    }
+    if (o.tipo === 'diario') {
+      ['Fecha', 'Asiento', 'Cuenta', 'Descripción', 'Debe', 'Haber'].forEach(function (t, c) { put(r, c, t, encab); }); r++;
+      var r0 = r;
+      filas.forEach(function (f) { put(r, 0, f.fecha ? f.fecha.toLocaleDateString('es-CR') : ''); put(r, 1, f.asiento); put(r, 2, f.cuenta); put(r, 3, f.desc); put(r, 4, f.debe || '', num); put(r, 5, f.haber || '', num); r++; });
+      put(r, 3, 'TOTALES', { bold: true }); d[cellId(r, 4)] = '=SUMA(E' + (r0 + 1) + ':E' + r + ')'; d[cellId(r, 5)] = '=SUMA(F' + (r0 + 1) + ':F' + r + ')'; F[cellId(r, 4)] = F[cellId(r, 5)] = { bold: true, numFormat: num.numFormat };
+    } else {
+      var porCuenta = {};
+      filas.forEach(function (f) { var k = String(f.cuenta || '(sin cuenta)'); (porCuenta[k] = porCuenta[k] || []).push(f); });
+      Object.keys(porCuenta).sort().forEach(function (k) {
+        put(r, 0, 'Cuenta ' + k, { bold: true, bgColor: '#e2efda' }); r++;
+        ['Fecha', 'Asiento', 'Descripción', 'Debe', 'Haber', 'Saldo'].forEach(function (t, c) { put(r, c, t, encab); }); r++;
+        var saldo = 0;
+        porCuenta[k].forEach(function (f) { saldo += f.debe - f.haber; put(r, 0, f.fecha ? f.fecha.toLocaleDateString('es-CR') : ''); put(r, 1, f.asiento); put(r, 2, f.desc); put(r, 3, f.debe || '', num); put(r, 4, f.haber || '', num); put(r, 5, r2c(saldo), num); r++; });
+        r++;
+      });
+    }
+  } else {
+    // Inventarios y Balances: copia los valores del Balance General y el Estado de Resultados
+    ['BalanceGeneral', 'EstadoResultados', 'Balanza'].forEach(function (hs) {
+      if (sheets.indexOf(hs) === -1) return;
+      put(r, 0, { BalanceGeneral: 'BALANCE GENERAL', EstadoResultados: 'ESTADO DE RESULTADOS', Balanza: 'BALANZA DE COMPROBACIÓN' }[hs], { bold: true, bgColor: '#e2efda' }); r++;
+      var src = sheetData[hs] || {}, maxR = 0, maxC = 0;
+      Object.keys(src).forEach(function (k) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m) { maxR = Math.max(maxR, +m[2] - 1); maxC = Math.max(maxC, colIndex(m[1])); } });
+      for (var rr = 0; rr <= maxR; rr++) {
+        var algo = false;
+        for (var cc = 0; cc <= Math.min(maxC, 8); cc++) { var v = computeValueEnHoja(hs, cellId(rr, cc)); if (v !== '' && v !== null && v !== undefined) { algo = true; var n = parseFloat(limpiaNum(v)); put(r, cc, v, !isNaN(n) && typeof v !== 'string' ? num : null); } }
+        if (algo) r++;
+      }
+      r++;
+    });
+  }
+  put(r + 2, 0, '______________________________'); put(r + 3, 0, 'Firma del responsable');
+  // Encabezado y folio en cada página al imprimir
+  pdfEncabezadoTexto = o.nombre + ' · Céd. ' + o.cedula + ' · ' + titulo;
+  pdfPiePaginaTexto = 'Folio {folio}';
+  opcionesLibro.folioInicial = o.folio;
+  [['pdfEncabezadoInput', pdfEncabezadoTexto], ['dpEnc', pdfEncabezadoTexto], ['pdfPiePaginaInput', pdfPiePaginaTexto], ['dpPie', pdfPiePaginaTexto]].forEach(function (x) { var el = document.getElementById(x[0]); if (el) el.value = x[1]; });
+  var cfg = configPagina(); cfg.ajuste = 'ancho'; cfg.repetir = true; guardarConfigPagina(cfg);
+  activeSheet = h; buildTable(); renderTabs(); autoSave();
+  aviso('📕 ' + titulo + ' listo: imprimilo o exportalo a PDF');
+}
+
+// ══════════════════════════════════════════════
+// 4) y 5) MODO CONTADOR: varias empresas, y planes Contador y anuales
+// ══════════════════════════════════════════════
+var PLANES_VENTA = [
+  { clave: 'mensual', nombre: 'Pro mensual', precio: '$21 USD al mes', tipo: 'pro' },
+  { clave: 'anual', nombre: 'Pro anual', precio: '$210 USD al año (2 meses gratis)', tipo: 'pro' },
+  { clave: 'contador', nombre: 'Contador mensual', precio: '$49 USD al mes', tipo: 'contador' },
+  { clave: 'contadorAnual', nombre: 'Contador anual', precio: '$490 USD al año (2 meses gratis)', tipo: 'contador' }
+];
+var CONTADOR_GRATIS = 2;
+function tieneContador() { return planActual.admin || planActual.estado === 'prueba' || planActual.estado === 'cargando' || (planActual.estado === 'pro' && planActual.tipo === 'contador'); }
+function empresasContador() { try { return JSON.parse(localStorage.getItem('mcr_contador_empresas') || '[]'); } catch (e) { return []; } }
+function guardarEmpresasContador(l) { try { localStorage.setItem('mcr_contador_empresas', JSON.stringify(l)); } catch (e) {} }
+function estadoEmpresaMes(id, mes) { try { return JSON.parse(localStorage.getItem('mcr_contador_est_' + id + '_' + mes) || '{}'); } catch (e) { return {}; } }
+function abrirModoContador() {
+  if (!currentUser || !firestoreDB) { aviso('Iniciá sesión para ver tus empresas'); return; }
+  var lista = empresasContador(), hoy = new Date(), mes = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
+  var tareas = [['iva', 'IVA'], ['planilla', 'Planilla'], ['cierre', 'Cierre']];
+  var venc = vencimientosCR().slice(0, 3);
+  var pend = function (k) { return lista.filter(function (e) { return !estadoEmpresaMes(e.id, mes)[k]; }).length; };
+  var html = '<div class="ctVenc">' + venc.map(function (v) {
+    var k = v.id === 'iva' ? 'iva' : v.id === 'planilla' ? 'planilla' : null;
+    return '<div class="ctV"><b>' + escHtml(v.nombre) + '</b><span>' + (v.dias === 0 ? 'HOY' : 'en ' + v.dias + ' días') + ' · ' + v.fecha.toLocaleDateString('es-CR') + '</span>' + (k && lista.length ? '<em>' + pend(k) + ' de ' + lista.length + ' empresas pendientes</em>' : '') + '</div>';
+  }).join('') + '</div>' +
+    (lista.length ? lista.map(function (e, i) {
+      var est = estadoEmpresaMes(e.id, mes);
+      return '<div class="ctEmp"><div class="ctEmpTit"><b>' + escHtml(e.nombre) + '</b><small>' + escHtml(e.cedula || '') + (e.regimen ? ' · ' + escHtml(e.regimen) : '') + '</small></div>' +
+        '<div class="ctTareas">' + tareas.map(function (t) { return '<label><input type="checkbox" class="ctChk" data-i="' + i + '" data-k="' + t[0] + '"' + (est[t[0]] ? ' checked' : '') + '> ' + t[1] + '</label>'; }).join('') + '</div>' +
+        '<div class="fpBotones"><button type="button" data-a="abrir" data-i="' + i + '">Abrir</button><button type="button" data-a="editar" data-i="' + i + '">✏️</button><button type="button" data-a="quitar" data-i="' + i + '">🗑</button></div></div>';
+    }).join('') : '<p class="mcrNota">Todavía no tenés empresas. Cada empresa es uno de tus libros en la nube: tocá ➕ Agregar empresa.</p>') +
+    '<div class="mcrNota">Las casillas marcan lo hecho en ' + MESES_ES[hoy.getMonth()] + '. ' + (tieneContador() ? '' : 'Con el plan gratis podés tener hasta ' + CONTADOR_GRATIS + ' empresas; el plan Contador no tiene límite.') + '</div>';
+  abrirPanel('🏢 Mis empresas (modo contador)', html, [{ texto: 'Cerrar' }, { texto: '➕ Agregar empresa', ok: true, accion: function () {
+    if (!tieneContador() && lista.length >= CONTADOR_GRATIS) { abrirPlanes('Más de ' + CONTADOR_GRATIS + ' empresas en el modo contador'); return false; }
+    agregarEmpresaContador(); return false;
+  } }]);
+  document.querySelectorAll('#mcrPanelBody .ctChk').forEach(function (c) { c.onchange = function () { var e = lista[+c.dataset.i], est = estadoEmpresaMes(e.id, mes); est[c.dataset.k] = c.checked; try { localStorage.setItem('mcr_contador_est_' + e.id + '_' + mes, JSON.stringify(est)); } catch (er) {} }; });
+  document.querySelectorAll('#mcrPanelBody .ctEmp .fpBotones button').forEach(function (b) {
+    b.onclick = function () {
+      var i = +b.dataset.i, e = lista[i];
+      if (b.dataset.a === 'abrir') { cerrarPanel(); abrirMatriz(e.id, e.libro || e.nombre); aviso('🏢 ' + e.nombre); }
+      else if (b.dataset.a === 'quitar') confirmarPro('¿Quitar ' + e.nombre + ' de tus empresas? (El libro no se borra.)').then(function (ok) { if (ok) { lista.splice(i, 1); guardarEmpresasContador(lista); abrirModoContador(); } });
+      else editarEmpresaContador(e, function () { guardarEmpresasContador(lista); abrirModoContador(); });
+    };
+  });
+}
+function editarEmpresaContador(e, listo) {
+  abrirPanel('✏️ ' + e.nombre,
+    '<label class="mcrF">Nombre de la empresa</label><input id="ctNom" class="mcrI" value="' + escHtml(e.nombre) + '">' +
+    '<label class="mcrF">Cédula</label><input id="ctCed" class="mcrI" value="' + escHtml(e.cedula || '') + '">' +
+    '<label class="mcrF">Régimen</label><select id="ctReg" class="mcrI">' + ['Tradicional', 'Simplificado', 'Persona física con actividad', 'Sin actividad lucrativa'].map(function (r) { return '<option' + (r === e.regimen ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>',
+    [{ texto: 'Cancelar', accion: function () { setTimeout(abrirModoContador, 0); } }, { texto: 'Guardar', ok: true, accion: function () {
+      e.nombre = document.getElementById('ctNom').value.trim() || e.nombre; e.cedula = document.getElementById('ctCed').value.trim(); e.regimen = document.getElementById('ctReg').value;
+      setTimeout(listo, 0);
+    } }]);
+}
+function agregarEmpresaContador() {
+  var uid = currentUser.uid, ya = {}; empresasContador().forEach(function (e) { ya[e.id] = 1; });
+  abrirPanel('➕ Agregar empresa', '<div id="ctLibros"><div class="ctsCargando">Buscando tus libros en la nube…</div></div>', [{ texto: 'Volver', accion: function () { setTimeout(abrirModoContador, 0); } }]);
+  Promise.all([firestoreDB.collection('matrices').where('ownerId', '==', uid).get(), firestoreDB.collection('matrices').where('sharedWith', 'array-contains', currentUser.email).get()]).then(function (r) {
+    var libros = [];
+    r.forEach(function (snap) { snap.forEach(function (doc) { if (!ya[doc.id] && !libros.some(function (x) { return x.id === doc.id; })) libros.push({ id: doc.id, name: (doc.data() || {}).name || '(sin nombre)' }); }); });
+    var c = document.getElementById('ctLibros'); if (!c) return;
+    c.innerHTML = libros.length ? '<p class="mcrNota">Elegí el libro de la empresa:</p>' + libros.map(function (l, i) { return '<button type="button" class="xlNavItem ctLibro" data-i="' + i + '">📒 ' + escHtml(l.name) + '</button>'; }).join('') : '<p class="mcrNota">No hay libros en la nube sin agregar. Guardá primero el libro de la empresa en ☁️ Mis libros.</p>';
+    c.querySelectorAll('.ctLibro').forEach(function (b) {
+      b.onclick = function () {
+        var l = libros[+b.dataset.i], e = { id: l.id, libro: l.name, nombre: l.name, cedula: '', regimen: 'Tradicional' };
+        editarEmpresaContador(e, function () { var lista = empresasContador(); lista.push(e); guardarEmpresasContador(lista); abrirModoContador(); });
+      };
+    });
+  }).catch(function (e) { var c = document.getElementById('ctLibros'); if (c) c.innerHTML = '<div class="fpError">No se pudo leer: ' + escHtml(e && e.message) + '</div>'; });
+}
+function irAPagarPlanClave(clave) {
+  if (!currentUser) { document.getElementById('btnAccount').click(); return; }
+  window.open(PLAN_URL_PAGO + '?correo=' + encodeURIComponent(currentUser.email || '') + '&uid=' + encodeURIComponent(currentUser.uid) + '&plan=' + encodeURIComponent(clave || 'mensual'), '_blank');
+}
+
+// ══════════════════════════════════════════════
+// 6) PYTHON EN LA CELDA: =PY("código") y editor de Python (Pyodide, corre en el navegador)
+// ══════════════════════════════════════════════
+var PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+var py = { cargando: null, listo: null, cache: {}, pendiente: {} };
+function cargarPython() {
+  if (py.listo) return Promise.resolve(py.listo);
+  if (py.cargando) return py.cargando;
+  py.cargando = new Promise(function (ok, no) {
+    var s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js';
+    s.onload = function () {
+      window.loadPyodide({ indexURL: PYODIDE_URL }).then(function (p) {
+        p.globals.set('_xl_js', function (ref) { return pyValoresRango(String(ref)); });
+        return p.runPythonAsync('import js\nfrom pyodide.ffi import to_js\ndef xl(ref):\n    v = _xl_js(ref).to_py()\n    if len(v) == 1 and len(v[0]) == 1:\n        return v[0][0]\n    return v\n').then(function () { py.listo = p; ok(p); });
+      }).catch(no);
+    };
+    s.onerror = function () { no(new Error('No se pudo descargar Python (revisá la conexión).')); };
+    document.head.appendChild(s);
+  });
+  py.cargando.catch(function () { py.cargando = null; });
+  return py.cargando;
+}
+// Valores de un rango para Python: números como números, lo demás como texto
+function pyValoresRango(ref) {
+  var m = /^(?:'?([^'!]+)'?!)?\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/i.exec(ref.trim());
+  if (!m) return [[ref]];
+  var hoja = m[1] || hojaFormulaActual || activeSheet, c1 = colIndex(m[2].toUpperCase()), r1 = +m[3] - 1, c2 = m[4] ? colIndex(m[4].toUpperCase()) : c1, r2 = m[5] ? +m[5] - 1 : r1, out = [];
+  for (var r = r1; r <= r2; r++) {
+    var f = [];
+    for (var c = c1; c <= c2; c++) { var v = computeValueEnHoja(hoja, cellId(r, c)); var n = parseFloat(limpiaNum(v)); f.push(v !== '' && v !== null && !isNaN(n) && /^[-\s₡$\d.,%]+$/.test(String(v)) ? n : (v === null || v === undefined ? '' : String(v))); }
+    out.push(f);
+  }
+  return out;
+}
+function pyAValorCelda(x) {
+  if (x === undefined || x === null) return '';
+  if (typeof x === 'number') return fmtNum(x);
+  if (typeof x === 'boolean') return x ? 'VERDADERO' : 'FALSO';
+  if (x && typeof x.toJs === 'function') { try { var j = x.toJs({ dict_converter: Object.fromEntries }); if (x.destroy) x.destroy(); return pyAValorCelda(j); } catch (e) { return String(x); } }
+  if (Array.isArray(x)) return x.map(function (v) { return Array.isArray(v) ? v.join(', ') : pyAValorCelda(v); }).join('; ');
+  return String(x);
+}
+// La usa el motor de fórmulas: devuelve el resultado si ya está, o '#OCUPADO!' mientras Python corre
+function evaluarPythonEnCelda(codigo) {
+  var refs = []; String(codigo).replace(/xl\(\s*["']([^"']+)["']\s*\)/g, function (_, r) { refs.push(r); return _; });
+  var firma = codigo + '|' + JSON.stringify(refs.map(pyValoresRango));
+  if (Object.prototype.hasOwnProperty.call(py.cache, firma)) return py.cache[firma];
+  if (!py.pendiente[firma]) {
+    py.pendiente[firma] = true;
+    cargarPython().then(function (p) { return p.runPythonAsync(codigo); })
+      .then(function (r) { py.cache[firma] = pyAValorCelda(r); }, function (e) { py.cache[firma] = '#PYTHON! ' + String(e && e.message || e).split('\n').filter(Boolean).slice(-1)[0]; })
+      .then(function () { delete py.pendiente[firma]; if (typeof renderAllCells === 'function') renderAllCells(); });
+  }
+  return '#OCUPADO!';
+}
+function abrirEditorPython() {
+  var guardado = ''; try { guardado = localStorage.getItem('mcr_py_codigo') || ''; } catch (e) {}
+  abrirPanel('🐍 Python',
+    '<div class="mcrNota">Escribí Python. Con <code>xl("A1:B10")</code> leés celdas de la hoja (también <code>xl("Hoja2!A1:C5")</code>). La primera vez descarga Python (unos 10 MB) y después queda listo.</div>' +
+    '<textarea id="pyCodigo" class="mcrI pyCodigo" rows="9" spellcheck="false">' + escHtml(guardado || 'datos = xl("B2:B13")\nventas = [f[0] for f in datos if isinstance(f[0], (int, float))]\nsum(ventas) / len(ventas) if ventas else 0') + '</textarea>' +
+    '<div class="acBotones"><button type="button" class="mcrBtnSec" id="pyCorrer">▶ Ejecutar</button><button type="button" class="mcrBtnSec" id="pyCelda">Poner como =PY() en la celda</button></div>' +
+    '<label class="mcrF">Resultado</label><pre id="pySalida" class="pySalida">—</pre>',
+    [{ texto: 'Cerrar' }, { texto: 'Pegar resultado en la hoja', ok: true, accion: function () {
+      var v = py.ultimo; if (v === undefined) { aviso('Ejecutá primero el código'); return false; }
+      var id = document.getElementById('cellRef').textContent, m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return false;
+      var r0 = +m[2] - 1, c0 = colIndex(m[1]), M = Array.isArray(v) ? (Array.isArray(v[0]) ? v : v.map(function (x) { return [x]; })) : [[v]];
+      snapshot(); if (!sheetData[activeSheet]) sheetData[activeSheet] = {};
+      M.forEach(function (f, i) { f.forEach(function (x, j) { sheetData[activeSheet][cellId(r0 + i, c0 + j)] = x === null || x === undefined ? '' : String(x); }); });
+      buildTable(); autoSave(); aviso('🐍 Resultado pegado desde ' + id);
+    } }]);
+  var area = document.getElementById('pyCodigo');
+  area.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); var s = area.selectionStart; area.value = area.value.slice(0, s) + '    ' + area.value.slice(area.selectionEnd); area.selectionStart = area.selectionEnd = s + 4; } });
+  document.getElementById('pyCorrer').onclick = function () {
+    var out = document.getElementById('pySalida'), cod = area.value; try { localStorage.setItem('mcr_py_codigo', cod); } catch (e) {}
+    out.textContent = py.listo ? 'Ejecutando…' : 'Descargando Python… (solo la primera vez)';
+    cargarPython().then(function (p) {
+      var salida = [];
+      p.setStdout({ batched: function (t) { salida.push(t); } });
+      return p.runPythonAsync(cod).then(function (r) {
+        var v = r && typeof r.toJs === 'function' ? r.toJs() : r; py.ultimo = v === undefined ? (salida.length ? salida.join('\n') : null) : v;
+        out.textContent = (salida.length ? salida.join('\n') + '\n' : '') + (v === undefined ? '' : '→ ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+      });
+    }).catch(function (e) { out.textContent = '⚠ ' + String(e && e.message || e); });
+  };
+  document.getElementById('pyCelda').onclick = function () {
+    var id = document.getElementById('cellRef').textContent; if (!/^[A-Z]+\d+$/.test(id)) return;
+    var cod = area.value.trim().replace(/"/g, "'").replace(/\n/g, ' ⏎ ');
+    snapshot(); if (!sheetData[activeSheet]) sheetData[activeSheet] = {};
+    sheetData[activeSheet][id] = '=PY("' + cod + '")'; buildTable(); autoSave(); cerrarPanel(); aviso('🐍 Fórmula =PY() en ' + id);
+  };
+}
+
+// ══════════════════════════════════════════════
+// 7) Editor de consultas: pasos nuevos (rellenar hacia abajo, columna de índice, dinamizar)
+// ══════════════════════════════════════════════
+// (Las consultas están en un bloque de código posterior: se amplían cuando ya cargó todo)
+setTimeout(function () {
+Object.assign(PASOS_CONSULTA, {
+  rellenarAbajo: { nombre: 'Rellenar hacia abajo', campos: ['col'] },
+  indice: { nombre: 'Agregar columna de índice', campos: ['nuevo', 'inicio'] },
+  dinamizar: { nombre: 'Dinamizar columna (pivotar)', campos: ['col', 'valores', 'fn'] },
+  condicional: { nombre: 'Columna condicional', campos: ['nuevo', 'col', 'opFiltro', 'valor', 'si', 'sino'] }
+});
+(function () {
+  var orig = aplicarPasoConsulta;
+  aplicarPasoConsulta = function (t, p) {
+    var cols = t.cols.slice(), filas = t.filas.map(function (f) { return f.slice(); });
+    if (p.op === 'rellenarAbajo') {
+      var i = idxColConsulta(t, p.col), ant = '';
+      filas.forEach(function (f) { if (f[i] === '' || f[i] === null || f[i] === undefined) f[i] = ant; else ant = f[i]; });
+      return { cols: cols, filas: filas };
+    }
+    if (p.op === 'indice') {
+      var ini = parseInt(p.inicio, 10); if (isNaN(ini)) ini = 1;
+      return { cols: [p.nuevo || 'Índice'].concat(cols), filas: filas.map(function (f, k) { return [String(ini + k)].concat(f); }) };
+    }
+    if (p.op === 'dinamizar') {
+      var ic = idxColConsulta(t, p.col), iv = idxColConsulta(t, p.valores), otras = cols.map(function (_, k) { return k; }).filter(function (k) { return k !== ic && k !== iv; });
+      var nuevas = [], grupos = {}, orden = [];
+      filas.forEach(function (f) {
+        var cn = String(f[ic]); if (nuevas.indexOf(cn) === -1) nuevas.push(cn);
+        var clave = otras.map(function (k) { return f[k]; }).join('\u0001');
+        if (!grupos[clave]) { grupos[clave] = { base: otras.map(function (k) { return f[k]; }), vals: {} }; orden.push(clave); }
+        var g = grupos[clave].vals, n = parseFloat(limpiaNum(f[iv]));
+        (g[cn] = g[cn] || []).push(isNaN(n) ? f[iv] : n);
+      });
+      var agr = function (l) {
+        if (!l) return '';
+        var nums = l.filter(function (x) { return typeof x === 'number'; });
+        if (p.fn === 'CONTAR') return String(l.length);
+        if (!nums.length) return String(l[0]);
+        if (p.fn === 'PROMEDIO') return String(r2c(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length));
+        if (p.fn === 'MAX') return String(Math.max.apply(null, nums));
+        if (p.fn === 'MIN') return String(Math.min.apply(null, nums));
+        return String(r2c(nums.reduce(function (a, b) { return a + b; }, 0)));
+      };
+      return { cols: otras.map(function (k) { return cols[k]; }).concat(nuevas), filas: orden.map(function (k) { var g = grupos[k]; return g.base.concat(nuevas.map(function (cn) { return agr(g.vals[cn]); })); }) };
+    }
+    if (p.op === 'condicional') {
+      var ix = idxColConsulta(t, p.col), val = String(p.valor || ''), vn = parseFloat(limpiaNum(val));
+      var cumple = function (x) {
+        var s = String(x == null ? '' : x), n = parseFloat(limpiaNum(s)), num = !isNaN(n) && !isNaN(vn);
+        switch (p.opFiltro) {
+          case '<>': return num ? n !== vn : s !== val; case '>': return num && n > vn; case '<': return num && n < vn; case '>=': return num && n >= vn; case '<=': return num && n <= vn;
+          case 'contiene': return s.toLowerCase().indexOf(val.toLowerCase()) !== -1; case 'vacio': return s === '';
+          default: return num ? n === vn : s.toLowerCase() === val.toLowerCase();
+        }
+      };
+      return { cols: cols.concat([p.nuevo || 'Condicional']), filas: filas.map(function (f) { return f.concat([cumple(f[ix]) ? (p.si || '') : (p.sino || '')]); }) };
+    }
+    return orig(t, p);
+  };
+  var desc = descripcionPasoConsulta;
+  descripcionPasoConsulta = function (p) {
+    var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    if (p.op === 'rellenarAbajo') return e(p.col);
+    if (p.op === 'indice') return e(p.nuevo || 'Índice') + ' desde ' + e(p.inicio || 1);
+    if (p.op === 'dinamizar') return e(p.col) + ' → columnas · ' + e(p.fn || 'SUMA') + ' de ' + e(p.valores);
+    if (p.op === 'condicional') return e(p.nuevo) + ': si ' + e(p.col) + ' ' + e(p.opFiltro) + ' "' + e(p.valor) + '" → "' + e(p.si) + '", si no "' + e(p.sino) + '"';
+    return desc(p);
+  };
+  // Campos de los pasos nuevos en el editor
+  var NUEVOS = ['rellenarAbajo', 'indice', 'dinamizar', 'condicional'];
+  document.addEventListener('change', function (ev) {
+    if (!ev.target || ev.target.id !== 'pqOp' || NUEVOS.indexOf(ev.target.value) === -1) return;
+    var c = document.getElementById('pqCampos'); if (!c) return;
+    var colsDisp = []; try { colsDisp = ejecutarConsulta(consultaEditando).cols; } catch (e) {}
+    var sel = function (id) { return '<select id="' + id + '" class="mcrI">' + colsDisp.map(function (x) { return '<option>' + escHtml(x) + '</option>'; }).join('') + '</select>'; };
+    var op = ev.target.value, h = '';
+    if (op === 'rellenarAbajo') h = sel('pqC1') + '<div class="mcrNota">Copia el último valor hacia las celdas vacías de abajo.</div>';
+    else if (op === 'indice') h = '<input id="pqV1" class="mcrI" placeholder="Nombre (Índice)"><input id="pqV2" class="mcrI" type="number" value="1" placeholder="Empieza en">';
+    else if (op === 'dinamizar') h = '<label class="mcrF">Columna cuyos valores pasan a ser columnas</label>' + sel('pqC1') + '<label class="mcrF">Columna de valores</label>' + sel('pqC2') + '<select id="pqV1" class="mcrI"><option value="SUMA">Suma</option><option value="CONTAR">Contar</option><option value="PROMEDIO">Promedio</option><option value="MAX">Máximo</option><option value="MIN">Mínimo</option></select>';
+    else h = '<input id="pqV1" class="mcrI" placeholder="Nombre de la columna nueva">' + '<label class="mcrF">Si la columna</label>' + sel('pqC1') + '<select id="pqOpF" class="mcrI"><option value="=">es igual a</option><option value="<>">no es igual a</option><option value=">">es mayor que</option><option value="<">es menor que</option><option value=">=">es mayor o igual a</option><option value="<=">es menor o igual a</option><option value="contiene">contiene</option><option value="vacio">está vacía</option></select><input id="pqV2" class="mcrI" placeholder="Valor"><input id="pqV3" class="mcrI" placeholder="Entonces poner"><input id="pqV4" class="mcrI" placeholder="Si no, poner">';
+    c.insertAdjacentHTML('afterbegin', h);
+  });
+  document.addEventListener('click', function (ev) {
+    if (!ev.target || ev.target.id !== 'pqAgregar') return;
+    var op = (document.getElementById('pqOp') || {}).value; if (NUEVOS.indexOf(op) === -1) return;
+    ev.stopPropagation(); ev.preventDefault();
+    var v = function (id) { var e = document.getElementById(id); return e ? e.value : ''; }, p = { op: op };
+    if (op === 'rellenarAbajo') p.col = v('pqC1');
+    else if (op === 'indice') { p.nuevo = v('pqV1') || 'Índice'; p.inicio = v('pqV2') || '1'; }
+    else if (op === 'dinamizar') { p.col = v('pqC1'); p.valores = v('pqC2'); p.fn = v('pqV1'); if (p.col === p.valores) { alert('Elegí dos columnas distintas.'); return; } }
+    else { p.nuevo = v('pqV1') || 'Condicional'; p.col = v('pqC1'); p.opFiltro = v('pqOpF'); p.valor = v('pqV2'); p.si = v('pqV3'); p.sino = v('pqV4'); }
+    leerCamposConsulta(); consultaEditando.pasos.push(p); abrirEditorConsulta();
+  }, true);
+})();
+}, 0);
+
+// ══════════════════════════════════════════════
+// 8) SCRIPTS (como Office Scripts): rutinas en JavaScript con una API sencilla de la hoja
+// ══════════════════════════════════════════════
+function scriptsLibro() { return (opcionesLibro.scripts = opcionesLibro.scripts || []); }
+var SCRIPT_EJEMPLO = '// Formatea el reporte: títulos en negrita y verde, moneda en la columna B y total al final\n' +
+  'const h = hoja.activa();\nconst ultima = h.ultimaFila();\nh.formato("A1:D1", { bold: true, bgColor: "#e2efda" });\nh.formato("B2:B" + ultima, { moneda: true });\n' +
+  'h.poner("A" + (ultima + 1), "TOTAL");\nh.poner("B" + (ultima + 1), "=SUMA(B2:B" + ultima + ")");\nh.formato("A" + (ultima + 1) + ":B" + (ultima + 1), { bold: true });\naviso("Reporte formateado");';
+function rangoAPosiciones(ref) {
+  var m = /^\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/i.exec(String(ref).trim()); if (!m) throw new Error('Rango no válido: ' + ref);
+  var c1 = colIndex(m[1].toUpperCase()), r1 = +m[2] - 1, c2 = m[3] ? colIndex(m[3].toUpperCase()) : c1, r2 = m[4] ? +m[4] - 1 : r1;
+  return { r1: Math.min(r1, r2), r2: Math.max(r1, r2), c1: Math.min(c1, c2), c2: Math.max(c1, c2) };
+}
+function apiHojaScript(nombre) {
+  if (sheets.indexOf(nombre) === -1) throw new Error('No existe la hoja "' + nombre + '"');
+  var D = function () { return sheetData[nombre] || (sheetData[nombre] = {}); }, F = function () { return sheetFormats[nombre] || (sheetFormats[nombre] = {}); };
+  var celdas = function (ref, fn) { var p = rangoAPosiciones(ref); for (var r = p.r1; r <= p.r2; r++) for (var c = p.c1; c <= p.c2; c++) fn(cellId(r, c), r - p.r1, c - p.c1); };
+  return {
+    nombre: nombre,
+    valor: function (ref) { return computeValueEnHoja(nombre, String(ref).toUpperCase()); },
+    formula: function (ref) { return D()[String(ref).toUpperCase()] || ''; },
+    poner: function (ref, v) { D()[String(ref).toUpperCase()] = v === null || v === undefined ? '' : String(v); },
+    valores: function (ref) { var p = rangoAPosiciones(ref), out = []; for (var r = p.r1; r <= p.r2; r++) { var f = []; for (var c = p.c1; c <= p.c2; c++) f.push(computeValueEnHoja(nombre, cellId(r, c))); out.push(f); } return out; },
+    ponerValores: function (ref, M) { var p = rangoAPosiciones(ref); M.forEach(function (f, i) { (Array.isArray(f) ? f : [f]).forEach(function (v, j) { D()[cellId(p.r1 + i, p.c1 + j)] = v === null || v === undefined ? '' : String(v); }); }); },
+    borrar: function (ref) { celdas(ref, function (id) { delete D()[id]; }); },
+    formato: function (ref, o) {
+      celdas(ref, function (id) {
+        var f = F()[id] = F()[id] || {};
+        Object.keys(o || {}).forEach(function (k) {
+          if (k === 'moneda') { f.numFormat = { type: 'currency', decimals: 2, thousands: true }; }
+          else if (k === 'porcentaje') { f.numFormat = { type: 'percent', decimals: 1 }; }
+          else if (k === 'decimales') { f.numFormat = Object.assign({ type: 'number', thousands: true }, f.numFormat || {}, { decimals: o[k] }); }
+          else if (k === 'color') f.fontColor = o[k]; else if (k === 'fondo') f.bgColor = o[k]; else f[k] = o[k];
+        });
+      });
+    },
+    ultimaFila: function () { var m = 0; Object.keys(D()).forEach(function (k) { if (D()[k] !== '' && D()[k] != null) m = Math.max(m, filaDe(k) + 1); }); return m; },
+    ultimaColumna: function () { var m = 0; Object.keys(D()).forEach(function (k) { if (D()[k] !== '' && D()[k] != null) m = Math.max(m, colDe(k) + 1); }); return m ? colLetter(m - 1) : 'A'; }
+  };
+}
+function ejecutarScript(s) {
+  var api = {
+    hoja: { activa: function () { return apiHojaScript(activeSheet); }, llamada: function (n) { return apiHojaScript(n); } },
+    libro: { hojas: function () { return sheets.slice(); }, crearHoja: function (n) { var x = crearHojaDestino(n); return apiHojaScript(x); }, irA: function (n) { if (sheets.indexOf(n) !== -1) activeSheet = n; } },
+    aviso: function (t) { aviso(String(t)); },
+    hoy: function () { return new Date(); }
+  };
+  snapshot();
+  try {
+    var fn = new Function('hoja', 'libro', 'aviso', 'hoy', '"use strict";\n' + s.codigo);
+    var r = fn(api.hoja, api.libro, api.aviso, api.hoy);
+    buildTable(); renderTabs(); autoSave();
+    return r;
+  } catch (e) {
+    buildTable(); autoSave();
+    throw e;
+  }
+}
+function correrScript(i) {
+  var s = scriptsLibro()[i]; if (!s) return;
+  var mio = !s.autor || (currentUser && s.autor === currentUser.email) || !currentUser;
+  var hacer = function () { try { ejecutarScript(s); aviso('▶ "' + s.nombre + '" listo'); } catch (e) { aviso('⚠ Error en el script: ' + e.message); } };
+  if (mio) hacer();
+  else confirmarPro('Este script lo escribió ' + s.autor + '. Solo ejecutalo si confiás en esa persona: puede cambiar todo el libro. ¿Ejecutar?').then(function (ok) { if (ok) hacer(); });
+}
+function abrirScripts() {
+  var lista = scriptsLibro();
+  abrirPanel('⚙ Scripts del libro',
+    '<div class="mcrNota">Rutinas que repetís seguido, en JavaScript. Ejemplo: <code>hoja.activa().formato("A1:D1", {bold: true})</code>. Ver la ayuda abajo.</div>' +
+    (lista.length ? lista.map(function (s, i) { return '<div class="fpItem"><div><b>⚙ ' + escHtml(s.nombre) + '</b><br><small>' + escHtml(s.autor || '') + '</small></div><div class="fpBotones"><button type="button" data-a="correr" data-i="' + i + '">▶ Ejecutar</button><button type="button" data-a="editar" data-i="' + i + '">✏️</button><button type="button" data-a="borrar" data-i="' + i + '">🗑</button></div></div>'; }).join('') : '<p class="mcrNota">Todavía no hay scripts en este libro.</p>') +
+    '<details class="scAyuda"><summary>Ayuda de la API</summary><pre>const h = hoja.activa()        // o hoja.llamada("Diario")\nh.valor("A1")  h.formula("A1")  h.poner("A1", 100)\nh.valores("A1:C5")  h.ponerValores("A1", [[1,2],[3,4]])\nh.formato("A1:C1", {bold:true, fondo:"#e2efda", color:"#b91c1c", moneda:true, decimales:2})\nh.borrar("A1:C5")  h.ultimaFila()  h.ultimaColumna()\nlibro.hojas()  libro.crearHoja("Nueva")  libro.irA("Hoja1")\naviso("Listo")  hoy()</pre></details>',
+    [{ texto: 'Cerrar' }, { texto: '➕ Nuevo script', ok: true, accion: function () { setTimeout(function () { editarScript(-1); }, 0); } }]);
+  document.querySelectorAll('#mcrPanelBody .fpBotones button').forEach(function (b) {
+    b.onclick = function () {
+      var i = +b.dataset.i;
+      if (b.dataset.a === 'correr') { cerrarPanel(); correrScript(i); }
+      else if (b.dataset.a === 'editar') editarScript(i);
+      else confirmarPro('¿Borrar el script "' + lista[i].nombre + '"?').then(function (ok) { if (ok) { lista.splice(i, 1); autoSave(); abrirScripts(); } });
+    };
+  });
+}
+function editarScript(i) {
+  var lista = scriptsLibro(), s = i >= 0 ? lista[i] : { nombre: 'Formatear reporte', codigo: SCRIPT_EJEMPLO };
+  abrirPanel('⚙ ' + (i >= 0 ? 'Editar script' : 'Nuevo script'),
+    '<label class="mcrF">Nombre</label><input id="scNom" class="mcrI" value="' + escHtml(s.nombre) + '">' +
+    '<label class="mcrF">Código</label><textarea id="scCod" class="mcrI pyCodigo" rows="12" spellcheck="false">' + escHtml(s.codigo) + '</textarea>',
+    [{ texto: 'Volver', accion: function () { setTimeout(abrirScripts, 0); } }, { texto: '▶ Probar', accion: function () {
+      try { ejecutarScript({ codigo: document.getElementById('scCod').value }); aviso('▶ Ejecutado'); } catch (e) { aviso('⚠ ' + e.message); }
+      return false;
+    } }, { texto: 'Guardar', ok: true, accion: function () {
+      var n = { nombre: document.getElementById('scNom').value.trim() || 'Script', codigo: document.getElementById('scCod').value, autor: (currentUser && currentUser.email) || '', editado: Date.now() };
+      if (i >= 0) lista[i] = n; else lista.push(n);
+      autoSave(); setTimeout(abrirScripts, 0);
+    } }]);
+  var area = document.getElementById('scCod');
+  area.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); var p = area.selectionStart; area.value = area.value.slice(0, p) + '  ' + area.value.slice(area.selectionEnd); area.selectionStart = area.selectionEnd = p + 2; } });
+}
+function scriptsMenu() {
+  var l = scriptsLibro();
+  return l.map(function (s, i) { return ['▶ ' + s.nombre, function () { correrScript(i); }]; }).concat(l.length ? ['-'] : []).concat([['⚙ Administrar scripts…', abrirScripts]]);
+}
+
+// ══════════════════════════════════════════════
+// 9) RESPALDO AUTOMÁTICO EN GOOGLE DRIVE (carpeta "Matriz Contable CR — Respaldos")
+// ══════════════════════════════════════════════
+var DRIVE_CONFIG_URL = 'https://matriz-contable-app.vercel.app/api/drive-config';
+var drive = { token: null, vence: 0, clienteId: null, cliente: null };
+function driveCfg() { try { return JSON.parse(localStorage.getItem('mcr_drive') || '{}'); } catch (e) { return {}; } }
+function guardarDriveCfg(c) { try { localStorage.setItem('mcr_drive', JSON.stringify(c)); } catch (e) {} }
+function cargarGoogleIdentity() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = function () { no(new Error('No se pudo cargar Google')); }; document.head.appendChild(s); });
+}
+function driveClienteId() {
+  if (drive.clienteId) return Promise.resolve(drive.clienteId);
+  return fetch(DRIVE_CONFIG_URL).then(function (r) { return r.json(); }).then(function (j) { if (!j.clientId) throw new Error('Falta configurar GOOGLE_DRIVE_CLIENT_ID en Vercel.'); drive.clienteId = j.clientId; return j.clientId; });
+}
+// Pide permiso (solo la primera vez se ve la ventana de Google; después es casi instantáneo)
+function driveToken(conVentana) {
+  if (drive.token && Date.now() < drive.vence - 60000) return Promise.resolve(drive.token);
+  return Promise.all([driveClienteId(), cargarGoogleIdentity()]).then(function (r) {
+    return new Promise(function (ok, no) {
+      var c = google.accounts.oauth2.initTokenClient({
+        client_id: r[0], scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: function (t) { if (t.error) { no(new Error(t.error)); return; } drive.token = t.access_token; drive.vence = Date.now() + (t.expires_in || 3600) * 1000; ok(drive.token); },
+        error_callback: function (e) { no(new Error(e && e.type === 'popup_closed' ? 'Cerraste la ventana de Google' : 'Google no dio permiso')); }
+      });
+      c.requestAccessToken({ prompt: conVentana ? 'consent' : '', login_hint: (currentUser && currentUser.email) || '' });
+    });
+  });
+}
+function driveCarpeta(token) {
+  var cfg = driveCfg(); if (cfg.carpeta) return Promise.resolve(cfg.carpeta);
+  var q = encodeURIComponent("name='Matriz Contable CR — Respaldos' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  return fetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id)', { headers: { Authorization: 'Bearer ' + token } }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.files && j.files.length) return j.files[0].id;
+    return fetch('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Matriz Contable CR — Respaldos', mimeType: 'application/vnd.google-apps.folder' }) }).then(function (r) { return r.json(); }).then(function (x) { return x.id; });
+  }).then(function (id) { var c = driveCfg(); c.carpeta = id; guardarDriveCfg(c); return id; });
+}
+function contenidoRespaldoDrive() {
+  var paquete = { app: 'MatrizContableCR', version: 1, fecha: new Date().toISOString(), filas: ROWS, columnas: COLS, estado: estadoActualComoObjeto() };
+  if (!opcionesLibro.cifrarArchivos) return Promise.resolve(JSON.stringify(paquete));
+  if (!claveCifradoLibro) return Promise.reject(new Error('Este libro guarda sus respaldos cifrados: escribí la contraseña una vez (Archivo → Backup) y volvé a intentar.'));
+  return cifrarTextoLibro(JSON.stringify(paquete), claveCifradoLibro).then(function (cif) { cif.fecha = paquete.fecha; return JSON.stringify(cif); });
+}
+function respaldarEnDrive(conVentana) {
+  var libro = ((document.getElementById('tbLibro') || {}).textContent || 'Libro').trim().replace(/[\\/:*?"<>|]+/g, '-');
+  var ahora = new Date(), nombre = libro + ' ' + ahora.getFullYear() + '-' + String(ahora.getMonth() + 1).padStart(2, '0') + '-' + String(ahora.getDate()).padStart(2, '0') + '.json';
+  return driveToken(conVentana).then(function (token) {
+    return Promise.all([driveCarpeta(token), contenidoRespaldoDrive()]).then(function (r) {
+      var limite = 'mcr' + Date.now(), meta = { name: nombre, parents: [r[0]], mimeType: 'application/json' };
+      var cuerpo = '--' + limite + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + limite + '\r\nContent-Type: application/json\r\n\r\n' + r[1] + '\r\n--' + limite + '--';
+      return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'multipart/related; boundary=' + limite }, body: cuerpo });
+    });
+  }).then(function (r) {
+    if (r.status === 404) { var c = driveCfg(); delete c.carpeta; guardarDriveCfg(c); throw new Error('La carpeta de respaldos ya no existe; volvé a intentar.'); }
+    if (!r.ok) throw new Error('Drive respondió ' + r.status);
+    var c2 = driveCfg(); c2.ultimo = Date.now(); guardarDriveCfg(c2);
+    return nombre;
+  });
+}
+function abrirRespaldoDrive() {
+  var c = driveCfg();
+  abrirPanel('🗂 Respaldo en Google Drive',
+    '<p class="mcrNota">Guarda una copia del libro (.json) en tu Google Drive, en la carpeta <b>Matriz Contable CR — Respaldos</b>. Se restaura con Archivo → Backup → Restaurar desde archivo.</p>' +
+    '<label class="a11yInterr"><input type="checkbox" id="drAuto"' + (c.auto ? ' checked' : '') + '> Respaldar solo una vez al día</label>' +
+    '<div class="mcrNota" id="drEstado">' + (c.ultimo ? 'Último respaldo: ' + new Date(c.ultimo).toLocaleString('es-CR') : 'Todavía no hay respaldos en Drive.') + '</div>' +
+    '<div class="mcrNota">La matriz solo puede ver los archivos que ella misma crea en tu Drive.</div>',
+    [{ texto: 'Cerrar', accion: function () { var x = driveCfg(); x.auto = document.getElementById('drAuto').checked; guardarDriveCfg(x); } }, { texto: '☁️ Respaldar ahora', ok: true, accion: function () {
+      var x = driveCfg(); x.auto = document.getElementById('drAuto').checked; guardarDriveCfg(x);
+      var e = document.getElementById('drEstado'); e.textContent = 'Subiendo…';
+      respaldarEnDrive(!x.ultimo).then(function (n) { e.textContent = '✓ Guardado en Drive: ' + n; aviso('🗂 Respaldo en Drive listo'); }).catch(function (er) { e.textContent = '⚠ ' + er.message; });
+      return false;
+    } }]);
+}
+// Automático: con la opción activa, al primer toque del día (Google pide un gesto de la persona)
+(function () {
+  var hecho = false;
+  document.addEventListener('pointerdown', function () {
+    if (hecho) return;
+    var c = driveCfg(); if (!c.auto || !c.ultimo || Date.now() - c.ultimo < 20 * 3600000) return;
+    hecho = true;
+    respaldarEnDrive(false).then(function () { aviso('🗂 Respaldo diario guardado en Drive'); }).catch(function (e) { console.log('Respaldo Drive:', e && e.message); hecho = false; });
+  }, true);
+})();
 
 // ══════════════════════════════════════════════
 // NUMBERS (3) · 2) Bloquear objetos
@@ -47482,7 +49665,7 @@ function abrirRoles(){
 }
 
 
-function parsearXmlComprobante(xml){
+function parsearXmlComprobanteViejo(xml){
   try{
     var parser=new DOMParser(),doc=parser.parseFromString(xml,'text/xml');
     if(doc.getElementsByTagName('parsererror').length) return null;
@@ -47493,6 +49676,8 @@ function parsearXmlComprobante(xml){
   }catch(e){return null;}
 }
 function abrirImportadorXml(){
+  // Usa el mismo lector completo de "Leer XML de compras" (registra los asientos de verdad)
+  return abrirLectorXml();
   if(sheets.indexOf('Diario')<0){alert('Necesito la hoja Diario.');return;}
   var inp=document.createElement('input');inp.type='file';inp.accept='.xml,text/xml';inp.multiple=true;
   inp.onchange=async function(){
