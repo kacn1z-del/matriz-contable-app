@@ -119,6 +119,45 @@
       min-height: 120px;
     }
 
+    .planes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 0 0 16px;
+    }
+
+    .plan {
+      text-align: left;
+      background: #0b0d10;
+      border: 2px solid var(--borde);
+      border-radius: 14px;
+      padding: 11px 12px;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .plan b {
+      display: block;
+      font-size: 15px;
+    }
+
+    .plan .monto {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .plan small {
+      color: var(--suave);
+      display: block;
+      font-size: 12px;
+    }
+
+    .plan.on {
+      border-color: #84cc16;
+      box-shadow: 0 0 0 3px rgba(132, 204, 22, .25);
+    }
+
     .estado {
       border-radius: 14px;
       padding: 14px;
@@ -182,9 +221,11 @@
       </div>
     </div>
 
-    <h1>⭐ Plan Pro</h1>
-    <div class="precio">$21 <small>USD al mes</small></div>
-    <p class="nota">Se cobra solo cada mes con PayPal o tarjeta. Cancelás cuando querás y el Pro sigue hasta el final del mes pagado.</p>
+    <h1 id="titulo">⭐ Plan Pro</h1>
+    <div class="precio" id="precio">$21 <small>USD al mes</small></div>
+    <p class="nota" id="notaCobro">Se cobra solo cada mes con PayPal o tarjeta. Cancelás cuando querás y el Pro sigue hasta el final del período pagado.</p>
+
+    <div class="planes" id="planes"></div>
 
     <ul>
       <li>🧾 Factura Electrónica de Hacienda</li>
@@ -192,6 +233,7 @@
       <li>🤝 Compartir, permisos, avisos y trabajo en equipo</li>
       <li>🌐 Publicar en la web y formularios</li>
       <li>🏛 Datos de Hacienda vinculados</li>
+      <li id="liContador" style="display:none">🏢 Modo contador: empresas sin límite</li>
     </ul>
 
     <div class="cuenta" id="cuenta"><span>Se activa en la cuenta</span><b id="correo">—</b></div>
@@ -234,18 +276,45 @@
       fetch(API + '/paypal-config')
         .then(function (r) { return r.json(); })
         .then(function (cfg) {
-          if (!cfg.clientId || !cfg.planId) throw new Error('El pago todavía no está configurado.');
+          var planes = (cfg.planes && cfg.planes.length) ? cfg.planes : (cfg.planId ? [{ clave: 'mensual', id: cfg.planId, tipo: 'pro', nombre: 'Pro mensual', precio: '$21', periodo: 'al mes', nota: 'Todas las funciones Pro' }] : []);
+          if (!cfg.clientId || !planes.length) throw new Error('El pago todavía no está configurado.');
+          var pedido = parametros.get('plan') || 'mensual';
+          elegido = planes.filter(function (p) { return p.clave === pedido; })[0] || planes[0];
+          pintarPlanes(planes);
           var s = document.createElement('script');
           s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(cfg.clientId) + '&vault=true&intent=subscription&currency=USD&locale=es_ES';
           s.setAttribute('data-sdk-integration-source', 'button-factory');
-          s.onload = function () { dibujarBotones(cfg.planId); };
+          s.onload = function () { sdkListo = true; dibujarBotones(); };
           s.onerror = function () { mostrar('error', 'No se pudo cargar PayPal. Revisá la conexión y recargá la página.'); };
           document.head.appendChild(s);
         })
         .catch(function (e) { mostrar('error', escapar(e.message || e)); });
     }
 
-    function dibujarBotones(planId) {
+    var elegido = null, sdkListo = false;
+    function pintarPlanes(planes) {
+      var cont = document.getElementById('planes');
+      cont.style.display = planes.length > 1 ? '' : 'none';
+      cont.innerHTML = planes.map(function (p) {
+        return '<button type="button" class="plan' + (p === elegido ? ' on' : '') + '" data-clave="' + escapar(p.clave) + '"><b>' + escapar(p.nombre) + '</b><span class="monto">' + escapar(p.precio) + '</span> <small>USD ' + escapar(p.periodo) + '</small><small>' + escapar(p.nota || '') + '</small></button>';
+      }).join('');
+      Array.prototype.forEach.call(cont.querySelectorAll('.plan'), function (b) {
+        b.onclick = function () {
+          elegido = planes.filter(function (p) { return p.clave === b.getAttribute('data-clave'); })[0];
+          pintarPlanes(planes);
+          if (sdkListo) dibujarBotones();
+        };
+      });
+      var esContador = elegido.tipo === 'contador', anual = /año/.test(elegido.periodo);
+      document.getElementById('titulo').textContent = esContador ? '🏢 Plan Contador' : '⭐ Plan Pro';
+      document.getElementById('precio').innerHTML = escapar(elegido.precio) + ' <small>USD ' + escapar(elegido.periodo) + '</small>';
+      document.getElementById('notaCobro').textContent = 'Se cobra solo cada ' + (anual ? 'año' : 'mes') + ' con PayPal o tarjeta. Cancelás cuando querás y el plan sigue hasta el final del período pagado.';
+      document.getElementById('liContador').style.display = esContador ? '' : 'none';
+    }
+
+    function dibujarBotones() {
+      var planId = elegido.id;
+      document.getElementById('botones').innerHTML = '';
       paypal.Buttons({
         style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
         createSubscription: function (data, actions) {
@@ -255,7 +324,7 @@
         },
         onApprove: function (data) {
           document.getElementById('botones').style.display = 'none';
-          mostrar('info', '⏳ Activando tu plan Pro…');
+          mostrar('info', '⏳ Activando tu plan…');
           return fetch(API + '/paypal-suscripcion', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -264,7 +333,7 @@
             .then(function (r) { return r.json(); })
             .then(function (d) {
               if (d.activo) {
-                mostrar('ok', '⭐ <b>¡Listo! Tu plan Pro ya está activo</b> hasta el ' + new Date(d.hasta).toLocaleDateString('es-CR') + '.<br>Volvé a Matriz Contable: se actualiza sola en unos segundos.');
+                mostrar('ok', '⭐ <b>¡Listo! Tu plan ' + (d.tipo === 'contador' ? 'Contador' : 'Pro') + ' ya está activo</b> hasta el ' + new Date(d.hasta).toLocaleDateString('es-CR') + '.<br>Volvé a Matriz Contable: se actualiza sola en unos segundos.');
               } else {
                 mostrar('info', 'PayPal recibió tu suscripción y la está procesando. El Pro se activa solo en unos minutos; si no, escribime al 8735-9034 con este código: <b>' + escapar(data.subscriptionID) + '</b>');
               }
