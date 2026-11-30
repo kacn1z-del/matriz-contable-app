@@ -6,7 +6,10 @@
  * Variables en Vercel (Settings → Environment Variables):
  *   PAYPAL_CLIENT_ID          Client ID de la app REST de PayPal (el mismo de kenychinchilla.com)
  *   PAYPAL_SECRET             Secret de esa misma app
- *   PAYPAL_PLAN_ID            ID del plan de $21/mes (empieza con P-)
+ *   PAYPAL_PLAN_ID            ID del plan Pro mensual de $21 (empieza con P-)
+ *   PAYPAL_PLAN_ID_ANUAL      (opcional) ID del plan Pro anual de $210
+ *   PAYPAL_PLAN_ID_CONTADOR   (opcional) ID del plan Contador mensual de $49
+ *   PAYPAL_PLAN_ID_CONTADOR_ANUAL (opcional) ID del plan Contador anual de $490
  *   PAYPAL_WEBHOOK_ID         ID del webhook (lo da PayPal al crearlo)
  *   PAYPAL_ENTORNO            "live" (cobros reales) o "sandbox" (pruebas)
  *   FIREBASE_SERVICE_ACCOUNT  El JSON completo de la cuenta de servicio de Firebase
@@ -14,6 +17,17 @@
 import crypto from 'crypto'
 
 const PROYECTO_FIREBASE = 'matriz-contable-cr-app'
+
+// Planes que se venden. Solo aparecen los que tienen su ID puesto en Vercel.
+export const PLANES = [
+  { clave: 'mensual', env: 'PAYPAL_PLAN_ID', tipo: 'pro', nombre: 'Pro mensual', precio: '$21', periodo: 'al mes', nota: 'Todas las funciones Pro' },
+  { clave: 'anual', env: 'PAYPAL_PLAN_ID_ANUAL', tipo: 'pro', nombre: 'Pro anual', precio: '$210', periodo: 'al año', nota: '2 meses gratis' },
+  { clave: 'contador', env: 'PAYPAL_PLAN_ID_CONTADOR', tipo: 'contador', nombre: 'Contador mensual', precio: '$49', periodo: 'al mes', nota: 'Todo Pro + empresas sin límite' },
+  { clave: 'contadorAnual', env: 'PAYPAL_PLAN_ID_CONTADOR_ANUAL', tipo: 'contador', nombre: 'Contador anual', precio: '$490', periodo: 'al año', nota: 'Contador con 2 meses gratis' },
+]
+export function planesConfigurados() {
+  return PLANES.filter((p) => process.env[p.env]).map((p) => Object.assign({ id: process.env[p.env] }, p))
+}
 
 export function baseApiPaypal() {
   return process.env.PAYPAL_ENTORNO === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com'
@@ -108,7 +122,7 @@ async function tokenGoogle() {
 }
 
 // Guarda en planes/{uid} hasta cuándo está pagado (solo agranda, nunca acorta)
-export async function activarPlanPro(uid, hasta, datosSuscripcion) {
+export async function activarPlanPro(uid, hasta, datosSuscripcion, tipoPlan) {
   if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ''))) throw new Error('La suscripción no trae una cuenta válida')
   const token = await tokenGoogle()
   const url = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO_FIREBASE + '/databases/(default)/documents/planes/' + uid
@@ -119,6 +133,7 @@ export async function activarPlanPro(uid, hasta, datosSuscripcion) {
     pagadoHasta: { timestampValue: hasta.toISOString() },
     paypalSuscripcion: { stringValue: datosSuscripcion.id || '' },
     paypalEstado: { stringValue: datosSuscripcion.status || '' },
+    tipoPlan: { stringValue: tipoPlan || 'pro' },
     actualizadoPor: { stringValue: 'paypal' },
     actualizado: { timestampValue: new Date().toISOString() },
   }
@@ -136,10 +151,11 @@ export async function activarPlanPro(uid, hasta, datosSuscripcion) {
 export async function procesarSuscripcion(id) {
   const token = await tokenPaypal()
   const s = await leerSuscripcion(id, token)
-  if (process.env.PAYPAL_PLAN_ID && s.plan_id !== process.env.PAYPAL_PLAN_ID) throw new Error('Esa suscripción no es del plan Pro')
+  const plan = planesConfigurados().find((p) => p.id === s.plan_id)
+  if (!plan) throw new Error('Esa suscripción no es de un plan de Matriz Contable')
   if (s.status !== 'ACTIVE') return { activo: false, estado: s.status }
   const hasta = pagadoHastaDeSuscripcion(s)
   if (!hasta) return { activo: false, estado: 'SIN_FECHA' }
-  const final = await activarPlanPro(s.custom_id, hasta, s)
-  return { activo: true, hasta: final.toISOString(), uid: s.custom_id }
+  const final = await activarPlanPro(s.custom_id, hasta, s, plan.tipo)
+  return { activo: true, hasta: final.toISOString(), uid: s.custom_id, plan: plan.clave, tipo: plan.tipo }
 }
