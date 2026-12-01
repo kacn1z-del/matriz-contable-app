@@ -2064,6 +2064,75 @@ body.altoContraste .x7OpcBtn, body.altoContraste .x7OpcMenu { background: #000; 
 /* EXCEL (9) · buscador de atajos */
 .x9AtBuscar { position: sticky; top: 0; background: inherit; padding: 4px 0 8px; z-index: 1; }
 .x9AtBuscar input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+/* EXCEL (10) · formato condicional, autofiltro, estilos, objetos, combo, propiedades */
+.x10CfMuestra { border: 1px solid #d1d5db; border-radius: 6px; padding: 6px 10px; margin: 4px 0 8px; font-size: 13px; text-align: center; }
+.x10CfChk { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 6px 0; }
+.x10CfChk input { width: auto; margin: 0; }
+.x10CfChk small { color: #6b7280; }
+.x10CfTit { font-weight: 700; font-size: 12.5px; margin: 6px 0 4px; }
+.x10CfTit small { font-weight: 400; color: #6b7280; }
+.x10CfRegla { align-items: center; }
+.x10CfRegla > span:first-child { flex: 1; min-width: 0; }
+.x10CfAcc { display: inline-flex; gap: 2px; }
+.x10CfAcc button { border: 1px solid #d1d5db; background: #fff; border-radius: 5px; font-size: 11px; padding: 2px 5px; cursor: pointer; }
+.x10CfAcc button.on { background: #fee2e2; border-color: #f87171; }
+.x10CfAcc button:disabled { opacity: .35; }
+#afBuscar { width: 100%; box-sizing: border-box; margin: 0 0 6px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13.5px; }
+#x10AfCond .x10AfFila { display: flex; gap: 6px; margin-bottom: 4px; }
+#x10AfCond select, #x10AfCond input[type=text], #x10AfCond input[type=date] { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; padding: 5px 6px; }
+#x10AfCond .x10AfUnion { display: flex; gap: 14px; font-size: 12.5px; margin: 2px 0 4px 4px; }
+#x10AfCond .x10AfUnion input { width: auto; margin: 0 4px 0 0; }
+#x10AfCond .x10AfAyuda { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+.x10AfArbol details { margin-left: 4px; }
+.x10AfArbol details details { margin-left: 16px; }
+.x10AfArbol summary { cursor: pointer; padding: 3px 0; font-size: 13px; list-style-position: outside; }
+.x10AfArbol summary input { width: auto; margin: 0 4px 0 0; }
+.x10AfArbol label { margin-left: 22px; }
+.x10EstTit { font-weight: 700; font-size: 12.5px; margin: 6px 0; color: #374151; }
+.x10EstGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.x10EstItem { position: relative; }
+.x10EstItem .estiloCeldaBtn { width: 100%; }
+.x10EstAcc { position: absolute; top: 2px; right: 2px; display: none; gap: 2px; }
+.x10EstItem:hover .x10EstAcc, .x10EstItem:focus-within .x10EstAcc { display: inline-flex; }
+@media (hover: none) { .x10EstAcc { display: inline-flex; } }
+.x10EstAcc button { border: 1px solid #d1d5db; background: rgba(255,255,255,.92); border-radius: 5px; font-size: 10.5px; padding: 1px 4px; cursor: pointer; }
+.x10ObjSel { outline: 2px dashed #2563eb !important; outline-offset: 2px; }
+.cell.ctrlCombo { padding: 1px 2px; }
+.x10Combo { width: 100%; height: 100%; min-height: 22px; border: 1px solid #a9c98a; border-radius: 4px; background: #fff; font-size: 12.5px; padding: 0 4px; margin: 0; }
+.x10Props { background: #f1f8ec; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+.x10Props small { color: #4b5563; }
+.x10PropsFechas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; font-size: 12.5px; }
+.x10PropsFechas span { display: block; color: #6b7280; font-size: 11.5px; }
+/* EXCEL (11) */
+#x11Marco { position: fixed; pointer-events: none; z-index: 40; overflow: hidden; }
+#x11Marco .x11Caja { position: absolute; }
+#x11Marco .x11Caja i { position: absolute; pointer-events: auto; cursor: move; touch-action: none; }
+#x11Marco .x11Caja i[data-l=n] { left: 8px; right: 8px; top: -4px; height: 7px; }
+#x11Marco .x11Caja i[data-l=s] { left: 8px; right: 14px; bottom: -4px; height: 7px; }
+#x11Marco .x11Caja i[data-l=o] { top: 6px; bottom: 6px; left: -4px; width: 7px; }
+#x11Marco .x11Caja i[data-l=e] { top: 6px; bottom: 14px; right: -4px; width: 7px; }
+#x11Marco.activo .x11Caja { outline: 1px dashed #217346; }
+#x11Marco .x11Fantasma { position: absolute; display: none; border: 2px dashed #217346; background: rgba(33,115,70,.08); }
+#x11Marco.copiar .x11Fantasma::after { content: '+'; position: absolute; right: -10px; top: -12px; background: #217346; color: #fff; border-radius: 50%; width: 16px; height: 16px; font: bold 13px/16px sans-serif; text-align: center; }
+#x11Marco.insertar .x11Fantasma { border-style: solid; border-width: 3px 0 0 0; background: none; }
+.x11FcSec { font-weight: 700; font-size: 12.5px; color: #217346; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .03em; }
+.x11FcFila { display: flex; gap: 6px; align-items: center; }
+.x11FcFila select { flex: 1; }
+.x11FcFila input[type=color] { width: 38px; height: 34px; padding: 0; border: 1px solid #d1d5db; border-radius: 6px; }
+.x11FcMuestra { margin-top: 12px; height: 54px; border: 1px solid #d1d5db; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.x11BtnLink { display: block; margin: 6px 0 2px; padding: 6px 0; background: none; border: 0; color: #217346; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.x11Rd { border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+.x11RdFila { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+.x11RdFila.alerta { background: #fff7ed; color: #9a3412; }
+.x11RdHojas div { padding: 5px 0; font-size: 13px; border-bottom: 1px dashed #eee; }
+.x11SfRes { margin-top: 10px; }
+.x11SfFormula code { display: block; padding: 10px; background: #f3f4f6; border-radius: 6px; font-size: 13.5px; word-break: break-all; }
+.x11SfExp { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+.x11SfPrueba { margin-top: 6px; font-size: 13px; }
+.x11SfAcc { display: flex; gap: 6px; margin-top: 8px; }
+.x11SfAcc .egAccion { text-align: center; }
+.x11ExFn, .x11ExRef { padding: 5px 0; font-size: 13px; border-bottom: 1px dashed #eee; }
+.x11ExSw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 /* GOOGLE SHEETS (5) · vistas de filtro, rangos protegidos por persona, preguntas a Sibö */
 #bandaVistaFiltro { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9300; background: #374151; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font: 600 13px -apple-system, system-ui, sans-serif; display: none; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); max-width: 92vw; }
 #bandaVistaFiltro.ver { display: flex; }
@@ -11929,7 +11998,7 @@ function buildTable() {
       var botonFiltro = '';
       if (esEncabezadoAutoFiltro) {
         tdStyleParts.push('position:relative;');
-        var filtroActivoAqui = (af.filtros && af.filtros[c2] && af.filtros[c2].length) || (af.colores && af.colores[c2]);
+        var filtroActivoAqui = (af.filtros && af.filtros[c2] && af.filtros[c2].length) || (af.colores && af.colores[c2]) || (af.condiciones && af.condiciones[c2]);
         botonFiltro = '<button type="button" class="filtroArrowBtn' + (filtroActivoAqui ? ' activo' : '') + '" data-col="' + c2 + '" title="Filtrar">▾</button>';
       }
       var tdClsAttr = tdCls.length ? (' class="' + tdCls.join(' ') + '"') : '';
@@ -12872,6 +12941,7 @@ function renderAllCellsInterno() {
     el.innerHTML = '';
     if (ctrl.tipo === 'numero' || ctrl.tipo === 'deslizante') { pintarControlNumerico(el, idCtrl, ctrl); return; }
     if (ctrl.tipo === 'estrellas') { pintarEstrellas(el, idCtrl, ctrl); return; }
+    if (ctrl.tipo === 'combo') { pintarComboX10(el, idCtrl, ctrl); return; }
     var valCtrl = String(computeValue(idCtrl)).toUpperCase();
     var marcado = ctrl.tipo === 'checkbox' && typeof esCasillaMarcada === 'function' ? esCasillaMarcada(ctrl, computeValue(idCtrl)) : (valCtrl === 'VERDADERO' || valCtrl === 'TRUE' || valCtrl === '1');
     var input = document.createElement('input');
@@ -12949,18 +13019,11 @@ function renderAllCellsInterno() {
       if (!el || document.activeElement === el) return;
       el.style.backgroundColor = (formats[id] && formats[id].bgColor) || '';
       el.style.color = (formats[id] && formats[id].fontColor) || '';
+      el.style.fontWeight = '';
     });
-    condRules.forEach(function (rule) {
-      condRangeToIds(rule.range).forEach(function (id) {
-        var el = document.getElementById('cell_' + id);
-        if (!el || document.activeElement === el) return;
-        if (evalCondRule(rule, id)) {
-          el.style.backgroundColor = rule.bgColor || '';
-          el.style.color = rule.textColor || '';
-        }
-      });
-    });
-  }
+    // La regla de más prioridad (la última de la lista) gana; "detener si es verdad" corta las demás
+    x10AplicarReglasCond(condRules, formats);
+  } else if (typeof x10Cf !== 'undefined') x10Cf.detenidas = null;
 
   // ── Formato condicional avanzado: barras de datos, escalas de color e
   // íconos ── Se recalculan siempre según el mínimo/máximo ACTUAL de los
@@ -12989,6 +13052,7 @@ function renderAllCellsInterno() {
     ids.forEach(function (id, i) {
       var el = document.getElementById('cell_' + id);
       if (!el || document.activeElement === el) return;
+      if (typeof x10Cf !== 'undefined' && x10Cf.detenidas && x10Cf.detenidas[id]) return;
       var v = valores[i];
       if (v === null) return;
       var pct = max === min ? 100 : ((v - min) / (max - min)) * 100;
@@ -19713,7 +19777,7 @@ function abrirFilasColumnas() {
   }
   document.querySelectorAll('input[name=fcOp]').forEach(function (r) { r.addEventListener('change', sugerir); });
 }
-document.getElementById('btnFilasColumnas').addEventListener('click', abrirFilasColumnas);
+document.getElementById('btnFilasColumnas').addEventListener('click', function () { abrirFilasColumnas(); });
 // ══════════════════════════════════════════════
 // CÁLCULO MANUAL (como Fórmulas ▸ Opciones de cálculo ▸ Manual)
 // ══════════════════════════════════════════════
@@ -28089,6 +28153,7 @@ function abrirEditarGrafico(g, el, pestanaInicial) {
     }).join('') + '</div>' +
     '<label class="mcrF">Marcadores en las líneas</label>' + sel('egMarcadores', [['auto', 'Automáticos'], ['si', 'Siempre'], ['no', 'Sin marcadores']], cfg.marcadores) +
     '<label class="mcrF">Grosor de las líneas</label>' + sel('egGrosor', [['1', 'Fino'], ['2', 'Normal'], ['3', 'Grueso'], ['4', 'Muy grueso']], String(cfg.grosor)) +
+    chk('egSuave', '〰️ Línea suavizada', !!g.suave) + chk('egMaxMin', '┃ Líneas de máximos y mínimos (entre las líneas)', !!g.lineasMaxMin) + chk('egBarrasAD', '▯ Barras ascendentes / descendentes (primera vs. última línea)', !!g.barrasAD) +
     chk('egVariar', '🌈 Variar colores por punto (cada barra o porción de otro color)', !!g.variarColores) +
     '<label class="mcrF">Color de una barra o punto</label>' + sel('egPtSerie', (seriesAhora.length ? seriesAhora : [{ nombre: 'Serie 1' }]).map(function (s, i) { return [String(i), s.nombre || ('Serie ' + (i + 1))]; }), '0') +
     '<div id="egPuntos" class="egSeries" style="max-height:220px;overflow-y:auto;"></div><button type="button" class="egMini" id="egPuntosQuitar">↺ Quitar colores por punto</button>';
@@ -28156,6 +28221,7 @@ function abrirEditarGrafico(g, el, pestanaInicial) {
     if (estiloElegido !== 'clasico') g.estilo = estiloElegido; else delete g.estilo;
     if (paletaElegida !== 'matriz') g.paleta = paletaElegida; else delete g.paleta;
     ponerSel('marcadores', 'egMarcadores', 'auto'); ponerSel('grosor', 'egGrosor', '2');
+    ponerChk('suave', 'egSuave'); ponerChk('lineasMaxMin', 'egMaxMin'); ponerChk('barrasAD', 'egBarrasAD');
     var tt = document.getElementById('egTendTipo').value;
     if (tt) { g.tendTipo = tt; g.tendencia = true; } else { delete g.tendTipo; delete g.tendencia; }
     ponerSel('tendOrden', 'egTendOrden', '2'); ponerNum('tendPeriodo', 'egTendPeriodo'); ponerNum('tendAdelante', 'egTendAdelante'); ponerSel('tendSerie', 'egTendSerie', '0');
@@ -28252,7 +28318,7 @@ function abrirEditarGrafico(g, el, pestanaInicial) {
     snapshot();
     ['leyenda', 'etiquetas', 'cuadricula', 'tituloX', 'tituloY', 'tituloY2', 'tablaDatos', 'errores', 'errorValor', 'ejeFormato', 'ejeMin', 'ejeMax', 'ejeMin2', 'ejeMax2', 'ejeLog',
       'estilo', 'paleta', 'marcadores', 'grosor', 'tendTipo', 'tendencia', 'tendOrden', 'tendPeriodo', 'tendAdelante', 'tendSerie', 'tendEcuacion', 'tendR2', 'seriesCfg',
-      'tituloTam', 'tituloColor', 'variarColores', 'coloresPunto', 'rotarEtiquetas', 'ejeFechas', 'ordenInverso', 'ocultarSeries', 'ocultarCats', 'mapaNivel', 'etiquetasRango', 'etiquetasSerie'].forEach(function (k) { delete g[k]; });
+      'tituloTam', 'tituloColor', 'variarColores', 'coloresPunto', 'rotarEtiquetas', 'ejeFechas', 'ordenInverso', 'ocultarSeries', 'ocultarCats', 'mapaNivel', 'etiquetasRango', 'etiquetasSerie', 'suave', 'lineasMaxMin', 'barrasAD'].forEach(function (k) { delete g[k]; });
     cerrarPanel(); dibujarUnGrafico(g, el); autoSave();
   
   }); return;
@@ -28823,8 +28889,8 @@ function renderizarGraficos() {
       });
       head.addEventListener('pointermove', function (e) {
         if (!arrastre) return;
-        g.x = Math.max(0, e.clientX - arrastre.dx); g.y = Math.max(0, e.clientY - arrastre.dy);
-        el.style.left = g.x + 'px'; el.style.top = g.y + 'px';
+        var nxG = Math.max(0, e.clientX - arrastre.dx), nyG = Math.max(0, e.clientY - arrastre.dy), dxG = nxG - g.x, dyG = nyG - g.y;
+        miembrosDeGrupo(g).forEach(function (m) { m.x = Math.max(0, m.x + dxG); m.y = Math.max(0, m.y + dyG); var em = m === g ? el : elementoDeObjeto(m); if (em) { em.style.left = m.x + 'px'; em.style.top = m.y + 'px'; } });
       });
       head.addEventListener('pointerup', function () { if (arrastre) { arrastre = null; autoSave(); } });
       var tirador = el.querySelector('.cresize'), redim = null;
@@ -29149,7 +29215,7 @@ function abrirPanelSeleccion() {
     arr.slice().reverse().map(function (g) {
       var i = arr.indexOf(g);
       return '<div class="psItem' + (g.oculto ? ' oculto' : '') + '">' +
-        (g.kind === 'forma' ? '<input type="checkbox" class="psChk" data-i="' + i + '">' : '<span style="width:18px"></span>') +
+        '<input type="checkbox" class="psChk" data-i="' + i + '">' +
         '<button type="button" class="psNom" data-i="' + i + '">' + esc(nombreDeObjeto(g)) + (g.grupo ? ' <small>🔗 grupo</small>' : '') + '</button>' +
         '<button type="button" data-a="subir" data-i="' + i + '" title="Subir">▲</button><button type="button" data-a="bajar" data-i="' + i + '" title="Bajar">▼</button>' +
         '<button type="button" data-a="ver" data-i="' + i + '" title="' + (g.oculto ? 'Mostrar' : 'Ocultar') + '">' + (g.oculto ? '🙈' : '👁') + '</button><button type="button" data-a="bloq" data-i="' + i + '" title="' + (g.bloqueado ? 'Desbloquear' : 'Bloquear') + '">' + (g.bloqueado ? '🔒' : '🔓') + '</button></div>';
@@ -29175,7 +29241,7 @@ function abrirPanelSeleccion() {
   }); });
   var bA = document.getElementById('psAgrupar');
   if (bA) bA.addEventListener('click', function () {
-    var m = marcadas(); if (m.length < 2) { alert('Marcá al menos dos formas.'); return; }
+    var m = marcadas(); if (m.length < 2) { alert('Marcá al menos dos objetos (formas, imágenes o gráficos).'); return; }
     snapshot(); var id = 'grp' + Date.now().toString(36); m.forEach(function (g) { g.grupo = id; });
     autoSave(); abrirPanelSeleccion(); document.getElementById('saveStatus').textContent = '🔗 ' + m.length + ' formas agrupadas: se mueven juntas';
   });
@@ -30765,6 +30831,8 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
       if (etqModo !== 'no') etiquetasPendientes.push({ v: cien ? tope[si][i3] - base[si][i3] : vals[si][i3], si: si, ci: i3, x: cx(i3), y: yh, punto: true });
     }
   });
+  // Barras arriba/abajo y líneas de máx/mín van detrás de las líneas (como Excel)
+  if (cfg.maxMin || cfg.barrasAD) x10ExtrasLineas(ctx, cfg, kinds, vals, nCat, cx, pyS, colores, slot, C);
   // ── Líneas ──
   kinds.forEach(function (kd, si) {
     if (kd !== 'linea') return;
@@ -30774,8 +30842,10 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     for (var i = 0; i < nCat; i++) {
       var yv = py(apilado ? tope[si][i] : vals[si][i]);
       if (escalon) { var xa = cx(i) - slot / 2, xb = cx(i) + slot / 2; if (i === 0) ctx.moveTo(xa, yv); else ctx.lineTo(xa, yv); ctx.lineTo(xb, yv); }
+      else if (cfg.suave) continue;
       else if (i === 0) ctx.moveTo(cx(i), yv); else ctx.lineTo(cx(i), yv);
     }
+    if (cfg.suave && !escalon) { var ptsS = []; for (var iS = 0; iS < nCat; iS++) { var vS = apilado ? tope[si][iS] : vals[si][iS]; if (vS !== null && vS !== undefined && isFinite(vS)) ptsS.push([cx(iS), py(vS)]); } x10TrazoSuave(ctx, ptsS); }
     ctx.stroke(); ctx.setLineDash([]);
     var conMarcas = cfg.marcadores === 'si' || (cfg.marcadores === 'auto' && !escalon && nCat <= 40 && (tipo !== 'line' || nCat <= 24));
     for (var j = 0; j < nCat; j++) {
@@ -32176,7 +32246,7 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
     var anchoLogo = dibujarLogoPdf(doc, marginX, 4, 16, 40);
     if (anchoLogo) textoInicioX = marginX + anchoLogo + 4;
     doc.setFontSize(15); doc.setFont('helvetica', 'bold');
-    doc.text((pdfEncabezadoTexto && pdfEncabezadoTexto.trim()) ? pdfEncabezadoTexto.trim() : 'MATRIZ CONTABLE CR', textoInicioX, 11);
+    doc.text(x11TextoEnc(doc.internal.getNumberOfPages()), textoInicioX, 11);
     doc.setFontSize(10); doc.setFont('helvetica', 'normal');
     doc.text(activeSheet + (etiquetaBloque || ''), textoInicioX, 18);
     doc.text(new Date().toLocaleDateString('es-CR'), pageW - marginX, 11, { align: 'right' });
@@ -32187,7 +32257,7 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
   // ahí se sabe cuántas páginas salieron en total — para el {total} de
   // "Página {pagina} de {total}").
   function drawFooter(numPagina, totalPaginas) {
-    var texto = pdfPiePaginaTexto
+    var texto = x11TextoPie(numPagina)
       .replace(/\{pagina\}/g, String(numPagina))
       .replace(/\{total\}/g, String(totalPaginas))
       .replace(/\{fecha\}/g, new Date().toLocaleDateString('es-CR'))
@@ -32203,6 +32273,7 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
   function pintarFilaPdf(r, y, bi, bf, esEncabezadoFijo) {
     var isHeaderRow = esEncabezadoFijo || r === filaEnc;
     var h = altoFilaPdf(r), base = y + h / 2 + 1.0;
+    x11LetrasColumnas(doc, colsVis, bi, bf, marginX, colW, y); x11NumeroFila(doc, r, marginX, y, h);
     if ((r - minR) % 2 === 0 && !isHeaderRow) {
       doc.setFillColor(bg[0], bg[1], bg[2]);
       doc.rect(marginX, y, usableW, h, 'F');
@@ -32373,7 +32444,8 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
   // Pie de página: recién acá se sabe el total de páginas que salieron
   // (puede haber varias por los "bloques" de columnas), así que se
   // recorren todas las páginas ya generadas para numerarlas.
-  if (pdfPiePaginaTexto && pdfPiePaginaTexto.trim()) {
+  x11NotasAlFinal(doc, pageW, pageH, marginX, minR, maxR, minC, maxC);
+  if (x11HayPie()) {
     var totalPaginasPdf = doc.internal.getNumberOfPages();
     for (var pNum = 1; pNum <= totalPaginasPdf; pNum++) {
       doc.setPage(pNum);
@@ -32946,7 +33018,7 @@ function xmlGraficoNativo(g, d, nombreExport) {
       });
     }
     x += (etqCel ? dLblsCeldas(i, vals.length) : dLbls) + tendXml(i, k) + catXml + valXml(i, vals);
-    if (k === 'linea') x += '<c:smooth val="0"/>';
+    if (k === 'linea') x += '<c:smooth val="' + (cfg.suave ? 1 : 0) + '"/>';
     return x + '</c:ser>';
   }
   var hayEje2 = false, grupos = [], porClave = {};
@@ -33133,7 +33205,7 @@ document.getElementById('btnExcelExport').addEventListener('click', function () 
 });
 function exportarExcelInterno() {
   if (!window.XLSX) { alert('No se pudo cargar el generador de Excel. Revisá tu conexión a internet.'); return; }
-  var wb = XLSX.utils.book_new();
+  var wb = x10PropsAlWorkbook(XLSX.utils.book_new());
   var originalSheet = activeSheet;
   var huboDatos = false;
   var usedNames = {};
@@ -33500,7 +33572,7 @@ function nombreExportableExcel(k) {
   return !!(rn && /^[A-Z_][A-Z0-9_.]*$/i.test(k) && !/^[A-Z]{1,3}\d+$/i.test(k) && /^[A-Z]+\d+$/.test(String(rn.from || '')) && Object.keys(sheetData[rn.hoja] || {}).length);
 }
 function reglasCondBasicasExcel(nombre) {
-  var reglas = sheetCondFormats[nombre] || [], xml = '', prio = 100;
+  var reglas = (sheetCondFormats[nombre] || []).slice().reverse(), xml = '', prio = 100; // la de más prioridad primero
   var hex = function (c) { return 'FF' + String(c || '#000000').replace('#', '').toUpperCase(); };
   reglas.forEach(function (rg) {
     var rango = String(rg.range || '').replace(/\$/g, '').toUpperCase();
@@ -33515,7 +33587,19 @@ function reglasCondBasicasExcel(nombre) {
     else if (rg.type === 'empty') cuerpo = '<cfRule type="containsBlanks" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml('LEN(TRIM(' + primera + '))=0') + '</formula></cfRule>';
     else if (rg.type === 'notempty') cuerpo = '<cfRule type="notContainsBlanks" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml('LEN(TRIM(' + primera + '))>0') + '</formula></cfRule>';
     else if (rg.type === 'formula' && v.trim()) cuerpo = '<cfRule type="expression" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml(formulaParaExcel(v.trim().replace(/^=/, ''))) + '</formula></cfRule>';
+    var stop = rg.detener ? ' stopIfTrue="1"' : '', num = function (x) { return /^-?\d+([.,]\d+)?$/.test(String(x || '').trim()) ? String(x).trim().replace(',', '.') : '0'; };
+    var txtL = '"' + v.replace(/"/g, '""') + '"';
+    if (rg.type === 'between' || rg.type === 'notbetween') cuerpo = '<cfRule type="cellIs" dxfId="' + k + '" priority="' + (prio++) + '" operator="' + rg.type.replace('notbetween', 'notBetween') + '"><formula>' + num(v) + '</formula><formula>' + num(rg.value2) + '</formula></cfRule>';
+    else if (rg.type === 'notcontains') cuerpo = '<cfRule type="notContainsText" dxfId="' + k + '" priority="' + (prio++) + '" operator="notContains" text="' + escXml(v) + '"><formula>' + escXml('ISERROR(SEARCH(' + txtL + ',' + primera + '))') + '</formula></cfRule>';
+    else if (rg.type === 'begins') cuerpo = '<cfRule type="beginsWith" dxfId="' + k + '" priority="' + (prio++) + '" operator="beginsWith" text="' + escXml(v) + '"><formula>' + escXml('LEFT(' + primera + ',LEN(' + txtL + '))=' + txtL) + '</formula></cfRule>';
+    else if (rg.type === 'ends') cuerpo = '<cfRule type="endsWith" dxfId="' + k + '" priority="' + (prio++) + '" operator="endsWith" text="' + escXml(v) + '"><formula>' + escXml('RIGHT(' + primera + ',LEN(' + txtL + '))=' + txtL) + '</formula></cfRule>';
+    else if (rg.type === 'duplicate' || rg.type === 'unique') cuerpo = '<cfRule type="' + (rg.type === 'duplicate' ? 'duplicateValues' : 'uniqueValues') + '" dxfId="' + k + '" priority="' + (prio++) + '"/>';
+    else if (/^(top|bottom)/.test(rg.type)) cuerpo = '<cfRule type="top10" dxfId="' + k + '" priority="' + (prio++) + '" rank="' + (parseInt(v, 10) || 10) + '"' + (/^bottom/.test(rg.type) ? ' bottom="1"' : '') + (/Pct$/.test(rg.type) ? ' percent="1"' : '') + '/>';
+    else if (rg.type === 'aboveAvg' || rg.type === 'belowAvg') cuerpo = '<cfRule type="aboveAverage" dxfId="' + k + '" priority="' + (prio++) + '"' + (rg.type === 'belowAvg' ? ' aboveAverage="0"' : '') + '/>';
+    else if (rg.type === 'date') { var TP = { hoy: 'today', ayer: 'yesterday', manana: 'tomorrow', ult7: 'last7Days', estaSemana: 'thisWeek', semanaPasada: 'lastWeek', proximaSemana: 'nextWeek', esteMes: 'thisMonth', mesPasado: 'lastMonth', proximoMes: 'nextMonth' }[v]; if (TP) cuerpo = '<cfRule type="timePeriod" dxfId="' + k + '" priority="' + (prio++) + '" timePeriod="' + TP + '"><formula>TODAY()</formula></cfRule>'; }
     if (!cuerpo) return;
+    if (stop) cuerpo = cuerpo.replace('<cfRule ', '<cfRule' + stop + ' ');
+    if (rg.bold) dxf = dxf.replace('<dxf>', '<dxf><font><b/></font>').replace('</font><font>', '');
     dxfsExportar.push(dxf);
     xml += '<conditionalFormatting sqref="' + sq + '">' + cuerpo + '</conditionalFormatting>';
   });
@@ -33656,7 +33740,7 @@ function aplicarExtrasXlsx(hoja, wsX, ex) {
     } catch (e) {}
   }
   if (ex.condicionales) {
-    if (ex.condicionales.basicas.length) sheetCondFormats[hoja] = (sheetCondFormats[hoja] || []).concat(ex.condicionales.basicas);
+    if (ex.condicionales.basicas.length) sheetCondFormats[hoja] = (sheetCondFormats[hoja] || []).concat(ex.condicionales.basicas.slice().reverse());
     if (ex.condicionales.avanzadas.length) sheetCondFormatsAvanzado[hoja] = (sheetCondFormatsAvanzado[hoja] || []).concat(ex.condicionales.avanzadas);
   }
   (ex.listas || []).forEach(function (L) {
@@ -42524,7 +42608,7 @@ var XL_CINTA = [
     ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { xlClic('btnTemplateGallery'); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { xlClic('btnMisMatrices'); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
     ['Guardar y exportar', ['#btnExcelExport!', { t: 'Respaldo en Drive', i: '🗂', g: 1, f: function () { abrirRespaldoDrive(); } }, '#btnPdfReporte', '#btnBackup', '#btnRestore', '#btnExportPDF', '#btnExportD104']],
     ['Imprimir', [{ t: 'Imprimir', i: '🖨', g: 1, f: function () { xlClic('btnImprimir'); } }]],
-    ['Información', ['#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
+    ['Información', ['#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Propiedades', i: 'ℹ️', g: 1, f: function () { abrirPropiedadesLibro(); } }, { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, { t: 'Comprobar rendimiento', i: '⚡', f: function () { abrirRendimientoX11(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
     ['Cuenta', [{ t: 'Cuenta', i: '👤', g: 1, f: function () { xlClic('btnAccount'); } }, { t: 'Plan', i: '⭐', f: function () { if (typeof abrirPlanes === 'function') abrirPlanes(); } }, { t: 'Atajos de teclado', i: '⌨', f: function () { xlClic('btnAtajos'); } }, { t: 'Clientes y planes', i: '👑', soloAdmin: 1, f: function () { abrirAdminPlanes(); } }]]
   ]],
   ['inicio', [
@@ -42556,11 +42640,11 @@ var XL_CINTA = [
     ]],
     ['Estilos', ['#btnCondFormat!|Formato condicional', '#btnTablaFormato!', '#btnEstilosCelda!|Estilos de celda', '#btnCondAvanzado']],
     ['Celdas', [
-      { t: 'Insertar', i: '➕', g: 1, m: function () { return [['Insertar filas de hoja', function () { xlClic('cmInsertarFila'); }], ['Insertar columnas de hoja', function () { xlClic('cmInsertarCol'); }], ['Insertar hoja', function () { xlClic('addTabBtn'); }], '-', ['Agregar 10 filas al final', function () { xlClic('btnAddRow'); }], ['Agregar 4 columnas al final', function () { xlClic('btnAddCol'); }]]; } },
+      { t: 'Insertar', i: '➕', g: 1, m: function () { return [['Insertar filas de hoja', function () { xlClic('cmInsertarFila'); }], ['Insertar columnas de hoja', function () { xlClic('cmInsertarCol'); }], ['Insertar hoja', function () { xlClic('addTabBtn'); }], ['Insertar celdas copiadas (abajo)', function () { insertarCeldasCopiadasX11(false); }], ['Insertar celdas copiadas (a la derecha)', function () { insertarCeldasCopiadasX11(true); }], '-', ['Agregar 10 filas al final', function () { xlClic('btnAddRow'); }], ['Agregar 4 columnas al final', function () { xlClic('btnAddCol'); }]]; } },
       { t: 'Eliminar', i: '➖', g: 1, m: function () { return [['Eliminar filas de hoja', function () { xlClic('btnDelRow'); }], ['Eliminar columnas de hoja', function () { eliminarColumnaActual(); }]]; } },
-      { t: 'Formato', i: '📏', g: 1, m: function () { return [['Alto de fila…', function () { xlClic('btnAltoFila'); }], ['Autoajustar ancho de columna', function () { xlClic('raAutofit'); }], '-',
+      { t: 'Formato', i: '📏', g: 1, m: function () { return [['Alto de fila…', function () { xlClic('btnAltoFila'); }], ['Autoajustar ancho de columna', function () { xlClic('raAutofit'); }], ['Autoajustar alto de fila', function () { autoajustarAltoSeleccionX11(); }], '-',
         ['Ocultar filas', function () { xlClic('raOcultarFilas'); }], ['Ocultar columnas', function () { xlClic('raOcultarCols'); }], ['Mostrar todo lo oculto', function () { xlClic('btnMostrarOcultos'); }], ['Hojas y libro…', function () { xlClic('btnOcultarHojas'); }], '-',
-        ['Proteger hoja…', function () { xlClic('btnProtegerHoja'); }], ['Formato de celdas…', function () { xlClic('btnFormat'); }]]; } },
+        ['Proteger hoja…', function () { xlClic('btnProtegerHoja'); }], ['Formato de celdas…', function () { xlClic('btnFormat'); }], ['Formato de celdas: trama, diagonal, reducir…', function () { abrirFormatoCeldasMasX11(); }]]; } },
       '#btnFilasColumnas'
     ]],
     ['Edición', [
@@ -42574,9 +42658,9 @@ var XL_CINTA = [
     ['Complementos', ['#btnSibo!']]
   ]],
   ['insertar', [
-    ['Tablas', ['#btnTablaDinamica!|Tabla dinámica', { t: 'Tablas dinámicas recomendadas', i: '💡', g: 1, f: function () { xlClic('btnAnalizarDatos'); } }, '#btnInsertarTabla!|Tabla', '#btnFormularioPublico!|Formularios', '#btnTablaLibre', '#btnTablaFila']],
+    ['Tablas', [{ t: 'Diseño de tabla', i: '📋', g: 1, f: function () { abrirDisenoTabla(); } }, '#btnTablaDinamica!|Tabla dinámica', { t: 'Tablas dinámicas recomendadas', i: '💡', g: 1, f: function () { xlClic('btnAnalizarDatos'); } }, '#btnInsertarTabla!|Tabla', '#btnFormularioPublico!|Formularios', '#btnTablaLibre', '#btnTablaFila']],
     ['Ilustraciones', ['#btnImagen', '#btnFormas', '#btnSmartArt', { t: 'Íconos', i: '⭐', f: function () { xlClic('btnSimbolo'); } }]],
-    ['Controles', [{ t: 'Casilla', i: '☑', g: 1, f: function () { xlClic('raCheckbox'); } }, '#btnCtrlNumero', '#btnCtrlDeslizante', '#btnCtrlEstrellas']],
+    ['Controles', [{ t: 'Casilla', i: '☑', g: 1, f: function () { xlClic('raCheckbox'); } }, '#btnCtrlNumero', '#btnCtrlDeslizante', '#btnCtrlEstrellas', { t: 'Cuadro combinado', i: '🔽', g: 1, f: function () { insertarComboX10(); } }]],
     ['Gráficos', [
       { t: 'Gráficos recomendados', i: '📊', g: 1, f: function () { xlClic('btnChart'); setTimeout(function () { try { mostrarRecomendados(); } catch (e) {} }, 60); } },
       { fila: [{ t: '📊', tip: 'Columnas o barras', m: xlMenuGraficos([['bar', 'Columnas'], ['bar_grouped', 'Columnas agrupadas'], ['bar_stacked', 'Columnas apiladas'], ['bar_stacked100', 'Columnas 100 %'], ['bar_h', 'Barras horizontales'], ['bar_h_stacked', 'Barras apiladas'], ['bar3d', 'Barras 3D']]) },
@@ -42610,7 +42694,8 @@ var XL_CINTA = [
       { t: 'Tamaño', i: '📄', g: 1, m: function () { var p = configPagina().papel; return [['Carta', 'carta'], ['A4', 'a4'], ['Oficio (legal)', 'oficio']].map(function (x) { return [x[0], function () { xlConfigPagina(function (c) { c.papel = x[1]; }, 'Papel ' + x[0]); }, '', p === x[1]]; }); } },
       { t: 'Área de impresión', i: '🖨', g: 1, m: function () { return [['Establecer área de impresión', function () { var b = currentRangeBounds(); if (!b || !b.isMulti) { aviso('Seleccioná primero el rango que querés imprimir.'); return; } xlConfigPagina(function (c) { c.area = xlRangoTexto(b); }, 'Área: ' + xlRangoTexto(b)); }], ['Borrar área de impresión', function () { xlConfigPagina(function (c) { c.area = ''; }, 'Se imprime toda la hoja'); }]]; } },
       '#btnSaltoPagina!', '#btnFondoHoja!',
-      { t: 'Imprimir títulos', i: '🔁', g: 1, f: function () { var r; xlConfigPagina(function (c) { c.repetir = c.repetir === false; r = c.repetir; }); aviso(r ? '🔁 Los títulos se repiten en cada página' : 'Los títulos ya no se repiten'); } }
+      { t: 'Imprimir títulos', i: '🔁', g: 1, f: function () { var r; xlConfigPagina(function (c) { c.repetir = c.repetir === false; r = c.repetir; }); aviso(r ? '🔁 Los títulos se repiten en cada página' : 'Los títulos ya no se repiten'); } },
+      { t: 'Encabezado y pie (avanzado)', i: '📃', g: 1, f: function () { abrirEncabezadoPieX11(); } }
     ]],
     ['Ajustar área de impresión', [
       { t: 'Ancho: 1 página', chk: function () { return configPagina().ajuste === 'ancho'; }, f: function () { xlConfigPagina(function (c) { c.ajuste = c.ajuste === 'ancho' ? 'normal' : 'ancho'; }); } },
@@ -42622,11 +42707,12 @@ var XL_CINTA = [
       { t: 'Ver encabezados', chk: function () { return !vistaDeHoja().sinEncabezados; }, f: function () { xlClic('btnEncabezados'); } }
     ]],
     ['Organizar', [{ t: 'Traer adelante', i: '⬆', g: 1, m: function () { return [['Traer adelante', function () { xlOrdenObjeto('adelante'); }], ['Traer al frente', function () { xlOrdenObjeto('frente'); }]]; } },
-      { t: 'Enviar atrás', i: '⬇', g: 1, m: function () { return [['Enviar atrás', function () { xlOrdenObjeto('atras'); }], ['Enviar al fondo', function () { xlOrdenObjeto('fondo'); }]]; } }, '#btnPanelSeleccion!', '#btnDisenoPagina!']]
+      { t: 'Enviar atrás', i: '⬇', g: 1, m: function () { return [['Enviar atrás', function () { xlOrdenObjeto('atras'); }], ['Enviar al fondo', function () { xlOrdenObjeto('fondo'); }]]; } },
+      { t: 'Agrupar', i: '🔗', g: 1, m: function () { return [['🔗 Agrupar', function () { agruparObjetosX10(false); }], ['✂ Desagrupar', function () { agruparObjetosX10(true); }]]; } }, '#btnPanelSeleccion!', '#btnDisenoPagina!']]
   ]],
   ['formulas', [
     ['Biblioteca de funciones', [
-      { t: 'Insertar función', it: 'ƒx', g: 1, f: function () { xlClic('btnFxLib'); } }, '#btnFxLib~', { t: 'Autosuma', i: '∑', g: 1, f: function () { xlClic('btnAutoSum'); } },
+      { t: 'Insertar función', it: 'ƒx', g: 1, f: function () { xlClic('btnFxLib'); } }, { t: 'Crear con Sibö', i: '✦', g: 1, f: function () { abrirFormulaConSiboX11(); } }, { t: 'Explicar fórmula', i: '❔', g: 1, f: function () { abrirExplicarFormulaX11(); } }, '#btnFxLib~', { t: 'Autosuma', i: '∑', g: 1, f: function () { xlClic('btnAutoSum'); } },
       { t: 'Usadas recientemente', i: '⭐', g: 1, m: xlFxRecientes },
       { t: 'Financieras', i: '💰', g: 1, m: xlCategoriaFx('Financieras') }, { t: 'Lógicas', i: '❓', g: 1, m: xlCategoriaFx('Lógicas') },
       { t: 'Texto', i: '🔤', g: 1, m: xlCategoriaFx('Texto') }, { t: 'Fecha y hora', i: '📅', g: 1, m: xlCategoriaFx('Fecha y Hora') },
@@ -45857,7 +45943,7 @@ function x8VistaDeFormato(f) {
     var sin = t.closest('#paletaOv .palSin');
     if (sin && x8Vista.prop) { var f0 = {}; f0[x8Vista.prop] = ''; x8VistaAplicar(x8VistaDeFormato(f0)); return; }
     var est = t.closest('.estiloCeldaBtn');
-    if (est) { var e2 = ESTILOS_CELDA[+est.getAttribute('data-i')]; if (e2) x8VistaAplicar(x8VistaDeFormato(Object.assign({ bgColor: '', fontColor: '', bold: false, italic: false }, e2.f))); return; }
+    if (est) { var kE = est.getAttribute('data-k') || ('s' + est.getAttribute('data-i')), e2 = kE.charAt(0) === 'p' ? ((opcionesLibro.estilosCelda || [])[+kE.slice(1)]) : ESTILOS_CELDA[+kE.slice(1)]; if (e2) x8VistaAplicar(x8VistaDeFormato(Object.assign({ bgColor: '', fontColor: '', bold: false, italic: false }, e2.f))); return; }
     var fu = t.closest('[data-x8fuente]');
     if (fu) { x8VistaAplicar(x8VistaDeFormato({ fontFamily: fu.getAttribute('data-x8fuente') })); return; }
     if (x8Vista.guardados && !t.closest('#paletaOv, #mcrPanel, .x8Fuentes')) x8VistaQuitar();
@@ -46349,6 +46435,1529 @@ function x9PintarAtajos() {
 }
 function x7NormPaisSeguro(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 x9PintarAtajos();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 1) Formato condicional completo
+// Reglas nuevas (entre, comienza/termina, no contiene, duplicados/únicos,
+// fecha que ocurre, superiores/inferiores, sobre/bajo el promedio), estilos
+// listos de Excel, negrita y "Administrar reglas" (prioridad, editar,
+// detener si es verdad). Prioridad: la regla de más arriba en la lista gana
+// (internamente la última del arreglo, igual que antes).
+// ════════════════════════════════════════════════════════════════
+var X10_CF_NUEVOS = { between: 'entre', notbetween: 'no está entre', notcontains: 'no contiene', begins: 'comienza con', ends: 'termina con',
+  duplicate: 'valores duplicados', unique: 'valores únicos', date: 'fecha que ocurre', top: 'superiores', bottom: 'inferiores',
+  topPct: '% superiores', bottomPct: '% inferiores', aboveAvg: 'por encima del promedio', belowAvg: 'por debajo del promedio' };
+var X10_CF_ETQ = Object.assign({ formula: 'fórmula', gt: 'mayor que', gte: 'mayor o igual que', lt: 'menor que', lte: 'menor o igual que', eq: 'igual a', neq: 'distinto de',
+  contains: 'contiene', empty: 'está vacía', notempty: 'no está vacía' }, X10_CF_NUEVOS);
+var X10_CF_FECHAS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['manana', 'Mañana'], ['ult7', 'En los últimos 7 días'], ['estaSemana', 'Esta semana'], ['semanaPasada', 'Semana pasada'],
+  ['proximaSemana', 'Semana próxima'], ['esteMes', 'Este mes'], ['mesPasado', 'Mes pasado'], ['proximoMes', 'Mes próximo'], ['esteAnio', 'Este año'], ['anioPasado', 'Año pasado']];
+var X10_CF_ESTILOS = [['rojo', 'Relleno rojo claro con texto rojo oscuro', '#FFC7CE', '#9C0006'], ['amarillo', 'Relleno amarillo con texto amarillo oscuro', '#FFEB9C', '#9C5700'],
+  ['verde', 'Relleno verde con texto verde oscuro', '#C6EFCE', '#006100'], ['rojoClaro', 'Relleno rojo claro', '#FFC7CE', ''], ['textoRojo', 'Texto rojo', '', '#C00000'],
+  ['custom', 'Formato personalizado…', null, null]];
+var x10Cf = { gen: 0, stats: new Map(), editando: -1, detenidas: null };
+function x10FechaDeValor(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var s = String(v).trim(), m;
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s))) return new Date(+m[3], +m[2] - 1, +m[1]);
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return new Date(+m[1], +m[2] - 1, +m[3]);
+  var n = parseFloat(s); if (isFinite(n) && n > 20000 && n < 80000 && /^\d+(\.\d+)?$/.test(s)) { var d = new Date(1899, 11, 30); d.setDate(d.getDate() + Math.floor(n)); return d; }
+  return null;
+}
+function x10DiaCero(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function x10FechaOcurre(d, cual, hoy) {
+  hoy = x10DiaCero(hoy || new Date()); d = x10DiaCero(d);
+  var dif = Math.round((d - hoy) / 86400000), ini = new Date(hoy); ini.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7)); // lunes
+  var difSem = Math.floor((d - ini) / 86400000 / 7);
+  var dm = (d.getFullYear() - hoy.getFullYear()) * 12 + d.getMonth() - hoy.getMonth();
+  switch (cual) {
+    case 'hoy': return dif === 0; case 'ayer': return dif === -1; case 'manana': return dif === 1;
+    case 'ult7': return dif <= 0 && dif > -7;
+    case 'estaSemana': return difSem === 0; case 'semanaPasada': return difSem === -1; case 'proximaSemana': return difSem === 1;
+    case 'esteMes': return dm === 0; case 'mesPasado': return dm === -1; case 'proximoMes': return dm === 1;
+    case 'esteAnio': return d.getFullYear() === hoy.getFullYear(); case 'anioPasado': return d.getFullYear() === hoy.getFullYear() - 1;
+  }
+  return false;
+}
+// Datos del rango que necesitan las reglas que comparan contra el resto (se calculan una vez por dibujo)
+function x10StatsRegla(rule) {
+  var e = x10Cf.stats.get(rule);
+  if (e && e.gen === x10Cf.gen) return e;
+  var ids = condRangeToIds(rule.range), nums = [], conteo = {};
+  ids.forEach(function (id) {
+    var v = computeValue(id), s = String(v === undefined || v === null ? '' : v);
+    if (s !== '') { var k = s.toLowerCase(); conteo[k] = (conteo[k] || 0) + 1; }
+    var n = parseFloat(limpiaNum(s)); if (s !== '' && isFinite(n)) nums.push(n);
+  });
+  var ord = nums.slice().sort(function (a, b) { return b - a; }), N = Math.max(1, parseInt(rule.value, 10) || 10);
+  var esPct = rule.type === 'topPct' || rule.type === 'bottomPct', cuantos = esPct ? Math.max(1, Math.floor(ord.length * N / 100)) : N;
+  e = { gen: x10Cf.gen, conteo: conteo, prom: nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : NaN,
+    corteTop: ord.length ? ord[Math.min(ord.length, cuantos) - 1] : NaN, corteBottom: ord.length ? ord[Math.max(0, ord.length - cuantos)] : NaN };
+  x10Cf.stats.set(rule, e);
+  return e;
+}
+(function () {
+  var orig = evalCondRule;
+  evalCondRule = function (rule, id) {
+    if (!X10_CF_NUEVOS[rule.type]) return orig.apply(this, arguments);
+    var raw = computeValue(id), s = String(raw === undefined || raw === null ? '' : raw), sl = s.toLowerCase(), q = String(rule.value || '').toLowerCase();
+    var n = parseFloat(limpiaNum(s)), esNum = s !== '' && isFinite(n);
+    switch (rule.type) {
+      case 'notcontains': return sl.indexOf(q) === -1;
+      case 'begins': return s !== '' && sl.indexOf(q) === 0;
+      case 'ends': return s !== '' && sl.length >= q.length && sl.slice(sl.length - q.length) === q;
+      case 'between': case 'notbetween': {
+        if (!esNum) return false;
+        var a = parseFloat(limpiaNum(rule.value)), b = parseFloat(limpiaNum(rule.value2)); if (!isFinite(a) || !isFinite(b)) return false;
+        var dentro = n >= Math.min(a, b) && n <= Math.max(a, b); return rule.type === 'between' ? dentro : !dentro;
+      }
+      case 'date': { var d = x10FechaDeValor(raw); return !!d && x10FechaOcurre(d, rule.value); }
+    }
+    if (s === '') return false;
+    var st = x10StatsRegla(rule);
+    if (rule.type === 'duplicate') return st.conteo[sl] > 1;
+    if (rule.type === 'unique') return st.conteo[sl] === 1;
+    if (!esNum) return false;
+    if (rule.type === 'top' || rule.type === 'topPct') return n >= st.corteTop;
+    if (rule.type === 'bottom' || rule.type === 'bottomPct') return n <= st.corteBottom;
+    if (rule.type === 'aboveAvg') return n > st.prom;
+    if (rule.type === 'belowAvg') return n < st.prom;
+    return false;
+  };
+  var oR = renderAllCells; renderAllCells = function () { x10Cf.gen++; return oR.apply(this, arguments); };
+  var oB = buildTable; buildTable = function () { x10Cf.gen++; return oB.apply(this, arguments); };
+})();
+// Formulario: tipos nuevos, segundo valor, fecha, estilos listos, negrita, detener si es verdad
+(function () {
+  var sel = document.getElementById('condType'); if (!sel) return;
+  sel.innerHTML = '<optgroup label="Resaltar reglas de celdas"><option value="gt">Mayor que</option><option value="gte">Mayor o igual que</option><option value="lt">Menor que</option><option value="lte">Menor o igual que</option>' +
+    '<option value="between">Entre</option><option value="notbetween">No está entre</option><option value="eq">Igual a</option><option value="neq">Distinto de</option>' +
+    '<option value="contains">Texto que contiene</option><option value="notcontains">Texto que no contiene</option><option value="begins">Comienza con</option><option value="ends">Termina con</option>' +
+    '<option value="date">Una fecha que ocurre…</option><option value="duplicate">Valores duplicados</option><option value="unique">Valores únicos</option><option value="empty">Está vacía</option><option value="notempty">No está vacía</option></optgroup>' +
+    '<optgroup label="Reglas superiores e inferiores"><option value="top">10 superiores</option><option value="topPct">10 % superiores</option><option value="bottom">10 inferiores</option><option value="bottomPct">10 % inferiores</option>' +
+    '<option value="aboveAvg">Por encima del promedio</option><option value="belowAvg">Por debajo del promedio</option></optgroup>' +
+    '<optgroup label="Fórmula"><option value="formula">Usar una fórmula…</option></optgroup>';
+  var val = document.getElementById('condValue');
+  val.insertAdjacentHTML('afterend', '<div id="x10CondY" style="display:none;font-size:12px;margin:-4px 0 4px;">y</div><input id="condValue2" type="text" placeholder="Ej: 500" style="display:none;" />' +
+    '<select id="condFecha" style="display:none;">' + X10_CF_FECHAS.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + '</option>'; }).join('') + '</select>');
+  var bg = document.getElementById('condBgColor');
+  var lblBg = bg.previousElementSibling;
+  lblBg.insertAdjacentHTML('beforebegin', '<span class="field-label">Formato</span><select id="condEstilo">' + X10_CF_ESTILOS.map(function (e) { return '<option value="' + e[0] + '">' + e[1] + '</option>'; }).join('') + '</select>' +
+    '<div id="condMuestra" class="x10CfMuestra">AaBbCc 123</div>');
+  var tc = document.getElementById('condTextColor');
+  tc.insertAdjacentHTML('afterend', '<label class="x10CfChk"><input type="checkbox" id="condNegrita"> Negrita</label><label class="x10CfChk"><input type="checkbox" id="condDetener"> Detener si es verdad <small>(las reglas de abajo no se aplican a esa celda)</small></label>');
+  var camposColor = [lblBg, bg, tc.previousElementSibling, tc];
+  function estiloElegido() { var k = document.getElementById('condEstilo').value; return X10_CF_ESTILOS.filter(function (e) { return e[0] === k; })[0]; }
+  function pintarMuestra() {
+    var e = estiloElegido(), m = document.getElementById('condMuestra'), custom = !e || e[0] === 'custom';
+    camposColor.forEach(function (x) { if (x) x.style.display = custom ? '' : 'none'; });
+    m.style.background = custom ? bg.value : (e[2] || '#fff'); m.style.color = custom ? tc.value : (e[3] || '#111');
+    m.style.fontWeight = document.getElementById('condNegrita').checked ? '700' : '400';
+  }
+  function ajustarCampos() {
+    var t = sel.value, conValor = ['empty', 'notempty', 'duplicate', 'unique', 'aboveAvg', 'belowAvg', 'date'].indexOf(t) === -1, entre = t === 'between' || t === 'notbetween';
+    val.style.display = conValor ? '' : 'none';
+    document.getElementById('condValue2').style.display = entre ? '' : 'none';
+    document.getElementById('x10CondY').style.display = entre ? '' : 'none';
+    document.getElementById('condFecha').style.display = t === 'date' ? '' : 'none';
+    var lbl = document.getElementById('condValueLbl');
+    if (/^(top|bottom)/.test(t)) { lbl.textContent = /Pct$/.test(t) ? 'Porcentaje (%)' : 'Cantidad de elementos'; val.placeholder = '10'; if (!val.value) val.value = '10'; }
+    else if (t === 'formula') { lbl.textContent = 'Fórmula'; val.placeholder = '=$D2<0'; }
+    else if (t === 'date') lbl.textContent = 'Fecha';
+    else if (!conValor) lbl.textContent = 'Sin valor que escribir';
+    else { lbl.textContent = entre ? 'Entre…' : 'Valor'; val.placeholder = 'Ej: 100'; }
+  }
+  sel.addEventListener('change', ajustarCampos);
+  ['condEstilo', 'condNegrita', 'condBgColor', 'condTextColor'].forEach(function (id) { var e = document.getElementById(id); e.addEventListener('input', pintarMuestra); e.addEventListener('change', pintarMuestra); });
+  x10Cf.ajustar = function () { ajustarCampos(); pintarMuestra(); };
+  x10Cf.ajustar();
+  // Agregar o guardar la regla (todos los tipos pasan por aquí; las fórmulas se revisan con la lógica que ya había)
+  var btn = document.getElementById('condAddBtn');
+  btn.addEventListener('click', function (e) {
+    var t = sel.value, rango = document.getElementById('condRange').value.trim().toUpperCase();
+    var est = estiloElegido(), custom = !est || est[0] === 'custom';
+    var colores = { bgColor: custom ? bg.value : (est[2] || ''), textColor: custom ? tc.value : (est[3] || '') };
+    var extra = { bold: document.getElementById('condNegrita').checked, detener: document.getElementById('condDetener').checked, estilo: custom ? undefined : est[0] };
+    var antes = (sheetCondFormats[activeSheet] || []).length;
+    var terminar = function (rule) {
+      var L = sheetCondFormats[activeSheet];
+      if (x10Cf.editando >= 0 && x10Cf.editando < L.length) { L.splice(L.indexOf(rule), 1); L.splice(x10Cf.editando, 0, rule); x10Cf.editando = -1; btn.textContent = '+ Agregar regla'; }
+      renderCondRulesList(); renderAllCells(); autoSave();
+    };
+    if (!X10_CF_NUEVOS[t]) {
+      // La deja crear al código de siempre y después le agrega lo nuevo
+      setTimeout(function () {
+        var L = sheetCondFormats[activeSheet] || [];
+        if (L.length <= antes) return;
+        var rule = L[L.length - 1];
+        Object.keys(extra).forEach(function (k) { if (extra[k] === undefined || extra[k] === false) delete rule[k]; else rule[k] = extra[k]; });
+        rule.bgColor = colores.bgColor; rule.textColor = colores.textColor;
+        if (x10Cf.editando >= 0) { var viejo = x10Cf.editandoRegla; var i = L.indexOf(viejo); if (i !== -1) L.splice(i, 1); }
+        terminar(rule);
+      }, 0);
+      return;
+    }
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (!condRangeToIds(rango).length) { alert('Rango inválido. Ej: B2:B20 o una celda como B2.'); return; }
+    var v = val.value, v2 = document.getElementById('condValue2').value;
+    if (t === 'date') v = document.getElementById('condFecha').value;
+    if ((t === 'between' || t === 'notbetween') && (!isFinite(parseFloat(limpiaNum(v))) || !isFinite(parseFloat(limpiaNum(v2))))) { alert('Escribí los dos números del rango (ej: 100 y 500).'); return; }
+    if (['notcontains', 'begins', 'ends'].indexOf(t) !== -1 && !v) { alert('Escribí el texto a buscar.'); return; }
+    if (/^(top|bottom)/.test(t) && !(parseInt(v, 10) > 0)) v = '10';
+    snapshot();
+    if (!sheetCondFormats[activeSheet]) sheetCondFormats[activeSheet] = [];
+    var L2 = sheetCondFormats[activeSheet];
+    if (x10Cf.editando >= 0) { var i2 = L2.indexOf(x10Cf.editandoRegla); if (i2 !== -1) L2.splice(i2, 1); }
+    var rule = Object.assign({ range: rango, type: t, value: v }, colores);
+    if (t === 'between' || t === 'notbetween') rule.value2 = v2;
+    Object.keys(extra).forEach(function (k) { if (extra[k]) rule[k] = extra[k]; });
+    L2.push(rule);
+    val.value = ''; document.getElementById('condValue2').value = '';
+    terminar(rule);
+  }, true);
+})();
+// Al pintar: la regla de más prioridad gana en cada propiedad; "detener" corta las de abajo (y barras/íconos)
+function x10AplicarReglasCond(condRules, formats) {
+  var aplicado = {}, detenidas = {};
+  for (var i = condRules.length - 1; i >= 0; i--) {
+    var rule = condRules[i];
+    condRangeToIds(rule.range).forEach(function (id) {
+      if (detenidas[id]) return;
+      var el = document.getElementById('cell_' + id);
+      if (!el || document.activeElement === el) return;
+      if (!evalCondRule(rule, id)) return;
+      var a = aplicado[id] || (aplicado[id] = {});
+      if (!a.bg && rule.bgColor) { el.style.backgroundColor = rule.bgColor; a.bg = 1; }
+      if (!a.fg && rule.textColor) { el.style.color = rule.textColor; a.fg = 1; }
+      if (!a.b && rule.bold) { el.style.fontWeight = '700'; a.b = 1; }
+      if (rule.detener) detenidas[id] = true;
+    });
+  }
+  if (typeof x10Cf !== 'undefined') x10Cf.detenidas = detenidas;
+}
+// Administrar reglas: la lista muestra arriba la de más prioridad
+(function () {
+  renderCondRulesList = function () {
+    var wrap = document.getElementById('condRulesList');
+    var rules = sheetCondFormats[activeSheet] || [];
+    if (!rules.length) { wrap.innerHTML = '<div style="font-size:11.5px;color:#888;">Sin reglas en esta hoja todavía.</div>'; return; }
+    var orden = rules.map(function (r, i) { return i; }).reverse();
+    var desc = function (r) {
+      var t = X10_CF_ETQ[r.type] || r.type;
+      if (r.type === 'between' || r.type === 'notbetween') return t + ' ' + escHtml(r.value) + ' y ' + escHtml(r.value2);
+      if (r.type === 'date') return 'fecha: ' + ((X10_CF_FECHAS.filter(function (f) { return f[0] === r.value; })[0] || [0, r.value])[1]).toLowerCase();
+      if (/^(top|bottom)/.test(r.type)) return (/^top/.test(r.type) ? escHtml(r.value || 10) + (/Pct$/.test(r.type) ? ' %' : '') + ' superiores' : escHtml(r.value || 10) + (/Pct$/.test(r.type) ? ' %' : '') + ' inferiores');
+      if (['empty', 'notempty', 'duplicate', 'unique', 'aboveAvg', 'belowAvg'].indexOf(r.type) !== -1) return t;
+      return t + ' "' + escHtml(r.value) + '"';
+    };
+    wrap.innerHTML = '<div class="x10CfTit">Administrar reglas <small>(la de arriba tiene prioridad)</small></div>' + orden.map(function (i, k) {
+      var r = rules[i];
+      return '<div class="condRuleItem x10CfRegla"><span><span class="condSwatch" style="background:' + escHtml(r.bgColor || '#fff') + ';color:' + escHtml(r.textColor || '#111') + ';' + (r.bold ? 'font-weight:700;' : '') + '">a</span>' +
+        escHtml(r.range) + ' ' + desc(r) + (r.detener ? ' <small title="Detener si es verdad">⏹</small>' : '') + '</span>' +
+        '<span class="x10CfAcc"><button data-a="subir" data-i="' + i + '"' + (k === 0 ? ' disabled' : '') + ' title="Subir prioridad">▲</button><button data-a="bajar" data-i="' + i + '"' + (k === orden.length - 1 ? ' disabled' : '') + ' title="Bajar prioridad">▼</button>' +
+        '<button data-a="det" data-i="' + i + '" title="Detener si es verdad" class="' + (r.detener ? 'on' : '') + '">⏹</button><button data-a="ed" data-i="' + i + '" title="Editar">✏️</button><button class="condRuleDel" data-a="del" data-i="' + i + '" title="Eliminar">🗑</button></span></div>';
+    }).join('');
+    wrap.querySelectorAll('.x10CfAcc button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-i'), a = b.getAttribute('data-a'), L = sheetCondFormats[activeSheet];
+        if (a === 'ed') { x10EditarReglaCond(i); return; }
+        snapshot();
+        if (a === 'del') L.splice(i, 1);
+        if (a === 'det') { if (L[i].detener) delete L[i].detener; else L[i].detener = true; }
+        if (a === 'subir' && i < L.length - 1) { var x = L[i]; L[i] = L[i + 1]; L[i + 1] = x; }
+        if (a === 'bajar' && i > 0) { var y = L[i]; L[i] = L[i - 1]; L[i - 1] = y; }
+        renderCondRulesList(); renderAllCells(); autoSave();
+      });
+    });
+  };
+})();
+function x10EditarReglaCond(i) {
+  var r = (sheetCondFormats[activeSheet] || [])[i]; if (!r) return;
+  x10Cf.editando = i; x10Cf.editandoRegla = r;
+  document.getElementById('condRange').value = r.range;
+  document.getElementById('condType').value = r.type;
+  document.getElementById('condValue').value = r.type === 'date' ? '' : (r.value || '');
+  document.getElementById('condValue2').value = r.value2 || '';
+  if (r.type === 'date') document.getElementById('condFecha').value = r.value;
+  var est = r.estilo && X10_CF_ESTILOS.some(function (e) { return e[0] === r.estilo; }) ? r.estilo : 'custom';
+  document.getElementById('condEstilo').value = est;
+  if (r.bgColor) document.getElementById('condBgColor').value = r.bgColor;
+  if (r.textColor) document.getElementById('condTextColor').value = r.textColor;
+  document.getElementById('condNegrita').checked = !!r.bold;
+  document.getElementById('condDetener').checked = !!r.detener;
+  document.getElementById('condAddBtn').textContent = '💾 Guardar cambios';
+  if (x10Cf.ajustar) x10Cf.ajustar();
+  document.getElementById('condType').dispatchEvent(new Event('change'));
+  document.getElementById('condRange').focus();
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 2) Autofiltro completo: buscador, filtros de número,
+// texto y fecha (con Y / O), 10 superiores, promedio y árbol de fechas
+// ════════════════════════════════════════════════════════════════
+var X10_AF_OPS = {
+  num: [['eq', 'es igual a'], ['neq', 'no es igual a'], ['gt', 'es mayor que'], ['gte', 'es mayor o igual que'], ['lt', 'es menor que'], ['lte', 'es menor o igual que'], ['entre', 'está entre'],
+    ['top', '10 superiores…'], ['bottom', '10 inferiores…'], ['topPct', '10 % superiores…'], ['bottomPct', '10 % inferiores…'], ['sobreProm', 'por encima del promedio'], ['bajoProm', 'por debajo del promedio']],
+  txt: [['eq', 'es igual a'], ['neq', 'no es igual a'], ['begins', 'comienza con'], ['notbegins', 'no comienza con'], ['ends', 'termina con'], ['notends', 'no termina con'], ['contains', 'contiene'], ['notcontains', 'no contiene']],
+  fecha: [['eq', 'es igual a'], ['antes', 'es anterior a'], ['despues', 'es posterior a'], ['entre', 'está entre'], ['hoy', 'hoy'], ['ayer', 'ayer'], ['manana', 'mañana'], ['estaSemana', 'esta semana'],
+    ['semanaPasada', 'la semana pasada'], ['proximaSemana', 'la semana próxima'], ['esteMes', 'este mes'], ['mesPasado', 'el mes pasado'], ['proximoMes', 'el mes próximo'],
+    ['esteTrim', 'este trimestre'], ['trimPasado', 'el trimestre pasado'], ['esteAnio', 'este año'], ['anioPasado', 'el año pasado'], ['ytd', 'en lo que va del año']]
+};
+var X10_AF_SIN_VALOR = ['sobreProm', 'bajoProm', 'hoy', 'ayer', 'manana', 'estaSemana', 'semanaPasada', 'proximaSemana', 'esteMes', 'mesPasado', 'proximoMes', 'esteTrim', 'trimPasado', 'esteAnio', 'anioPasado', 'ytd'];
+var MESES_X10 = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
+function x10TipoColumna(valores) {
+  var n = 0, f = 0, t = 0;
+  valores.forEach(function (v) { if (v === '') return; t++; if (x10FechaDeValor(v)) f++; else if (isFinite(parseFloat(limpiaNum(v))) && /^[\s₡$€%(),.\-\d]+$/.test(v)) n++; });
+  if (!t) return 'txt';
+  if (f >= t * 0.8) return 'fecha';
+  if (n >= t * 0.8) return 'num';
+  return 'txt';
+}
+function x10CondCumple(c, v, ctx) {
+  var op = c.op; if (!op) return true;
+  var s = String(v === undefined || v === null ? '' : v), sl = s.toLowerCase(), q = String(c.v || '').toLowerCase();
+  if (ctx.tipo === 'txt' || (ctx.tipo === 'num' && ['begins', 'ends', 'contains'].indexOf(op) !== -1)) {
+    var comodin = function (patron) { return new RegExp('^' + patron.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i'); };
+    switch (op) {
+      case 'eq': return /[*?]/.test(q) ? comodin(q).test(s) : sl === q;
+      case 'neq': return /[*?]/.test(q) ? !comodin(q).test(s) : sl !== q;
+      case 'begins': return sl.indexOf(q) === 0; case 'notbegins': return sl.indexOf(q) !== 0;
+      case 'ends': return q === '' || sl.slice(-q.length) === q; case 'notends': return !(q === '' || sl.slice(-q.length) === q);
+      case 'contains': return sl.indexOf(q) !== -1; case 'notcontains': return sl.indexOf(q) === -1;
+    }
+  }
+  if (ctx.tipo === 'fecha') {
+    var d = x10FechaDeValor(v); if (!d) return false; d = x10DiaCero(d);
+    var a = x10FechaDeValor(c.v), b = x10FechaDeValor(c.v2), hoy = x10DiaCero(new Date());
+    var trim = function (x) { return x.getFullYear() * 4 + Math.floor(x.getMonth() / 3); };
+    switch (op) {
+      case 'eq': return !!a && +d === +x10DiaCero(a); case 'antes': return !!a && d < x10DiaCero(a); case 'despues': return !!a && d > x10DiaCero(a);
+      case 'entre': return !!a && !!b && d >= x10DiaCero(a < b ? a : b) && d <= x10DiaCero(a < b ? b : a);
+      case 'esteTrim': return trim(d) === trim(hoy); case 'trimPasado': return trim(d) === trim(hoy) - 1;
+      case 'ytd': return d.getFullYear() === hoy.getFullYear() && d <= hoy;
+      default: return x10FechaOcurre(d, op, hoy);
+    }
+  }
+  var n = parseFloat(limpiaNum(s)); if (s === '' || !isFinite(n)) return false;
+  var x = parseFloat(limpiaNum(c.v)), y = parseFloat(limpiaNum(c.v2));
+  switch (op) {
+    case 'eq': return n === x; case 'neq': return n !== x; case 'gt': return n > x; case 'gte': return n >= x; case 'lt': return n < x; case 'lte': return n <= x;
+    case 'entre': return n >= Math.min(x, y) && n <= Math.max(x, y);
+    case 'top': case 'topPct': return n >= ctx.corteTop; case 'bottom': case 'bottomPct': return n <= ctx.corteBottom;
+    case 'sobreProm': return n > ctx.prom; case 'bajoProm': return n < ctx.prom;
+  }
+  return true;
+}
+(function () {
+  var orig = filasOcultasPorAutoFiltro;
+  filasOcultasPorAutoFiltro = function (hoja) {
+    var base = orig.apply(this, arguments);
+    var af = sheetAutoFiltro[hoja]; if (!af || !af.condiciones) return base;
+    var cols = Object.keys(af.condiciones).filter(function (k) { return af.condiciones[k] && af.condiciones[k].c1 && af.condiciones[k].c1.op; });
+    if (!cols.length) return base;
+    var ultima = ultimaFilaConDatos(hoja), ocultas = {};
+    base.forEach(function (r) { ocultas[r] = true; });
+    cols.forEach(function (k) {
+      var cnd = af.condiciones[k], c = parseInt(k, 10), vals = [];
+      for (var r = af.fila + 1; r <= ultima; r++) vals.push(computeValueEnHoja(hoja, cellId(r, c)));
+      var nums = vals.map(function (v) { return parseFloat(limpiaNum(v)); }).filter(function (n, i) { return String(vals[i]) !== '' && isFinite(n); });
+      var ord = nums.slice().sort(function (a, b) { return b - a; });
+      var ctx = { tipo: cnd.tipo || 'txt', prom: nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : NaN };
+      var N = Math.max(1, parseInt(cnd.c1.v, 10) || 10), cuantos = /Pct$/.test(cnd.c1.op) ? Math.max(1, Math.floor(ord.length * N / 100)) : N;
+      ctx.corteTop = ord.length ? ord[Math.min(ord.length, cuantos) - 1] : NaN; ctx.corteBottom = ord.length ? ord[Math.max(0, ord.length - cuantos)] : NaN;
+      vals.forEach(function (v, i) {
+        var ok1 = x10CondCumple(cnd.c1, v, ctx), ok = ok1;
+        if (cnd.c2 && cnd.c2.op) { var ok2 = x10CondCumple(cnd.c2, v, ctx); ok = cnd.union === 'o' ? (ok1 || ok2) : (ok1 && ok2); }
+        if (!ok) ocultas[af.fila + 1 + i] = true;
+      });
+    });
+    return Object.keys(ocultas).map(Number).sort(function (a, b) { return a - b; });
+  };
+})();
+// Panel: buscador + filtros personalizados + árbol de fechas
+var x10Af = { tipo: 'txt', valores: [] };
+(function () {
+  var lista = document.getElementById('autofiltroLista'); if (!lista) return;
+  var titulo = lista.previousElementSibling && lista.previousElementSibling.previousElementSibling; // "Filtrar por valor"
+  var antes = document.querySelector('#autofiltroModal .afSecc:nth-of-type(1)');
+  lista.insertAdjacentHTML('beforebegin', '<input type="search" id="afBuscar" placeholder="🔎 Buscar" aria-label="Buscar en la lista">');
+  var secc = document.createElement('div'); secc.id = 'x10AfCond';
+  secc.innerHTML = '<div class="afSecc" id="x10AfTit">Filtros de texto</div>' +
+    '<div class="x10AfFila"><select id="x10AfOp1"></select><input id="x10AfV1" type="text"><input id="x10AfV1b" type="text" placeholder="y…" style="display:none;"></div>' +
+    '<div class="x10AfUnion"><label><input type="radio" name="x10AfU" value="y" checked> Y</label><label><input type="radio" name="x10AfU" value="o"> O</label></div>' +
+    '<div class="x10AfFila"><select id="x10AfOp2"></select><input id="x10AfV2" type="text"><input id="x10AfV2b" type="text" placeholder="y…" style="display:none;"></div>' +
+    '<div class="x10AfAyuda" id="x10AfAyuda">Usá ? para un carácter y * para varios.</div>';
+  var wrapColor = document.getElementById('afFilColorWrap');
+  wrapColor.parentNode.insertBefore(secc, wrapColor.nextSibling);
+  function opciones(tipo, conVacio) {
+    return (conVacio ? '<option value="">— elegí —</option>' : '') + X10_AF_OPS[tipo].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+  }
+  function ajustar() {
+    [['x10AfOp1', 'x10AfV1', 'x10AfV1b'], ['x10AfOp2', 'x10AfV2', 'x10AfV2b']].forEach(function (p) {
+      var op = document.getElementById(p[0]).value, v = document.getElementById(p[1]), vb = document.getElementById(p[2]);
+      v.style.display = !op || X10_AF_SIN_VALOR.indexOf(op) !== -1 ? 'none' : '';
+      vb.style.display = op === 'entre' ? '' : 'none';
+      v.type = x10Af.tipo === 'fecha' ? 'date' : (x10Af.tipo === 'num' ? 'text' : 'text');
+      vb.type = v.type;
+      if (/^(top|bottom)/.test(op)) { v.placeholder = /Pct$/.test(op) ? '% (ej 10)' : 'cantidad (ej 10)'; if (!v.value) v.value = '10'; }
+      else v.placeholder = x10Af.tipo === 'num' ? 'número' : 'texto';
+    });
+    var o2 = document.getElementById('x10AfOp1').value;
+    document.querySelector('#x10AfCond .x10AfUnion').style.display = /^(top|bottom|sobreProm|bajoProm)/.test(o2) ? 'none' : '';
+    document.getElementById('x10AfOp2').parentNode.style.display = /^(top|bottom|sobreProm|bajoProm)/.test(o2) ? 'none' : '';
+  }
+  ['x10AfOp1', 'x10AfOp2'].forEach(function (id) { document.getElementById(id).addEventListener('change', ajustar); });
+  x10Af.ajustar = ajustar;
+  x10Af.opciones = opciones;
+  document.getElementById('afBuscar').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    lista.querySelectorAll('label').forEach(function (l) { l.style.display = !q || l.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none'; });
+    lista.querySelectorAll('.x10AfGrupo').forEach(function (g) { var vis = Array.prototype.some.call(g.querySelectorAll('label'), function (l) { return l.style.display !== 'none'; }); g.style.display = vis ? '' : 'none'; if (q && vis) g.open = true; });
+  });
+  void titulo; void antes;
+})();
+function x10AfInputAFecha(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : s; }
+function x10AfFechaAInput(s) { var d = x10FechaDeValor(s); return d ? d.getFullYear() + '-' + x7Dos(d.getMonth() + 1) + '-' + x7Dos(d.getDate()) : ''; }
+// Al abrir el panel de una columna: tipo de filtro, condición guardada y árbol de fechas
+document.getElementById('sheetTable').addEventListener('click', function (e) {
+  var btn = e.target.closest && e.target.closest('.filtroArrowBtn'); if (!btn) return;
+  setTimeout(function () {
+    var af = sheetAutoFiltro[activeSheet]; if (!af) return;
+    var c = parseInt(btn.dataset.col, 10), lista = document.getElementById('autofiltroLista');
+    var valores = []; try { valores = JSON.parse(lista.dataset.valores || '[]'); } catch (er) {}
+    x10Af.tipo = x10TipoColumna(valores);
+    document.getElementById('x10AfTit').textContent = { num: 'Filtros de número', txt: 'Filtros de texto', fecha: 'Filtros de fecha' }[x10Af.tipo];
+    document.getElementById('x10AfAyuda').style.display = x10Af.tipo === 'txt' ? '' : 'none';
+    document.getElementById('x10AfOp1').innerHTML = x10Af.opciones(x10Af.tipo, true);
+    document.getElementById('x10AfOp2').innerHTML = x10Af.opciones(x10Af.tipo, true);
+    var cnd = (af.condiciones || {})[c];
+    var poner = function (i, cc) {
+      document.getElementById('x10AfOp' + i).value = cc && cc.op || '';
+      var conv = x10Af.tipo === 'fecha' ? x10AfFechaAInput : function (x) { return x || ''; };
+      document.getElementById('x10AfV' + i).value = cc ? conv(cc.v) : '';
+      document.getElementById('x10AfV' + i + 'b').value = cc ? conv(cc.v2) : '';
+    };
+    poner(1, cnd && cnd.c1); poner(2, cnd && cnd.c2);
+    document.querySelectorAll('input[name="x10AfU"]').forEach(function (r) { r.checked = r.value === ((cnd && cnd.union) || 'y'); });
+    x10Af.ajustar();
+    document.getElementById('afBuscar').value = '';
+    // Árbol año → mes → día (las casillas siguen siendo las mismas, así "Aceptar" funciona igual)
+    if (x10Af.tipo === 'fecha') {
+      var labels = Array.prototype.slice.call(lista.querySelectorAll('label'));
+      var arbol = {};
+      labels.forEach(function (l) {
+        var cb = l.querySelector('input'), v = valores[+cb.dataset.valIdx], d = x10FechaDeValor(v);
+        var y = d ? d.getFullYear() : 'Otros', m = d ? d.getMonth() : -1;
+        ((arbol[y] = arbol[y] || {})[m] = arbol[y][m] || []).push({ l: l, d: d });
+      });
+      var cont = document.createElement('div'); cont.className = 'x10AfArbol';
+      Object.keys(arbol).sort().reverse().forEach(function (y) {
+        var gy = document.createElement('details'); gy.className = 'x10AfGrupo';
+        gy.innerHTML = '<summary><input type="checkbox" class="x10AfG"> <b>' + y + '</b></summary>';
+        Object.keys(arbol[y]).sort(function (a, b) { return a - b; }).forEach(function (m) {
+          var gm = document.createElement('details'); gm.className = 'x10AfGrupo x10AfMes';
+          gm.innerHTML = '<summary><input type="checkbox" class="x10AfG"> ' + (m >= 0 ? MESES_X10[m] : '(sin fecha)') + '</summary>';
+          arbol[y][m].sort(function (a, b) { return (a.d || 0) - (b.d || 0); }).forEach(function (it) { gm.appendChild(it.l); });
+          gy.appendChild(gm);
+        });
+        cont.appendChild(gy);
+      });
+      lista.innerHTML = ''; lista.appendChild(cont);
+      x10AfSincronizarGrupos(lista);
+    }
+  }, 0);
+}, true);
+function x10AfSincronizarGrupos(lista) {
+  Array.prototype.slice.call(lista.querySelectorAll('details')).reverse().forEach(function (g) {
+    var hijos = g.querySelectorAll('label input[type="checkbox"]'), n = 0;
+    hijos.forEach(function (h) { if (h.checked) n++; });
+    var gc = g.querySelector(':scope > summary input');
+    gc.checked = n === hijos.length && n > 0; gc.indeterminate = n > 0 && n < hijos.length;
+  });
+}
+document.getElementById('autofiltroLista').addEventListener('change', function (e) {
+  var t = e.target; if (!t || t.type !== 'checkbox') return;
+  var lista = this;
+  if (t.classList.contains('x10AfG')) {
+    var g = t.closest('details');
+    g.querySelectorAll('label input[type="checkbox"]').forEach(function (h) { h.checked = t.checked; });
+  }
+  x10AfSincronizarGrupos(lista);
+});
+document.getElementById('autofiltroLista').addEventListener('click', function (e) { if (e.target.classList && e.target.classList.contains('x10AfG')) e.stopPropagation(); });
+['autofiltroTodo', 'autofiltroNinguno'].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener('click', function () { setTimeout(function () { x10AfSincronizarGrupos(document.getElementById('autofiltroLista')); }, 0); }); });
+// Aceptar: con búsqueda, lo que no aparece queda desmarcado (como Excel); y se guarda la condición
+document.getElementById('autofiltroAceptar').addEventListener('click', function () {
+  var q = document.getElementById('afBuscar').value.trim();
+  // las casillas de año/mes del árbol no son valores: quedan marcadas para que no cuenten como excluidas
+  document.querySelectorAll('#autofiltroLista .x10AfG').forEach(function (g) { g.checked = true; });
+  if (q) document.querySelectorAll('#autofiltroLista label').forEach(function (l) { if (l.style.display === 'none') { var cb = l.querySelector('input'); if (cb) cb.checked = false; } });
+  var af = sheetAutoFiltro[activeSheet]; if (!af || autofiltroColEditando === null) return;
+  var leer = function (i) {
+    var op = document.getElementById('x10AfOp' + i).value; if (!op) return null;
+    var conv = x10Af.tipo === 'fecha' ? x10AfInputAFecha : function (x) { return x; };
+    return { op: op, v: conv(document.getElementById('x10AfV' + i).value.trim()), v2: conv(document.getElementById('x10AfV' + i + 'b').value.trim()) };
+  };
+  var c1 = leer(1), c2 = leer(2);
+  if (!af.condiciones) af.condiciones = {};
+  if (c1 || c2) af.condiciones[autofiltroColEditando] = { tipo: x10Af.tipo, c1: c1 || c2, c2: c1 ? c2 : null, union: (document.querySelector('input[name="x10AfU"]:checked') || {}).value || 'y' };
+  else delete af.condiciones[autofiltroColEditando];
+}, true);
+document.getElementById('autofiltroQuitarCol').addEventListener('click', function () {
+  var af = sheetAutoFiltro[activeSheet]; if (af && af.condiciones && autofiltroColEditando !== null) delete af.condiciones[autofiltroColEditando];
+}, true);
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 3) Tablas: cambiar tamaño, convertir en rango, fila de totales, nombre y estilo
+// ════════════════════════════════════════════════════════════════
+function x10TablaActual() { var id = idCeldaActiva(); var p = id && x7PosDeId(id); return p ? tablaEnCelda(p.r, p.c) : null; }
+function x10PonerTemaTabla(def) {
+  var mf = /^([A-Z]+)(\d+)$/.exec(def.from), mt = /^([A-Z]+)(\d+)$/.exec(def.to);
+  var reg = { minR: +mf[2] - 1, maxR: +mt[2] - 1 + (def.totales ? 1 : 0), minC: colIndex(mf[1]), maxC: colIndex(mt[1]) };
+  if (def.estilo !== undefined && TEMAS_HOJA[def.estilo]) aplicarTemaARegion(def.hoja, reg, TEMAS_HOJA[def.estilo], {});
+}
+// Cambia las referencias a la tabla (Tabla1[Col], [@Col]) por referencias normales ($A$2:$A$10)
+function x10ConvertirReferenciasTabla(clave, def) {
+  var nombre = clave, n = 0;
+  var mf = /^([A-Z]+)(\d+)$/.exec(def.from), mt = /^([A-Z]+)(\d+)$/.exec(def.to);
+  var r1 = +mf[2] - 1, r2 = +mt[2] - 1 + (def.totales ? 1 : 0), c1 = colIndex(mf[1]), c2 = colIndex(mt[1]);
+  var absol = function (ref, hojaFormula) {
+    var m = /^(?:'([^']+)'|([^!]+))!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(ref); if (!m) return ref;
+    var h = m[1] || m[2], txt = '$' + m[3] + '$' + m[4] + (m[5] ? ':$' + m[5] + '$' + m[6] : '');
+    if (m[5] === undefined && false) return txt;
+    return (h === hojaFormula ? '' : (/[^A-Za-z0-9_]/.test(h) ? "'" + h + "'" : h) + '!') + txt;
+  };
+  var filaRef = function (ref) { var m = /!([A-Z]+)(\d+)$/.exec(ref); return m ? m[1] + m[2] : ref.replace(/^.*!/, ''); };
+  sheets.forEach(function (h) {
+    var d = sheetData[h] || {};
+    Object.keys(d).forEach(function (id) {
+      var raw = d[id]; if (typeof raw !== 'string' || raw.charAt(0) !== '=') return;
+      var p = x7PosDeId(id), dentro = h === def.hoja && p && p.r >= r1 && p.r <= r2 && p.c >= c1 && p.c <= c2;
+      var out = '', i = 0, cambio = false, enStr = false;
+      while (i < raw.length) {
+        var ch = raw.charAt(i);
+        if (ch === '"') { enStr = !enStr; out += ch; i++; continue; }
+        if (enStr) { out += ch; i++; continue; }
+        var antes = i ? raw.charAt(i - 1) : '';
+        var esNombre = raw.substr(i, nombre.length).toUpperCase() === nombre && !/[A-Za-z0-9_.]/.test(antes) && !/[A-Za-z0-9_(]/.test(raw.charAt(i + nombre.length) || ' ');
+        var esImplicito = dentro && ch === '[' && !/[A-Za-z0-9_\]]/.test(antes);
+        if (esNombre || esImplicito) {
+          var ini = esNombre ? i + nombre.length : i, spec = null, fin = ini;
+          if (raw.charAt(ini) === '[') { var prof = 0, q = ini; for (; q < raw.length; q++) { if (raw.charAt(q) === '[') prof++; else if (raw.charAt(q) === ']') { prof--; if (!prof) break; } } if (!prof) { spec = raw.substring(ini + 1, q); fin = q + 1; } }
+          if (esImplicito && spec === null) { out += ch; i++; continue; }
+          pilaEvaluacionFormulas.push(h + '!' + id);
+          var ref; try { ref = resolverTablaEstructurada(def, spec); } finally { pilaEvaluacionFormulas.pop(); }
+          if (ref) { out += /^\s*@/.test(spec || '') || /\[@|^@/.test(spec || '') ? filaRef(ref) : absol(ref, h); i = fin; cambio = true; continue; }
+        }
+        out += ch; i++;
+      }
+      if (cambio) { d[id] = out; n++; }
+    });
+  });
+  return n;
+}
+function abrirDisenoTabla() {
+  var t = x10TablaActual();
+  if (!t) { aviso('Tocá primero una celda dentro de una tabla (de "Dar formato como tabla").'); return; }
+  var def = t.def, nombre = def._nombreVisible || (t.clave.charAt(0) + t.clave.slice(1).toLowerCase());
+  var estilos = TEMAS_HOJA.map(function (x, i) { return '<option value="' + i + '"' + (i === def.estilo ? ' selected' : '') + '>' + escHtml(x.n) + '</option>'; }).join('');
+  var html = '<div class="mcrNota">Tabla <b>' + escHtml(nombre) + '</b>: ' + def.from + ':' + def.to + (def.totales ? ' (+ fila de totales)' : '') + '</div>' +
+    '<label class="mcrF">Nombre</label><input id="dtNombre" class="mcrI" value="' + escHtml(nombre) + '">' +
+    '<label class="mcrF" style="margin-top:8px;">Cambiar tamaño de la tabla <small>(los encabezados se quedan en la fila ' + (t.r1 + 1) + ')</small></label><input id="dtRango" class="mcrI" value="' + def.from + ':' + def.to + '">' +
+    '<label class="mcrF" style="margin-top:8px;">Estilo</label><select id="dtEstilo" class="mcrI">' + estilos + '</select>' +
+    '<label class="x10CfChk" style="margin-top:8px;"><input type="checkbox" id="dtTotales"' + (def.totales ? ' checked' : '') + '> Fila de totales</label>' +
+    '<button type="button" class="egAccion" id="dtConvertir" style="margin-top:10px;">⇢ Convertir en rango (deja de ser tabla; el formato se queda)</button>';
+  abrirPanel('📋 Diseño de tabla', html, [{ texto: 'Cerrar' }, { texto: 'Aplicar', ok: true, accion: function () {
+    var nuevoNom = document.getElementById('dtNombre').value.trim(), rango = document.getElementById('dtRango').value.trim().toUpperCase().replace(/\$/g, '');
+    var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(rango);
+    if (!m) { alert('Escribí el rango así: A1:D20'); return false; }
+    var nr1 = +m[2] - 1, nc1 = colIndex(m[1]), nr2 = +m[4] - 1, nc2 = colIndex(m[3]);
+    if (nr1 !== t.r1) { alert('Los encabezados tienen que quedarse en la fila ' + (t.r1 + 1) + ' (como en Excel).'); return false; }
+    if (nr2 <= nr1 || nc2 < nc1) { alert('La tabla necesita al menos una fila de datos.'); return false; }
+    for (var c = nc1; c <= nc2; c++) if (String(computeValue(cellId(nr1, c)) || '').trim() === '') { alert('El encabezado de la columna ' + colLetter(c) + ' está vacío.'); return false; }
+    var claveNueva = nuevoNom.toUpperCase();
+    if (claveNueva !== t.clave) {
+      if (!nombreRangoEsValido(nuevoNom)) { alert('Ese nombre no sirve: sin espacios ni símbolos.'); return false; }
+      if (rangosNombrados[claveNueva]) { alert('Ya existe un nombre igual.'); return false; }
+    }
+    var tot = document.getElementById('dtTotales').checked;
+    snapshot();
+    var d = sheetData[activeSheet] || (sheetData[activeSheet] = {});
+    // fila de totales vieja: se borra si se quita o si la tabla cambia de alto
+    var viejaTot = def.totales ? t.r2 : -1, nuevaTot = tot ? nr2 + 1 : -1;
+    if (viejaTot >= 0 && viejaTot !== nuevaTot) for (var c3 = t.c1; c3 <= t.c2; c3++) delete d[cellId(viejaTot, c3)];
+    if (tot && nuevaTot !== viejaTot) { for (var c4 = nc1; c4 <= nc2; c4++) if (getRaw(cellId(nuevaTot, c4)) && nuevaTot !== viejaTot) { alert('La fila ' + (nuevaTot + 1) + ' no está vacía; ahí va el total.'); undo(); return false; } }
+    def.from = cellId(nr1, nc1); def.to = cellId(nr2, nc2); def.totales = tot; def.estilo = parseInt(document.getElementById('dtEstilo').value, 10);
+    if (claveNueva !== t.clave) {
+      x10RenombrarEnFormulas(t.clave, nuevoNom);
+      delete rangosNombrados[t.clave]; rangosNombrados[claveNueva] = def;
+    }
+    def._nombreVisible = nuevoNom;
+    if (tot && nuevaTot !== viejaTot) { def._nombre = nuevoNom; ponerTotalesTabla(claveNueva, def); delete def._nombre; }
+    var af = sheetAutoFiltro[activeSheet]; if (af && af.fila === nr1) { af.colIni = nc1; af.colFin = nc2; }
+    x10PonerTemaTabla(def);
+    if (typeof cacheCalculo !== 'undefined') cacheCalculo = null;
+    buildTable(); autoSave();
+    document.getElementById('saveStatus').textContent = '📋 Tabla "' + nuevoNom + '": ' + def.from + ':' + def.to;
+  } }]);
+  document.getElementById('dtConvertir').addEventListener('click', function () {
+    confirmarPro('¿Convertir la tabla "' + nombre + '" en un rango normal? Las fórmulas que la usan pasan a referencias como $B$2:$B$20. Se puede deshacer.').then(function (ok) {
+      if (!ok) return;
+      snapshot();
+      var n = x10ConvertirReferenciasTabla(t.clave, def);
+      delete rangosNombrados[t.clave];
+      var af = sheetAutoFiltro[activeSheet]; if (af && af.fila === t.r1) sheetAutoFiltro[activeSheet] = null;
+      if (typeof cacheCalculo !== 'undefined') cacheCalculo = null;
+      cerrarPanel(); buildTable(); autoSave();
+      document.getElementById('saveStatus').textContent = '⇢ "' + nombre + '" ahora es un rango normal' + (n ? ' (' + n + ' fórmula' + (n === 1 ? '' : 's') + ' ajustada' + (n === 1 ? '' : 's') + ')' : '');
+    });
+  });
+}
+function x10RenombrarEnFormulas(viejo, nuevo) {
+  var re = new RegExp('(^|[^A-Za-z0-9_.])' + viejo.replace(/[.]/g, '\\.') + '(?=\\[|[^A-Za-z0-9_(]|$)', 'gi');
+  sheets.forEach(function (h) {
+    var d = sheetData[h] || {};
+    Object.keys(d).forEach(function (id) {
+      var raw = d[id]; if (typeof raw !== 'string' || raw.charAt(0) !== '=') return;
+      var partes = raw.split('"');
+      for (var i = 0; i < partes.length; i += 2) partes[i] = partes[i].replace(re, function (m, pre) { return pre + nuevo; });
+      d[id] = partes.join('"');
+    });
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 4) Estilos de celda propios: nuevo desde la selección,
+// modificar, duplicar y eliminar (se guardan en el libro)
+// ════════════════════════════════════════════════════════════════
+function x10EstilosPropios() { if (!opcionesLibro.estilosCelda) opcionesLibro.estilosCelda = []; return opcionesLibro.estilosCelda; }
+function x10VistaDeFormato(f) {
+  var s = 'background:' + (f.bgColor || '#fff') + ';color:' + (f.fontColor || '#111') + ';';
+  if (f.bold) s += 'font-weight:700;'; if (f.italic) s += 'font-style:italic;'; if (f.underline) s += 'text-decoration:underline;';
+  if (f.fontFamily) s += 'font-family:' + f.fontFamily + ';'; if (f.fontSize) s += 'font-size:' + Math.min(20, f.fontSize) + 'px;';
+  if (f.borders) s += 'border:' + (f.borders.width || 1) + 'px solid ' + (f.borders.color || '#000') + ';';
+  return s;
+}
+function x10FormatoParaEstilo(id) {
+  var F = (sheetFormats[activeSheet] || {})[id] || {}, f = {};
+  CLAVES_ESTILO.concat(['numFormat', 'currency', 'percent']).forEach(function (k) { if (F[k] !== undefined && F[k] !== null && F[k] !== false) f[k] = JSON.parse(JSON.stringify(F[k])); });
+  return f;
+}
+function abrirEstilosCeldaX10() {
+  if (!idsSeleccionActual().length) { alert('Tocá primero una celda o seleccioná un rango.'); return; }
+  var propios = x10EstilosPropios();
+  var boton = function (e, clave) { return '<button type="button" class="estiloCeldaBtn" data-k="' + clave + '" style="padding:10px 6px;border-radius:8px;border:1px solid #cfd8c4;min-height:42px;' + (e.vista || x10VistaDeFormato(e.f)) + '">' + escHtml(e.n) + '</button>'; };
+  var html = (propios.length ? '<div class="x10EstTit">Personalizados</div><div class="x10EstGrid">' + propios.map(function (e, i) { return '<div class="x10EstItem">' + boton(e, 'p' + i) + '<span class="x10EstAcc"><button data-a="mod" data-i="' + i + '" title="Modificar con el formato de la celda actual">✏️</button><button data-a="dup" data-i="' + i + '" title="Duplicar">⧉</button><button data-a="del" data-i="' + i + '" title="Eliminar">🗑</button></span></div>'; }).join('') + '</div>' : '') +
+    '<div class="x10EstTit">Del sistema</div><div class="x10EstGrid">' + ESTILOS_CELDA.map(function (e, i) { return '<div class="x10EstItem">' + boton(e, 's' + i) + '<span class="x10EstAcc"><button data-a="dupS" data-i="' + i + '" title="Duplicar para modificarlo">⧉</button></span></div>'; }).join('') + '</div>' +
+    '<button type="button" class="egAccion" id="x10EstNuevo" style="margin-top:10px;">➕ Nuevo estilo de celda (copia el formato de la celda actual)</button>' +
+    '<div class="mcrNota" style="margin-top:8px;">Se aplica a lo que tengas seleccionado. Los personalizados se guardan con este libro.</div>';
+  abrirPanel('🅰 Estilos de celda', html, [{ texto: 'Cerrar' }]);
+  document.querySelectorAll('#mcrPanelBody .estiloCeldaBtn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-k'), e = k.charAt(0) === 'p' ? propios[+k.slice(1)] : ESTILOS_CELDA[+k.slice(1)];
+      if (e) { aplicarEstiloCelda({ n: e.n, f: e.f, vista: e.vista }); cerrarPanel(); }
+    });
+  });
+  document.querySelectorAll('#mcrPanelBody .x10EstAcc button').forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var a = b.getAttribute('data-a'), i = +b.getAttribute('data-i');
+      if (a === 'del') { confirmarPro('¿Eliminar el estilo "' + propios[i].n + '"? Las celdas que ya lo tienen no cambian.').then(function (ok) { if (!ok) return; propios.splice(i, 1); autoSave(); cerrarPanel(); abrirEstilosCeldaX10(); }); return; }
+      if (a === 'mod') { var id = idCeldaActiva(); propios[i].f = x10FormatoParaEstilo(id); propios[i].vista = x10VistaDeFormato(propios[i].f); autoSave(); cerrarPanel(); abrirEstilosCeldaX10(); document.getElementById('saveStatus').textContent = '✏️ Estilo "' + propios[i].n + '" actualizado con el formato de ' + id; return; }
+      var base = a === 'dup' ? propios[i] : ESTILOS_CELDA[i];
+      preguntarPro('Nombre del estilo nuevo', base.n + ' (copia)').then(function (n) {
+        n = (n || '').trim(); if (!n) return;
+        propios.push({ n: n, f: JSON.parse(JSON.stringify(base.f)), vista: base.vista || x10VistaDeFormato(base.f) }); autoSave(); cerrarPanel(); abrirEstilosCeldaX10();
+      });
+    });
+  });
+  document.getElementById('x10EstNuevo').addEventListener('click', function () {
+    var id = idCeldaActiva(), f = x10FormatoParaEstilo(id);
+    preguntarPro('Nombre del estilo (toma el formato de ' + id + ')', 'Mi estilo ' + (propios.length + 1)).then(function (n) {
+      n = (n || '').trim(); if (!n) return;
+      if (propios.some(function (e) { return e.n.toLowerCase() === n.toLowerCase(); })) { aviso('Ya hay un estilo con ese nombre.'); return; }
+      propios.push({ n: n, f: f, vista: x10VistaDeFormato(f) }); autoSave(); cerrarPanel(); abrirEstilosCeldaX10();
+      document.getElementById('saveStatus').textContent = '🅰 Estilo "' + n + '" creado';
+    });
+  });
+}
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest ? e.target.closest('#btnEstilosCelda') : null; if (!b) return;
+  e.stopImmediatePropagation(); e.preventDefault(); abrirEstilosCeldaX10();
+}, true);
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 5) Gráficos: línea suavizada, líneas de máximos y mínimos,
+// barras ascendentes/descendentes (y agrupar gráficos con formas)
+// ════════════════════════════════════════════════════════════════
+(function () {
+  var orig = cfgGrafico;
+  cfgGrafico = function (g) { var c = orig.apply(this, arguments); g = g || {}; c.suave = !!g.suave; c.maxMin = !!g.lineasMaxMin; c.barrasAD = !!g.barrasAD; return c; };
+  if (typeof CLAVES_FORMATO_GRAFICO !== 'undefined') CLAVES_FORMATO_GRAFICO.push('suave', 'lineasMaxMin', 'barrasAD');
+})();
+// Curva suave por los puntos (Catmull-Rom → Bézier), como "Línea suavizada" de Excel
+function x10TrazoSuave(ctx, pts) {
+  if (pts.length < 3) { pts.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); return; }
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (var i = 0; i < pts.length - 1; i++) {
+    var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, t = 1 / 6;
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t, p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t, p2[0], p2[1]);
+  }
+}
+// Las agrega el motor de series (ver los ganchos en el dibujo de líneas)
+function x10ExtrasLineas(ctx, cfg, kinds, vals, nCat, cx, pyS, colores, slot, C) {
+  var lineas = []; kinds.forEach(function (k, si) { if (k === 'linea') lineas.push(si); });
+  if (lineas.length < 2) return;
+  if (cfg.maxMin) {
+    ctx.save(); ctx.strokeStyle = C.texto; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
+    for (var i = 0; i < nCat; i++) {
+      var ys = lineas.map(function (si) { var v = vals[si][i]; return v === null || v === undefined || !isFinite(v) ? null : pyS(si)(v); }).filter(function (y) { return y !== null; });
+      if (ys.length < 2) continue;
+      ctx.beginPath(); ctx.moveTo(cx(i), Math.min.apply(null, ys)); ctx.lineTo(cx(i), Math.max.apply(null, ys)); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (cfg.barrasAD) {
+    var a = lineas[0], b = lineas[lineas.length - 1], w = Math.max(4, Math.min(24, slot * 0.35));
+    ctx.save();
+    for (var j = 0; j < nCat; j++) {
+      var va = vals[a][j], vb = vals[b][j]; if (!isFinite(va) || !isFinite(vb)) continue;
+      var ya = pyS(a)(va), yb = pyS(b)(vb), sube = vb >= va;
+      ctx.fillStyle = sube ? (C.fondo === '#ffffff' ? '#ffffff' : '#e5e7eb') : '#1f2937';
+      ctx.strokeStyle = sube ? '#16a34a' : '#1f2937'; ctx.lineWidth = 1;
+      ctx.fillRect(cx(j) - w / 2, Math.min(ya, yb), w, Math.max(1, Math.abs(yb - ya)));
+      ctx.strokeRect(cx(j) - w / 2 + 0.5, Math.min(ya, yb) + 0.5, w - 1, Math.max(1, Math.abs(yb - ya)) - 1);
+    }
+    ctx.restore();
+  }
+}
+// ── 6) Agrupar objetos: Ctrl/Mayús + clic elige varios (formas, imágenes y gráficos) → Organizar → Agrupar ──
+var x10SelObj = [];
+function x10ObjDeEl(el) {
+  var id = el && el.dataset && el.dataset.id; if (!id) return null;
+  return (sheetGraficos[activeSheet] || []).filter(function (g) { return String(g.id) === String(id); })[0] || null;
+}
+function x10MarcarSel() {
+  document.querySelectorAll('.x10ObjSel').forEach(function (e) { e.classList.remove('x10ObjSel'); });
+  x10SelObj.forEach(function (g) { var e = elementoDeObjeto(g); if (e) e.classList.add('x10ObjSel'); });
+}
+document.addEventListener('pointerdown', function (e) {
+  var el = e.target && e.target.closest ? e.target.closest('.forma-float, .chart-float') : null;
+  if (!el) { if (x10SelObj.length && !(e.target.closest && e.target.closest('#ribbonModal, #toolbar, #mcrPanel, .xlMenu'))) { x10SelObj = []; x10MarcarSel(); } return; }
+  if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+  var g = x10ObjDeEl(el); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!x10SelObj.length && typeof formaSeleccionadaId !== 'undefined' && formaSeleccionadaId) { var g0 = (sheetGraficos[activeSheet] || []).filter(function (x) { return x.id === formaSeleccionadaId; })[0]; if (g0 && g0 !== g) x10SelObj.push(g0); }
+  var i = x10SelObj.indexOf(g); if (i === -1) x10SelObj.push(g); else x10SelObj.splice(i, 1);
+  x10MarcarSel();
+  document.getElementById('saveStatus').textContent = x10SelObj.length + ' objeto' + (x10SelObj.length === 1 ? '' : 's') + ' elegido' + (x10SelObj.length === 1 ? '' : 's') + ' · Organizar → Agrupar';
+}, true);
+function agruparObjetosX10(desagrupar) {
+  var m = x10SelObj.slice();
+  if (!m.length && typeof formaSeleccionadaId !== 'undefined' && formaSeleccionadaId) m = (sheetGraficos[activeSheet] || []).filter(function (x) { return x.id === formaSeleccionadaId; });
+  if (desagrupar) {
+    var gr = m.filter(function (g) { return g.grupo; });
+    if (!gr.length) { aviso('Tocá un objeto que esté en un grupo y volvé a tocar Desagrupar.'); return; }
+    snapshot(); gr.forEach(function (g) { miembrosDeGrupo(g).forEach(function (x) { delete x.grupo; }); });
+    x10SelObj = []; x10MarcarSel(); autoSave(); document.getElementById('saveStatus').textContent = '✂ Grupo deshecho'; return;
+  }
+  if (m.length < 2) { aviso('Mantené Ctrl (o Mayús) y tocá cada objeto para elegir dos o más; o usá el Panel de selección.'); if (typeof abrirPanelSeleccion === 'function') abrirPanelSeleccion(); return; }
+  snapshot(); var id = 'grp' + Date.now().toString(36);
+  m.forEach(function (g) { (g.grupo ? miembrosDeGrupo(g) : [g]).forEach(function (x) { x.grupo = id; }); });
+  x10SelObj = []; x10MarcarSel(); autoSave();
+  document.getElementById('saveStatus').textContent = '🔗 ' + m.length + ' objetos agrupados: se mueven juntos';
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 7) Cuadro combinado (lista desplegable de formulario)
+// Muestra una lista hecha con un rango; en la celda guarda el número del
+// elemento elegido (como Excel) o el texto, según se elija.
+// ════════════════════════════════════════════════════════════════
+function x10ItemsCombo(ctrl) {
+  var r = String(ctrl.rango || '').trim(); if (!r) return [];
+  try { return rangeVals(r).map(function (v) { return String(v === undefined || v === null ? '' : v); }).filter(function (v) { return v !== ''; }); } catch (e) { return []; }
+}
+function pintarComboX10(el, idCtrl, ctrl) {
+  var items = x10ItemsCombo(ctrl), v = computeValue(idCtrl), s = document.createElement('select');
+  el.classList.add('ctrlCombo');
+  s.className = 'x10Combo'; s.setAttribute('aria-label', 'Lista ' + idCtrl);
+  s.innerHTML = '<option value="">' + (items.length ? '— elegí —' : '(la lista está vacía)') + '</option>' + items.map(function (it, i) { return '<option value="' + (i + 1) + '">' + escHtml(it) + '</option>'; }).join('');
+  var idx = ctrl.modo === 'texto' ? items.indexOf(String(v)) + 1 : parseInt(v, 10);
+  if (idx > 0 && idx <= items.length) s.value = String(idx);
+  ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchstart'].forEach(function (evt) { s.addEventListener(evt, function (e) { e.stopPropagation(); }, { passive: true }); });
+  s.addEventListener('change', function () {
+    snapshot();
+    if (!sheetData[activeSheet]) sheetData[activeSheet] = {};
+    var i = parseInt(s.value, 10);
+    if (!i) delete sheetData[activeSheet][idCtrl];
+    else sheetData[activeSheet][idCtrl] = ctrl.modo === 'texto' ? items[i - 1] : String(i);
+    marcarCeldaSucia(activeSheet, idCtrl); renderAllCells(); autoSave();
+  });
+  el.appendChild(s);
+}
+function insertarComboX10() {
+  var b = limitesDeSeleccionOCelda(); if (!b) { alert('Tocá primero la celda donde va la lista.'); return; }
+  var id0 = cellId(b.minR, b.minC), previo = (sheetControles[activeSheet] || {})[id0] || {};
+  var html = '<div class="mcrNota">La celda <b>' + id0 + '</b> va a mostrar una lista para elegir. Como el "Cuadro combinado" de Excel, puede guardar el <b>número</b> del elemento elegido (útil con =INDICE) o directamente el texto.</div>' +
+    '<label class="mcrF">Rango con los elementos de la lista</label><input id="cbRango" class="mcrI" placeholder="Ej: H2:H10" value="' + escHtml(previo.tipo === 'combo' ? previo.rango : '') + '">' +
+    '<label class="mcrF" style="margin-top:8px;">En la celda se guarda</label><select id="cbModo" class="mcrI"><option value="numero">El número del elemento (1, 2, 3…), como Excel</option><option value="texto"' + (previo.modo === 'texto' ? ' selected' : '') + '>El texto elegido</option></select>' +
+    (previo.tipo === 'combo' ? '<button type="button" class="egAccion" id="cbQuitar" style="margin-top:8px;">✕ Quitar el cuadro combinado</button>' : '');
+  abrirPanel('🔽 Cuadro combinado', html, [{ texto: 'Cancelar' }, { texto: 'Aplicar', ok: true, accion: function () {
+    var r = document.getElementById('cbRango').value.trim().toUpperCase();
+    if (!isRange(r) && !/^[A-Z]+\d+$/.test(r)) { alert('Escribí el rango de la lista, ej: H2:H10'); return false; }
+    snapshot();
+    if (!sheetControles[activeSheet]) sheetControles[activeSheet] = {};
+    for (var rr = b.minR; rr <= b.maxR; rr++) for (var c = b.minC; c <= b.maxC; c++) sheetControles[activeSheet][cellId(rr, c)] = { tipo: 'combo', rango: r, modo: document.getElementById('cbModo').value };
+    buildTable(); autoSave();
+  } }]);
+  var q = document.getElementById('cbQuitar');
+  if (q) q.addEventListener('click', function () { snapshot(); for (var rr = b.minR; rr <= b.maxR; rr++) for (var c = b.minC; c <= b.maxC; c++) delete sheetControles[activeSheet][cellId(rr, c)]; cerrarPanel(); buildTable(); autoSave(); });
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (10) · 8) Propiedades del libro (Archivo → Información)
+// ════════════════════════════════════════════════════════════════
+function x10Props() { if (!opcionesLibro.propiedades) opcionesLibro.propiedades = {}; var p = opcionesLibro.propiedades; if (!p.creado) p.creado = new Date().toISOString(); return p; }
+function x10NombreLibro() { return (typeof currentMatrizName !== 'undefined' && currentMatrizName) || 'Libro local'; }
+// A Excel: propiedades del documento (se llama al armar el libro exportado)
+function x10PropsAlWorkbook(wb) {
+  try { var p = x10Props(); wb.Props = { Title: p.titulo || x10NombreLibro(), Subject: p.asunto || '', Author: p.autor || '', Company: p.empresa || '', Keywords: p.etiquetas || '', Category: p.categoria || '', Comments: p.comentarios || '', CreatedDate: p.creado ? new Date(p.creado) : new Date(), LastAuthor: p.modificadoPor || '' }; } catch (e) {}
+  return wb;
+}
+function abrirPropiedadesLibro() {
+  var p = x10Props(), cel = 0, form = 0;
+  sheets.forEach(function (h) { var d = sheetData[h] || {}; Object.keys(d).forEach(function (k) { if (d[k] !== '' && d[k] !== undefined) { cel++; if (String(d[k]).charAt(0) === '=') form++; } }); });
+  var fecha = function (iso) { return iso ? new Date(iso).toLocaleString('es-CR') : '—'; };
+  var campo = function (id, lbl, val, ph, area) { return '<label class="mcrF">' + lbl + '</label>' + (area ? '<textarea id="' + id + '" class="mcrI" rows="2" style="height:auto;min-height:54px;padding:8px;">' + escHtml(val || '') + '</textarea>' : '<input id="' + id + '" class="mcrI" placeholder="' + escHtml(ph || '') + '" value="' + escHtml(val || '') + '">'); };
+  var html = '<div class="x10Props"><div><b>' + escHtml(x10NombreLibro()) + '</b></div><small>' + sheets.length + ' hoja' + (sheets.length === 1 ? '' : 's') + ' · ' + cel.toLocaleString('es-CR') + ' celdas con datos · ' + form.toLocaleString('es-CR') + ' fórmulas</small></div>' +
+    campo('ppTitulo', 'Título', p.titulo, x10NombreLibro()) + campo('ppAsunto', 'Asunto', p.asunto, 'Ej: Contabilidad 2026') +
+    campo('ppAutor', 'Autor', p.autor, (typeof currentUser !== 'undefined' && currentUser && currentUser.email) || 'Tu nombre') + campo('ppEmpresa', 'Empresa', p.empresa, 'Nombre del negocio') +
+    campo('ppEtiquetas', 'Etiquetas', p.etiquetas, 'Ej: IVA, cierre, cliente X') + campo('ppCategoria', 'Categoría', p.categoria, 'Ej: Contabilidad') +
+    campo('ppComentarios', 'Comentarios', p.comentarios, '', true) +
+    '<div class="x10PropsFechas"><div><span>Creado</span><b>' + fecha(p.creado) + '</b></div><div><span>Última modificación</span><b>' + fecha(p.modificado) + '</b></div>' + (p.modificadoPor ? '<div><span>Modificado por</span><b>' + escHtml(p.modificadoPor) + '</b></div>' : '') + '</div>' +
+    '<div class="mcrNota" style="margin-top:8px;">Se guardan con el libro y van dentro del archivo cuando exportás a Excel y a PDF.</div>';
+  abrirPanel('ℹ️ Propiedades del libro', html, [{ texto: 'Cancelar' }, { texto: 'Guardar', ok: true, accion: function () {
+    var v = function (id) { return document.getElementById(id).value.trim(); };
+    snapshot();
+    p.titulo = v('ppTitulo'); p.asunto = v('ppAsunto'); p.autor = v('ppAutor'); p.empresa = v('ppEmpresa'); p.etiquetas = v('ppEtiquetas'); p.categoria = v('ppCategoria'); p.comentarios = v('ppComentarios');
+    Object.keys(p).forEach(function (k) { if (p[k] === '') delete p[k]; });
+    autoSave(); document.getElementById('saveStatus').textContent = 'ℹ️ Propiedades guardadas';
+  } }]);
+}
+(function () {
+  // Fecha y autor de la última modificación
+  var ultimo = 0, orig = autoSave;
+  autoSave = function () {
+    var ahora = Date.now();
+    if (ahora - ultimo > 15000) { ultimo = ahora; try { var p = x10Props(); p.modificado = new Date().toISOString(); if (typeof currentUser !== 'undefined' && currentUser && currentUser.email) p.modificadoPor = currentUser.email; } catch (e) {} }
+    return orig.apply(this, arguments);
+  };
+  // A PDF: título, autor, asunto y palabras clave
+  var ps = pdfSeguro;
+  pdfSeguro = function (doc) {
+    var r = ps.apply(this, arguments);
+    try { var p = x10Props(); if (r && r.setProperties) r.setProperties({ title: p.titulo || x10NombreLibro(), subject: p.asunto || '', author: p.autor || p.empresa || '', keywords: p.etiquetas || '', creator: 'Matriz Contable CR' }); } catch (e) {}
+    return r;
+  };
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 1) Doble clic (o doble toque) en la manija de relleno:
+// rellena hacia abajo hasta donde llegan los datos de la columna de al lado
+// ════════════════════════════════════════════════════════════════
+function x11FinDatosVecinos(b) {
+  var d = sheetData[activeSheet] || {};
+  var lleno = function (r, c) { var v = d[cellId(r, c)]; return v !== undefined && v !== null && String(v) !== ''; };
+  var fin = -1;
+  [b.minC - 1, b.maxC + 1].forEach(function (c) {
+    if (c < 0 || c >= COLS || fin >= 0) return;
+    if (!lleno(b.maxR, c) && !lleno(b.minR, c)) return;
+    var r = b.maxR; while (r + 1 < ROWS && lleno(r + 1, c)) r++;
+    if (r > b.maxR) fin = r;
+  });
+  return fin;
+}
+function rellenarHastaAbajoX11() {
+  var b = currentRangeBounds() || limitesDeSeleccionOCelda(); if (!b) return false;
+  var fin = x11FinDatosVecinos(b);
+  if (fin <= b.maxR) { document.getElementById('saveStatus').textContent = 'No hay datos en la columna de al lado para saber hasta dónde rellenar'; return false; }
+  ejecutarRelleno({ minR: b.minR, maxR: b.maxR, minC: b.minC, maxC: b.maxC }, { minR: b.minR, maxR: fin, minC: b.minC, maxC: b.maxC });
+  selRangeStart = cellId(b.minR, b.minC); selRangeEnd = cellId(fin, b.maxC); highlightRange(selRangeStart, selRangeEnd);
+  document.getElementById('saveStatus').textContent = '⬇ Relleno hasta la fila ' + (fin + 1);
+  return true;
+}
+(function () {
+  var ultimo = 0;
+  document.addEventListener('pointerdown', function (e) {
+    if (!e.target || e.target.id !== 'fillHandle') return;
+    var ahora = Date.now();
+    if (ahora - ultimo < 380) { ultimo = 0; e.preventDefault(); e.stopImmediatePropagation(); rellenarHastaAbajoX11(); return; }
+    ultimo = ahora;
+  }, true);
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 2) Doble clic en el borde del encabezado: autoajusta
+// el ancho de la columna o el alto de la fila (también varias seleccionadas)
+// ════════════════════════════════════════════════════════════════
+var x11Medidor = null;
+function x11AnchoTexto(t, fmt) {
+  if (!x11Medidor) x11Medidor = document.createElement('canvas').getContext('2d');
+  var tam = (fmt && fmt.fontSize) || 13;
+  x11Medidor.font = ((fmt && fmt.bold) ? 'bold ' : '') + tam + "px Calibri, 'Segoe UI', -apple-system, Roboto, Arial, sans-serif";
+  return x11Medidor.measureText(t || '').width;
+}
+// Alto que necesita la fila: líneas del texto ajustado (o con saltos de línea) según el ancho de la columna
+function autoajustarFilaX11(r) {
+  var d = sheetData[activeSheet] || {}, F = sheetFormats[activeSheet] || {}, alto = 0, fila = String(r + 1);
+  Object.keys(d).forEach(function (id) {
+    var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m || m[2] !== fila) return;
+    var c = colIndex(m[1]), fmt = F[id] || {}, el = document.getElementById('cell_' + id);
+    var t = el ? el.textContent : String(computeValue(id) || ''); if (!t) return;
+    var tam = fmt.fontSize || 13, lineH = Math.round(tam * 1.32), ancho = Math.max(20, getColWidth(c) - 10);
+    var lineas = 0;
+    String(t).split('\n').forEach(function (parte) {
+      if (!fmt.wrap) { lineas += 1; return; }
+      var palabras = parte.split(/\s+/), actual = '', n = 1;
+      palabras.forEach(function (p) { var prueba = actual ? actual + ' ' + p : p; if (x11AnchoTexto(prueba, fmt) > ancho && actual) { n++; actual = p; } else actual = prueba; });
+      lineas += n;
+    });
+    if (!fmt.wrap && String(t).indexOf('\n') === -1) lineas = 1;
+    alto = Math.max(alto, lineas * lineH + 10);
+  });
+  setRowHeight(r, alto > 27 ? alto : 0);
+}
+function x11ColumnasSel(c) {
+  var b = currentRangeBounds();
+  return b && b.minR === 0 && b.maxR >= ROWS - 1 && c >= b.minC && c <= b.maxC ? { a: b.minC, z: b.maxC } : { a: c, z: c };
+}
+function x11FilasSel(r) {
+  var b = currentRangeBounds();
+  return b && b.minC === 0 && b.maxC >= COLS - 1 && r >= b.minR && r <= b.maxR ? { a: b.minR, z: b.maxR } : { a: r, z: r };
+}
+function x11AutoajusteBorde(el) {
+  snapshot();
+  if (el.classList.contains('colResizer')) {
+    var c = +el.dataset.col, s = x11ColumnasSel(c);
+    for (var i = s.a; i <= s.z; i++) autoajustarColumna(i);
+    buildTable(); autoSave();
+    document.getElementById('saveStatus').textContent = '↔ Ancho autoajustado' + (s.z > s.a ? ' (' + (s.z - s.a + 1) + ' columnas)' : ': ' + colLetter(c));
+  } else {
+    var r = +el.dataset.row, s2 = x11FilasSel(r);
+    for (var j = s2.a; j <= s2.z; j++) autoajustarFilaX11(j);
+    buildTable(); autoSave();
+    document.getElementById('saveStatus').textContent = '↕ Alto autoajustado' + (s2.z > s2.a ? ' (' + (s2.z - s2.a + 1) + ' filas)' : ': fila ' + (r + 1));
+  }
+}
+(function () {
+  var ultimo = { el: null, t: 0 };
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('.colResizer, .rowResizer') : null; if (!el) return;
+    var ahora = Date.now(), clave = el.className + (el.dataset.col || '') + '|' + (el.dataset.row || '');
+    if (ultimo.el === clave && ahora - ultimo.t < 380) { ultimo = { el: null, t: 0 }; e.preventDefault(); e.stopImmediatePropagation(); x11AutoajusteBorde(el); return; }
+    ultimo = { el: clave, t: ahora };
+  }, true);
+})();
+// Inicio → Formato → Autoajustar alto de fila (para las filas seleccionadas)
+function autoajustarAltoSeleccionX11() {
+  var b = limitesDeSeleccionOCelda(); if (!b) return;
+  snapshot(); for (var r = b.minR; r <= b.maxR; r++) autoajustarFilaX11(r);
+  buildTable(); autoSave();
+  document.getElementById('saveStatus').textContent = '↕ Alto autoajustado en ' + (b.maxR - b.minR + 1) + ' fila(s)';
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 3) Mover celdas arrastrando el borde de la selección
+// Ctrl (⌥ en Mac también) = copiar · Mayús = insertar (empuja hacia abajo)
+// ════════════════════════════════════════════════════════════════
+var x11Mov = { marco: null, arr: null, pend: false };
+function x11Limites() {
+  var b = currentRangeBounds();
+  if (!b) { var id = idCeldaActiva && idCeldaActiva(); var p = id && x7PosDeId(id); if (!p) return null; b = { minR: p.r, maxR: p.r, minC: p.c, maxC: p.c }; }
+  return { minR: b.minR, maxR: b.maxR, minC: b.minC, maxC: b.maxC };
+}
+function x11DibujarMarco() {
+  var m = x11Mov.marco; if (!m) return;
+  var a = document.activeElement, editando = a && a.classList && a.classList.contains('cell') && a.dataset.editado === '1';
+  var b = x11Limites(), gw = document.getElementById('gridWrap');
+  if (!b || editando || !gw || x11Mov.arr || sheetProtegida[activeSheet] || (multiSelRanges && multiSelRanges.length) || (b.maxR - b.minR > 5000) || (b.minR === 0 && b.maxR >= ROWS - 1) || (b.minC === 0 && b.maxC >= COLS - 1)) { if (!x11Mov.arr) m.style.display = 'none'; return; }
+  var q = x11Rect(b.minR, b.minC, b.maxR, b.maxC), g = gw.getBoundingClientRect();
+  if (!q) { m.style.display = 'none'; return; }
+  m.style.display = '';
+  m.style.left = g.left + 'px'; m.style.top = g.top + 'px'; m.style.width = g.width + 'px'; m.style.height = g.height + 'px';
+  var caja = m.firstChild;
+  caja.style.left = (q.left - g.left) + 'px'; caja.style.top = (q.top - g.top) + 'px'; caja.style.width = (q.right - q.left) + 'px'; caja.style.height = (q.bottom - q.top) + 'px';
+}
+function x11Rect(r0, c0, r1, c1) {
+  var busca = function (r, c, arriba) {
+    for (var k = 0; k < 400; k++) { var rr = arriba ? r - k : r + k; if (rr < 0 || rr >= ROWS) break; var e = document.getElementById('cell_' + cellId(rr, c)); if (e && e.offsetParent !== null) return e.getBoundingClientRect(); }
+    return null;
+  };
+  var a = busca(r0, c0, false), b = busca(r1, c1, true);
+  return a && b ? { left: a.left, top: a.top, right: b.right, bottom: b.bottom } : null;
+}
+function x11Refrescar() { if (x11Mov.pend) return; x11Mov.pend = true; (window.requestAnimationFrame || setTimeout)(function () { x11Mov.pend = false; x11DibujarMarco(); }); }
+function x11CeldaBajo(x, y) {
+  x11Mov.marco.classList.add('arrastrando');
+  var el = document.elementFromPoint(x, y), c = el && el.closest ? el.closest('.cell') : null;
+  return c ? x7PosDeId(c.dataset.id) : null;
+}
+function x11MoverCeldas(S, D, modo) {
+  var dr = D.r - S.minR, dc = D.c - S.minC; if (!dr && !dc && modo !== 'copiar') return false;
+  var h = S.maxR - S.minR + 1, w = S.maxC - S.minC + 1;
+  if (D.r + h > ROWS || D.c + w > COLS) { aviso('No cabe ahí: se sale de la hoja.'); return false; }
+  soltarCeldaEnfocadaSinEditar();
+  if (modo === 'copiar') {
+    copiarAClipboard(S);
+    selRangeStart = selRangeEnd = cellId(D.r, D.c);
+    document.getElementById('cellRef').textContent = cellId(D.r, D.c);
+    ejecutarPegado('normal');
+    selRangeStart = cellId(D.r, D.c); selRangeEnd = cellId(D.r + h - 1, D.c + w - 1); highlightRange(selRangeStart, selRangeEnd);
+    document.getElementById('saveStatus').textContent = '⧉ Copiado a ' + selRangeStart + ':' + selRangeEnd;
+    return true;
+  }
+  if (modo === 'insertar') {
+    // Abre espacio debajo de la celda destino (en esas columnas) y después mueve
+    if (!ejecutarEstructura('ins_abajo', D.r, h, [D.c, D.c + w - 1])) return false;
+    var solapa = S.minC <= D.c + w - 1 && S.maxC >= D.c && S.minR >= D.r;
+    if (solapa) { S = { minR: S.minR + h, maxR: S.maxR + h, minC: S.minC, maxC: S.maxC }; dr = D.r - S.minR; }
+  } else snapshot();
+  var hoja = activeSheet;
+  var dentroS = function (r, c) { return r >= S.minR && r <= S.maxR && c >= S.minC && c <= S.maxC; };
+  var dentroD = function (r, c) { return r >= D.r && r < D.r + h && c >= D.c && c < D.c + w; };
+  var mapa = {
+    pt: function (r, c) { if (dentroS(r, c)) return [r + dr, c + dc]; if (dentroD(r, c)) return null; return [r, c]; },
+    rng: function (r1, c1, r2, c2) {
+      if (dentroS(r1, c1) && dentroS(r2, c2)) return [r1 + dr, c1 + dc, r2 + dr, c2 + dc];
+      return [r1, c1, r2, c2];
+    }
+  };
+  // 1) las fórmulas de todo el libro siguen a las celdas que se mueven
+  sheets.forEach(function (hf) {
+    var d = sheetData[hf] || {};
+    Object.keys(d).forEach(function (id) { var v = d[id]; if (typeof v === 'string' && v.charAt(0) === '=') d[id] = reescribirReferenciasEstructura(v, hf, hoja, mapa); });
+  });
+  // 2) se mueve el contenido (datos, formato, notas, controles)
+  [sheetData, sheetFormats, sheetNotes, sheetControles].forEach(function (alm) {
+    var o = alm[hoja]; if (!o) return;
+    var llevar = {};
+    for (var r = S.minR; r <= S.maxR; r++) for (var c = S.minC; c <= S.maxC; c++) { var id = cellId(r, c); if (id in o) llevar[cellId(r + dr, c + dc)] = o[id]; delete o[id]; }
+    for (var r2 = D.r; r2 < D.r + h; r2++) for (var c2 = D.c; c2 < D.c + w; c2++) delete o[cellId(r2, c2)];
+    Object.keys(llevar).forEach(function (k) { o[k] = llevar[k]; });
+  });
+  if (modo === 'insertar') ejecutarEstructura('del_arriba', S.minR, h, [S.minC, S.maxC]);
+  if (typeof cacheCalculo !== 'undefined') cacheCalculo = null;
+  buildTable(); autoSave();
+  selRangeStart = cellId(D.r, D.c); selRangeEnd = cellId(D.r + h - 1, D.c + w - 1);
+  var nueva = celdaEl(selRangeStart); if (nueva) try { nueva.focus({ preventScroll: true }); } catch (er) {}
+  selRangeStart = cellId(D.r, D.c); selRangeEnd = cellId(D.r + h - 1, D.c + w - 1); highlightRange(selRangeStart, selRangeEnd);
+  document.getElementById('saveStatus').textContent = '✥ Movido a ' + selRangeStart + (h * w > 1 ? ':' + selRangeEnd : '');
+  return true;
+}
+(function () {
+  var m = document.createElement('div'); m.id = 'x11Marco'; m.style.display = 'none';
+  m.innerHTML = '<div class="x11Caja"><i data-l="n"></i><i data-l="s"></i><i data-l="o"></i><i data-l="e"></i></div><div class="x11Fantasma"></div>';
+  document.body.appendChild(m); x11Mov.marco = m;
+  var esperando = null;
+  function empezar(e, S) {
+    var p = x11CeldaBajo(e.clientX, e.clientY) || { r: S.minR, c: S.minC };
+    x11Mov.arr = { S: S, off: { r: Math.max(0, Math.min(S.maxR - S.minR, p.r - S.minR)), c: Math.max(0, Math.min(S.maxC - S.minC, p.c - S.minC)) }, D: null, modo: 'mover' };
+    m.classList.add('arrastrando', 'activo');
+    window.addEventListener('pointermove', mover); window.addEventListener('pointerup', soltar); window.addEventListener('pointercancel', soltar);
+  }
+  function mover(e) {
+    var a = x11Mov.arr; if (!a) return; e.preventDefault();
+    a.modo = (e.ctrlKey || e.metaKey || e.altKey) ? 'copiar' : (e.shiftKey ? 'insertar' : 'mover');
+    m.classList.toggle('copiar', a.modo === 'copiar'); m.classList.toggle('insertar', a.modo === 'insertar');
+    var p = x11CeldaBajo(e.clientX, e.clientY); if (!p) return;
+    var D = { r: Math.max(0, p.r - a.off.r), c: Math.max(0, p.c - a.off.c) }; a.D = D;
+    var q = x11Rect(D.r, D.c, D.r + a.S.maxR - a.S.minR, D.c + a.S.maxC - a.S.minC), g = document.getElementById('gridWrap').getBoundingClientRect(), f = m.querySelector('.x11Fantasma');
+    if (q) { f.style.display = 'block'; f.style.left = (q.left - g.left) + 'px'; f.style.top = (q.top - g.top) + 'px'; f.style.width = (q.right - q.left) + 'px'; f.style.height = (q.bottom - q.top) + 'px'; }
+    document.getElementById('saveStatus').textContent = (a.modo === 'copiar' ? '⧉ Copiar a ' : a.modo === 'insertar' ? '⤵ Insertar en ' : '✥ Mover a ') + cellId(D.r, D.c);
+  }
+  function soltar() {
+    var a = x11Mov.arr; x11Mov.arr = null;
+    window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); window.removeEventListener('pointercancel', soltar);
+    m.classList.remove('arrastrando', 'activo', 'copiar', 'insertar'); m.querySelector('.x11Fantasma').style.display = 'none';
+    if (a && a.D && (a.D.r !== a.S.minR || a.D.c !== a.S.minC)) x11MoverCeldas(a.S, a.D, a.modo);
+    x11Refrescar();
+  }
+  m.addEventListener('pointerdown', function (e) {
+    if (!e.target.closest('.x11Caja i')) return;
+    e.preventDefault(); e.stopPropagation();
+    var S = x11Limites(); if (!S) return;
+    if (e.pointerType === 'touch') {
+      // en el celular hay que mantener presionado un momento (así no se mueve sin querer)
+      var x0 = e.clientX, y0 = e.clientY;
+      esperando = setTimeout(function () { esperando = null; if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} empezar({ clientX: x0, clientY: y0 }, S); }, 300);
+      var cancelar = function () { if (esperando) { clearTimeout(esperando); esperando = null; } window.removeEventListener('pointerup', cancelar); };
+      window.addEventListener('pointerup', cancelar);
+      return;
+    }
+    empezar(e, S);
+  });
+  ['mousedown', 'touchstart'].forEach(function (ev) { m.addEventListener(ev, function (e) { if (e.target.closest('.x11Caja i')) e.preventDefault(); }, { passive: false }); });
+  var orig = highlightRange;
+  highlightRange = function () { var r = orig.apply(this, arguments); x11Refrescar(); return r; };
+  ['focusin', 'keyup', 'input'].forEach(function (ev) { document.addEventListener(ev, x11Refrescar, true); });
+  document.addEventListener('scroll', x11Refrescar, true);
+  window.addEventListener('resize', x11Refrescar);
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 4) Formato de celdas: reducir hasta ajustar, bordes
+// diagonales y relleno con trama o degradado
+// ════════════════════════════════════════════════════════════════
+var X11_TRAMAS = [['', 'Sin trama'], ['rayasD', 'Rayas diagonales'], ['rayasI', 'Rayas diagonales inversas'], ['horiz', 'Rayas horizontales'], ['vert', 'Rayas verticales'], ['cuadros', 'Cuadrícula'], ['puntos', 'Puntos'], ['gris', 'Gris 25 %']];
+var X11_DEGRADADOS = [['', 'Sin degradado'], ['h', 'Horizontal'], ['v', 'Vertical'], ['d', 'Diagonal'], ['c', 'Desde el centro']];
+function x11FondoCss(f) {
+  var capas = [];
+  if (f.diag) {
+    var col = f.diagColor || '#374151';
+    if (f.diag === 'abajo' || f.diag === 'ambos') capas.push('linear-gradient(to top right, transparent calc(50% - 0.6px), ' + col + ' calc(50% - 0.6px), ' + col + ' calc(50% + 0.6px), transparent calc(50% + 0.6px))');
+    if (f.diag === 'arriba' || f.diag === 'ambos') capas.push('linear-gradient(to bottom right, transparent calc(50% - 0.6px), ' + col + ' calc(50% - 0.6px), ' + col + ' calc(50% + 0.6px), transparent calc(50% + 0.6px))');
+  }
+  var rl = f.relleno;
+  if (rl && rl.trama) {
+    var c = rl.color || '#6b7280';
+    var t = { rayasD: 'repeating-linear-gradient(45deg, ' + c + ' 0 1px, transparent 1px 6px)', rayasI: 'repeating-linear-gradient(-45deg, ' + c + ' 0 1px, transparent 1px 6px)',
+      horiz: 'repeating-linear-gradient(0deg, ' + c + ' 0 1px, transparent 1px 5px)', vert: 'repeating-linear-gradient(90deg, ' + c + ' 0 1px, transparent 1px 5px)',
+      cuadros: 'repeating-linear-gradient(0deg, ' + c + ' 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, ' + c + ' 0 1px, transparent 1px 6px)',
+      puntos: 'radial-gradient(' + c + ' 0.9px, transparent 1.3px) 0 0 / 5px 5px', gris: 'radial-gradient(' + c + ' 0.6px, transparent 0.9px) 0 0 / 3px 3px' }[rl.trama];
+    if (t) capas.push(t);
+  }
+  if (rl && rl.degradado) {
+    var c1 = rl.c1 || '#ffffff', c2 = rl.c2 || '#5b9bd5';
+    capas.push(rl.degradado === 'c' ? 'radial-gradient(circle, ' + c1 + ', ' + c2 + ')' : 'linear-gradient(' + ({ h: 'to right', v: 'to bottom', d: 'to bottom right' }[rl.degradado] || 'to right') + ', ' + c1 + ', ' + c2 + ')');
+  }
+  return capas.join(', ');
+}
+function x11AplicarFormatosExtra() {
+  var F = sheetFormats[activeSheet] || {};
+  Object.keys(F).forEach(function (id) {
+    var f = F[id]; if (!f || !(f.shrink || f.diag || (f.relleno && (f.relleno.trama || f.relleno.degradado)))) return;
+    var el = document.getElementById('cell_' + id); if (!el || document.activeElement === el) return;
+    var fondo = x11FondoCss(f);
+    if (fondo) { el.style.backgroundImage = fondo; el.dataset.x11Fondo = '1'; }
+    if (f.shrink && !f.wrap) {
+      el.style.fontSize = f.fontSize ? f.fontSize + 'px' : '';
+      var base = parseFloat(getComputedStyle(el).fontSize) || 13;
+      var pq = x7PosDeId(id), disp = (pq ? getColWidth(pq.c) : el.clientWidth) - 8, nec = x11AnchoTexto(el.textContent, { bold: f.bold, fontSize: base });
+      if (disp > 0 && nec > disp) {
+        el.style.fontSize = Math.max(6, base * disp / nec) + 'px'; el.style.whiteSpace = 'nowrap'; el.style.overflow = 'hidden'; el.style.maxWidth = (disp + 8) + 'px';
+      }
+    }
+  });
+}
+(function () {
+  var oR = renderAllCells; renderAllCells = function () { var r = oR.apply(this, arguments); try { x11AplicarFormatosExtra(); } catch (e) {} return r; };
+  var oB = buildTable; buildTable = function () { var r = oB.apply(this, arguments); try { x11AplicarFormatosExtra(); } catch (e) {} return r; };
+  var pend = false;
+  document.addEventListener('scroll', function (e) {
+    if (pend || !e.target || e.target.id !== 'gridWrap') return; pend = true;
+    setTimeout(function () { pend = false; try { x11AplicarFormatosExtra(); } catch (er) {} }, 120);
+  }, true);
+  // Excel: reducir hasta ajustar, diagonal y trama al exportar
+  if (typeof estiloCeldaExcel === 'function') {
+    var oE = estiloCeldaExcel;
+    estiloCeldaExcel = function (fmt) {
+      var st = oE.apply(this, arguments);
+      if (!fmt || !(fmt.shrink || fmt.diag || fmt.relleno)) return st;
+      st = st || {};
+      if (fmt.shrink) { st.alignment = st.alignment || {}; st.alignment.shrinkToFit = true; }
+      if (fmt.diag) { st.border = st.border || {}; st.border.diagonal = { style: 'thin', color: { rgb: (colorHexExcel(fmt.diagColor) || '374151') } }; st.border.diagonalDown = fmt.diag !== 'arriba'; st.border.diagonalUp = fmt.diag !== 'abajo'; }
+      var rl = fmt.relleno;
+      if (rl && rl.trama) st.fill = { patternType: { rayasD: 'darkUp', rayasI: 'darkDown', horiz: 'darkHorizontal', vert: 'darkVertical', cuadros: 'darkGrid', puntos: 'lightGray', gris: 'gray125' }[rl.trama] || 'gray125', fgColor: { rgb: colorHexExcel(rl.color) || '6B7280' }, bgColor: { rgb: colorHexExcel(fmt.bgColor) || 'FFFFFF' } };
+      else if (rl && rl.degradado) st.fill = { patternType: 'solid', fgColor: { rgb: colorHexExcel(rl.c2) || '5B9BD5' } };
+      return st;
+    };
+  }
+})();
+function abrirFormatoCeldasMasX11() {
+  var ids = idsSeleccionActual(); if (!ids.length) { aviso('Tocá primero una celda o seleccioná un rango.'); return; }
+  var f0 = (sheetFormats[activeSheet] || {})[ids[0]] || {}, rl = f0.relleno || {};
+  var opts = function (lista, v) { return lista.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (v || '') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); };
+  var html = '<div class="x11FcSec">Alineación</div><label class="x10CfChk"><input type="checkbox" id="fcShrink"' + (f0.shrink ? ' checked' : '') + '> Reducir hasta ajustar <small>(la letra se achica para que el texto quepa en la celda)</small></label>' +
+    '<div class="x11FcSec">Bordes diagonales</div><div class="x11FcFila"><select id="fcDiag" class="mcrI">' + opts([['', 'Sin diagonal'], ['abajo', '╲ De arriba-izquierda a abajo-derecha'], ['arriba', '╱ De abajo-izquierda a arriba-derecha'], ['ambos', '╳ Las dos']], f0.diag) + '</select><input id="fcDiagColor" type="color" value="' + (f0.diagColor || '#374151') + '"></div>' +
+    '<div class="x11FcSec">Relleno</div><label class="mcrF">Trama</label><div class="x11FcFila"><select id="fcTrama" class="mcrI">' + opts(X11_TRAMAS, rl.trama) + '</select><input id="fcTramaColor" type="color" value="' + (rl.color || '#6b7280') + '"></div>' +
+    '<label class="mcrF">Degradado</label><div class="x11FcFila"><select id="fcDeg" class="mcrI">' + opts(X11_DEGRADADOS, rl.degradado) + '</select><input id="fcDeg1" type="color" value="' + (rl.c1 || '#ffffff') + '"><input id="fcDeg2" type="color" value="' + (rl.c2 || '#5b9bd5') + '"></div>' +
+    '<div class="x11FcMuestra" id="fcMuestra">Muestra 123</div>';
+  abrirPanel('🔢 Formato de celdas — más opciones', html, [{ texto: 'Cancelar' }, { texto: 'Aplicar', ok: true, accion: function () {
+    var v = leer();
+    snapshot();
+    var F = sheetFormats[activeSheet] || (sheetFormats[activeSheet] = {});
+    ids.forEach(function (id) {
+      var f = F[id] || (F[id] = {});
+      if (v.shrink) f.shrink = true; else delete f.shrink;
+      if (v.diag) { f.diag = v.diag; f.diagColor = v.diagColor; } else { delete f.diag; delete f.diagColor; }
+      if (v.relleno) f.relleno = v.relleno; else delete f.relleno;
+      if (!Object.keys(f).length) delete F[id];
+    });
+    buildTable(); autoSave();
+    document.getElementById('saveStatus').textContent = '✓ Formato aplicado a ' + ids.length + ' celda' + (ids.length === 1 ? '' : 's');
+  } }]);
+  function leer() {
+    var g = function (id) { return document.getElementById(id).value; };
+    var relleno = null, tr = g('fcTrama'), dg = g('fcDeg');
+    if (tr || dg) { relleno = {}; if (tr) { relleno.trama = tr; relleno.color = g('fcTramaColor'); } if (dg) { relleno.degradado = dg; relleno.c1 = g('fcDeg1'); relleno.c2 = g('fcDeg2'); } }
+    return { shrink: document.getElementById('fcShrink').checked, diag: g('fcDiag'), diagColor: g('fcDiagColor'), relleno: relleno };
+  }
+  function muestra() { var v = leer(), m = document.getElementById('fcMuestra'); m.style.background = f0.bgColor || '#fff'; m.style.backgroundImage = x11FondoCss({ diag: v.diag, diagColor: v.diagColor, relleno: v.relleno }) || 'none'; }
+  document.querySelectorAll('#mcrPanelBody select, #mcrPanelBody input').forEach(function (e) { e.addEventListener('input', muestra); e.addEventListener('change', muestra); });
+  muestra();
+}
+(function () {
+  // botón dentro del cuadro de Formato de celdas
+  var m = document.getElementById('formatModal'); if (!m) return;
+  var ap = document.getElementById('fmtApply'); if (!ap) return;
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'fmtMasX11'; b.className = 'cancel'; b.textContent = '➕ Más opciones (trama, diagonal, reducir)';
+  b.addEventListener('click', function () { document.getElementById('formatOverlay').classList.remove('show'); abrirFormatoCeldasMasX11(); });
+  ap.parentNode.insertBefore(b, ap);
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 5) Encabezado y pie como Excel: primera página distinta,
+// pares e impares distintas, comentarios al final, encabezados de fila y columna
+// ════════════════════════════════════════════════════════════════
+function x11EP() { if (!opcionesLibro.encPie) opcionesLibro.encPie = {}; return opcionesLibro.encPie; }
+function x11TextoEnc(n) {
+  var o = x11EP(), base = (pdfEncabezadoTexto && pdfEncabezadoTexto.trim()) ? pdfEncabezadoTexto.trim() : 'MATRIZ CONTABLE CR';
+  if (o.primera && n === 1) return o.encPrimera || '';
+  if (o.pares && n % 2 === 0) return o.encPar || '';
+  return base;
+}
+function x11TextoPie(n) {
+  var o = x11EP();
+  if (o.primera && n === 1) return o.piePrimera || '';
+  if (o.pares && n % 2 === 0) return o.piePar || '';
+  return pdfPiePaginaTexto || '';
+}
+function x11HayPie() { var o = x11EP(); return !!((pdfPiePaginaTexto && pdfPiePaginaTexto.trim()) || (o.primera && o.piePrimera) || (o.pares && o.piePar)); }
+var x11LetrasPagina = '';
+function x11LetrasColumnas(doc, colsVis, bi, bf, marginX, colW, y) {
+  if (!x11EP().rc) return;
+  var clave = doc.internal.getNumberOfPages() + ':' + bi;
+  if (x11LetrasPagina === clave) return; x11LetrasPagina = clave;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(120, 120, 120);
+  for (var k = bi; k <= bf; k++) doc.text(colLetter(colsVis[k]), marginX + (k - bi) * colW + colW / 2, y - 1.2, { align: 'center' });
+}
+function x11NumeroFila(doc, r, marginX, y, h) {
+  if (!x11EP().rc) return;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(120, 120, 120);
+  doc.text(String(r + 1), marginX - 1, y + h / 2 + 1, { align: 'right' });
+}
+// Página(s) al final con los comentarios de la hoja (como "Comentarios: al final de la hoja")
+function x11NotasAlFinal(doc, pageW, pageH, marginX, minR, maxR, minC, maxC) {
+  if (!x11EP().notas) return;
+  var notas = [];
+  Object.keys(sheetNotes[activeSheet] || {}).forEach(function (id) {
+    var p = x7PosDeId(id); if (!p || p.r < minR || p.r > maxR || p.c < minC || p.c > maxC) return;
+    var hilo = hiloDeNotas(activeSheet, id); if (!hilo.length) return;
+    notas.push({ id: id, p: p, txt: hilo.map(function (n) { return (n.autor ? n.autor + ': ' : '') + String(n.texto || ''); }).join('  ·  ') });
+  });
+  if (!notas.length) return;
+  notas.sort(function (a, b) { return a.p.r - b.p.r || a.p.c - b.p.c; });
+  doc.addPage(); var y = 34;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(30, 30, 30);
+  doc.text('Comentarios de la hoja "' + activeSheet + '"', marginX, 20);
+  doc.setFontSize(9);
+  notas.forEach(function (n) {
+    var lineas = typeof doc.splitTextToSize === 'function' ? doc.splitTextToSize(n.txt, pageW - marginX * 2 - 18) : n.txt.match(/.{1,95}(\s|$)/g) || [n.txt];
+    if (y + lineas.length * 4.2 > pageH - 16) { doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold'); doc.text(n.id, marginX, y);
+    doc.setFont('helvetica', 'normal'); doc.text(lineas, marginX + 16, y);
+    y += lineas.length * 4.2 + 2.5;
+  });
+}
+function abrirEncabezadoPieX11() {
+  var o = x11EP();
+  var c = function (id, lbl, v) { return '<label class="mcrF">' + lbl + '</label><input id="' + id + '" class="mcrI" value="' + escHtml(v || '') + '">'; };
+  var html = '<div class="mcrNota">Podés usar {pagina}, {total}, {fecha} y {folio}. El encabezado y pie normales se cambian en ⬇ PDF.</div>' +
+    '<label class="x10CfChk"><input type="checkbox" id="epPrimera"' + (o.primera ? ' checked' : '') + '> Primera página diferente</label><div id="epPrimeraCampos">' + c('epEncPrimera', 'Encabezado de la primera página', o.encPrimera) + c('epPiePrimera', 'Pie de la primera página', o.piePrimera) + '</div>' +
+    '<label class="x10CfChk" style="margin-top:10px;"><input type="checkbox" id="epPares"' + (o.pares ? ' checked' : '') + '> Páginas pares e impares diferentes</label><div id="epParesCampos">' + c('epEncPar', 'Encabezado de las páginas pares', o.encPar) + c('epPiePar', 'Pie de las páginas pares', o.piePar) + '</div>' +
+    '<div class="x11FcSec">Imprimir</div><label class="x10CfChk"><input type="checkbox" id="epNotas"' + (o.notas ? ' checked' : '') + '> Comentarios al final del documento</label>' +
+    '<label class="x10CfChk"><input type="checkbox" id="epRC"' + (o.rc ? ' checked' : '') + '> Encabezados de fila y columna (A, B, C… / 1, 2, 3…)</label>';
+  abrirPanel('📄 Encabezado y pie de página', html, [{ texto: 'Cancelar' }, { texto: 'Guardar', ok: true, accion: function () {
+    var v = function (id) { return document.getElementById(id).value.trim(); }, k = function (id) { return document.getElementById(id).checked; };
+    snapshot();
+    opcionesLibro.encPie = { primera: k('epPrimera'), encPrimera: v('epEncPrimera'), piePrimera: v('epPiePrimera'), pares: k('epPares'), encPar: v('epEncPar'), piePar: v('epPiePar'), notas: k('epNotas'), rc: k('epRC') };
+    autoSave(); document.getElementById('saveStatus').textContent = '📄 Encabezado y pie guardados';
+  } }]);
+  var sync = function () { document.getElementById('epPrimeraCampos').style.display = document.getElementById('epPrimera').checked ? '' : 'none'; document.getElementById('epParesCampos').style.display = document.getElementById('epPares').checked ? '' : 'none'; };
+  ['epPrimera', 'epPares'].forEach(function (id) { document.getElementById(id).addEventListener('change', sync); }); sync();
+}
+(function () {
+  var pie = document.getElementById('pdfPiePaginaInput'); if (!pie) return;
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'x11BtnLink'; b.textContent = '📄 Primera página, pares/impares, comentarios y A-B-C…';
+  b.addEventListener('click', function () { abrirEncabezadoPieX11(); });
+  pie.parentNode.insertBefore(b, pie.nextSibling);
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 6) Insertar celdas copiadas · Mover o copiar hoja (también a otro libro)
+// ════════════════════════════════════════════════════════════════
+function insertarCeldasCopiadasX11(haciaDerecha) {
+  if (!clipboard || !clipboard.rangeRows || !clipboard.rangeRows.length) { aviso('Copiá primero las celdas (Ctrl+C).'); return false; }
+  var id = idCeldaActiva(), p = x7PosDeId(id); if (!p) return false;
+  var h = clipboard.rangeRows.length, w = clipboard.rangeRows[0].length;
+  var ok = haciaDerecha ? ejecutarEstructura('ins_derecha', p.c, w, [p.r, p.r + h - 1]) : ejecutarEstructura('ins_abajo', p.r, h, [p.c, p.c + w - 1]);
+  if (!ok) return false;
+  // si lo copiado quedó debajo/a la derecha del hueco, se corre igual que las celdas
+  if (clipboard.hoja === activeSheet) {
+    var oR = clipboard.origenMinR, oC = clipboard.origenMinC;
+    if (!haciaDerecha && oR >= p.r && oC <= p.c + w - 1 && oC + w - 1 >= p.c) clipboard.origenMinR += h;
+    if (haciaDerecha && oC >= p.c && oR <= p.r + h - 1 && oR + h - 1 >= p.r) clipboard.origenMinC += w;
+  }
+  document.getElementById('cellRef').textContent = id; selRangeStart = selRangeEnd = id;
+  ejecutarPegado('normal');
+  document.getElementById('saveStatus').textContent = '⤵ Celdas copiadas insertadas en ' + id + ' (' + (haciaDerecha ? 'desplazando a la derecha' : 'desplazando hacia abajo') + ')';
+  return true;
+}
+(function () {
+  // En el cuadro de Ctrl++ / Filas, columnas y celdas: dos opciones más cuando hay algo copiado
+  var orig = abrirFilasColumnas;
+  abrirFilasColumnas = function () {
+    var r = orig.apply(this, arguments);
+    if (clipboard && clipboard.rangeRows && clipboard.rangeRows.length) {
+      var primero = document.querySelector('#mcrPanelBody input[name=fcOp]');
+      if (primero) {
+        var lbl = primero.closest('label');
+        lbl.insertAdjacentHTML('beforebegin', '<label style="display:flex;gap:10px;align-items:center;padding:8px 2px;font-size:13.5px;font-weight:600;"><input type="radio" name="fcOp" value="x11_copiadas_abajo"> ⤵ Insertar celdas copiadas (desplazar hacia abajo)</label>' +
+          '<label style="display:flex;gap:10px;align-items:center;padding:8px 2px;font-size:13.5px;font-weight:600;"><input type="radio" name="fcOp" value="x11_copiadas_derecha"> ⤷ Insertar celdas copiadas (desplazar a la derecha)</label>');
+      }
+    }
+    return r;
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#mcrPanelFoot button') : null; if (!b) return;
+    var op = document.querySelector('#mcrPanelBody input[name=fcOp]:checked'); if (!op || !/^x11_copiadas/.test(op.value)) return;
+    if (!/Aplicar/.test(b.textContent)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var dcha = op.value === 'x11_copiadas_derecha';
+    cerrarPanel(); insertarCeldasCopiadasX11(dcha);
+  }, true);
+})();
+// Todo lo que pertenece a una hoja (para copiarla o pasarla a otro libro)
+var X11_ALMACENES_HOJA = ['sheetData', 'sheetFormats', 'sheetNotes', 'colWidths', 'sheetMerges', 'sheetFreeze', 'sheetCondFormats', 'sheetCondFormatsAvanzado', 'sheetValidations',
+  'sheetHiddenRows', 'sheetHiddenCols', 'sheetGroupsRow', 'sheetGroupsCol', 'sheetSparklines', 'sheetGraficos', 'sheetControles', 'sheetValidacionNativa', 'sheetAutoFiltro', 'sheetAttachments', 'sheetSlicers', 'sheetEscenarios'];
+function x11Almacen(n) { try { return window[n] || eval(n); } catch (e) { return null; } }
+function x11EmpaquetarHoja(h) {
+  var pq = { nombre: h, v: 1, datos: {} };
+  X11_ALMACENES_HOJA.forEach(function (n) { var a = x11Almacen(n); if (a && a[h] !== undefined && a[h] !== null) pq.datos[n] = JSON.parse(JSON.stringify(a[h])); });
+  return pq;
+}
+function x11NombreLibre(base) { var n = base, i = 2; while (sheets.indexOf(n) !== -1) n = base + ' (' + (i++) + ')'; return n; }
+function x11CrearHojaDesdePaquete(pq, antesDe) {
+  var nombre = x11NombreLibre(pq.nombre);
+  var pos = antesDe !== undefined && antesDe !== null && antesDe >= 0 ? antesDe : sheets.length;
+  sheets.splice(pos, 0, nombre);
+  var defaults = { sheetData: {}, sheetFormats: {}, sheetNotes: {}, colWidths: {}, sheetMerges: [], sheetFreeze: { row: 0, col: 0 }, sheetCondFormats: [], sheetCondFormatsAvanzado: [], sheetValidations: {},
+    sheetHiddenRows: [], sheetHiddenCols: [], sheetGroupsRow: [], sheetGroupsCol: [], sheetSparklines: {}, sheetControles: {}, sheetValidacionNativa: {}, sheetAutoFiltro: null, sheetAttachments: {}, sheetSlicers: [], sheetEscenarios: [] };
+  Object.keys(defaults).forEach(function (n) { var a = x11Almacen(n); if (a) a[nombre] = pq.datos[n] !== undefined ? JSON.parse(JSON.stringify(pq.datos[n])) : JSON.parse(JSON.stringify(defaults[n])); });
+  var g = x11Almacen('sheetGraficos'); if (g) { if (pq.datos.sheetGraficos) { g[nombre] = JSON.parse(JSON.stringify(pq.datos.sheetGraficos)); g[nombre].forEach(function (o) { o.id = nuevoIdGrafico(); }); } }
+  sheetProtegida[nombre] = false; sheetProtegidaHash[nombre] = null;
+  if (typeof sheetPivoteConfig !== 'undefined') sheetPivoteConfig[nombre] = null;
+  if (typeof sheetCeldasDesbloqueadas !== 'undefined') sheetCeldasDesbloqueadas[nombre] = [];
+  if (colWidths[nombre] && colWidths[nombre].cc) { colWidths[nombre].cc.cambios = {}; colWidths[nombre].cc.est = []; }
+  return nombre;
+}
+function x11HojaCopiada() { try { return JSON.parse(localStorage.getItem('mcr_hoja_copiada') || 'null'); } catch (e) { return null; } }
+function pegarHojaCopiadaX11() {
+  var pq = x11HojaCopiada(); if (!pq) { aviso('No hay ninguna hoja copiada. En el otro libro: pestaña → Mover o copiar → "Otro libro".'); return; }
+  if (libroProtegido()) { avisoLibroProtegido(); return; }
+  snapshot();
+  var n = x11CrearHojaDesdePaquete(pq);
+  activeSheet = n; buildTable(); if (typeof renderTabs === 'function') renderTabs(); autoSave();
+  document.getElementById('saveStatus').textContent = '📥 Hoja "' + n + '" pegada' + (pq.libro ? ' (venía de "' + pq.libro + '")' : '');
+}
+function abrirMoverCopiarHojaX11(h) {
+  h = h || activeSheet;
+  var opciones = sheets.map(function (s, i) { return '<option value="' + i + '"' + (s === h ? ' disabled' : '') + '>' + escHtml(s) + '</option>'; }).join('') + '<option value="fin" selected>(mover al final)</option>';
+  var html = '<div class="mcrNota">Hoja: <b>' + escHtml(h) + '</b></div>' +
+    '<label class="mcrF">Al libro</label><select id="mcLibro" class="mcrI"><option value="este">Este libro</option><option value="otro">Otro libro (se copia y la pegás allá)</option></select>' +
+    '<div id="mcPos"><label class="mcrF" style="margin-top:8px;">Antes de la hoja</label><select id="mcAntes" class="mcrI" size="5" style="height:auto;">' + opciones + '</select>' +
+    '<label class="x10CfChk" style="margin-top:8px;"><input type="checkbox" id="mcCopia"> Crear una copia</label></div>' +
+    '<div id="mcOtro" class="mcrNota" style="display:none;">La hoja (datos, formato, notas, gráficos, reglas) queda guardada en este teléfono. Abrí el otro libro y tocá <b>📥 Pegar hoja copiada</b> (en el menú de una pestaña o en Inicio → Celdas).<br><small>Las fórmulas que apunten a otras hojas de este libro quedan igual: revisalas allá.</small></div>';
+  abrirPanel('📦 Mover o copiar', html, [{ texto: 'Cancelar' }, { texto: 'Aceptar', ok: true, accion: function () {
+    var libro = document.getElementById('mcLibro').value;
+    if (libro === 'otro') {
+      var pq = x11EmpaquetarHoja(h); pq.libro = x10NombreLibro ? x10NombreLibro() : '';
+      try { localStorage.setItem('mcr_hoja_copiada', JSON.stringify(pq)); } catch (e) { alert('La hoja es demasiado grande para copiarla así. Exportala a Excel e importala en el otro libro.'); return false; }
+      document.getElementById('saveStatus').textContent = '📦 Hoja "' + h + '" copiada: abrí el otro libro y tocá "Pegar hoja copiada"';
+      return;
+    }
+    if (libroProtegido()) { avisoLibroProtegido(); return false; }
+    var sel = document.getElementById('mcAntes').value, copia = document.getElementById('mcCopia').checked;
+    snapshot();
+    if (copia) {
+      var nombre = x11CrearHojaDesdePaquete(x11EmpaquetarHoja(h), sel === 'fin' ? sheets.length : parseInt(sel, 10));
+      activeSheet = nombre;
+    } else {
+      var i = sheets.indexOf(h); sheets.splice(i, 1);
+      var destino = sel === 'fin' ? sheets.length : parseInt(sel, 10) - (parseInt(sel, 10) > i ? 1 : 0);
+      sheets.splice(destino, 0, h); activeSheet = h;
+    }
+    buildTable(); if (typeof renderTabs === 'function') renderTabs(); autoSave();
+  } }]);
+  document.getElementById('mcLibro').addEventListener('change', function () { var o = this.value === 'otro'; document.getElementById('mcPos').style.display = o ? 'none' : ''; document.getElementById('mcOtro').style.display = o ? '' : 'none'; });
+}
+(function () {
+  // En el menú de la pestaña (mantener presionado / ··· en la hoja)
+  var dup = document.getElementById('btnDuplicate'); if (!dup) return;
+  var b1 = document.createElement('button'); b1.className = dup.className; b1.id = 'btnMoverCopiarX11'; b1.textContent = '📦 Mover o copiar…';
+  b1.addEventListener('click', function () { document.getElementById('tabMenuOverlay').classList.remove('show'); abrirMoverCopiarHojaX11(tabMenuTarget); });
+  var b2 = document.createElement('button'); b2.className = dup.className; b2.id = 'btnPegarHojaX11'; b2.textContent = '📥 Pegar hoja copiada';
+  b2.addEventListener('click', function () { document.getElementById('tabMenuOverlay').classList.remove('show'); pegarHojaCopiadaX11(); });
+  dup.parentNode.insertBefore(b1, dup.nextSibling); b1.parentNode.insertBefore(b2, b1.nextSibling);
+  var ov = document.getElementById('tabMenuOverlay');
+  if (ov && window.MutationObserver) new MutationObserver(function () { b2.style.display = x11HojaCopiada() ? '' : 'none'; }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 7) Comprobar rendimiento del libro y limpiarlo
+// ════════════════════════════════════════════════════════════════
+var X11_VOLATILES = /(^|[^A-Za-z0-9_.])(AHORA|NOW|HOY|TODAY|ALEATORIO|RAND|ALEATORIO\.ENTRE|RANDBETWEEN|INDIRECTO|INDIRECT|DESREF|OFFSET|CELDA|CELL|INFO)\s*\(/i;
+function x11AnalizarRendimiento() {
+  var out = { hojas: [], total: { formatoSobrante: 0, reglasDup: 0, volatiles: 0, columnasEnteras: 0, celdas: 0, formulas: 0 } };
+  sheets.forEach(function (h) {
+    var d = sheetData[h] || {}, F = sheetFormats[h] || {}, maxR = -1, maxC = -1, celdas = 0, formulas = 0, vol = 0, colEnt = 0;
+    Object.keys(d).forEach(function (id) {
+      var v = d[id]; if (v === '' || v === undefined || v === null) return;
+      var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return;
+      celdas++; maxR = Math.max(maxR, +m[2] - 1); maxC = Math.max(maxC, colIndex(m[1]));
+      if (typeof v === 'string' && v.charAt(0) === '=') { formulas++; if (X11_VOLATILES.test(v)) vol++; if (/(^|[^A-Za-z0-9$])\$?[A-Z]{1,3}:\$?[A-Z]{1,3}(?![0-9A-Za-z(])/.test(v.replace(/"[^"]*"/g, ''))) colEnt++; }
+    });
+    var sobrante = Object.keys(F).filter(function (id) { var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return false; var r = +m[2] - 1, c = colIndex(m[1]); return (r > maxR || c > maxC) && !(id in d) && !((sheetNotes[h] || {})[id]); });
+    var vistas = {}, dups = 0;
+    (sheetCondFormats[h] || []).forEach(function (rg) { var k = JSON.stringify([rg.range, rg.type, rg.value, rg.value2, rg.bgColor, rg.textColor, rg.bold]); if (vistas[k]) dups++; vistas[k] = 1; });
+    var info = { hoja: h, celdas: celdas, formulas: formulas, sobrante: sobrante.length, idsSobrante: sobrante, reglasDup: dups, reglas: (sheetCondFormats[h] || []).length + (sheetCondFormatsAvanzado[h] || []).length, volatiles: vol, columnasEnteras: colEnt, ultima: maxR >= 0 ? cellId(maxR, maxC) : '—' };
+    out.hojas.push(info);
+    out.total.formatoSobrante += info.sobrante; out.total.reglasDup += dups; out.total.volatiles += vol; out.total.columnasEnteras += colEnt; out.total.celdas += celdas; out.total.formulas += formulas;
+  });
+  return out;
+}
+function abrirRendimientoX11() {
+  var a = x11AnalizarRendimiento(), t = a.total;
+  var fila = function (ico, txt, n, malo) { return '<div class="x11RdFila' + (n && malo ? ' alerta' : '') + '"><span>' + ico + ' ' + txt + '</span><b>' + n.toLocaleString('es-CR') + '</b></div>'; };
+  var html = '<div class="x11Rd">' + fila('📄', 'Celdas con datos', t.celdas) + fila('ƒ', 'Fórmulas', t.formulas) +
+    fila('🧹', 'Celdas vacías con formato fuera de los datos', t.formatoSobrante, true) + fila('🎨', 'Reglas de formato condicional repetidas', t.reglasDup, true) +
+    fila('🎲', 'Fórmulas que se recalculan siempre (HOY, AHORA, ALEATORIO, INDIRECTO, DESREF…)', t.volatiles, t.volatiles > 200) +
+    fila('↕', 'Fórmulas con columnas enteras (A:A)', t.columnasEnteras, t.columnasEnteras > 50) + '</div>' +
+    '<div class="x11FcSec">Por hoja</div><div class="x11RdHojas">' + a.hojas.map(function (h) {
+      return '<div><b>' + escHtml(h.hoja) + '</b> <small>hasta ' + h.ultima + ' · ' + h.celdas.toLocaleString('es-CR') + ' celdas · ' + h.formulas.toLocaleString('es-CR') + ' fórmulas' + (h.sobrante ? ' · ' + h.sobrante + ' con formato de sobra' : '') + (h.reglasDup ? ' · ' + h.reglasDup + ' reglas repetidas' : '') + '</small></div>';
+    }).join('') + '</div>' +
+    (t.formatoSobrante || t.reglasDup ? '<div class="mcrNota" style="margin-top:8px;">"Limpiar" quita solo el formato de celdas <b>vacías</b> que están fuera del área con datos, y las reglas exactamente repetidas. Se puede deshacer.</div>' : '<div class="mcrNota" style="margin-top:8px;">✅ No hay nada que limpiar.</div>') +
+    (t.volatiles > 200 || t.columnasEnteras > 50 ? '<div class="mcrNota">💡 Si el libro se siente lento: cambiá A:A por rangos exactos (A2:A500) o usá tablas, y evitá INDIRECTO/DESREF cuando se pueda.</div>' : '');
+  var botones = [{ texto: 'Cerrar' }];
+  if (t.formatoSobrante || t.reglasDup) botones.push({ texto: '🧹 Limpiar', ok: true, accion: function () {
+    snapshot();
+    a.hojas.forEach(function (h) {
+      var F = sheetFormats[h.hoja] || {}; h.idsSobrante.forEach(function (id) { delete F[id]; });
+      var vistas = {}; sheetCondFormats[h.hoja] = (sheetCondFormats[h.hoja] || []).filter(function (rg) { var k = JSON.stringify([rg.range, rg.type, rg.value, rg.value2, rg.bgColor, rg.textColor, rg.bold]); if (vistas[k]) return false; vistas[k] = 1; return true; });
+    });
+    buildTable(); autoSave();
+    aviso('🧹 Listo: ' + t.formatoSobrante + ' celdas sin formato de sobra y ' + t.reglasDup + ' reglas repetidas quitadas.');
+  } });
+  abrirPanel('⚡ Comprobar rendimiento', html, botones);
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (11) · 8) Sibö como Copilot de fórmulas: escribir en palabras →
+// fórmula, y "Explicar esta fórmula" paso a paso
+// ════════════════════════════════════════════════════════════════
+function x11ContextoParaFormula(id) {
+  var p = x7PosDeId(id), reg = null;
+  try {
+    var cand = [[p.r, p.c - 1], [p.r - 1, p.c], [p.r, p.c + 1], [p.r + 1, p.c], [p.r, p.c]];
+    for (var i = 0; i < cand.length && !reg; i++) { var q = cand[i]; if (q[0] >= 0 && q[1] >= 0 && celdaTieneContenido(q[0], q[1])) reg = regionActualDeDatos(q[0], q[1]); }
+  } catch (e) {}
+  if (!reg) {
+    var d = sheetData[activeSheet] || {}, a = null;
+    Object.keys(d).forEach(function (k) { var q = x7PosDeId(k); if (!q || d[k] === '' || d[k] == null) return; if (!a) a = { minR: q.r, maxR: q.r, minC: q.c, maxC: q.c }; a.minR = Math.min(a.minR, q.r); a.maxR = Math.max(a.maxR, q.r); a.minC = Math.min(a.minC, q.c); a.maxC = Math.max(a.maxC, q.c); });
+    reg = a;
+  }
+  if (!reg) return { texto: '(la hoja está vacía)', reg: null };
+  var lineas = [];
+  for (var r = reg.minR; r <= Math.min(reg.maxR, reg.minR + 8); r++) {
+    var cols = []; for (var c = reg.minC; c <= Math.min(reg.maxC, reg.minC + 12); c++) cols.push(cellId(r, c) + '=' + String(computeValue(cellId(r, c))).slice(0, 30));
+    lineas.push(cols.join(' | '));
+  }
+  return { texto: 'Rango de datos ' + cellId(reg.minR, reg.minC) + ':' + cellId(reg.maxR, reg.maxC) + ' (' + (reg.maxR - reg.minR + 1) + ' filas). Primeras filas:\n' + lineas.join('\n'), reg: reg };
+}
+function x11PedirSibo(msg) {
+  return fetchViaXHR(SIBO_CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, history: [], sheetContext: '' }) })
+    .then(function (r) { return r.json(); }).then(function (d) { var t = String((d && d.text) || ''); try { t = extraerAccionesSibo(t).texto || t; } catch (e) {} if (!t.trim()) throw new Error('sin respuesta'); return t.trim(); });
+}
+function x11ExtraerFormula(t) {
+  var lineas = String(t).replace(/```[a-z]*\n?/gi, '\n').split('\n').map(function (l) { return l.trim().replace(/^[`"“]+|[`"”]+$/g, ''); });
+  for (var i = 0; i < lineas.length; i++) { var m = /(=[A-ZÁÉÍÓÚÑ0-9_.(\[$].*)$/i.exec(lineas[i]); if (m) return m[1].trim().replace(/[`]+$/, ''); }
+  return '';
+}
+function abrirFormulaConSiboX11() {
+  if (typeof exigirPro === 'function' && !exigirPro('✦ Fórmulas con Sibö')) return;
+  var id = idCeldaActiva() || 'A1', ctx = x11ContextoParaFormula(id);
+  var html = '<div class="mcrNota">Escribí lo que querés calcular y Sibö arma la fórmula para <b>' + id + '</b>. Ej: "sumá los montos de enero de Ana", "cuántas facturas están vencidas", "el IVA del total".</div>' +
+    '<textarea id="sfPedido" class="mcrI" rows="3" style="height:auto;min-height:70px;padding:8px;" placeholder="¿Qué querés calcular?"></textarea>' +
+    '<div id="sfRes" class="x11SfRes"></div>';
+  abrirPanel('✦ Crear fórmula con Sibö', html, [{ texto: 'Cerrar' }, { texto: '✦ Crear fórmula', ok: true, accion: function () {
+    var pedido = document.getElementById('sfPedido').value.trim(), caja = document.getElementById('sfRes');
+    if (!pedido) { aviso('Escribí qué querés calcular.'); return false; }
+    caja.innerHTML = '<div class="ctsCargando">🤖 Sibö está armando la fórmula…</div>';
+    var msg = 'Sos un experto en hojas de cálculo. Escribí UNA fórmula para la celda ' + id + ' de la hoja "' + activeSheet + '" que haga: ' + pedido + '.\n' +
+      'Reglas: nombres de funciones en español como en Excel (SUMA, SUMAR.SI.CONJUNTO, CONTAR.SI, BUSCARX, SI, PROMEDIO…), separador de argumentos ";", referencias reales de la hoja. ' +
+      'Respondé con la fórmula sola en la primera línea (empezando con =) y en la segunda línea una explicación de máximo 15 palabras.\n' + ctx.texto;
+    x11PedirSibo(msg).then(function (t) {
+      var f = x11ExtraerFormula(t), ls = t.split('\n'), pos = -1;
+      ls.forEach(function (l, i) { if (pos < 0 && f && l.indexOf(f) !== -1) pos = i; });
+      var exp = ls.slice(pos + 1).filter(function (l) { return l.trim() && !/^```/.test(l.trim()); }).slice(0, 2).join(' ').replace(/[*`#]/g, '');
+      if (!f) throw new Error('sin fórmula');
+      var prueba = ''; try { prueba = evaluarFormulaSuelta(f, id, id); } catch (e) { prueba = '#ERROR'; }
+      caja.innerHTML = '<div class="x11SfFormula"><code>' + escHtml(f) + '</code></div>' + (exp ? '<div class="x11SfExp">' + escHtml(exp) + '</div>' : '') +
+        '<div class="x11SfPrueba">Resultado ahora: <b>' + escHtml(String(prueba)) + '</b></div>' +
+        '<div class="x11SfAcc"><button type="button" class="egAccion" id="sfInsertar">↓ Insertar en ' + id + '</button><button type="button" class="egAccion" id="sfExplicar">❔ Explicarla</button></div>';
+      document.getElementById('sfInsertar').addEventListener('click', function () {
+        snapshot(); if (!sheetData[activeSheet]) sheetData[activeSheet] = {}; sheetData[activeSheet][id] = f; marcarCeldaSucia(activeSheet, id);
+        cerrarPanel(); renderAllCells(); autoSave(); document.getElementById('saveStatus').textContent = '✦ Fórmula de Sibö en ' + id;
+      });
+      document.getElementById('sfExplicar').addEventListener('click', function () { cerrarPanel(); abrirExplicarFormulaX11(f, id); });
+    }).catch(function () { caja.innerHTML = '<div class="fpError">Sibö no pudo armar la fórmula. Revisá la conexión o escribilo con otras palabras.</div>'; });
+    return false;
+  } }]);
+  setTimeout(function () { var t = document.getElementById('sfPedido'); if (t) t.focus(); }, 60);
+}
+// Explicación local (sin internet): cada función y cada referencia con su valor; Sibö agrega el resumen en palabras
+function x11FuncionInfo(nombre) {
+  var u = nombre.toUpperCase(), hall = null;
+  try { Object.keys(fnData).forEach(function (cat) { (fnData[cat] || []).forEach(function (f) { if (!hall && (f.n === u || f.e === u)) hall = f; }); }); } catch (e) {}
+  return hall;
+}
+function abrirExplicarFormulaX11(formula, id) {
+  id = id || idCeldaActiva();
+  formula = formula || getRaw(id);
+  if (typeof formula !== 'string' || formula.charAt(0) !== '=') { aviso('Tocá una celda que tenga una fórmula.'); return; }
+  var sinTexto = formula.replace(/"(?:[^"]|"")*"/g, '""'), fns = [], vistos = {}, m, re = /([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9_.]*)\s*\(/gi;
+  while ((m = re.exec(sinTexto))) { var n = m[1].toUpperCase(); if (!vistos[n]) { vistos[n] = 1; fns.push(n); } }
+  var refs = x7RefsDeFormula(formula);
+  var valorRef = function (t) {
+    var hoja = t.hoja && sheets.indexOf(t.hoja) !== -1 ? t.hoja : activeSheet;
+    if (t.r1 === t.r2 && t.c1 === t.c2) return String(computeValueEnHoja(hoja, cellId(t.r1, t.c1)));
+    var nums = [], cant = 0; for (var r = t.r1; r <= Math.min(t.r2, t.r1 + 5000); r++) for (var c = t.c1; c <= t.c2; c++) { var v = computeValueEnHoja(hoja, cellId(r, c)); if (v !== '' && v !== null && v !== undefined) { cant++; var x = parseFloat(limpiaNum(v)); if (isFinite(x)) nums.push(x); } }
+    return cant + ' valores' + (nums.length ? ' · suman ' + fmtNum(nums.reduce(function (a, b) { return a + b; }, 0)) : '');
+  };
+  var resultado = computeValue(id);
+  var html = '<div class="x11SfFormula"><code>' + escHtml(formula) + '</code></div><div class="x11SfPrueba">Resultado en ' + id + ': <b>' + escHtml(String(resultado)) + '</b></div>' +
+    (fns.length ? '<div class="x11FcSec">Funciones</div>' + fns.map(function (n) { var f = x11FuncionInfo(n); return '<div class="x11ExFn"><b>' + n + '</b>' + (f ? ' — ' + escHtml(f.d || '') + (f.s ? '<br><small>' + escHtml(f.s) + '</small>' : '') : ' <small>(función propia o de la matriz)</small>') + '</div>'; }).join('') : '') +
+    (refs.length ? '<div class="x11FcSec">Celdas que usa</div>' + refs.map(function (t) { return '<div class="x11ExRef"><span class="x11ExSw" style="background:' + t.color + '"></span><b>' + escHtml(formula.slice(t.a, t.b)) + '</b> → ' + escHtml(valorRef(t)) + '</div>'; }).join('') : '') +
+    '<div class="x11FcSec">En palabras</div><div id="exSibo" class="x11SfExp"><button type="button" class="egAccion" id="exPedir">✦ Que Sibö la explique paso a paso</button></div>';
+  abrirPanel('❔ Explicar fórmula', html, [{ texto: 'Cerrar', ok: true }]);
+  document.getElementById('exPedir').addEventListener('click', function () {
+    if (typeof exigirPro === 'function' && !exigirPro('✦ Explicaciones de Sibö')) return;
+    var caja = document.getElementById('exSibo'); caja.innerHTML = '<div class="ctsCargando">🤖 Sibö está leyendo la fórmula…</div>';
+    var datos = refs.slice(0, 12).map(function (t) { return formula.slice(t.a, t.b) + ' = ' + valorRef(t); }).join('; ');
+    x11PedirSibo('Explicá en español de Costa Rica, para alguien que no sabe Excel, qué hace esta fórmula, paso a paso (máximo 5 pasos cortos numerados) y qué significa el resultado. No propongas acciones.\nFórmula en ' + id + ': ' + formula + '\nResultado: ' + resultado + '\nValores: ' + datos)
+      .then(function (t) { caja.innerHTML = escHtml(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); })
+      .catch(function () { caja.innerHTML = '<div class="fpError">Sibö no respondió. Revisá la conexión y probá de nuevo.</div>'; });
+  });
+}
 
 // ══════════════════════════════════════════════
 // NUMBERS (3) · 2) Bloquear objetos
