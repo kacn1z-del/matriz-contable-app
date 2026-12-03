@@ -4513,14 +4513,14 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
 
 <input type="color" id="quickColorInput" style="position:fixed;top:-100px;left:-100px;width:1px;height:1px;opacity:0;" />
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <!-- xlsx-js-style = la misma librería xlsx (mismo API) pero que además sabe
      ESCRIBIR estilos (colores, negrita, bordes, formato de número). Si no
      carga, se usa la xlsx normal de respaldo: exporta igual, sin estilos. -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" crossorigin="anonymous" onerror="var sx=document.createElement('script');sx.crossOrigin='anonymous';sx.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(sx);"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" crossorigin="anonymous"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" crossorigin="anonymous"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" onerror="var sx=document.createElement('script');sx.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(sx);"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script>
 // ══════════════════════════════════════════════
 // ESTADO
@@ -34677,7 +34677,25 @@ function setSyncStatus(state, text) {
   document.getElementById('syncStatusText').textContent = text;
 }
 
+// Si las librerías de Firebase no llegaron (red lenta, copia vieja), se vuelven a pedir
+// y la hoja sigue funcionando en modo local mientras tanto.
+var fbReintentando = false;
+function recargarFirebaseYSeguir() {
+  if (fbReintentando) return; fbReintentando = true;
+  try { setSyncStatus('offline', 'Local · conectando…'); } catch (e) {}
+  var libs = ['app', 'auth', 'firestore'], i = 0;
+  (function sig() {
+    if (i >= libs.length) { fbReintentando = false; if (typeof firebase !== 'undefined' && firebase.initializeApp && firebase.firestore && firebase.auth) { try { initFirebaseOnce(); } catch (e) {} } else { try { setSyncStatus('offline', 'Local (sin conexión a la nube)'); } catch (e) {} } return; }
+    if (i === 0 && typeof firebase !== 'undefined' && firebase.initializeApp) { i++; sig(); return; }
+    var sc = document.createElement('script');
+    sc.src = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-' + libs[i] + '-compat.js?r=' + Date.now();
+    sc.onload = function () { i++; sig(); };
+    sc.onerror = function () { fbReintentando = false; try { setSyncStatus('offline', 'Local (sin conexión a la nube)'); } catch (e) {} };
+    document.head.appendChild(sc);
+  })();
+}
 function initFirebaseOnce() {
+  if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore || !firebase.auth) { recargarFirebaseYSeguir(); return; }
   if (!firebaseApp) {
     firebaseApp = firebase.initializeApp(FIREBASE_CONFIG);
     firestoreDB = firebase.firestore();
