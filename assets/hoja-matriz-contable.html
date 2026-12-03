@@ -37,14 +37,28 @@
   var __mcrYaAvisado = false;
   window.addEventListener('error', function (ev) {
     try {
+      // Errores de imágenes, hojas de estilo o scripts que no cargaron: no son errores del código
+      if (ev.target && ev.target !== window && ev.target.tagName) return;
+      // "Script error." sin archivo ni línea = el navegador oculta un error de otro sitio
+      // (librería externa o extensión): no se puede saber qué fue, así que no se muestra
+      if ((!ev.filename && !ev.lineno) || /^Script error\.?$/i.test(String(ev.message || ''))) {
+        (window.__mcrErroresOcultos = window.__mcrErroresOcultos || []).push(new Date().toISOString() + ' ' + ev.message);
+        try { console.warn('Error de un script externo (oculto por el navegador):', ev.message); } catch (e3) {}
+        return;
+      }
       var caja = document.getElementById('errorBox');
       if (!caja) {
         caja = document.createElement('div');
         caja.id = 'errorBox';
-        caja.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;font:12px monospace;padding:10px;white-space:pre-wrap;max-height:60%;overflow:auto;';
+        caja.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;font:12px monospace;padding:10px 40px 10px 10px;padding-top:calc(10px + env(safe-area-inset-top));white-space:pre-wrap;max-height:60%;overflow:auto;';
+        var cerrar = document.createElement('button');
+        cerrar.type = 'button'; cerrar.textContent = '✕'; cerrar.setAttribute('aria-label', 'Cerrar');
+        cerrar.style.cssText = 'position:absolute;right:6px;top:calc(6px + env(safe-area-inset-top));width:30px;height:30px;border:none;border-radius:15px;background:rgba(255,255,255,.2);color:#fff;font-size:15px;';
+        cerrar.addEventListener('click', function () { caja.remove(); });
+        caja.appendChild(cerrar);
         document.body.appendChild(caja);
       }
-      caja.textContent += 'ERROR: ' + ev.message + '\n  en ' + (ev.filename || '') + ':' + ev.lineno + ':' + ev.colno + '\n\n';
+      caja.appendChild(document.createTextNode('ERROR: ' + ev.message + '\n  en ' + (ev.filename || '') + ':' + ev.lineno + ':' + ev.colno + '\n\n'));
 
       if (!__mcrYaAvisado) {
         __mcrYaAvisado = true;
@@ -4499,14 +4513,14 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
 
 <input type="color" id="quickColorInput" style="position:fixed;top:-100px;left:-100px;width:1px;height:1px;opacity:0;" />
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
 <!-- xlsx-js-style = la misma librería xlsx (mismo API) pero que además sabe
      ESCRIBIR estilos (colores, negrita, bordes, formato de número). Si no
      carga, se usa la xlsx normal de respaldo: exporta igual, sin estilos. -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" onerror="var sx=document.createElement('script');sx.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(sx);"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" crossorigin="anonymous" onerror="var sx=document.createElement('script');sx.crossOrigin='anonymous';sx.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(sx);"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js" crossorigin="anonymous"></script>
 <script>
 // ══════════════════════════════════════════════
 // ESTADO
