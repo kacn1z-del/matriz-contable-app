@@ -18,46 +18,36 @@
   ],
   "icons": [
     {
-      "src": "pwa/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "pwa/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "pwa/icon-maskable-512.png",
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
-  "screenshots": [
+  "prefer_related_applications": false,
+  "shortcuts": [
     {
-      "src": "pwa/pantalla-escritorio.png",
-      "sizes": "1280x800",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Libro diario con fórmulas y formato"
-    },
-    {
-      "src": "pwa/pantalla-escritorio-2.png",
-      "sizes": "1280x800",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Resumen con gráfico"
-    },
-    {
-      "src": "pwa/pantalla-celular.png",
-      "sizes": "1170x1992",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "En el celular"
+      "name": "Nuevo libro",
+      "short_name": "Nuevo",
+      "url": "./hoja-matriz-contable.html?origen=app",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
-  ],
-  "prefer_related_applications": false
+  ]
 }

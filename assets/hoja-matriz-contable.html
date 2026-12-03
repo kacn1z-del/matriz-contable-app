@@ -6,8 +6,11 @@
 <!-- App instalable (Edge, Chrome, Microsoft Store): manifiesto, íconos y color -->
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#1f7a44" />
-<link rel="icon" type="image/png" sizes="48x48" href="pwa/favicon-48.png" />
-<link rel="apple-touch-icon" href="pwa/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Matriz Contable" />
 <meta name="application-name" content="Matriz Contable CR" />
 <script>
@@ -2235,6 +2238,12 @@ body.altoContraste .x7OpcBtn, body.altoContraste .x7OpcMenu { background: #000; 
   .x15etCol input[type=color] { width: 40px; height: 28px; padding: 0; border: 1px solid #cbd5e1; border-radius: 6px; }
   .x15etFila { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #eee; }
   .x15etMuestra { width: 34px; height: 26px; border-radius: 4px; }
+  #pwaBanner { display: none; position: fixed; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 9300; max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #cfe3c0; border-radius: 14px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); padding: 10px 12px; align-items: center; gap: 10px; font-size: 13px; }
+  #pwaBanner.ver { display: flex; }
+  #pwaBanner img { width: 40px; height: 40px; border-radius: 9px; }
+  #pwaBanner span { flex: 1; line-height: 1.3; }
+  #pwaBanner .pwaSi { height: 36px; padding: 0 14px; border: none; border-radius: 9px; background: #1f7a44; color: #fff; font-weight: 700; }
+  #pwaBanner .pwaNo { height: 36px; width: 32px; border: none; background: none; font-size: 16px; color: #64748b; }
 /* GOOGLE SHEETS (5) · vistas de filtro, rangos protegidos por persona, preguntas a Sibö */
 #bandaVistaFiltro { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9300; background: #374151; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font: 600 13px -apple-system, system-ui, sans-serif; display: none; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); max-width: 92vw; }
 #bandaVistaFiltro.ver { display: flex; }
@@ -42805,7 +42814,7 @@ var XL_CINTA = [
     ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { xlClic('btnTemplateGallery'); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { xlClic('btnMisMatrices'); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
     ['Guardar y exportar', ['#btnExcelExport!', { t: 'Respaldo en Drive', i: '🗂', g: 1, f: function () { abrirRespaldoDrive(); } }, '#btnPdfReporte', '#btnBackup', '#btnRestore', '#btnExportPDF', '#btnExportD104']],
     ['Imprimir', [{ t: 'Imprimir', i: '🖨', g: 1, f: function () { xlClic('btnImprimir'); } }, { t: 'Imprimir todo el libro', i: '📚', g: 1, f: function () { abrirImprimirLibroX15(); } }]],
-    ['Información', ['#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Propiedades', i: 'ℹ️', g: 1, f: function () { abrirPropiedadesLibro(); } }, { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, { t: 'Comprobar rendimiento', i: '⚡', f: function () { abrirRendimientoX11(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
+    ['Información', [{ t: 'Instalar app', i: '📲', g: 1, f: function () { abrirInstalarAppPwa(); } }, '#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Propiedades', i: 'ℹ️', g: 1, f: function () { abrirPropiedadesLibro(); } }, { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, { t: 'Comprobar rendimiento', i: '⚡', f: function () { abrirRendimientoX11(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
     ['Cuenta', [{ t: 'Cuenta', i: '👤', g: 1, f: function () { xlClic('btnAccount'); } }, { t: 'Plan', i: '⭐', f: function () { if (typeof abrirPlanes === 'function') abrirPlanes(); } }, { t: 'Atajos de teclado', i: '⌨', f: function () { xlClic('btnAtajos'); } }, { t: 'Clientes y planes', i: '👑', soloAdmin: 1, f: function () { abrirAdminPlanes(); } }]]
   ]],
   ['inicio', [
@@ -52544,6 +52553,45 @@ document.addEventListener('keydown', function (e) {
   var r = Math.max(0, Math.min(ROWS - 1, p.r + dr)), c = Math.max(0, Math.min(COLS - 1, p.c + dc));
   setTimeout(function () { var t = celdaEl(cellId(r, c)); if (t) { t.focus(); try { selRangeStart = selRangeEnd = cellId(r, c); } catch (er) {} } }, 0);
 }, true);
+
+// ════════════════════════════════════════════════════════════════
+// PWA · Instalar la versión web como app (Chrome, Edge, Android, iPhone)
+// ════════════════════════════════════════════════════════════════
+var pwaAviso = null;
+function pwaInstalada() { try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; } }
+function pwaEsWeb() { return !window.ReactNativeWebView && (location.protocol === 'https:' || location.hostname === 'localhost'); }
+function pwaEsIOS() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+function pwaPintarBoton() {
+  var b = document.getElementById('pwaBanner');
+  var ver = pwaEsWeb() && !pwaInstalada() && (pwaAviso || pwaEsIOS());
+  try { var no = +localStorage.getItem('mcr_pwa_no') || 0; if (Date.now() - no < 30 * 864e5) ver = false; } catch (e) {}
+  if (!ver) { if (b) b.classList.remove('ver'); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'pwaBanner';
+    b.innerHTML = '<img src="icon-192.png" alt=""><span><b>Instalá Matriz Contable</b><br>Se abre como app, desde tu pantalla de inicio, y funciona sin internet con lo último que abriste.</span><button type="button" class="pwaSi">Instalar</button><button type="button" class="pwaNo" aria-label="Ahora no">✕</button>';
+    document.body.appendChild(b);
+    b.querySelector('.pwaSi').addEventListener('click', abrirInstalarAppPwa);
+    b.querySelector('.pwaNo').addEventListener('click', function () { try { localStorage.setItem('mcr_pwa_no', String(Date.now())); } catch (e) {} b.classList.remove('ver'); });
+  }
+  b.classList.add('ver');
+}
+function abrirInstalarAppPwa() {
+  if (window.ReactNativeWebView) { aviso('Ya estás en la app del teléfono. La instalación como PWA es para la versión web.'); return; }
+  if (pwaInstalada()) { aviso('📲 Matriz Contable ya está instalada y la estás usando como app.'); return; }
+  if (pwaAviso) {
+    var ev = pwaAviso; pwaAviso = null;
+    ev.prompt();
+    (ev.userChoice || Promise.resolve({})).then(function (r) { if (r && r.outcome === 'accepted') { var b = document.getElementById('pwaBanner'); if (b) b.classList.remove('ver'); } });
+    return;
+  }
+  var pasos;
+  if (pwaEsIOS()) pasos = '<ol class="xlLista"><li>Abrí esta página en <b>Safari</b> (en otros navegadores del iPhone no aparece la opción).</li><li>Tocá el botón <b>Compartir</b> (el cuadrito con la flecha ⬆ abajo o arriba).</li><li>Bajá y tocá <b>Agregar a pantalla de inicio</b>.</li><li>Dejá el nombre "Matriz Contable" y tocá <b>Agregar</b>.</li></ol><p class="mcrNota">Queda el ícono verde en tu pantalla de inicio y se abre a pantalla completa, sin la barra de Safari.</p>';
+  else pasos = '<ol class="xlLista"><li>En <b>Chrome</b> o <b>Edge</b>: tocá el ícono de instalar en la barra de direcciones (una pantalla con flecha ⊕), o abrí el menú ⋮ / … y elegí <b>Instalar Matriz Contable</b> (en Android: <b>Agregar a la pantalla principal</b> → Instalar).</li><li>Confirmá con <b>Instalar</b>.</li></ol><p class="mcrNota">Si no aparece la opción, recargá la página una vez y esperá unos segundos: el navegador la ofrece cuando ya guardó lo necesario para funcionar sin internet.</p>';
+  abrirPanel('📲 Instalar como app', pasos, [{ texto: 'Entendido', ok: true }]);
+}
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaAviso = e; setTimeout(pwaPintarBoton, 1500); });
+window.addEventListener('appinstalled', function () { pwaAviso = null; var b = document.getElementById('pwaBanner'); if (b) b.classList.remove('ver'); aviso('📲 ¡Listo! Matriz Contable quedó instalada.'); });
+setTimeout(pwaPintarBoton, 4000);
 
 // ══════════════════════════════════════════════
 // NUMBERS (3) · 2) Bloquear objetos
