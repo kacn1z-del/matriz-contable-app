@@ -5,7 +5,7 @@
 // - Librerías de CDN, íconos y fuentes: se sirven de la copia y se renuevan
 //   por detrás.
 // - Firebase, Hacienda, Sibö y demás servicios: nunca se guardan (van directo).
-const VERSION = 'matriz-v3';
+const VERSION = 'matriz-v4';
 const BASICOS = ['./hoja-matriz-contable.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
