@@ -5,7 +5,7 @@
 // - Librerías de CDN, íconos y fuentes: se sirven de la copia y se renuevan
 //   por detrás.
 // - Firebase, Hacienda, Sibö y demás servicios: nunca se guardan (van directo).
-const VERSION = 'matriz-v2';
+const VERSION = 'matriz-v3';
 const BASICOS = ['./hoja-matriz-contable.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -45,8 +45,10 @@ self.addEventListener('fetch', (e) => {
   // Librerías y archivos fijos: copia al instante y se renueva por detrás
   if (ESTATICOS.test(url) || url.startsWith(self.registration.scope)) {
     e.respondWith(
-      caches.open(VERSION).then((c) => c.match(req).then((guardada) => {
-        const red = fetch(req).then((r) => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }).catch(() => guardada);
+      caches.open(VERSION).then((c) => c.match(req).then((g0) => {
+        // Una copia opaca no sirve para un pedido con CORS (scripts con crossorigin)
+        const guardada = g0 && g0.type === 'opaque' && req.mode !== 'no-cors' ? undefined : g0;
+        const red = fetch(req).then((r) => { if (r && (r.ok || (r.type === 'opaque' && req.mode === 'no-cors'))) c.put(req, r.clone()); return r; }).catch(() => guardada);
         return guardada || red;
       }))
     );
