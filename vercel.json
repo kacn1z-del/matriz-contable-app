@@ -1,0 +1,48 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/avisos-vencimientos",
+      "destination": "/api/servicios?__ruta=avisos-vencimientos"
+    },
+    {
+      "source": "/api/consultar-estado",
+      "destination": "/api/servicios?__ruta=consultar-estado"
+    },
+    {
+      "source": "/api/drive-config",
+      "destination": "/api/servicios?__ruta=drive-config"
+    },
+    {
+      "source": "/api/enviar-aviso",
+      "destination": "/api/servicios?__ruta=enviar-aviso"
+    },
+    {
+      "source": "/api/enviar-correo-factura",
+      "destination": "/api/servicios?__ruta=enviar-correo-factura"
+    },
+    {
+      "source": "/api/notificar-cambio",
+      "destination": "/api/servicios?__ruta=notificar-cambio"
+    },
+    {
+      "source": "/api/paypal-config",
+      "destination": "/api/servicios?__ruta=paypal-config"
+    },
+    {
+      "source": "/api/paypal-suscripcion",
+      "destination": "/api/servicios?__ruta=paypal-suscripcion"
+    },
+    {
+      "source": "/api/revisar-pendientes",
+      "destination": "/api/servicios?__ruta=revisar-pendientes"
+    },
+    {
+      "source": "/api/sibo-chat",
+      "destination": "/api/servicios?__ruta=sibo-chat"
+    },
+    {
+      "source": "/api/webproxy",
+      "destination": "/api/servicios?__ruta=webproxy"
+    }
+  ]
+}
