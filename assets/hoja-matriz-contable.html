@@ -2242,6 +2242,7 @@ body.altoContraste .x7OpcBtn, body.altoContraste .x7OpcMenu { background: #000; 
   .cell.x15cont::before { content: attr(data-x15sim); position: absolute; left: 4px; }
   .x15moFila { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
   .x15moFila span { flex: 1; font-size: 14px; } .x15moFila select { padding: 5px; border-radius: 6px; }
+  #x16Calc { color: #1d4ed8; font-weight: 700; font-size: 12px; white-space: nowrap; }
   /* EXCEL (15) */
   .cell.x15pmMas::before, .cell.x15pmMenos::before { content: '⊞'; display: inline-block; width: 16px; margin-right: 4px; color: #245f09; font-weight: 700; cursor: pointer; }
   .cell.x15pmMenos::before { content: '⊟'; }
@@ -4803,10 +4804,12 @@ var ventanaCol = { activa: false, ini: 0, fin: 0, pedido: null };
 // Hoja "infinita" (como Excel): las filas aparecen solas al desplazarse o al
 // bajar con las flechas, hasta el mismo tope que Excel. Solo se guardan las
 // celdas con datos, así que una hoja larga y vacía no pesa más.
-// Excel llega a 1.048.576 filas, pero un navegador no puede desplazar algo más
-// alto que ~33 millones de píxeles (y Firefox ~17 millones): con filas de ~33 px
-// el máximo seguro en todos los equipos es 400.000 filas.
-var MAX_FILAS_HOJA = 400000, CRECER_FILAS_PASO = 500;
+// Llega a 1.048.576 filas, igual que Excel. Un navegador no puede desplazar algo
+// más alto que ~33 millones de píxeles (Firefox ~17 millones): cuando la hoja
+// pasaría de ese alto, la barra de desplazamiento se "comprime" (ver
+// x19Espacios: cada píxel de la barra avanza un poco más de un píxel de hoja).
+var MAX_FILAS_HOJA = 1048576, CRECER_FILAS_PASO = 500;
+var X19_LIMITE_PX = (typeof navigator !== 'undefined' && /Firefox\//.test(navigator.userAgent)) ? 15000000 : 16000000;
 function colLetter(i) { var t = ''; i = i + 1; while (i > 0) { var r = (i - 1) % 26; t = String.fromCharCode(65 + r) + t; i = Math.floor((i - 1) / 26); } return t; }
 function colIndex(s) { var n = 0; s = (s || '').toUpperCase(); for (var i = 0; i < s.length; i++) n = n * 26 + s.charCodeAt(i) - 64; return n - 1; }
 function cellId(r, c) { return colLetter(c) + (r + 1); }
@@ -9163,9 +9166,12 @@ function formulaEsPura(raw) {
 function calcIncReiniciar() {
   calcInc.valores = {}; calcInc.valoresCrudos = {}; calcInc.leidos = {}; calcInc.dep = {}; calcInc.limites = {}; calcInc.nClaves = {};
   calcInc.libro = sheetData; calcInc.hojas = sheets.join('\u0001');
+  if (typeof x21Hojas === 'object' && x21Hojas) for (var h21 in x21Hojas) x21Hojas[h21].calc = new Set();
 }
 function invalidarCalculoTodo() { calcIncReiniciar(); }
 function limitesHojaInc(h) {
+  var rec21 = typeof x21Rec === 'function' ? x21Rec(h) : null;
+  if (rec21) return { r: rec21.maxFila + 1, c: rec21.maxCol };
   var d = sheetData[h] || {}, maxR = -1, maxC = -1;
   for (var k in d) {
     var m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) continue;
@@ -9189,6 +9195,8 @@ function calcIncIniciarPasada() {
     var e = L[clave], d = sheetData[e[0]], cur = d && d[e[1]] !== undefined && d[e[1]] !== null ? d[e[1]] : '';
     if (cur !== e[2]) { e[2] = cur; cola.push(clave); }
   }
+  // Hojas grandes vigiladas: lo que cambió ya está anotado, no hace falta revisar celda por celda
+  for (var h21 in x21Hojas) { var rc21 = x21Hojas[h21]; if (rc21.calc && rc21.calc.size) { rc21.calc.forEach(function (k21) { cola.push(h21 + '!' + k21); }); rc21.calc = new Set(); } }
   var visto = {};
   while (cola.length) {
     var k = cola.pop();
@@ -9221,7 +9229,7 @@ function computeValueMemo(id) {
   if (inc) {
     var dInc = sheetData[hojaDeEstaCelda];
     rawInc = dInc && dInc[id] !== undefined && dInc[id] !== null ? dInc[id] : '';
-    if (!calcInc.leidos[clave]) calcInc.leidos[clave] = [hojaDeEstaCelda, id, rawInc];
+    if (!calcInc.leidos[clave] && !x21PorProxy.has(dInc)) calcInc.leidos[clave] = [hojaDeEstaCelda, id, rawInc];
     padreInc = pilaEvaluacionFormulas.length ? pilaEvaluacionFormulas[pilaEvaluacionFormulas.length - 1] : null;
     if (padreInc) {
       (calcInc.dep[clave] || (calcInc.dep[clave] = {}))[padreInc] = 1;
@@ -11704,7 +11712,9 @@ function ventanaFilaEnY(y) {
 // vuelven lentos cuando la hoja llega a un millón de filas.
 function filaTopeContenido(h) {
   h = h || activeSheet; var tope = -1;
-  [sheetData[h], sheetFormats[h], sheetNotes[h], (typeof sheetAttachments !== 'undefined' ? sheetAttachments[h] : null)].forEach(function (o) {
+  var rec21 = typeof x21Rec === 'function' ? x21Rec(h) : null;
+  if (rec21) tope = rec21.maxFila;
+  [rec21 ? null : sheetData[h], sheetFormats[h], sheetNotes[h], (typeof sheetAttachments !== 'undefined' ? sheetAttachments[h] : null)].forEach(function (o) {
     if (!o) return;
     for (var k in o) { var m = /^[A-Z]+(\d+)$/.exec(k); if (m) { var r = parseInt(m[1], 10) - 1; if (r > tope) tope = r; } }
   });
@@ -11718,7 +11728,7 @@ function desplazarFilasPorClave(objs, desde, delta) {
   objs.forEach(function (o) {
     if (!o) return;
     var mover = [];
-    for (var k in o) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m && parseInt(m[2], 10) - 1 >= desde) mover.push([k, m[1], parseInt(m[2], 10) - 1, o[k]]); }
+    for (var k in x21Plano(o)) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m && parseInt(m[2], 10) - 1 >= desde) mover.push([k, m[1], parseInt(m[2], 10) - 1, o[k]]); }
     mover.forEach(function (x) { delete o[x[0]]; });
     mover.forEach(function (x) { if (delta < 0 && x[2] === desde) return; o[x[1] + (x[2] + delta + 1)] = x[3]; });
   });
@@ -11799,8 +11809,41 @@ function ventanaRangoVisible() {
   var th = document.querySelector('#sheetTable thead');
   var headH = th ? th.offsetHeight : 31;
   var congelado = ventanaAlto(0, ventana.congeladas - 1);
-  var y0 = Math.max(0, top - headH);
+  var y0 = Math.max(0, top - headH), k = x19K();
+  if (k > 1) { var kk = x19KK(k); return { primera: ventanaFilaEnY(y0 * kk + congelado), ultima: ventanaFilaEnY(y0 * kk + congelado + vh) }; }
   return { primera: ventanaFilaEnY(y0 + congelado), ultima: ventanaFilaEnY(y0 + vh) };
+}
+// Hojas de cientos de miles de filas: si el alto real pasa de lo que el navegador puede
+// desplazar, la barra se comprime k veces. La posición de la barra decide qué fila va
+// arriba (fila = posición × k) y los espaciadores se acomodan para que esa fila quede
+// justo ahí; las filas dibujadas miden lo normal.
+function x19K() {
+  if (!ventana.activa) return 1;
+  var tot = ventanaAlto(ventana.congeladas, ROWS - 1);
+  return tot > X19_LIMITE_PX ? tot / X19_LIMITE_PX : 1;
+}
+// Factor para la posición: así el final de la barra coincide con la última fila
+function x19KK(k) {
+  var wrap = document.getElementById('gridWrap'), vh = wrap ? (wrap.clientHeight || 600) : 600;
+  var real = ventanaAlto(ventana.congeladas, ROWS - 1), comprimido = real / k;
+  return comprimido > vh ? Math.max(1, (real - vh) / (comprimido - vh)) : k;
+}
+function x19Espacios() {
+  var k = x19K(), wAnc = document.getElementById('gridWrap');
+  // Con la barra comprimida el navegador no debe "anclar" el desplazamiento al cambiar los espaciadores
+  if (wAnc) { var anc = k > 1 ? 'none' : ''; if (wAnc.style.overflowAnchor !== anc) wAnc.style.overflowAnchor = anc; }
+  var sinEscala = { h1: ventanaAlto(ventana.congeladas, ventana.ini - 1), h2: ventanaAlto(ventana.fin + 1, ROWS - 1) };
+  if (k <= 1) return sinEscala;
+  var wrap = document.getElementById('gridWrap'), th = document.querySelector('#sheetTable thead');
+  var headH = th ? th.offsetHeight : 31, C = ventanaAlto(0, ventana.congeladas - 1);
+  var y0 = Math.max(0, (wrap ? wrap.scrollTop : 0) - headH), yL = y0 * x19KK(k) + C;
+  var p = ventanaFilaEnY(yL), f = Math.max(0, yL - ventanaAlto(0, p - 1));
+  var dibujado = ventanaAlto(ventana.ini, ventana.fin), h1;
+  if (p >= ventana.ini && p <= ventana.fin) h1 = y0 - f - ventanaAlto(ventana.ini, p - 1);
+  else h1 = ventanaAlto(ventana.congeladas, ventana.ini - 1) / k;
+  h1 = Math.max(0, h1);
+  var total = ventanaAlto(ventana.congeladas, ROWS - 1) / k;
+  return { h1: h1, h2: Math.max(0, total - h1 - dibujado), k: k };
 }
 function ventanaRangoInicial() {
   var v = ventanaRangoVisible();
@@ -11825,9 +11868,9 @@ function ventanaCalibrar() {
   ventanaPonerEspaciadores();
 }
 function ventanaPonerEspaciadores() {
-  var top = document.querySelector('#sheetTable tr.vTop'), bot = document.querySelector('#sheetTable tr.vBot');
-  if (top) { var h1 = Math.round(ventanaAlto(ventana.congeladas, ventana.ini - 1)); top.style.height = h1 + 'px'; top.firstChild.style.height = h1 + 'px'; }
-  if (bot) { var h2 = Math.round(ventanaAlto(ventana.fin + 1, ROWS - 1)); bot.style.height = h2 + 'px'; bot.firstChild.style.height = h2 + 'px'; }
+  var top = document.querySelector('#sheetTable tr.vTop'), bot = document.querySelector('#sheetTable tr.vBot'), e = x19Espacios();
+  if (top) { var h1 = Math.round(e.h1); top.style.height = h1 + 'px'; top.firstChild.style.height = h1 + 'px'; }
+  if (bot) { var h2 = Math.round(e.h2); bot.style.height = h2 + 'px'; bot.firstChild.style.height = h2 + 'px'; }
 }
 // Cambia las filas dibujadas a [nIni, nFin] sin tocar las que se conservan
 // (así no se pierde el foco ni lo que se esté escribiendo).
@@ -11919,6 +11962,19 @@ function ventanaActualizar() {
 function ventanaAsegurarFila(r) {
   if (!ventana.activa || r < 0 || r >= ROWS) return;
   if (r < ventana.congeladas || (r >= ventana.ini && r <= ventana.fin)) return;
+  var k = x19K();
+  if (k > 1) {
+    // Con la barra comprimida se mueve la barra a donde toca esa fila y la ventana sigue a la barra
+    var wrap = document.getElementById('gridWrap'), th = document.querySelector('#sheetTable thead');
+    if (wrap) {
+      var headH = th ? th.offsetHeight : 31, vh = wrap.clientHeight || 600;
+      wrap.scrollTop = Math.max(0, headH + (ventanaAlto(0, r - 1) - ventanaAlto(0, ventana.congeladas - 1) - vh / 3) / x19KK(k));
+      var v = ventanaRangoVisible();
+      ventanaAplicar(Math.min(r, v.primera) - VENT_COLCHON, Math.max(r, v.ultima) + VENT_COLCHON);
+      ventanaPonerEspaciadores();
+      return;
+    }
+  }
   ventanaAplicar(r - VENT_COLCHON, r + VENT_COLCHON);
 }
 // Igual que document.getElementById('cell_' + id), pero dibuja la fila si todavía no estaba.
@@ -11940,6 +11996,12 @@ function celdaEl(id) {
 (function () {
   var wrap = document.getElementById('gridWrap');
   if (wrap) wrap.addEventListener('scroll', ventanaProgramarActualizacion, { passive: true });
+  if (wrap) wrap.addEventListener('scroll', function () {
+    if (!ventana.activa || x19K() <= 1) return;
+    var ae = document.activeElement;
+    if (!(ae && ae.classList && ae.classList.contains('cell') && ae.dataset.editado === '1')) ventanaActualizar();
+    ventanaPonerEspaciadores();
+  }, { passive: true });
   if (wrap) wrap.addEventListener('scroll', revisarCrecimientoPorScroll, { passive: true });
   if (wrap) wrap.addEventListener('scroll', revisarColumnasPorScroll, { passive: true });
   // Respaldo para iPhone/WebView: al soltar el dedo o terminar el impulso se vuelve a revisar
@@ -12154,9 +12216,10 @@ function buildTable() {
     var rangoIni = ventanaRangoInicial();
     ventana.ini = rangoIni.ini; ventana.fin = rangoIni.fin;
     for (var rf = 0; rf < ventana.congeladas && rf < ROWS; rf++) html += construirFila(rf);
-    html += ventanaEspaciador('vTop', ventanaAlto(ventana.congeladas, ventana.ini - 1));
+    var x19e = x19Espacios();
+    html += ventanaEspaciador('vTop', x19e.h1);
     for (var rv = ventana.ini; rv <= ventana.fin; rv++) html += construirFila(rv);
-    html += ventanaEspaciador('vBot', ventanaAlto(ventana.fin + 1, ROWS - 1));
+    html += ventanaEspaciador('vBot', x19e.h2);
   }
   html += '</tbody>';
   table.innerHTML = html;
@@ -12869,9 +12932,9 @@ function renderAllCellsInterno() {
   // una tabla/cuadrícula) — antes solo se pintaban las celdas con
   // contenido, así que un borde o color de fondo en una celda vacía no se
   // veía reflejado hasta que se escribiera algo ahí.
-  var idsAPintar = {};
-  Object.keys(data).forEach(function (id) { idsAPintar[id] = true; });
-  Object.keys(formats).forEach(function (id) { idsAPintar[id] = true; });
+  // Solo se pintan las celdas que están dibujadas en pantalla (la cuadrícula es virtual):
+  // con 20 000 filas recorrer todas las claves de la hoja hacía lento cada cambio.
+  var idsAPintar = x16IdsVisiblesConContenido(data, formats);
   Object.keys(idsAPintar).forEach(function (id) {
     var el = document.getElementById('cell_' + id);
     if (!el || document.activeElement === el) return;
@@ -16330,7 +16393,7 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
   // Medidas: el valor principal, los extra y el campo calculado
   var medidas = [{ col: colValores, fn: funcion }];
   (av.valores || []).forEach(function (v) { if (v && v.col !== '' && v.col !== null && v.col !== undefined) medidas.push({ col: Number(v.col), fn: v.fn || 'suma' }); });
-  var simple = medidas.length === 1 && !av.calc && !av.mostrar;
+  var simple = medidas.length === 1 && !av.calc && !av.mostrar && !(av.medidas && av.medidas.length);
   medidas.forEach(function (m) { m.nombre = (NOMBRES_FN_PIVOTE[m.fn] || 'Suma') + ' de ' + (nomCol[m.col] || (m.col < BASE_CAMPO_RELACION ? cellId(0, m.col).replace(/\d+/, '') : 'campo')); });
   var calc = null;
   if (av.calc && av.calc.formula) {
@@ -16345,6 +16408,11 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
     }
   }
   var colsLeer = medidas.map(function (m) { return m.col; }).concat(calc ? calc.refs : []);
+  // Medidas del modelo de datos: se guardan los valores crudos de los campos que usan
+  var modelo = x18MedidasDePivote(origen, av), baseModelo = colsLeer.length, refsModelo = [];
+  modelo.forEach(function (md) { md.comp.refs.forEach(function (c) { if (refsModelo.indexOf(c) === -1) refsModelo.push(c); }); });
+  if (modelo.length && refsModelo.indexOf(-1) === -1) refsModelo.push(-1);
+  colsLeer = colsLeer.concat(refsModelo);
   var escPiv = cfgH && cfgH.escala;
   if (escPiv && escPiv.desde == null) escPiv = null;
   var filtro = av.filtro && av.filtro.col !== undefined && av.filtro.col !== '' ? av.filtro : null;
@@ -16368,7 +16436,7 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
   for (var r = 1; r <= maxRow; r++) {
     if (escPiv && !fechaEnEscala(computeValueEnHoja(origen, cellId(r, escPiv.col)), escPiv)) continue;
     var vacia = true;
-    niveles.concat(colsLeer).forEach(function (c) { if (c >= BASE_CAMPO_RELACION) { var rl = (opcionesLibro.relaciones || [])[Math.floor((c - BASE_CAMPO_RELACION) / 100)]; if (!rl) return; c = rl.colA; } var x = data[cellId(r, c)]; if (x !== undefined && x !== '') vacia = false; });
+    niveles.concat(colsLeer).forEach(function (c) { if (c < 0) return; if (c >= BASE_CAMPO_RELACION) { var rl = (opcionesLibro.relaciones || [])[Math.floor((c - BASE_CAMPO_RELACION) / 100)]; if (!rl) return; c = rl.colA; } var x = data[cellId(r, c)]; if (x !== undefined && x !== '') vacia = false; });
     if (vacia) continue;
     if (filtro && (filtro.excluir || []).indexOf(String(valorCampoPivote(origen, r, Number(filtro.col)) || '(vacío)')) !== -1) continue;
     if (x15PivExcluir && x15PivExcluir[clave(niveles[0], av.agrupFilas || (av.agrupNum ? 'x15num' : null), r).k]) continue;
@@ -16376,6 +16444,7 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
     if (colColumnas !== null) { var kc = clave(colColumnas, av.agrupCols, r); ck = kc.k; cl = kc.l; }
     if (!colInfo[ck]) { colInfo[ck] = cl; colKeys.push(ck); }
     var nums = colsLeer.map(function (c, i) {
+      if (i >= baseModelo) { if (c < 0) return 1; var rwm = valorCampoPivote(origen, r, c); return rwm === '' || rwm === null || rwm === undefined ? null : rwm; }
       var raw = valorCampoPivote(origen, r, c);
       if (i < medidas.length && medidas[i].fn === 'contar') return raw === '' || raw === null || raw === undefined ? null : 1;
       if (i < medidas.length && medidas[i].fn === 'distinto') return raw === '' || raw === null || raw === undefined ? null : String(raw).trim();
@@ -16407,12 +16476,16 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
     return arr.reduce(function (a, b) { return a + b; }, 0);
   }
   // Valor de un nodo en una columna para la medida mi (el campo calculado va al final)
-  var nMed = medidas.length + (calc ? 1 : 0);
+  var nMed = medidas.length + (calc ? 1 : 0) + modelo.length;
   if (x15PivMedir) raiz.orden.forEach(function (k) { x15PivMedir[k] = { l: raiz.hijos[k].l, v: valor(raiz.hijos[k], '\u0000T', 0) }; });
   function valor(nodo, ck, mi) {
     if (nodo.x13calc) return x13ValorElemento(nodo, ck, mi, valor);
     var d = nodo.datos[ck]; if (!d) return 0;
     if (mi < medidas.length) return agregar(d[mi], medidas[mi].fn);
+    if (mi >= medidas.length + (calc ? 1 : 0)) {
+      var md = modelo[mi - medidas.length - (calc ? 1 : 0)];
+      return x18Resultado(x18Evaluar(md.comp, function (c) { return d[baseModelo + refsModelo.indexOf(c)]; }, (d[baseModelo + refsModelo.indexOf(-1)] || []).length));
+    }
     var S = calc.refs.map(function (c, j) { return agregar(d[medidas.length + j], 'suma'); });
     var x; try { x = calc.f(S); } catch (e) { x = NaN; }
     return isFinite(x) ? x : '#DIV/0!';
@@ -16433,7 +16506,7 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
   var columnas = [];
   colKeys.forEach(function (ck) { for (var mi = 0; mi < nMed; mi++) columnas.push({ ck: ck, mi: mi, titulo: simple ? colInfo[ck] : (colColumnas !== null ? colInfo[ck] + (nMed > 1 ? ' · ' + nombreMed(mi) : '') : nombreMed(mi)) }); });
   if (conTotal) for (var mt = 0; mt < nMed; mt++) columnas.push({ ck: '\u0000T', mi: mt, titulo: nMed > 1 ? 'Total ' + nombreMed(mt) : 'Total', total: true });
-  function nombreMed(mi) { return mi < medidas.length ? medidas[mi].nombre : calc.nombre; }
+  function nombreMed(mi) { return mi < medidas.length ? medidas[mi].nombre : (calc && mi === medidas.length ? calc.nombre : modelo[mi - medidas.length - (calc ? 1 : 0)].nombre); }
   // Filas de la salida (forma compacta, como Excel): el padre muestra el subtotal y los hijos van con sangría
   var filasOut = [];
   var subt = av.subtotales !== false;
@@ -16498,6 +16571,10 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
       if (av.vacias !== undefined && av.vacias !== null && !fo.total && !fo.nodo.x13calc && fo.nodo.datos && !fo.nodo.datos[c.ck]) v = av.vacias;
       if (av.errores !== undefined && av.errores !== null && typeof v === 'string' && /^#/.test(v)) v = av.errores;
       if (esPct && typeof v === 'number') fm.percent = true;
+      var mdF = !esPct && typeof v === 'number' && c.mi >= medidas.length + (calc ? 1 : 0) ? modelo[c.mi - medidas.length - (calc ? 1 : 0)] : null;
+      if (mdF && mdF.formato === 'pct') fm.percent = true;
+      else if (mdF && mdF.formato === 'moneda') fm.numFormat = { type: 'currency', decimals: 2 };
+      else if (mdF && mdF.formato === 'entero') fm.numFormat = { type: 'number', decimals: 0 };
       if (esPadre || fo.total || c.total) fm.bold = true;
       if (fo.total) fm.borders = { top: true, width: 2, color: '#245f09' };
       set(rr, ci + 1, v, Object.keys(fm).length ? fm : null);
@@ -33411,6 +33488,8 @@ function xlsxBase64ConImagenes(wb, hojas) {
     else wbX = wbX.replace('</sheets>', '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/>');
     escribir('xl/workbook.xml', wbX);
   }
+  if (x17PivExport && x17PivExport.length) x17EscribirPivotes(leer, escribir, x17PivExport);
+  if (x18ExtrasExport) x18EscribirExtras(leer, escribir, x18ExtrasExport);
   return XLSX.CFB.write(cfb, { type: 'base64', fileType: 'zip' });
 }
 document.getElementById('btnExcelExport').addEventListener('click', function () {
@@ -33475,6 +33554,7 @@ function exportarExcelInterno() {
           else if (serialFx !== null) { celdaF.t = 'n'; celdaF.v = serialFx; celdaF.z = /:/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy'; }
           else { celdaF.t = 's'; celdaF.v = String(mostrado === undefined || mostrado === null ? '' : mostrado); }
           errorTablaPendiente = false;
+          if (/\bMEDIDA\s*\(/i.test(crudo)) delete celdaF.f;
           ws[refExcel] = celdaF;
         } else {
           var numCrudo = /^-?\d+(\.\d+)?$/.test(crudo.trim()) ? parseFloat(crudo) : null;
@@ -33549,14 +33629,27 @@ function exportarExcelInterno() {
     });
     ordenExport.forEach(function (nombreH) { if (!porHoja[nombreH]) porHoja[nombreH] = { imagenes: [] }; });
     var imgHojas = Object.keys(porHoja).map(function (nh) { return { indice: ordenExport.indexOf(nh) + 1, imagenes: porHoja[nh].imagenes, cond: porHoja[nh].cond || '', pane: porHoja[nh].pane || '', dv: porHoja[nh].dv || '' }; }).filter(function (h) { return h.indice > 0; });
+    x17PivExport = null;
+    try { x17PivExport = x17PivotesParaExportar(nombresExport, ordenExport, wb); } catch (eP) { x17PivExport = null; }
+    x18ExtrasExport = null;
+    try { x18ExtrasExport = x18PrepararExport(wb, nombresExport, ordenExport); } catch (eX) { x18ExtrasExport = null; }
     if (imgHojas.length && XLSX.CFB) {
       wbout = xlsxBase64ConImagenes(wb, imgHojas);
       imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); });
     }
   } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; }
+  var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
+  var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
+  if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
+  x17PivExport = null; x18ExtrasExport = null;
   if (!wbout) wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
   guardarArchivoNativo('MatrizContableCR.xlsx', wbout, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  document.getElementById('saveStatus').textContent = 'Excel exportado (' + sheets.length + ' hojas' + (nNativos ? ', ' + nNativos + ' gráficos nativos' : '') + (conImagenes ? ', ' + conImagenes + ' gráficos/formas como imagen' : '') + (nCond ? ', ' + nCond + ' reglas de formato' : '') + ')';
+  document.getElementById('saveStatus').textContent = 'Excel exportado (' + sheets.length + ' hojas' + (nNativos ? ', ' + nNativos + ' gráficos nativos' : '') + (conImagenes ? ', ' + conImagenes + ' gráficos/formas como imagen' : '') + (nCond ? ', ' + nCond + ' reglas de formato' : '') + (nPiv ? ', ' + nPiv + ' tablas dinámicas' : '') + (nSpark ? ', ' + nSpark + ' minigráficos' : '') + (nSeg ? ', ' + nSeg + ' segmentaciones' : '') + ')';
+  if (avisosPiv.length) {
+    var stP = document.getElementById('saveStatus');
+    stP.textContent += ' · ' + avisosPiv.length + ' aviso(s): ' + avisosPiv.slice(0, 3).join(' | ');
+    stP.title = avisosPiv.join('\n');
+  }
 }
 
 document.getElementById('btnExcelImport').addEventListener('click', function () {
@@ -35696,7 +35789,7 @@ function autoSave() {
   if (grabandoMacro && _macroEstadoAntes) { registrarPasoMacro(); _macroEstadoAntes = null; }
   try {
     localStorage.setItem('mcr_sheets_v6', JSON.stringify(sheets));
-    localStorage.setItem('mcr_data_v6', JSON.stringify(sheetData));
+    localStorage.setItem('mcr_data_v6', x21DatosParaLocalStorage());
     localStorage.setItem('mcr_formats_v6', JSON.stringify(sheetFormats));
     localStorage.setItem('mcr_notes_v6', JSON.stringify(sheetNotes));
     localStorage.setItem('mcr_attachments_v6', JSON.stringify(sheetAttachments));
@@ -35776,7 +35869,7 @@ function restore() {
     var pdfEnc = localStorage.getItem('mcr_pdfencabezado_v6');
     var pdfPie = localStorage.getItem('mcr_pdfpiepagina_v6');
     if (s) sheets = JSON.parse(s);
-    if (d) sheetData = JSON.parse(d);
+    if (d) { sheetData = JSON.parse(d); x21RestaurarHojasGrandes(); }
     if (f) sheetFormats = JSON.parse(f);
     if (no) sheetNotes = JSON.parse(no);
     if (at) sheetAttachments = JSON.parse(at);
@@ -42969,12 +43062,12 @@ var XL_CINTA = [
   ]],
   ['datos', [
     ['Obtener datos externos', [
-      '#btnImportarWeb!', { t: 'Desde texto/CSV', i: '📄', g: 1, f: function () { xlClic('btnImportarCSV'); } },
+      '#btnImportarWeb!', { t: 'Desde texto/CSV', i: '📄', g: 1, f: function () { xlClic('btnImportarCSV'); } }, { t: 'Desde base de datos', i: '🗄', g: 1, f: function () { abrirBaseDatosX20(); } },
       { t: 'Desde otras fuentes', i: '🗂', g: 1, m: function () { return [['📊 Desde Excel o Numbers', function () { xlClic('btnExcelImport'); }], ['📄 Desde PDF', function () { xlClic('btnImportarPDF'); }], ['📷 Desde imagen', function () { xlClic('btnDesdeImagen'); }], ['📄 Desde XML de Hacienda', function () { xlClic('btnXmlHacienda'); }], ['🏦 Extracto bancario', function () { xlClic('btnImportExtracto'); }], ['📚 Combinar archivos u hojas', function () { xlClic('btnCombinar'); }]]; } },
       '#btnImportarPDF~', '#btnDesdeImagen~', '#btnCombinar~'
     ]],
     ['Obtener y transformar', ['#btnConsultas!', '#btnRelacionar', '#btnFormularioDatos', '#btnTiposDatos']],
-    ['Consultas y conexiones', ['#btnActualizarConsultas!', '#btnRelaciones', '#btnAdminVinculos~', { t: 'Editar vínculos', i: '🔗', g: 1, f: function () { abrirEditarVinculos(); } }]],
+    ['Consultas y conexiones', ['#btnActualizarConsultas!', '#btnRelaciones', { t: 'Medidas (modelo de datos)', i: '📐', g: 1, f: function () { abrirMedidasX18(); } }, '#btnAdminVinculos~', { t: 'Editar vínculos', i: '🔗', g: 1, f: function () { abrirEditarVinculos(); } }]],
     ['Ordenar y filtrar', [
       { fila: [{ t: 'A→Z', tip: 'Ordenar de A a Z', f: function () { xlOrdenar('asc'); } }] },
       { fila: [{ t: 'Z→A', tip: 'Ordenar de Z a A', f: function () { xlOrdenar('desc'); } }] },
@@ -48763,8 +48856,9 @@ function x12ValorDerramado(hoja, id) {
   if (x12SpillMemo.pase !== pase) { x12SpillMemo = { pase: pase, mapas: {} }; if (pase === null) setTimeout(x12LimpiarSpillMemo, 0); }
   var mapa = x12SpillMemo.mapas[hoja];
   if (!mapa) {
-    var d = sheetData[hoja] || {}, hay = false;
-    for (var k in d) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=' && v.length > 3 && formulaArrayInfo(v)) { hay = true; break; } }
+    var d = sheetData[hoja] || {}, hay = false, rec21 = x21Rec(hoja);
+    if (rec21) rec21.formulas.forEach(function (k) { if (hay) return; var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=' && v.length > 3 && formulaArrayInfo(v)) hay = true; });
+    else for (var k in d) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=' && v.length > 3 && formulaArrayInfo(v)) { hay = true; break; } }
     mapa = {};
     if (hay) {
       // Dos vueltas: así un derrame que lee otro derrame (=ORDENAR(A1#)) también queda bien
@@ -52624,6 +52718,1883 @@ function abrirInstalarAppPwa() {
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwaAviso = e; setTimeout(pwaPintarBoton, 1500); });
 window.addEventListener('appinstalled', function () { pwaAviso = null; var b = document.getElementById('pwaBanner'); if (b) b.classList.remove('ver'); aviso('📲 ¡Listo! Matriz Contable quedó instalada.'); });
 setTimeout(pwaPintarBoton, 4000);
+
+// ════════════════════════════════════════════════════════════════
+// RENDIMIENTO (16) · Cálculo rápido y en segundo plano
+//  1) Cadenas largas de fórmulas (saldo acumulado =D2+B3-C3 en miles de filas)
+//     sin "#ERR": cuando la cadena es muy honda, se calculan primero los eslabones
+//     de abajo hacia arriba, sin agotar la memoria de llamadas del navegador.
+//  2) Solo se pintan y revisan las celdas que se ven en pantalla.
+//  3) Las referencias circulares se detectan mientras se calcula (sin otra pasada).
+//  4) Cálculo en segundo plano: después de cada cambio, el resto de la hoja y del
+//     libro se calcula por pedacitos entre cuadro y cuadro, sin congelar la pantalla.
+// ════════════════════════════════════════════════════════════════
+
+// ── 2) Celdas dibujadas en pantalla ──
+function x16CeldasDibujadas() { return document.querySelectorAll('#sheetTable .cell[data-id]'); }
+function x16IdsVisiblesConContenido(data, formats) {
+  var out = {};
+  var els = x16CeldasDibujadas();
+  for (var i = 0; i < els.length; i++) {
+    var id = els[i].getAttribute('data-id');
+    if (data[id] !== undefined || formats[id]) out[id] = true;
+  }
+  return out;
+}
+
+// ── 1) Cadenas hondas ──
+var X16_PROFUNDIDAD = 40;      // a partir de cuántas fórmulas anidadas se calcula por eslabones
+var X16_MAX_NODOS = 400000;    // tope de celdas que se recorren para ordenar una cadena
+var x16ProfMin = X16_PROFUNDIDAD, x16Precalentados = 0;
+function x16CeldasDeRef(rf, cb) {
+  var r2 = Math.min(rf.r2, rf.r1 + 200000), c2 = Math.min(rf.c2, rf.c1 + 200);
+  for (var r = rf.r1; r <= r2; r++) for (var c = rf.c1; c <= c2; c++) if (cb(rf.hoja, cellId(r, c)) === false) return false;
+}
+function x16Precalentar(h0, id0) {
+  // Recorrido en profundidad sin recursión: arma el orden "de abajo hacia arriba"
+  var pila = [[h0, id0, 0]], visto = {}, orden = [], nodos = 0;
+  visto[h0 + '!' + id0] = 1;
+  while (pila.length) {
+    var top = pila[pila.length - 1];
+    if (top[2] === 1) { pila.pop(); orden.push(top); continue; }
+    top[2] = 1;
+    var d = sheetData[top[0]] || {}, raw = d[top[1]];
+    if (typeof raw !== 'string' || raw.charAt(0) !== '=') continue;
+    var refs; try { refs = extraerReferencias(raw, top[0]); } catch (e) { refs = []; }
+    for (var i = 0; i < refs.length; i++) {
+      var corto = x16CeldasDeRef(refs[i], function (hh, cid) {
+        var k = hh + '!' + cid;
+        if (visto[k]) return;
+        if (cacheCalculo && Object.prototype.hasOwnProperty.call(cacheCalculo, k)) return;
+        var dd = sheetData[hh] || {}, rr = dd[cid];
+        if (typeof rr !== 'string' || rr.charAt(0) !== '=') return;
+        visto[k] = 1; pila.push([hh, cid, 0]);
+        if (++nodos > X16_MAX_NODOS) return false;
+      });
+      if (corto === false) break;
+    }
+    if (nodos > X16_MAX_NODOS) break;
+  }
+  // Se calcula cada eslabón ya con sus precedentes listos (la cadena no se vuelve a hundir)
+  var antMin = x16ProfMin;
+  x16ProfMin = pilaEvaluacionFormulas.length + X16_PROFUNDIDAD;
+  try {
+    for (var j = 0; j < orden.length; j++) {
+      var o = orden[j]; if (o[0] === h0 && o[1] === id0) continue;
+      try { computeValueEnHoja(o[0], o[1]); } catch (e) {}
+    }
+  } finally { x16ProfMin = antMin; }
+  x16Precalentados += orden.length;
+}
+
+// ── 3) Circulares vistas en el cálculo ──
+var x16Circulares = {};
+(function () {
+  var oMemo = computeValueMemo;
+  computeValueMemo = function (id) {
+    if (cacheCalculo !== null && pilaEvaluacionFormulas.length >= x16ProfMin) {
+      var h = hojaFormulaActual || activeSheet, clave = h + '!' + id;
+      if (!Object.prototype.hasOwnProperty.call(cacheCalculo, clave) && pilaEvaluacionFormulas.indexOf(clave) === -1) {
+        var raw = (sheetData[h] || {})[id];
+        if (typeof raw === 'string' && raw.charAt(0) === '=') x16Precalentar(h, id);
+      }
+    }
+    var v = oMemo.apply(this, arguments);
+    if (v === '#REF_CIRCULAR!' && !(typeof iterActiva === 'function' && iterActiva())) {
+      var hh = hojaFormulaActual || activeSheet;
+      x16Circulares[hh + '!' + id] = 1;
+    }
+    return v;
+  };
+})();
+// Reemplaza la revisión anterior (que recalculaba miles de fórmulas en cada cambio)
+x15BuscarCirculares = function () {
+  var sb = document.getElementById('statusBar'); if (!sb) return;
+  var e = document.getElementById('x15Circ');
+  var lista = Object.keys(x16Circulares).filter(function (k) {
+    var i = k.indexOf('!'), h = k.slice(0, i), id = k.slice(i + 1), raw = (sheetData[h] || {})[id];
+    return typeof raw === 'string' && raw.charAt(0) === '=';
+  });
+  if (!lista.length) { if (e) e.remove(); return; }
+  var propias = lista.filter(function (k) { return k.indexOf(activeSheet + '!') === 0; }).map(function (k) { return k.slice(activeSheet.length + 1); });
+  var mostrar = propias.length ? propias : lista;
+  mostrar.sort(function (a, b) { var A = x7PosDeId(a.split('!').pop()), B = x7PosDeId(b.split('!').pop()); return (A && B) ? (A.r - B.r || A.c - B.c) : 0; });
+  if (!e) {
+    e = document.createElement('span'); e.id = 'x15Circ'; e.title = 'Fórmulas que dependen de sí mismas. Tocá para ir.';
+    e.addEventListener('click', function () { var l = (e.dataset.l || '').split(','); var i2 = (+(e.dataset.i || 0)) % l.length; e.dataset.i = i2 + 1; irAReferencia(l[i2]); });
+    sb.insertBefore(e, sb.firstChild);
+  }
+  e.dataset.l = mostrar.join(','); e.textContent = '↻ Referencias circulares: ' + mostrar.slice(0, 3).join(', ') + (mostrar.length > 3 ? '…' : '');
+};
+
+// Ceros y formato contable: solo celdas dibujadas
+x15PintarCerosYContab = function () {
+  document.querySelectorAll('.cell.x15cero').forEach(function (e) { e.classList.remove('x15cero'); });
+  document.querySelectorAll('.cell.x15cont').forEach(function (e) { e.classList.remove('x15cont'); delete e.dataset.x15sim; });
+  var d = sheetData[activeSheet] || {}, F = sheetFormats[activeSheet] || {}, sin = x15SinCeros(activeSheet);
+  var hayCont = false; for (var k in F) { var nf0 = F[k] && F[k].numFormat; if (nf0 && /^contabilidad/.test(nf0.type || '')) { hayCont = true; break; } }
+  if (!sin && !hayCont) return;
+  var els = x16CeldasDibujadas();
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i], id = el.getAttribute('data-id');
+    if (document.activeElement === el || d[id] === undefined || d[id] === '') continue;
+    var nf = F[id] && F[id].numFormat, cont = nf && /^contabilidad/.test(nf.type || '');
+    if (!sin && !cont) continue;
+    var v = computeValue(id);
+    if (sin && x15EsCero(v)) { el.classList.add('x15cero'); continue; }
+    if (cont && !isNaN(parseFloat(limpiaNum(v)))) { el.classList.add('x15cont'); el.dataset.x15sim = x15SimboloContab(nf); }
+  }
+};
+
+// ── 4) Cálculo en segundo plano ──
+var x16Fondo = { cola: null, i: 0, total: 0, timer: null, inicio: 0, version: 0, chip: false };
+var X16_TROZO_MS = 10;
+function x16FondoProgramar() {
+  clearTimeout(x16Fondo.timer);
+  x16Fondo.version++;
+  x16Fondo.cola = null;
+  if (typeof calculoManual !== 'undefined' && calculoManual) { x16FondoChip(''); return; }
+  if (typeof iterActiva === 'function' && iterActiva()) return;
+  x16Fondo.timer = setTimeout(x16FondoPaso, 250);
+}
+function x16FondoArmarCola() {
+  var cola = [], hojas = [activeSheet].concat(sheets.filter(function (h) { return h !== activeSheet; }));
+  hojas.forEach(function (h) {
+    var d = sheetData[h] || {}, ids = [];
+    for (var k in d) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=') ids.push(k); }
+    // De arriba hacia abajo: los saldos acumulados se calculan en orden, sin cadenas hondas
+    ids.sort(function (a, b) { var A = x7PosDeId(a), B = x7PosDeId(b); return (A.r - B.r) || (A.c - B.c); });
+    ids.forEach(function (id) { cola.push([h, id]); });
+  });
+  return cola;
+}
+function x16FondoPaso() {
+  var ver = x16Fondo.version;
+  if (!calcInc || calcInc.libro !== sheetData) return;           // todavía no hubo una pasada normal
+  if (!x16Fondo.cola) { x16Fondo.cola = x16FondoArmarCola(); x16Fondo.i = 0; x16Fondo.total = x16Fondo.cola.length; x16Fondo.inicio = performance.now(); }
+  if (!x16Fondo.total) { x16FondoChip(''); return; }
+  var t0 = performance.now(), cola = x16Fondo.cola;
+  var guardado = cacheCalculo, activoAnt = calcInc.activo;
+  cacheCalculo = {}; calcInc.activo = true;
+  try {
+    while (x16Fondo.i < cola.length && performance.now() - t0 < X16_TROZO_MS) {
+      var x = cola[x16Fondo.i++];
+      try { computeValueEnHoja(x[0], x[1]); } catch (e) {}
+    }
+  } finally { cacheCalculo = guardado; calcInc.activo = activoAnt; }
+  if (ver !== x16Fondo.version) return;
+  var hecho = x16Fondo.i >= cola.length;
+  if (!hecho) {
+    if (performance.now() - x16Fondo.inicio > 600) x16FondoChip('⏳ Calculando… ' + Math.floor(100 * x16Fondo.i / x16Fondo.total) + '%');
+    x16Fondo.timer = setTimeout(x16FondoPaso, 0);
+  } else {
+    x16FondoChip('');
+    x16Fondo.cola = null;
+    // Si apareció alguna circular fuera de pantalla, se avisa
+    try { x15BuscarCirculares(); } catch (e) {}
+  }
+}
+function x16FondoChip(t) {
+  var sb = document.getElementById('statusBar'); if (!sb) return;
+  var c = document.getElementById('x16Calc');
+  if (!t) { if (c) c.remove(); return; }
+  if (!c) { c = document.createElement('span'); c.id = 'x16Calc'; sb.insertBefore(c, sb.firstChild); }
+  c.textContent = t;
+}
+(function () {
+  var oR = renderAllCells;
+  renderAllCells = function () {
+    var dueno = cacheCalculo === null;
+    if (dueno) x16Circulares = {};
+    var r = oR.apply(this, arguments);
+    if (dueno) { try { x16FondoProgramar(); } catch (e) {} }
+    return r;
+  };
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (17) · Tablas dinámicas de verdad al exportar a Excel
+// Cada tabla dinámica de la matriz viaja al .xlsx como una tabla dinámica de Excel
+// (caché + definición), conectada a su hoja de origen: en Excel se puede mover,
+// filtrar, cambiar campos y actualizar. Al abrir, Excel la recalcula sola.
+// Lo que Excel no tiene igual (recuento distinto sin modelo de datos, agrupar
+// fechas o números, escala de tiempo) se exporta sin ese detalle y se avisa.
+// ════════════════════════════════════════════════════════════════
+var x17PivExport = null;
+var X17_FN = { suma: 'sum', promedio: 'average', contar: 'count', max: 'max', min: 'min', producto: 'product', contnum: 'countNums', desvest: 'stdDev', desvestp: 'stdDevp', var: 'var', varp: 'varp', distinto: 'count' };
+var X17_MOSTRAR = { pct_total: 'percentOfTotal', pct_fila: 'percentOfRow', pct_col: 'percentOfCol', acum: 'runTotal', dif: 'difference', pct_dif: 'percentDiff', indice: 'index', pct_de: 'percent' };
+var X17_ESTILO = { verde: 'PivotStyleMedium7', azul: 'PivotStyleMedium2', naranja: 'PivotStyleMedium3', gris: 'PivotStyleMedium1', morado: 'PivotStyleMedium5', oro: 'PivotStyleMedium12', claro: 'PivotStyleLight1', oscuro: 'PivotStyleDark1' };
+
+function x17Tipar(v) {
+  var s = String(v === undefined || v === null ? '' : v);
+  if (s === '') return { t: 'm', s: '' };
+  var n = null;
+  try { n = textoANumeroExcel(s); } catch (e) { n = null; }
+  if (n === null) { try { n = serialExcelDeTexto(s); } catch (e2) { n = null; } }
+  if (n !== null && isFinite(n)) return { t: 'n', v: n, s: s };
+  return { t: 's', v: s, s: s };
+}
+function x17Num(n) { return String(+(+n).toPrecision(15)); }
+// Atributos de sharedItems según lo que trae el campo (Excel es estricto con esto)
+function x17AtributosItems(items) {
+  var hayS = false, hayN = false, hayM = false, ent = true, min = Infinity, max = -Infinity;
+  items.forEach(function (it) {
+    if (it.t === 's') hayS = true;
+    else if (it.t === 'm') hayM = true;
+    else { hayN = true; if (Math.round(it.v) !== it.v) ent = false; if (it.v < min) min = it.v; if (it.v > max) max = it.v; }
+  });
+  var a = '';
+  if (hayN && !hayS) {
+    a = (hayM ? '' : ' containsSemiMixedTypes="0"') + ' containsString="0"' + (hayM ? ' containsBlank="1"' : '') + ' containsNumber="1"' + (ent ? ' containsInteger="1"' : '') + ' minValue="' + x17Num(min) + '" maxValue="' + x17Num(max) + '"';
+  } else if (hayN && hayS) {
+    a = (hayM ? ' containsBlank="1"' : '') + ' containsMixedTypes="1" containsNumber="1"' + (ent ? ' containsInteger="1"' : '') + ' minValue="' + x17Num(min) + '" maxValue="' + x17Num(max) + '"';
+  } else if (!hayN && !hayS && hayM) {
+    a = ' containsNonDate="0" containsString="0" containsBlank="1"';
+  } else if (hayM) a = ' containsBlank="1"';
+  return a;
+}
+function x17ItemXml(it) { return it.t === 'm' ? '<m/>' : (it.t === 'n' ? '<n v="' + x17Num(it.v) + '"/>' : '<s v="' + escXml(it.v) + '"/>'); }
+
+// Fecha de Excel (serial) → texto ISO para la caché
+function x17Iso(serial) { return new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86400000)).toISOString().slice(0, 19); }
+function x17AtributosFecha(items) {
+  var hayM = false, min = Infinity, max = -Infinity;
+  items.forEach(function (it) { if (it.t === 'm') hayM = true; else { if (it.v < min) min = it.v; if (it.v > max) max = it.v; } });
+  return (hayM ? '' : ' containsSemiMixedTypes="0"') + ' containsNonDate="0" containsDate="1" containsString="0"' + (hayM ? ' containsBlank="1"' : '') + ' minDate="' + x17Iso(min) + '" maxDate="' + x17Iso(Math.floor(max) + 1) + '"';
+}
+function x17Ref(hoja, ref) { return "'" + String(hoja).replace(/'/g, "''") + "'!" + ref; }
+function x17Fmt(n) { return String(+(+n).toFixed(10)).replace('.', ','); }
+
+// Arma las piezas XML de una tabla dinámica. Devuelve null si no se puede exportar como dinámica.
+// Cuando hace falta (campos de una tabla relacionada, columnas sin título o recuento distinto)
+// arma una hoja oculta "Din_…" con fórmulas que leen la hoja de origen, y la dinámica sale de ahí.
+function x17ArmarPivote(hDest, cfg, nombresExport, cacheId, avisos, wb) {
+  var origen = cfg.origen, av = cfg.av || {};
+  if (!nombresExport[origen] || !nombresExport[hDest]) return null;
+  var esVacio = function (x) { return x === undefined || x === null || x === ''; };
+  var encab = pivoteLeerEncabezadosPropios(origen), nom = {};
+  encab.forEach(function (e) { nom[e.col] = String(e.nombre == null ? '' : e.nombre).trim(); });
+  var relNom = {}; camposRelacionadosDe(origen).forEach(function (e) { relNom[e.col] = e.nombre; });
+  // ── Qué campos usa ──
+  var idFilas = [Number(cfg.colFilas)];
+  if (!esVacio(av.filas2)) idFilas.push(Number(av.filas2));
+  if (idFilas.length > 1 && !esVacio(av.filas3)) idFilas.push(Number(av.filas3));
+  var idCol = esVacio(cfg.colColumnas) ? null : Number(cfg.colColumnas);
+  var medidas = [{ col: Number(cfg.colValores), fn: cfg.funcion || 'suma' }];
+  (av.valores || []).forEach(function (v) { if (v && !esVacio(v.col)) medidas.push({ col: Number(v.col), fn: v.fn || 'suma' }); });
+  var filtro = av.filtro && !esVacio(av.filtro.col) ? av.filtro : null;
+  var esc = cfg.escala && cfg.escala.desde != null ? cfg.escala : null;
+  var ids = idFilas.concat(idCol === null ? [] : [idCol], medidas.map(function (m) { return m.col; }), filtro ? [Number(filtro.col)] : [], esc ? [Number(esc.col)] : []);
+  if (av.calc && av.calc.formula) String(av.calc.formula).replace(/\[([^\]]+)\]/g, function (_, nn) {
+    var e = encab.filter(function (x) { return String(x.nombre).trim().toLowerCase() === nn.trim().toLowerCase(); })[0];
+    if (e) ids.push(e.col);
+    return '';
+  });
+  (av.medidas || []).forEach(function (nm) {
+    var mm = x18BuscarMedida(origen, nm); if (!mm) return;
+    var cm = x18Compilar(origen, mm.formula); if (!cm.error) cm.refs.forEach(function (c) { if (c >= 0) ids.push(c); });
+  });
+  if (ids.some(function (c) { return !(c >= 0); })) return null;
+  var propias = ids.filter(function (c) { return c < BASE_CAMPO_RELACION; });
+  var relIds = ids.filter(function (c) { return c >= BASE_CAMPO_RELACION; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort(function (a, b) { return a - b; });
+  if (!propias.length) propias = [0];
+  var c1 = Math.min.apply(null, propias), c2 = Math.max.apply(null, propias);
+  var conDistinto = medidas.some(function (m) { return m.fn === 'distinto'; });
+  // ── Filas de la hoja de origen ──
+  var d = sheetData[origen] || {}, maxRow = 0;
+  for (var key in x21Plano(d)) { var mk = /^([A-Z]+)(\d+)$/.exec(key); if (mk && +mk[2] - 1 > maxRow && d[key] !== '' && d[key] !== undefined) { var ck0 = colIndex(mk[1]); if (ck0 >= c1 && ck0 <= c2) maxRow = +mk[2] - 1; } }
+  if (maxRow < 1) return null;
+  // ── Campos de la caché ──
+  var campos = [], porId = {}, vistos = {}, sinTitulo = false, d0 = sheetData[origen] || {};
+  function nombreUnico(n) { var b = n, k = 2; while (vistos[n.toLowerCase()]) n = b + ' ' + k++; vistos[n.toLowerCase()] = 1; return n; }
+  for (var c = c1; c <= c2; c++) {
+    var enCelda = esVacio(d0[cellId(0, c)]) ? '' : String(computeValueEnHoja(origen, cellId(0, c)) || '').trim();
+    var n = enCelda || nom[c] || '';
+    if (!enCelda) { sinTitulo = true; n = n || 'Columna ' + colLetter(c); }
+    porId[c] = campos.length;
+    campos.push({ nombre: nombreUnico(n), col: c });
+  }
+  relIds.forEach(function (id) {
+    var i = Math.floor((id - BASE_CAMPO_RELACION) / 100), rel = (opcionesLibro.relaciones || [])[i];
+    porId[id] = campos.length;
+    campos.push({ nombre: nombreUnico(relNom[id] || 'Relacionado'), rel: rel, colB: (id - BASE_CAMPO_RELACION) % 100, id: id });
+  });
+  var aux = relIds.length > 0 || sinTitulo || conDistinto;
+  // Valores de cada fila
+  var filas = [], vaciaFila = [];
+  for (var r = 1; r <= maxRow; r++) {
+    var fila = [], vacia = true;
+    campos.forEach(function (cp) {
+      var val;
+      if (cp.rel) val = valorCampoPivote(origen, r, cp.id);
+      else { var raw = d[cellId(r, cp.col)]; val = esVacio(raw) ? '' : computeValueEnHoja(origen, cellId(r, cp.col)); if (!esVacio(val)) vacia = false; }
+      fila.push(val);
+    });
+    filas.push(fila); vaciaFila.push(vacia);
+  }
+  // Recuento distinto: columna auxiliar que vale 1 la primera vez que aparece cada valor
+  // dentro de la misma combinación de filas/columnas/filtros (en Excel se suma)
+  var nBase = campos.length, fFilas = idFilas.map(function (x) { return porId[x]; });
+  var fCol = idCol === null ? -1 : porId[idCol], fPag = filtro ? porId[Number(filtro.col)] : -1, fEsc = esc ? porId[Number(esc.col)] : -1;
+  var claveDist = fFilas.concat(fCol >= 0 ? [fCol] : [], fPag >= 0 ? [fPag] : [], fEsc >= 0 ? [fEsc] : []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  var distHelper = {};
+  medidas.forEach(function (m) {
+    if (m.fn !== 'distinto') return;
+    var fv = porId[m.col]; if (distHelper[fv] !== undefined) return;
+    var claves = claveDist.filter(function (x) { return x !== fv; }).concat([fv]), visto = {};
+    distHelper[fv] = campos.length;
+    campos.push({ nombre: nombreUnico('Distinto ' + campos[fv].nombre), ayuda: true, claves: claves });
+    filas.forEach(function (fi, ri) {
+      var v = 0;
+      if (!vaciaFila[ri] && !esVacio(fi[fv])) { var kk = claves.map(function (x) { return String(fi[x]); }).join('\u0001'); if (!visto[kk]) { visto[kk] = 1; v = 1; } }
+      fi.push(v);
+    });
+  });
+  var nF = campos.length;
+  // Tipos y elementos únicos
+  var items = [], indice = [], registros = [];
+  for (var f = 0; f < nF; f++) { items.push([]); indice.push({}); }
+  filas.forEach(function (fi, ri) {
+    if (vaciaFila[ri]) return;
+    registros.push(fi.map(function (val, j) {
+      var tv = x17Tipar(val), kk = tv.t + '\u0001' + (tv.t === 'n' ? x17Num(tv.v) : tv.s);
+      var ix = indice[j][kk];
+      if (ix === undefined) { ix = indice[j][kk] = items[j].length; items[j].push(tv); }
+      return ix;
+    }));
+  });
+  if (!registros.length) return null;
+  // Campos de fecha: todo lo que no está vacío es una fecha dd/mm/aaaa
+  campos.forEach(function (cp, j) {
+    var hay = false;
+    cp.fecha = !cp.ayuda && items[j].every(function (it) {
+      if (it.t === 'm') return true;
+      if (it.t !== 'n') return false;
+      hay = true;
+      var s = null; try { s = serialExcelDeTexto(it.s); } catch (e) { s = null; }
+      return s !== null;
+    }) && hay;
+    cp.numero = !cp.fecha && items[j].some(function (it) { return it.t === 'n'; }) && items[j].every(function (it) { return it.t !== 's'; });
+  });
+  function idxPorTexto(j, texto) {
+    var t = String(texto);
+    for (var i = 0; i < items[j].length; i++) { var it = items[j][i]; if ((it.t === 'm' && (t === '(vacío)' || t === '')) || it.s === t) return i; }
+    return -1;
+  }
+  // ── Agrupar fechas y rangos (como "Agrupar" de Excel) ──
+  var grupos = {}, extras = [];
+  function rangoFechas(j) {
+    var min = Infinity, max = -Infinity;
+    items[j].forEach(function (it) { if (it.t === 'n') { if (it.v < min) min = it.v; if (it.v > max) max = it.v; } });
+    return { ini: Math.floor(min), fin: Math.floor(max) + 1 };
+  }
+  function grupoFecha(j, nivel, donde) {
+    if (!nivel || nivel === 'dia' || j < 0) return;
+    if (!campos[j].fecha) { avisos.push(hDest + ': ' + campos[j].nombre + ' no tiene solo fechas, no se agrupa en Excel'); return; }
+    var rg = rangoFechas(j), ini = x17Iso(rg.ini), fin = x17Iso(rg.fin);
+    var dIni = ini.slice(8, 10) + '/' + ini.slice(5, 7) + '/' + ini.slice(0, 4), dFin = fin.slice(8, 10) + '/' + fin.slice(5, 7) + '/' + fin.slice(0, 4);
+    var y1 = +ini.slice(0, 4), y2 = +x17Iso(rg.fin - 1).slice(0, 4), anios = ['<' + dIni];
+    for (var y = y1; y <= y2; y++) anios.push(String(y));
+    anios.push('>' + dFin);
+    var rango = '<rangePr groupBy="%" startDate="' + ini + '" endDate="' + fin + '"/>';
+    if (nivel === 'anio') { grupos[j] = { xml: rango.replace('%', 'years'), items: anios }; return; }
+    var etq = nivel === 'mes' ? MESES_CORTOS_PIV.slice() : ['T1', 'T2', 'T3', 'T4'];
+    var ix = nF + extras.length;
+    extras.push({ nombre: nombreUnico('Años (' + campos[j].nombre + ')'), base: j, xml: rango.replace('%', 'years'), items: anios, donde: donde });
+    grupos[j] = { xml: rango.replace('%', nivel === 'mes' ? 'months' : 'quarters'), items: ['<' + dIni].concat(etq, ['>' + dFin]), par: ix };
+  }
+  grupoFecha(fFilas[0], av.agrupFilas, 'fila');
+  grupoFecha(fCol, av.agrupCols, 'col');
+  if (av.agrupNum && !av.agrupFilas) {
+    var gn = av.agrupNum, a0 = Number(gn.desde), z0 = Number(gn.hasta), p0 = Number(gn.paso), j0 = fFilas[0];
+    if (!campos[j0].numero) avisos.push(hDest + ': ' + campos[j0].nombre + ' no tiene solo números, no se agrupa por rangos en Excel');
+    else if (isFinite(a0) && isFinite(z0) && p0 > 0 && z0 >= a0) {
+      var ent = Math.round(a0) === a0 && Math.round(p0) === p0, its = ['<' + x17Fmt(a0)];
+      for (var k = 0; a0 + k * p0 <= z0 && k < 5000; k++) its.push(x17Fmt(a0 + k * p0) + '-' + x17Fmt(a0 + (k + 1) * p0 - (ent ? 1 : 0)));
+      its.push('>' + x17Fmt(z0));
+      grupos[j0] = { xml: '<rangePr autoStart="0" autoEnd="0" startNum="' + x17Num(a0) + '" endNum="' + x17Num(z0) + '" groupInterval="' + x17Num(p0) + '"/>', items: its };
+    }
+  }
+  if (cfg.escala && cfg.escala.desde != null && fEsc >= 0 && !campos[fEsc].fecha) avisos.push(hDest + ': la escala de tiempo no encontró fechas en ' + campos[fEsc].nombre);
+  // ── Elementos ocultos ──
+  var ocultos = {};
+  function ocultar(j, i) { (ocultos[j] || (ocultos[j] = {}))[i] = 1; }
+  if (filtro && fPag >= 0 && !grupos[fPag]) (filtro.excluir || []).forEach(function (t) { var i = idxPorTexto(fPag, t); if (i >= 0) ocultar(fPag, i); });
+  if ((av.filtroEtq && av.filtroEtq.op) || (av.filtroVal && av.filtroVal.op)) {
+    if (grupos[fFilas[0]]) avisos.push(hDest + ': los filtros de etiqueta/valor no se pasan sobre campos agrupados');
+    else try {
+      x15PivMedir = {}; x13RegenerarPivote(hDest);
+      var med = x15PivMedir; x15PivMedir = null;
+      var ex = x15ExcluidosPivote(med || {}, av);
+      Object.keys(ex).forEach(function (kx) { var i = idxPorTexto(fFilas[0], kx); if (i >= 0) ocultar(fFilas[0], i); });
+    } catch (e) { x15PivMedir = null; }
+  }
+  // Escala de tiempo → filtro de fechas con el mismo período (si la fecha ya está en filas o
+  // columnas se ocultan ahí; si no, va como filtro de informe)
+  var pagEsc = -1;
+  if (esc && fEsc >= 0 && campos[fEsc].fecha) {
+    if (grupos[fEsc]) avisos.push(hDest + ': la escala de tiempo no se aplica porque esa fecha está agrupada');
+    else {
+      items[fEsc].forEach(function (it, i) { if (it.t === 'm' || !fechaEnEscala(it.s, esc)) ocultar(fEsc, i); });
+      if (fFilas.indexOf(fEsc) === -1 && fEsc !== fCol && fEsc !== fPag) pagEsc = fEsc;
+    }
+  }
+  var paginas = (fPag >= 0 ? [fPag] : []).concat(pagEsc >= 0 && pagEsc !== fPag ? [pagEsc] : []);
+  var ordenManual = null, contraidos = {};
+  if (!grupos[fFilas[0]]) {
+    if (av.orden === 'manual' && av.ordenManual) ordenManual = av.ordenManual.map(function (kx) { return idxPorTexto(fFilas[0], kx); }).filter(function (i) { return i >= 0; });
+    Object.keys(av.contraidos || {}).forEach(function (ruta) { var p = ruta.split('\u0001'); if (p.length === 1) { var i = idxPorTexto(fFilas[0], p[0]); if (i >= 0) contraidos[i] = 1; } });
+  }
+  // Campo calculado
+  var calc = null, nombresBase = campos.slice(0, nBase).map(function (cp) { return cp.nombre; });
+  if (av.calc && av.calc.formula) {
+    var ok = true, fx = String(av.calc.formula).replace(/\[([^\]]+)\]/g, function (_, nn) {
+      var e = nombresBase.filter(function (x) { return x.toLowerCase() === nn.trim().toLowerCase(); })[0];
+      if (!e) { ok = false; return '0'; }
+      return /^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*$/.test(e) ? e : "'" + e.replace(/'/g, "''") + "'";
+    }).replace(/,/g, '.');
+    if (ok && /^[^"]*$/.test(fx)) calc = { nombre: nombreUnico(String(av.calc.nombre || 'Campo calculado')), formula: fx };
+    else avisos.push(hDest + ': el campo calculado no se pudo pasar a Excel');
+  }
+  var calcs = calc ? [calc] : [];
+  (av.medidas || []).forEach(function (nm) {
+    var mm = x18BuscarMedida(origen, nm); if (!mm) return;
+    var fx = x18MedidaAExcel(origen, mm.formula, function (c) { var j = porId[c]; return j === undefined ? null : campos[j].nombre; });
+    if (fx === null) { avisos.push(hDest + ': la medida "' + nm + '" no se puede pasar a Excel (Excel sin modelo de datos solo calcula sumas de campos); queda fuera de la tabla dinámica'); return; }
+    calcs.push({ nombre: nombreUnico(mm.nombre), formula: fx.replace(/,/g, '.'), medida: true });
+  });
+  var iCalc = nF + extras.length, nCampos = iCalc + calcs.length;
+  // ── Hoja auxiliar (oculta) con fórmulas que leen el origen ──
+  var origenX = nombresExport[origen], hojaFuente = origenX, refFuente = cellId(0, c1) + ':' + cellId(maxRow, c2), hojaAux = null;
+  if (aux && wb) {
+    var base = 'Din_' + String(nombresExport[hDest]).slice(0, 20), nomAux = base, q = 2;
+    while (wb.SheetNames.indexOf(nomAux) !== -1) nomAux = base.slice(0, 26) + '_' + q++;
+    var ws = {}, L = function (j) { return colLetter(j); };
+    campos.forEach(function (cp, j) { ws[L(j) + '1'] = { t: 's', v: cp.nombre }; });
+    filas.forEach(function (fi, ri) {
+      var fr = ri + 2, rO = ri + 1;
+      campos.forEach(function (cp, j) {
+        var val = fi[j], celda, f;
+        if (cp.ayuda) {
+          var crit = cp.claves.map(function (x) { return '$' + L(x) + '$2:$' + L(x) + fr + ',$' + L(x) + fr; }).join(',');
+          f = 'IF($' + L(cp.claves[cp.claves.length - 1]) + fr + '="",0,IF(COUNTIFS(' + crit + ')=1,1,0))';
+          celda = { t: 'n', v: val, f: f };
+        } else {
+          if (cp.rel) {
+            var hB = nombresExport[cp.rel.hojaB], nB = filasDeHojaRel(cp.rel.hojaB) + 1;
+            f = hB && nombresExport[origen] ? 'IFERROR(INDEX(' + x17Ref(hB, '$' + colLetter(cp.colB) + '$2:$' + colLetter(cp.colB) + '$' + nB) + ',MATCH(' + x17Ref(origenX, '$' + colLetter(cp.rel.colA) + (rO + 1)) + ',' + x17Ref(hB, '$' + colLetter(cp.rel.colB) + '$2:$' + colLetter(cp.rel.colB) + '$' + nB) + ',0)),"(sin relación)")' : null;
+          } else {
+            var src = x17Ref(origenX, cellId(rO, cp.col));
+            f = 'IF(' + src + '="","",' + src + ')';
+          }
+          var tv = x17Tipar(val);
+          celda = tv.t === 'n' ? { t: 'n', v: tv.v } : { t: 's', v: tv.t === 'm' ? '' : tv.s };
+          if (cp.fecha && tv.t === 'n') celda.z = 'dd/mm/yyyy';
+          if (f) celda.f = f;
+        }
+        ws[L(j) + fr] = celda;
+      });
+    });
+    ws['!ref'] = 'A1:' + L(nF - 1) + (maxRow + 1);
+    ws['!cols'] = campos.map(function () { return { wch: 14 }; });
+    XLSX.utils.book_append_sheet(wb, ws, nomAux);
+    wb.Workbook = wb.Workbook || {};
+    var hs = wb.Workbook.Sheets || [];
+    while (hs.length < wb.SheetNames.length - 1) hs.push({});
+    hs[wb.SheetNames.length - 1] = { Hidden: 1 };
+    wb.Workbook.Sheets = hs;
+    hojaFuente = nomAux; refFuente = 'A1:' + L(nF - 1) + (maxRow + 1); hojaAux = nomAux;
+    if (relIds.length) avisos.push(hDest + ': los campos relacionados se leen de la hoja oculta "' + nomAux + '"');
+  } else if (aux) return null;
+  if (conDistinto) avisos.push(hDest + ': "Recuento distinto" usa una columna de ayuda; los totales que juntan varios grupos pueden salir más altos');
+  // ── Caché ──
+  var def = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<pivotCacheDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1" refreshOnLoad="1" createdVersion="6" refreshedVersion="6" minRefreshableVersion="3" recordCount="' + registros.length + '">' +
+    '<cacheSource type="worksheet"><worksheetSource ref="' + refFuente + '" sheet="' + escXml(hojaFuente) + '"/></cacheSource><cacheFields count="' + nCampos + '">';
+  for (var jf = 0; jf < nF; jf++) {
+    var cpf = campos[jf], g = grupos[jf];
+    def += '<cacheField name="' + escXml(cpf.nombre) + '" numFmtId="' + (cpf.fecha ? 14 : 0) + '"><sharedItems' + (cpf.fecha ? x17AtributosFecha(items[jf]) : x17AtributosItems(items[jf])) + ' count="' + items[jf].length + '">' +
+      items[jf].map(function (it) { return cpf.fecha && it.t === 'n' ? '<d v="' + x17Iso(it.v) + '"/>' : x17ItemXml(it); }).join('') + '</sharedItems>' +
+      (g ? '<fieldGroup' + (g.par !== undefined ? ' par="' + g.par + '"' : '') + ' base="' + jf + '">' + g.xml + '<groupItems count="' + g.items.length + '">' + g.items.map(function (s) { return '<s v="' + escXml(s) + '"/>'; }).join('') + '</groupItems></fieldGroup>' : '') +
+      '</cacheField>';
+  }
+  extras.forEach(function (ex) {
+    def += '<cacheField name="' + escXml(ex.nombre) + '" numFmtId="0" databaseField="0"><fieldGroup base="' + ex.base + '">' + ex.xml + '<groupItems count="' + ex.items.length + '">' + ex.items.map(function (s) { return '<s v="' + escXml(s) + '"/>'; }).join('') + '</groupItems></fieldGroup></cacheField>';
+  });
+  calcs.forEach(function (cl) { def += '<cacheField name="' + escXml(cl.nombre) + '" numFmtId="0" formula="' + escXml(cl.formula) + '" databaseField="0"/>'; });
+  def += '</cacheFields></pivotCacheDefinition>';
+  var recs = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<pivotCacheRecords xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" count="' + registros.length + '">' +
+    registros.map(function (fi) { return '<r>' + fi.map(function (x) { return '<x v="' + x + '"/>'; }).join('') + '</r>'; }).join('') + '</pivotCacheRecords>';
+  // ── Ejes (los "Años" van antes del campo de fecha agrupado) ──
+  var ejeFilas = [], ejeCols = [];
+  extras.forEach(function (ex, i) { if (ex.donde === 'fila') ejeFilas.push(nF + i); });
+  ejeFilas = ejeFilas.concat(fFilas);
+  extras.forEach(function (ex, i) { if (ex.donde === 'col') ejeCols.push(nF + i); });
+  if (fCol >= 0) ejeCols.push(fCol);
+  // ── Valores ──
+  var datos = medidas.map(function (m) { return m.fn === 'distinto' ? distHelper[porId[m.col]] : porId[m.col]; });
+  calcs.forEach(function (cl, i) { datos.push(iCalc + i); });
+  if (datos.length > 1) ejeCols.push(-2);
+  // ── Definición de la tabla ──
+  var diseno = av.diseno || 'compacto', compacto = diseno === 'compacto', esquema = diseno === 'esquema';
+  var attrDis = compacto ? '' : (esquema ? ' compact="0"' : ' compact="0" outline="0"');
+  var subt = av.subtotales !== false;
+  var pf = '';
+  for (var jp = 0; jp < nCampos; jp++) {
+    var esFila = ejeFilas.indexOf(jp) !== -1, esCol = ejeCols.indexOf(jp) !== -1, esPag = paginas.indexOf(jp) !== -1, esDato = datos.indexOf(jp) !== -1;
+    var esFecha = jp < nF && campos[jp].fecha;
+    var at = (esFecha ? ' numFmtId="14"' : '') + ' showAll="0"' + attrDis + (esDato ? ' dataField="1"' : '');
+    if (jp >= iCalc) { pf += '<pivotField' + at + ' dragToRow="0" dragToCol="0" dragToPage="0" defaultSubtotal="0"/>'; continue; }
+    if (!esFila && !esCol && !esPag) { pf += '<pivotField' + at + '/>'; continue; }
+    var axis = esFila ? 'axisRow' : (esCol ? 'axisCol' : 'axisPage');
+    var gItems = jp >= nF ? extras[jp - nF].items : (grupos[jp] ? grupos[jp].items : null);
+    var nItems = gItems ? gItems.length : items[jp].length, orden = [];
+    for (var i = 0; i < nItems; i++) orden.push(i);
+    var sort = '', autoSort = '', principal = esFila && jp === fFilas[0];
+    if (principal) {
+      if (ordenManual && ordenManual.length) { var resto = orden.filter(function (i2) { return ordenManual.indexOf(i2) === -1; }); orden = ordenManual.concat(resto); }
+      else if (av.orden === 'az') sort = ' sortType="ascending"';
+      else if (av.orden === 'za') sort = ' sortType="descending"';
+      else if (av.orden === 'mayor' || av.orden === 'menor') {
+        sort = av.orden === 'mayor' ? ' sortType="descending"' : ' sortType="ascending"';
+        autoSort = '<autoSortScope><pivotArea dataOnly="0" outline="0" fieldPosition="0"><references count="1"><reference field="4294967294" count="1" selected="0"><x v="0"/></reference></references></pivotArea></autoSortScope>';
+      }
+    }
+    var sinSub = (esFila && !subt) || false;
+    var its2 = orden.map(function (i3) { return '<item x="' + i3 + '"' + (!gItems && ocultos[jp] && ocultos[jp][i3] ? ' h="1"' : '') + (principal && !gItems && contraidos[i3] ? ' sd="0"' : '') + '/>'; }).join('') + (sinSub ? '' : '<item t="default"/>');
+    pf += '<pivotField axis="' + axis + '"' + at + sort + (sinSub ? ' defaultSubtotal="0"' : '') + '><items count="' + (orden.length + (sinSub ? 0 : 1)) + '">' + its2 + '</items>' + autoSort + '</pivotField>';
+  }
+  var nomUsados = {};
+  campos.forEach(function (cp) { nomUsados[cp.nombre.toLowerCase()] = 1; }); extras.forEach(function (ex) { nomUsados[ex.nombre.toLowerCase()] = 1; }); calcs.forEach(function (cl) { nomUsados[cl.nombre.toLowerCase()] = 1; });
+  var mostrar = X17_MOSTRAR[av.mostrar] || '', x14 = { pct_padre: 'percentOfParentRow', rank_desc: 'rankDescending', rank_asc: 'rankAscending' }[av.mostrar] || '';
+  var df = datos.map(function (fld, i) {
+    var fn = i < medidas.length ? medidas[i].fn : 'suma';
+    var clD = i < medidas.length ? null : calcs[i - medidas.length];
+    var nomD = i < medidas.length ? (NOMBRES_FN_PIVOTE[fn] || 'Suma') + ' de ' + campos[porId[medidas[i].col]].nombre : (clD.medida ? clD.nombre : 'Suma de ' + clD.nombre);
+    while (nomUsados[nomD.toLowerCase()]) nomD += ' ';
+    nomUsados[nomD.toLowerCase()] = 1;
+    var sub = fn === 'distinto' ? '' : (X17_FN[fn] && X17_FN[fn] !== 'sum' ? ' subtotal="' + X17_FN[fn] + '"' : '');
+    var a = ' name="' + escXml(nomD) + '" fld="' + fld + '"' + sub, ext = '';
+    var base = fFilas[0];
+    if (i === 0 && mostrar) {
+      a += ' showDataAs="' + mostrar + '"';
+      if (mostrar === 'runTotal') a += ' baseField="' + base + '" baseItem="0"';
+      else if (mostrar === 'difference' || mostrar === 'percentDiff') a += ' baseField="' + base + '" baseItem="1048828"';
+      else if (mostrar === 'percent') { var bi = grupos[fFilas[0]] ? 0 : idxPorTexto(fFilas[0], av.mostrarBase || ''); a += ' baseField="' + base + '" baseItem="' + Math.max(0, bi) + '"'; }
+      else a += ' baseField="0" baseItem="0"';
+      if (/^percent/.test(mostrar)) a += ' numFmtId="10"';
+    } else if (i === 0 && x14) {
+      a += ' baseField="' + (x14 === 'percentOfParentRow' ? 0 : base) + '" baseItem="0"' + (x14 === 'percentOfParentRow' ? ' numFmtId="10"' : '');
+      ext = '<extLst><ext uri="{E15A36E0-9728-4e99-A89B-3F7291B0FE68}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:dataField pivotShowAs="' + x14 + '"/></ext></extLst>';
+    } else a += ' baseField="0" baseItem="0"';
+    return ext ? '<dataField' + a + '>' + ext + '</dataField>' : '<dataField' + a + '/>';
+  }).join('');
+  // Ubicación: donde la matriz pinta la tabla (fila 3)
+  var dd = sheetData[hDest] || {}, mR = 2, mC = Math.max(1, datos.length);
+  for (var kd in x21Plano(dd)) { var md = /^([A-Z]+)(\d+)$/.exec(kd); if (md) { var rr = +md[2] - 1, cc = colIndex(md[1]); if (rr > mR) mR = rr; if (cc > mC) mC = cc; } }
+  var nColEjes = ejeCols.length;
+  var loc = 'A3:' + cellId(Math.max(mR, 3 + nColEjes), mC);
+  var est = X17_ESTILO[av.estilo] || 'PivotStyleLight16';
+  var tbl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<pivotTableDefinition xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" name="' + escXml('TablaDinámica' + cacheId) + '" cacheId="' + cacheId + '" applyNumberFormats="0" applyBorderFormats="0" applyFontFormats="0" applyPatternFormats="0" applyAlignmentFormats="0" applyWidthHeightFormats="1" dataCaption="Valores" updatedVersion="6" minRefreshableVersion="3" useAutoFormatting="1" itemPrintTitles="1" createdVersion="6" indent="0"' +
+    (compacto ? ' outline="1" outlineData="1"' : (esquema ? ' compact="0" compactData="0" outline="1" outlineData="1"' : ' compact="0" compactData="0" gridDropZones="1"')) +
+    (av.totalGeneral === false ? ' rowGrandTotals="0" colGrandTotals="0"' : '') +
+    (av.vacias !== undefined && av.vacias !== null ? ' showMissing="1" missingCaption="' + escXml(av.vacias) + '"' : '') +
+    (av.errores !== undefined && av.errores !== null ? ' showError="1" errorCaption="' + escXml(av.errores) + '"' : '') +
+    (paginas.length > 1 ? ' pageOverThenDown="1"' : '') +
+    ' multipleFieldFilters="0" rowHeaderCaption="' + escXml(cfg.etiquetaFilas || campos[fFilas[0]].nombre || 'Etiquetas de fila') + '">' +
+    '<location ref="' + loc + '" firstHeaderRow="1" firstDataRow="' + (1 + Math.max(1, nColEjes)) + '" firstDataCol="1"' + (paginas.length ? ' rowPageCount="1" colPageCount="' + paginas.length + '"' : '') + '/>' +
+    '<pivotFields count="' + nCampos + '">' + pf + '</pivotFields>' +
+    '<rowFields count="' + ejeFilas.length + '">' + ejeFilas.map(function (x) { return '<field x="' + x + '"/>'; }).join('') + '</rowFields>' +
+    '<rowItems count="1"><i t="grand"><x/></i></rowItems>' +
+    (nColEjes ? '<colFields count="' + nColEjes + '">' + ejeCols.map(function (x) { return '<field x="' + x + '"/>'; }).join('') + '</colFields>' : '') +
+    '<colItems count="1"><i/></colItems>' +
+    (paginas.length ? '<pageFields count="' + paginas.length + '">' + paginas.map(function (x) { return '<pageField fld="' + x + '" hier="-1"/>'; }).join('') + '</pageFields>' : '') +
+    '<dataFields count="' + datos.length + '">' + df + '</dataFields>' +
+    '<pivotTableStyleInfo name="' + est + '" showRowHeaders="1" showColHeaders="1" showRowStripes="' + (av.bandas ? 1 : 0) + '" showColStripes="0" showLastColumn="1"/>' +
+    '</pivotTableDefinition>';
+  return { hoja: hDest, cacheId: cacheId, def: def, recs: recs, tbl: tbl, aux: hojaAux };
+}
+function x17PivotesParaExportar(nombresExport, ordenExport, wb) {
+  var lista = [], avisos = [], id = 1;
+  ordenExport.forEach(function (h) {
+    var cfg = sheetPivoteConfig[h]; if (!cfg || !cfg.origen) return;
+    try {
+      var p = x17ArmarPivote(h, cfg, nombresExport, id, avisos, wb);
+      if (p) { p.indice = ordenExport.indexOf(h) + 1; lista.push(p); id++; }
+      else avisos.push(h + ': se exporta con los valores (no se pudo armar como tabla dinámica)');
+    } catch (e) { avisos.push(h + ': no se pudo pasar como tabla dinámica (' + (e && e.message) + ')'); }
+  });
+  lista.avisos = avisos;
+  return lista;
+}
+function x17EscribirPivotes(leer, escribir, lista) {
+  var REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var tipos = leer('[Content_Types].xml') || '', extra = '';
+  var wbRels = leer('xl/_rels/workbook.xml.rels') || '', wbX = leer('xl/workbook.xml') || '';
+  var caches = '';
+  lista.forEach(function (p, i) {
+    var n = i + 1;
+    escribir('xl/pivotCache/pivotCacheDefinition' + n + '.xml', p.def);
+    escribir('xl/pivotCache/pivotCacheRecords' + n + '.xml', p.recs);
+    escribir('xl/pivotCache/_rels/pivotCacheDefinition' + n + '.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/pivotCacheRecords" Target="pivotCacheRecords' + n + '.xml"/></Relationships>');
+    escribir('xl/pivotTables/pivotTable' + n + '.xml', p.tbl);
+    escribir('xl/pivotTables/_rels/pivotTable' + n + '.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/pivotCacheDefinition" Target="../pivotCache/pivotCacheDefinition' + n + '.xml"/></Relationships>');
+    extra += '<Override PartName="/xl/pivotCache/pivotCacheDefinition' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"/>' +
+      '<Override PartName="/xl/pivotCache/pivotCacheRecords' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml"/>' +
+      '<Override PartName="/xl/pivotTables/pivotTable' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"/>';
+    wbRels = wbRels.replace('</Relationships>', '<Relationship Id="rIdPc' + n + '" Type="' + REL + '/pivotCacheDefinition" Target="pivotCache/pivotCacheDefinition' + n + '.xml"/></Relationships>');
+    caches += '<pivotCache cacheId="' + p.cacheId + '" r:id="rIdPc' + n + '"/>';
+    // La hoja que muestra la tabla
+    var rutaRels = 'xl/worksheets/_rels/sheet' + p.indice + '.xml.rels', rels = leer(rutaRels);
+    var rel = '<Relationship Id="rIdPt' + n + '" Type="' + REL + '/pivotTable" Target="../pivotTables/pivotTable' + n + '.xml"/>';
+    rels = rels ? rels.replace('</Relationships>', rel + '</Relationships>') : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rel + '</Relationships>';
+    escribir(rutaRels, rels);
+  });
+  escribir('[Content_Types].xml', tipos.replace('</Types>', extra + '</Types>'));
+  escribir('xl/_rels/workbook.xml.rels', wbRels);
+  if (!/<workbook[^>]*xmlns:r=/.test(wbX)) wbX = wbX.replace('<workbook ', '<workbook xmlns:r="' + REL + '" ');
+  // pivotCaches va después de calcPr / oleSize / customWorkbookViews
+  var tag = '<pivotCaches>' + caches + '</pivotCaches>', m = /<calcPr\b[^>]*\/>|<calcPr\b[^>]*>[\s\S]*?<\/calcPr>/.exec(wbX);
+  if (m) wbX = wbX.slice(0, m.index + m[0].length) + tag + wbX.slice(m.index + m[0].length);
+  else {
+    var cands = ['<smartTagPr', '<smartTagTypes', '<webPublishing', '<fileRecoveryPr', '<webPublishObjects', '<extLst', '</workbook>'];
+    for (var q = 0; q < cands.length; q++) { var ix = wbX.indexOf(cands[q]); if (ix !== -1) { wbX = wbX.slice(0, ix) + tag + wbX.slice(ix); break; } }
+  }
+  escribir('xl/workbook.xml', wbX);
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (18) · Medidas del modelo de datos, y minigráficos, segmentaciones
+// y filas ocultas que viajan a Excel como objetos de Excel
+// ════════════════════════════════════════════════════════════════
+
+// ── 1) MEDIDAS (como Power Pivot / DAX, en sencillo) ──
+// Una medida es un cálculo con nombre sobre una tabla (hoja con encabezados en la fila 1):
+//   Ventas Totales := SUMA([Monto])
+//   Ticket promedio := DIVIDIR([Ventas Totales]; CONTARFILAS())
+// Sirve en cualquier tabla dinámica de esa tabla (se calcula en cada grupo) y en una celda
+// con =MEDIDA("Ventas Totales"; "Región"; "Cartago").
+// Se guardan con el libro en opcionesLibro.medidas = [{ tabla, nombre, formula, formato }].
+var X18_FN = { 'SUMA': 'suma', 'SUM': 'suma', 'PROMEDIO': 'promedio', 'AVERAGE': 'promedio', 'CONTAR': 'contar', 'COUNT': 'contar', 'CONTARA': 'contara', 'COUNTA': 'contara', 'MAX': 'max', 'MIN': 'min', 'CONTAR.DISTINTO': 'distinto', 'DISTINCTCOUNT': 'distinto', 'DISTINTO': 'distinto' };
+function x18Medidas() { if (!Array.isArray(opcionesLibro.medidas)) opcionesLibro.medidas = []; return opcionesLibro.medidas; }
+function x18MedidasDe(tabla) { return x18Medidas().filter(function (m) { return m && m.tabla === tabla; }); }
+function x18BuscarMedida(tabla, nombre) {
+  var n = String(nombre || '').trim().toLowerCase();
+  return x18Medidas().filter(function (m) { return m && m.tabla === tabla && String(m.nombre).trim().toLowerCase() === n; })[0] || null;
+}
+function x18BuscarCampo(tabla, nombre, prefijo) {
+  var enc = pivoteLeerEncabezados(tabla), n = String(nombre).trim().toLowerCase(), p = String(prefijo || '').trim().replace(/^'|'$/g, '');
+  var cand = [n];
+  if (p && p.toLowerCase() !== String(tabla).toLowerCase()) cand = [p.toLowerCase() + ' › ' + n];
+  for (var i = 0; i < enc.length; i++) if (cand.indexOf(String(enc[i].nombre).trim().toLowerCase()) !== -1) return enc[i].col;
+  return null;
+}
+// Pasa la fórmula a una función de JavaScript. refs = columnas que necesita (incluye las de
+// las medidas que usa). Columna -1 = "una fila" (para CONTARFILAS).
+function x18Compilar(tabla, formula, pila) {
+  pila = pila || [];
+  var refs = [], usa = [], err = null;
+  function ref(c) { if (refs.indexOf(c) === -1) refs.push(c); }
+  var s = String(formula || '').trim().replace(/^=/, '').replace(/:=/, '');
+  if (!s) return { error: 'La fórmula está vacía.' };
+  if (/"/.test(s)) return { error: 'Las medidas no llevan comillas: usá [Campo] y funciones como SUMA([Monto]).' };
+  s = s.replace(/(\d),(\d)/g, '$1.$2');
+  s = s.replace(/\b(CONTAR\.DISTINTO|DISTINCTCOUNT|DISTINTO|SUMA|SUM|PROMEDIO|AVERAGE|CONTARA|COUNTA|CONTAR|COUNT|MAX|MIN)\s*\(\s*('[^']*'|[A-Za-zÁÉÍÓÚÑáéíóúñ0-9_ ]*)?\s*\[([^\]]+)\]\s*\)/gi, function (_, fn, pre, campo) {
+    var c = x18BuscarCampo(tabla, campo, pre);
+    if (c === null) { err = err || 'No encontré el campo [' + campo + '] en "' + tabla + '".'; return '0'; }
+    ref(c);
+    return 'A.f("' + X18_FN[fn.toUpperCase()] + '",' + c + ')';
+  });
+  s = s.replace(/\b(CONTARFILAS|COUNTROWS)\s*\(\s*[^()]*\)/gi, function () { ref(-1); return 'A.n()'; });
+  s = s.replace(/\b(DIVIDIR|DIVIDE)\s*\(/gi, 'A.div(');
+  s = s.replace(/\[([^\]]+)\]/g, function (_, nm) {
+    var m = x18BuscarMedida(tabla, nm);
+    if (!m) { err = err || 'No existe la medida [' + nm + '] en "' + tabla + '" (para un campo usá SUMA([' + nm + ']) u otra función).'; return '0'; }
+    if (pila.indexOf(m) !== -1) { err = err || 'La medida [' + nm + '] se usa a sí misma.'; return '0'; }
+    var sub = x18Compilar(tabla, m.formula, pila.concat([m]));
+    if (sub.error) { err = err || sub.error; return '0'; }
+    sub.refs.forEach(ref);
+    usa.push(sub);
+    return 'A.m(' + (usa.length - 1) + ')';
+  });
+  s = s.replace(/;/g, ',');
+  var resto = s.replace(/A\.f\("[a-z]+",-?\d+\)|A\.n\(\)|A\.m\(\d+\)|A\.div\(/g, '');
+  if (err) return { error: err };
+  if (!/^[\s\d.+\-*/(),]*$/.test(resto)) return { error: 'No entiendo una parte de la fórmula: "' + resto.replace(/[\s\d.+\-*/(),]/g, '').slice(0, 30) + '". Usá SUMA, PROMEDIO, CONTAR, CONTARA, MAX, MIN, CONTAR.DISTINTO, CONTARFILAS, DIVIDIR y [otras medidas].' };
+  var f;
+  try { f = new Function('A', 'return (' + s + ');'); } catch (e) { return { error: 'La fórmula tiene un error de paréntesis o de operadores.' }; }
+  return { refs: refs, f: f, usa: usa };
+}
+function x18NumMedida(v) {
+  if (typeof v === 'number') return v;
+  var t = String(v == null ? '' : v); if (!/\d/.test(t)) return null;
+  var n = parseFloat(limpiaNum(t)); return isNaN(n) ? null : n;
+}
+// Evalúa una medida compilada. datos(c) devuelve la lista de valores (sin vacíos) del campo c
+// en el grupo; filas = cuántas filas tiene el grupo.
+function x18Evaluar(comp, datos, filas) {
+  var A = {
+    f: function (fn, c) {
+      var arr = datos(c) || [];
+      if (fn === 'contara') return arr.length;
+      if (fn === 'distinto') { var u = {}; arr.forEach(function (x) { u[String(x).trim().toLowerCase()] = 1; }); return Object.keys(u).length; }
+      var nums = []; arr.forEach(function (x) { var n = x18NumMedida(x); if (n !== null) nums.push(n); });
+      if (fn === 'contar') return nums.length;
+      if (fn === 'suma') return nums.reduce(function (a, b) { return a + b; }, 0);
+      if (!nums.length) return fn === 'promedio' ? NaN : 0;
+      if (fn === 'promedio') return nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
+      return fn === 'max' ? Math.max.apply(null, nums) : Math.min.apply(null, nums);
+    },
+    n: function () { return filas; },
+    div: function (a, b, alt) { return b ? a / b : (alt === undefined ? NaN : alt); },
+    m: function (i) { return x18Evaluar(comp.usa[i], datos, filas); }
+  };
+  var x; try { x = comp.f(A); } catch (e) { x = NaN; }
+  return x;
+}
+function x18Resultado(x) { return typeof x === 'number' && isFinite(x) ? x : (typeof x === 'number' && isNaN(x) ? '' : '#DIV/0!'); }
+// Las medidas elegidas para una tabla dinámica, ya compiladas
+function x18MedidasDePivote(origen, av) {
+  var out = [];
+  (av && av.medidas || []).forEach(function (nm) {
+    var m = x18BuscarMedida(origen, nm); if (!m) return;
+    var c = x18Compilar(origen, m.formula); if (c.error) return;
+    out.push({ nombre: m.nombre, comp: c, formato: m.formato || '' });
+  });
+  return out;
+}
+// =MEDIDA("nombre"; ["campo"; valor; …]) — evalúa la medida sobre las filas que cumplen
+function x18MedidaEnCelda(tabla, nombre, pares) {
+  var m = x18BuscarMedida(tabla, nombre);
+  if (!m) {
+    var otras = x18Medidas().filter(function (x) { return x && String(x.nombre).trim().toLowerCase() === String(nombre).trim().toLowerCase(); });
+    if (otras.length === 1) m = otras[0]; else return '#N/A';
+  }
+  tabla = m.tabla;
+  if (sheets.indexOf(tabla) === -1) return '#REF!';
+  var comp = x18Compilar(tabla, m.formula); if (comp.error) return '#VALOR!';
+  var filtros = [];
+  for (var i = 0; i + 1 < pares.length; i += 2) {
+    var c = x18BuscarCampo(tabla, pares[i]); if (c === null) return '#N/A';
+    filtros.push({ c: c, v: String(pares[i + 1]).trim().toLowerCase() });
+  }
+  indicesRelacionPivote = {};
+  var d = sheetData[tabla] || {}, maxRow = filasDeHojaRel(tabla), cols = {}, filas = 0;
+  // Una fila cuenta si tiene algo en los campos que usa la medida (o en la tabla, para CONTARFILAS sola)
+  var propias = [];
+  comp.refs.forEach(function (cc) {
+    if (cc >= BASE_CAMPO_RELACION) { var rl = (opcionesLibro.relaciones || [])[Math.floor((cc - BASE_CAMPO_RELACION) / 100)]; if (rl && propias.indexOf(rl.colA) === -1) propias.push(rl.colA); }
+    else if (cc >= 0 && propias.indexOf(cc) === -1) propias.push(cc);
+  });
+  if (!propias.length) Object.keys(d).forEach(function (k) { var mm = /^([A-Z]+)1$/.exec(k); if (mm && d[k] !== '' && String(d[k]).charAt(0) !== '=') propias.push(colIndex(mm[1])); });
+  for (var r = 1; r <= maxRow; r++) {
+    if (!propias.some(function (cc) { var x = d[cellId(r, cc)]; return x !== undefined && x !== ''; })) continue;
+    if (filtros.some(function (f) { return String(valorCampoPivote(tabla, r, f.c)).trim().toLowerCase() !== f.v; })) continue;
+    filas++;
+    comp.refs.forEach(function (cc) {
+      if (cc < 0) return;
+      var v = valorCampoPivote(tabla, r, cc);
+      if (v === '' || v === null || v === undefined) return;
+      (cols[cc] || (cols[cc] = [])).push(v);
+    });
+  }
+  return x18Resultado(x18Evaluar(comp, function (cc) { return cols[cc]; }, filas));
+}
+// Pasa una medida a un "campo calculado" de Excel cuando solo suma campos (Excel calcula
+// los campos calculados sobre las sumas). Devuelve null si no se puede.
+function x18MedidaAExcel(tabla, formula, nombreDe, pila) {
+  pila = pila || [];
+  var s = String(formula || '').trim().replace(/^=/, '').replace(/:=/, '').replace(/(\d),(\d)/g, '$1.$2'), malo = false;
+  s = s.replace(/\b(CONTAR\.DISTINTO|DISTINCTCOUNT|DISTINTO|SUMA|SUM|PROMEDIO|AVERAGE|CONTARA|COUNTA|CONTAR|COUNT|MAX|MIN)\s*\(\s*('[^']*'|[A-Za-zÁÉÍÓÚÑáéíóúñ0-9_ ]*)?\s*\[([^\]]+)\]\s*\)/gi, function (_, fn, pre, campo) {
+    var c = x18BuscarCampo(tabla, campo, pre);
+    if (c === null || X18_FN[fn.toUpperCase()] !== 'suma') { malo = true; return '0'; }
+    var n = nombreDe(c); if (!n) { malo = true; return '0'; }
+    return /^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*$/.test(n) ? n : "'" + n.replace(/'/g, "''") + "'";
+  });
+  if (/\b(CONTARFILAS|COUNTROWS)\s*\(/i.test(s)) return null;
+  s = s.replace(/\[([^\]]+)\]/g, function (_, nm) {
+    var m = x18BuscarMedida(tabla, nm);
+    if (!m || pila.indexOf(m) !== -1) { malo = true; return '0'; }
+    var sub = x18MedidaAExcel(tabla, m.formula, nombreDe, pila.concat([m]));
+    if (sub === null) { malo = true; return '0'; }
+    return '(' + sub + ')';
+  });
+  if (malo) return null;
+  // DIVIDIR(a; b) → (a)/(b)
+  for (var guard = 0; guard < 50; guard++) {
+    var mm = /\b(DIVIDIR|DIVIDE)\s*\(/i.exec(s); if (!mm) break;
+    var i0 = mm.index + mm[0].length, prof = 0, coma = -1, fin = -1;
+    for (var i = i0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === '(') prof++;
+      else if (ch === ')') { if (prof === 0) { fin = i; break; } prof--; }
+      else if ((ch === ';' || ch === ',') && prof === 0 && coma === -1) coma = i;
+    }
+    if (fin === -1 || coma === -1) return null;
+    s = s.slice(0, mm.index) + '((' + s.slice(i0, coma) + ')/(' + s.slice(coma + 1, fin) + '))' + s.slice(fin + 1);
+  }
+  if (/[;"]/.test(s)) return null;
+  var resto = s.replace(/'[^']*'|[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*/g, '');
+  if (!/^[\s\d.+\-*/()]*$/.test(resto)) return null;
+  return s;
+}
+
+// Motor de fórmulas: =MEDIDA("nombre"; "campo"; valor; …)
+(function () {
+  if (FN_MOTOR_NOMBRES.indexOf('MEDIDA') === -1) FN_MOTOR_NOMBRES.push('MEDIDA');
+  var oCV = computeExpr;
+  computeExpr = function (expr) {
+    if (typeof expr === 'string' && /^\s*MEDIDA\s*\(/i.test(expr) && /\)\s*$/.test(expr)) {
+      var abre = expr.indexOf('('), dentro = expr.slice(abre + 1, expr.lastIndexOf(')'));
+      var prof = 0, ok = true;
+      for (var i = 0; i < dentro.length; i++) { var ch = dentro.charAt(i); if (ch === '"') { var j = dentro.indexOf('"', i + 1); if (j === -1) { ok = false; break; } i = j; continue; } if (ch === '(') prof++; else if (ch === ')') { prof--; if (prof < 0) { ok = false; break; } } }
+      if (ok) {
+        var args = splitArgs(dentro).map(function (a) { return resolveArg(a); });
+        return x18MedidaEnCelda(hojaFormulaActual || activeSheet, String(args[0] == null ? '' : args[0]), args.slice(1));
+      }
+    }
+    return oCV.apply(this, arguments);
+  };
+  var f = { n: 'MEDIDA', e: 'MEASURE', d: 'Devuelve el valor de una medida del modelo de datos (Datos → Medidas). Opcional: pares de campo y valor para filtrar.', s: 'MEDIDA("nombre"; ["campo"; valor]; …)', x: '=MEDIDA("Ventas Totales"; "Región"; "Cartago")' };
+  try { ['Búsqueda', 'Base de datos'].forEach(function (c) { if (fnData[c] && !fnData[c].some(function (x) { return x.n === f.n; })) fnData[c].push(f); }); } catch (e) {}
+  try { X7_SOLO_MATRIZ.MEDIDA = 'medida del modelo de datos (se exporta el valor)'; } catch (e) {}
+})();
+
+// Administrador de medidas
+function abrirMedidasX18(tablaIni, editar) {
+  var tablas = sheets.filter(function (h) { return !sheetPivoteConfig[h] && pivoteLeerEncabezadosPropios(h).length; });
+  if (!tablas.length) { aviso('Primero necesitás una tabla: una hoja con encabezados en la fila 1.'); return; }
+  var tabla = tablaIni && tablas.indexOf(tablaIni) !== -1 ? tablaIni : (tablas.indexOf(activeSheet) !== -1 ? activeSheet : (sheetPivoteConfig[activeSheet] && tablas.indexOf(sheetPivoteConfig[activeSheet].origen) !== -1 ? sheetPivoteConfig[activeSheet].origen : tablas[0]));
+  var m = editar || null;
+  var lista = x18Medidas().filter(Boolean).map(function (x, i) {
+    var c = x18Compilar(x.tabla, x.formula), val = c.error ? '⚠ ' + c.error : x18MedidaEnCelda(x.tabla, x.nombre, []);
+    return '<div class="lpItem"><span><b>' + escHtml(x.nombre) + '</b> <small>(' + escHtml(x.tabla) + ')</small><br><code style="font-size:11px">' + escHtml(x.formula) + '</code><br><small>Total: ' + escHtml(typeof val === 'number' ? formatearMedidaX18(val, x.formato) : val) + '</small></span><span><button type="button" data-ed="' + i + '">✏️</button><button type="button" data-bo="' + i + '">🗑</button></span></div>';
+  }).join('');
+  var campos = function (t) { return pivoteLeerEncabezados(t).map(function (e) { return '<button type="button" class="x18Campo" data-n="' + escHtml(e.nombre) + '">' + escHtml(e.nombre) + '</button>'; }).join(''); };
+  var html = '<div class="mcrNota">Una medida es un cálculo con nombre que podés usar en cualquier tabla dinámica de esa tabla (se calcula en cada grupo) y en una celda con <b>=MEDIDA("nombre")</b>. Ejemplos: <code>SUMA([Monto])</code>, <code>DIVIDIR([Ventas Totales]; CONTARFILAS())</code>, <code>SUMA([Monto]) - SUMA([Costo])</code>.</div>' +
+    (lista || '<div class="mcrNota">Todavía no hay medidas.</div>') +
+    '<div class="x11FcSec">' + (m ? 'Modificar medida' : 'Nueva medida') + '</div>' +
+    '<label class="mcrF">Tabla</label><select id="x18Tab" class="mcrI">' + tablas.map(function (t) { return '<option' + (t === (m ? m.tabla : tabla) ? ' selected' : '') + '>' + escHtml(t) + '</option>'; }).join('') + '</select>' +
+    '<label class="mcrF">Nombre</label><input id="x18Nom" class="mcrI" placeholder="Ej: Ventas Totales" value="' + escHtml(m ? m.nombre : '') + '">' +
+    '<label class="mcrF">Fórmula</label><input id="x18For" class="mcrI" placeholder="SUMA([Monto])" value="' + escHtml(m ? m.formula : '') + '" autocapitalize="off" autocomplete="off">' +
+    '<div id="x18Campos" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;"></div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + ['SUMA(', 'PROMEDIO(', 'CONTAR(', 'CONTARA(', 'CONTAR.DISTINTO(', 'MAX(', 'MIN(', 'CONTARFILAS()', 'DIVIDIR('].map(function (t) { return '<button type="button" class="x18Fn">' + t + '</button>'; }).join('') + '</div>' +
+    '<label class="mcrF">Formato</label><select id="x18Fmt" class="mcrI"><option value="">Número</option><option value="moneda"' + (m && m.formato === 'moneda' ? ' selected' : '') + '>Moneda (₡)</option><option value="pct"' + (m && m.formato === 'pct' ? ' selected' : '') + '>Porcentaje</option><option value="entero"' + (m && m.formato === 'entero' ? ' selected' : '') + '>Entero</option></select>' +
+    '<div id="x18Prev" class="mcrNota"></div>';
+  abrirPanel('📐 Medidas (modelo de datos)', html, [{ texto: 'Cerrar' }, { texto: m ? 'Guardar cambios' : 'Agregar medida', ok: true, accion: function () {
+    var t = g('x18Tab').value, n = g('x18Nom').value.trim(), fo = g('x18For').value.trim();
+    if (!n) { alert('Ponele nombre a la medida.'); return false; }
+    var otra = x18BuscarMedida(t, n); if (otra && otra !== m) { alert('Ya hay una medida "' + n + '" en ' + t + '.'); return false; }
+    var c = x18Compilar(t, fo); if (c.error) { alert(c.error); return false; }
+    snapshot();
+    var nueva = { tabla: t, nombre: n, formula: fo.replace(/^=/, ''), formato: g('x18Fmt').value };
+    var L = x18Medidas(), i = m ? L.indexOf(m) : -1;
+    if (i >= 0) {
+      // Si cambió el nombre, las tablas dinámicas que la usan se actualizan
+      if (m.nombre !== n) Object.keys(sheetPivoteConfig).forEach(function (h) { var cf = sheetPivoteConfig[h]; if (cf && cf.av && cf.av.medidas) cf.av.medidas = cf.av.medidas.map(function (x) { return x === m.nombre ? n : x; }); });
+      L[i] = nueva;
+    } else L.push(nueva);
+    x18ActualizarPivotesConMedidas(t); autoSave(); aviso('📐 Medida "' + n + '" guardada');
+    setTimeout(function () { abrirMedidasX18(t); }, 0);
+  } }]);
+  function g(id) { return document.getElementById(id); }
+  function prev() {
+    var t = g('x18Tab').value, fo = g('x18For').value.trim(), box = g('x18Prev');
+    if (!fo) { box.textContent = ''; return; }
+    var c = x18Compilar(t, fo);
+    if (c.error) { box.textContent = '⚠ ' + c.error; return; }
+    var tmp = { tabla: t, nombre: '\u0000prev', formula: fo, formato: g('x18Fmt').value }; x18Medidas().push(tmp);
+    try { var v = x18MedidaEnCelda(t, '\u0000prev', []); box.textContent = '✔ Total en toda la tabla: ' + (typeof v === 'number' ? formatearMedidaX18(v, tmp.formato) : v); }
+    finally { x18Medidas().splice(x18Medidas().indexOf(tmp), 1); }
+  }
+  function pintarCampos() { g('x18Campos').innerHTML = campos(g('x18Tab').value); }
+  function insertar(txt) { var e = g('x18For'), a = e.selectionStart == null ? e.value.length : e.selectionStart, b = e.selectionEnd == null ? a : e.selectionEnd; e.value = e.value.slice(0, a) + txt + e.value.slice(b); e.focus(); var p = a + txt.length; try { e.setSelectionRange(p, p); } catch (er) {} prev(); }
+  pintarCampos(); prev();
+  g('x18Tab').addEventListener('change', function () { pintarCampos(); prev(); });
+  ['x18For', 'x18Fmt'].forEach(function (id) { g(id).addEventListener('input', prev); g(id).addEventListener('change', prev); });
+  var body = g('mcrPanelBody');
+  body.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('x18Campo')) insertar('[' + b.getAttribute('data-n') + ']');
+    else if (b.classList.contains('x18Fn')) insertar(b.textContent);
+    else if (b.hasAttribute('data-ed')) { var x = x18Medidas().filter(Boolean)[+b.getAttribute('data-ed')]; cerrarPanel(); abrirMedidasX18(x.tabla, x); }
+    else if (b.hasAttribute('data-bo')) {
+      var y = x18Medidas().filter(Boolean)[+b.getAttribute('data-bo')];
+      confirmarPro('¿Borrar la medida "' + y.nombre + '"? Las tablas dinámicas que la usan la pierden.').then(function (ok) {
+        if (!ok) return;
+        snapshot(); var L = x18Medidas(); L.splice(L.indexOf(y), 1);
+        Object.keys(sheetPivoteConfig).forEach(function (h) { var cf = sheetPivoteConfig[h]; if (cf && cf.av && cf.av.medidas) cf.av.medidas = cf.av.medidas.filter(function (z) { return z !== y.nombre || cf.origen !== y.tabla; }); });
+        x18ActualizarPivotesConMedidas(y.tabla); autoSave(); cerrarPanel(); abrirMedidasX18(y.tabla);
+      });
+    }
+  });
+}
+function formatearMedidaX18(v, formato) {
+  if (typeof v !== 'number') return String(v);
+  if (formato === 'pct') return (v * 100).toLocaleString('es-CR', { maximumFractionDigits: 2 }) + ' %';
+  if (formato === 'moneda') return '₡' + v.toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (formato === 'entero') return Math.round(v).toLocaleString('es-CR');
+  return v.toLocaleString('es-CR', { maximumFractionDigits: 4 });
+}
+function x18ActualizarPivotesConMedidas(tabla) {
+  var act = activeSheet;
+  Object.keys(sheetPivoteConfig).forEach(function (h) {
+    var cf = sheetPivoteConfig[h];
+    if (cf && cf.origen === tabla && cf.av && cf.av.medidas && cf.av.medidas.length && sheets.indexOf(h) !== -1) { try { activeSheet = h; x13RegenerarPivote(h); } catch (e) {} }
+  });
+  activeSheet = act; cacheCalculo = null; buildTable();
+}
+// Asistente de tabla dinámica: casillas con las medidas de la tabla de origen
+(function () {
+  var ancla = document.getElementById('x15PivMas') || document.getElementById('pivoteSubtot'); if (!ancla) return;
+  var cont = document.createElement('div'); cont.id = 'x18PivMed';
+  cont.innerHTML = '<label>Medidas del modelo <small style="font-weight:400">(cálculos con nombre de esta tabla)</small></label><div id="x18PivMedLista" class="pivNota"></div><button type="button" id="x18PivMedAdmin" style="margin-top:4px;">📐 Administrar medidas…</button>';
+  var padre = ancla.id === 'x15PivMas' ? ancla : ancla.parentNode;
+  padre.parentNode.insertBefore(cont, padre);
+  var origenActual = null;
+  function pintar(origen, elegidas) {
+    origenActual = origen;
+    var L = x18MedidasDe(origen), box = document.getElementById('x18PivMedLista');
+    box.innerHTML = L.length ? L.map(function (m) { return '<label class="pivChk" style="margin:2px 0;"><input type="checkbox" class="x18PivMedChk" value="' + escHtml(m.nombre) + '"' + ((elegidas || []).indexOf(m.nombre) !== -1 ? ' checked' : '') + '> ' + escHtml(m.nombre) + ' <small style="opacity:.7">= ' + escHtml(m.formula) + '</small></label>'; }).join('') : 'Esta tabla no tiene medidas todavía.';
+  }
+  document.getElementById('x18PivMedAdmin').addEventListener('click', function () {
+    var ov = document.getElementById('pivoteOverlay'); if (ov) ov.classList.remove('show');
+    abrirMedidasX18(origenActual);
+  });
+  var oL = leerOpcionesPivote;
+  leerOpcionesPivote = function () {
+    var av = oL.apply(this, arguments) || {};
+    var sel = [].slice.call(document.querySelectorAll('.x18PivMedChk')).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (sel.length) av.medidas = sel;
+    return av;
+  };
+  var oP = prepararOpcionesPivote;
+  prepararOpcionesPivote = function (hojaOrigen, encabezados, av) {
+    var r = oP.apply(this, arguments);
+    try { pintar(hojaOrigen, (av || {}).medidas); if (av && av.medidas && av.medidas.length) document.getElementById('pivoteMas').open = true; } catch (e) {}
+    return r;
+  };
+})();
+
+// ── 2) EXPORTAR A EXCEL: minigráficos, segmentaciones, filas/columnas ocultas ──
+var x18ExtrasExport = null;
+function x18ColorArgb(c, def) {
+  var t = String(c || '').trim();
+  if (!t) return 'FF' + def;
+  if (!/^#[0-9a-f]{6}$/i.test(t)) {
+    try { var cv = document.createElement('canvas').getContext('2d'); cv.fillStyle = '#000000'; cv.fillStyle = t; t = cv.fillStyle; } catch (e) { t = '#' + def; }
+    if (!/^#[0-9a-f]{6}$/i.test(t)) t = '#' + def;
+  }
+  return 'FF' + t.slice(1).toUpperCase();
+}
+function x18RefExcel(rango, hoja, nombresExport) {
+  var t = String(rango || '').trim().replace(/\$/g, ''), h = hoja, m = /^(?:'([^']+)'|([^!]+))!(.+)$/.exec(t);
+  if (m) { h = m[1] || m[2]; t = m[3]; }
+  if (!/^[A-Z]+\d+(:[A-Z]+\d+)?$/i.test(t) || !nombresExport[h]) return null;
+  return x17Ref(nombresExport[h], t.toUpperCase());
+}
+function x18NombreValido(base, usados) {
+  var n = String(base).replace(/[^A-Za-z0-9_ÁÉÍÓÚÑáéíóúñ]/g, '_').replace(/^([^A-Za-z_ÁÉÍÓÚÑáéíóúñ])/, '_$1').slice(0, 200) || '_', b = n, k = 1;
+  while (usados[n.toLowerCase()]) n = b + '_' + k++;
+  usados[n.toLowerCase()] = 1;
+  return n;
+}
+// Se arma antes de escribir el libro: toca las hojas de SheetJS (filas ocultas, celdas de
+// SPARKLINE, encabezados de tabla) y deja la lista de piezas XML para después.
+function x18PrepararExport(wb, nombresExport, ordenExport) {
+  var info = { sparks: {}, tablas: [], avisos: [], nSpark: 0, nSeg: 0 };
+  var nomTablas = {}, nomSeg = {}, nomCache = {};
+  try { (wb.Workbook && wb.Workbook.Names || []).forEach(function (n) { nomCache[String(n.Name).toLowerCase()] = 1; }); } catch (e) {}
+  ordenExport.forEach(function (h, ih) {
+    var ws = wb.Sheets[nombresExport[h]]; if (!ws) return;
+    var indice = ih + 1;
+    // Filas y columnas ocultas (a mano, por filtros, por segmentadores y grupos)
+    try {
+      var filas = (sheetHiddenRows[h] || []).slice();
+      [filasOcultasPorSlicer, filasOcultasPorAutoFiltro, typeof filasOcultasPorGrupos === 'function' ? filasOcultasPorGrupos : null, typeof filasOcultasPorFiltroAvanzado === 'function' ? filasOcultasPorFiltroAvanzado : null].forEach(function (fn) { if (fn) try { filas = filas.concat(fn(h) || []); } catch (e) {} });
+      if (filas.length) {
+        var rows = ws['!rows'] || [];
+        filas.forEach(function (r) { r = Number(r); if (r >= 0) rows[r] = Object.assign(rows[r] || {}, { hidden: true }); });
+        for (var i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = {};
+        ws['!rows'] = rows;
+      }
+      var cols = (sheetHiddenCols[h] || []).slice();
+      if (typeof colsOcultasPorGrupos === 'function') try { cols = cols.concat(colsOcultasPorGrupos(h) || []); } catch (e) {}
+      if (cols.length) {
+        var cc = ws['!cols'] || [];
+        cols.forEach(function (c) { c = Number(c); if (c >= 0) cc[c] = Object.assign(cc[c] || { wch: 11 }, { hidden: true }); });
+        for (var j = 0; j < cc.length; j++) if (!cc[j]) cc[j] = { wch: 11 };
+        ws['!cols'] = cc;
+      }
+    } catch (e) {}
+    // Minigráficos
+    var grupos = [];
+    var L = sheetSparklines[h] || {};
+    Object.keys(L).forEach(function (dest) {
+      var sp = L[dest], f = x18RefExcel(sp.rango, h, nombresExport); if (!f || !/^[A-Z]+\d+$/.test(dest)) return;
+      var mk = sp.marc || {};
+      grupos.push({ tipo: sp.tipo === 'barras' ? 'column' : (sp.tipo === 'ganancia' ? 'stacked' : ''), f: f, dest: dest, color: x18ColorArgb(sp.color, sp.tipo === 'barras' ? '217346' : '376092'), neg: x18ColorArgb(sp.colorNeg, 'C0392B'), m: mk, negativos: sp.tipo === 'ganancia' || !!mk.neg });
+    });
+    var d = sheetData[h] || {};
+    Object.keys(d).forEach(function (id) {
+      var raw = d[id];
+      if (typeof raw !== 'string' || !/^=\s*(SPARKLINE|MINIGRAFICO)\s*\(/i.test(raw) || !/^[A-Z]+\d+$/.test(id)) return;
+      try {
+        var abre = raw.indexOf('('), cierra = raw.lastIndexOf(')'), a = partirArgsConLlaves(raw.substring(abre + 1, cierra));
+        var f = x18RefExcel(String(a[0]).trim(), h, nombresExport); if (!f) return;
+        var ant = hojaFormulaActual, op;
+        try { hojaFormulaActual = h; op = opcionesSparkline(a[1] || ''); } finally { hojaFormulaActual = ant; }
+        var tipo = String(op.charttype || 'line').toLowerCase();
+        grupos.push({ tipo: tipo === 'column' || tipo === 'bar' ? 'column' : (tipo === 'winloss' ? 'stacked' : ''), f: f, dest: id, color: x18ColorArgb(op.color || op.color1, '2563EB'), neg: x18ColorArgb(op.negcolor, 'DC2626'), m: { alto: !!op.highcolor, bajo: !!op.lowcolor, primero: !!op.firstcolor, ultimo: !!op.lastcolor }, negativos: !!op.negcolor || tipo === 'winloss', alto: op.highcolor, bajo: op.lowcolor, primero: op.firstcolor, ultimo: op.lastcolor });
+        // La celda queda sin la fórmula (Excel no tiene SPARKLINE como función)
+        if (ws[id]) { var s = ws[id].s; ws[id] = { t: 's', v: '' }; if (s) ws[id].s = s; }
+      } catch (e) {}
+    });
+    if (grupos.length) { info.sparks[indice] = grupos; info.nSpark += grupos.length; }
+    // Segmentaciones → Tabla de Excel + segmentación de tabla
+    var tablasHoja = [];
+    function agregarTabla(r1, c1, r2, c2, slicers, filtros) {
+      if (r2 <= r1 || c2 < c1) return;
+      var t = tablasHoja.filter(function (x) { return x.r1 === r1 && !(c2 < x.c1 || c1 > x.c2); })[0];
+      if (t) { t.c1 = Math.min(t.c1, c1); t.c2 = Math.max(t.c2, c2); t.r2 = Math.max(t.r2, r2); }
+      else { t = { r1: r1, c1: c1, r2: r2, c2: c2, slicers: [], filtros: {} }; tablasHoja.push(t); }
+      slicers.forEach(function (s) { if (!t.slicers.some(function (x) { return x.col === s.col; })) t.slicers.push(s); });
+      Object.keys(filtros || {}).forEach(function (k) { t.filtros[k] = (t.filtros[k] || []).concat(filtros[k]); });
+    }
+    var af = sheetAutoFiltro[h];
+    if (af && Array.isArray(af.segm) && af.segm.length) {
+      var cs = af.segm.filter(function (c) { return c >= af.colIni && c <= af.colFin; });
+      var fl = {}; cs.forEach(function (c) { if (af.filtros && af.filtros[c] && af.filtros[c].length) fl[c] = af.filtros[c].slice(); });
+      if (cs.length) agregarTabla(af.fila, af.colIni, Math.max(af.fila + 1, ultimaFilaConDatos(h)), af.colFin, cs.map(function (c) { return { col: c, nombre: String(computeValueEnHoja(h, cellId(af.fila, c)) || colLetter(c)) }; }), fl);
+    }
+    (sheetSlicers[h] || []).forEach(function (sl) {
+      var hr = sl.filaInicio - 1;
+      if (hr < 0 || String(computeValueEnHoja(h, cellId(hr, sl.columna)) || '').trim() === '') { info.avisos.push(h + ': el segmentador "' + sl.nombre + '" no tiene título arriba de la columna, no se pasa a Excel'); return; }
+      var c1 = sl.columna, c2 = sl.columna, enc = function (c) { return c >= 0 && String(computeValueEnHoja(h, cellId(hr, c)) || '').trim() !== ''; };
+      while (enc(c1 - 1)) c1--;
+      while (enc(c2 + 1) && c2 - c1 < 200) c2++;
+      var fl2 = {}; if (sl.excluidos && sl.excluidos.length) fl2[sl.columna] = sl.excluidos.slice();
+      agregarTabla(hr, c1, sl.filaFin, c2, [{ col: sl.columna, nombre: sl.nombre }], fl2);
+    });
+    // Dos tablas no se pueden encimar: se dejan las que no chocan
+    var finales = [];
+    tablasHoja.forEach(function (t) {
+      if (finales.some(function (x) { return !(t.r2 < x.r1 || t.r1 > x.r2 || t.c2 < x.c1 || t.c1 > x.c2); })) { info.avisos.push(h + ': dos segmentaciones usan rangos que se enciman; se exporta solo la primera'); return; }
+      if ((sheetMerges[h] || []).some(function (mg) { return !(mg.r2 < t.r1 || mg.r1 > t.r2 || mg.c2 < t.c1 || mg.c1 > t.c2); })) { info.avisos.push(h + ': la tabla de la segmentación tiene celdas combinadas; Excel no lo permite y no se exporta'); return; }
+      finales.push(t);
+    });
+    finales.forEach(function (t) {
+      // Encabezados: texto, sin repetir y sin vacíos (Excel lo exige en una tabla)
+      var vistos = {}; t.cols = [];
+      for (var c = t.c1; c <= t.c2; c++) {
+        var ref = cellId(t.r1, c), v = ws[ref] && ws[ref].v !== undefined ? String(ws[ref].v).trim() : '';
+        var n = v || 'Columna' + (c - t.c1 + 1), b = n, k = 2;
+        while (vistos[n.toLowerCase()]) n = b + k++;
+        vistos[n.toLowerCase()] = 1; t.cols.push(n);
+        var s = ws[ref] && ws[ref].s;
+        ws[ref] = { t: 's', v: n }; if (s) ws[ref].s = s;
+      }
+      // El autofiltro de la hoja choca con el de la tabla
+      if (ws['!autofilter']) {
+        var a = XLSX.utils.decode_range(ws['!autofilter'].ref);
+        if (!(a.e.r < t.r1 || a.s.r > t.r2 || a.e.c < t.c1 || a.s.c > t.c2)) delete ws['!autofilter'];
+      }
+      t.indice = indice;
+      t.nombre = x18NombreValido('Tabla_' + nombresExport[h], nomTablas);
+      t.slicers.forEach(function (s) {
+        s.caption = String(s.nombre || t.cols[s.col - t.c1]);
+        s.nombreSl = x18NombreValido(s.caption, nomSeg).replace(/_/g, ' ').trim() || s.caption;
+        s.cache = x18NombreValido('SegmentaciónDeDatos_' + t.cols[s.col - t.c1], nomCache);
+      });
+      // Valores visibles de cada columna filtrada
+      t.visibles = {};
+      Object.keys(t.filtros).forEach(function (k) {
+        var c = Number(k), exc = t.filtros[k], vis = {}, blanco = false;
+        for (var r = t.r1 + 1; r <= t.r2; r++) {
+          var v = String(computeValueEnHoja(h, cellId(r, c)));
+          if (exc.indexOf(v) !== -1) continue;
+          if (v === '') blanco = true; else vis[v] = 1;
+        }
+        t.visibles[c] = { vals: Object.keys(vis), blanco: blanco };
+      });
+      info.tablas.push(t); info.nSeg += t.slicers.length;
+    });
+  });
+  return info;
+}
+function x18EscribirExtras(leer, escribir, info) {
+  var REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var tipos = leer('[Content_Types].xml') || '', extraT = '';
+  function agregarExt(xmlHoja, ext) {
+    if (xmlHoja.indexOf('<extLst>') !== -1) return xmlHoja.replace('</extLst>', ext + '</extLst>');
+    return xmlHoja.replace('</worksheet>', '<extLst>' + ext + '</extLst></worksheet>');
+  }
+  function antesDe(xmlHoja, etiqueta, cands) {
+    for (var q = 0; q < cands.length; q++) { var ix = xmlHoja.indexOf(cands[q]); if (ix !== -1) return xmlHoja.slice(0, ix) + etiqueta + xmlHoja.slice(ix); }
+    return xmlHoja.replace('</worksheet>', etiqueta + '</worksheet>');
+  }
+  function relsDe(indice) { return leer('xl/worksheets/_rels/sheet' + indice + '.xml.rels') || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'; }
+  // Minigráficos
+  Object.keys(info.sparks).forEach(function (indice) {
+    var ruta = 'xl/worksheets/sheet' + indice + '.xml', xh = leer(ruta); if (!xh) return;
+    var gs = info.sparks[indice].map(function (g) {
+      var m = g.m || {};
+      var at = (g.tipo ? ' type="' + g.tipo + '"' : '') + ' displayEmptyCellsAs="gap"' + (m.puntos ? ' markers="1"' : '') + (m.alto ? ' high="1"' : '') + (m.bajo ? ' low="1"' : '') + (m.primero ? ' first="1"' : '') + (m.ultimo ? ' last="1"' : '') + (g.negativos ? ' negative="1"' : '') + (m.eje ? ' displayXAxis="1"' : '');
+      var punto = function (c, def) { return x18ColorArgb(c, def); };
+      return '<x14:sparklineGroup' + at + '><x14:colorSeries rgb="' + g.color + '"/><x14:colorNegative rgb="' + g.neg + '"/><x14:colorAxis rgb="FF000000"/><x14:colorMarkers rgb="' + g.color + '"/>' +
+        '<x14:colorFirst rgb="' + punto(g.primero, 'D00000') + '"/><x14:colorLast rgb="' + punto(g.ultimo, 'D00000') + '"/><x14:colorHigh rgb="' + punto(g.alto, 'D00000') + '"/><x14:colorLow rgb="' + punto(g.bajo, 'D00000') + '"/>' +
+        '<x14:sparklines><x14:sparkline><xm:f>' + escXml(g.f) + '</xm:f><xm:sqref>' + g.dest + '</xm:sqref></x14:sparkline></x14:sparklines></x14:sparklineGroup>';
+    }).join('');
+    xh = agregarExt(xh, '<ext uri="{05C60535-1F16-4fd2-B633-F4F36F0B64E0}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:sparklineGroups xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">' + gs + '</x14:sparklineGroups></ext>');
+    escribir(ruta, xh);
+  });
+  if (!info.tablas.length) { if (extraT) escribir('[Content_Types].xml', tipos.replace('</Types>', extraT + '</Types>')); return; }
+  // Tablas y segmentaciones
+  var wbRels = leer('xl/_rels/workbook.xml.rels') || '', wbX = leer('xl/workbook.xml') || '';
+  var caches = '', nombres = '', nCache = 0, porHoja = {};
+  info.tablas.forEach(function (t, i) {
+    var n = i + 1, ref = cellId(t.r1, t.c1) + ':' + cellId(t.r2, t.c2);
+    var fc = Object.keys(t.visibles).map(function (k) {
+      var v = t.visibles[k];
+      return '<filterColumn colId="' + (Number(k) - t.c1) + '"><filters' + (v.blanco ? ' blank="1"' : '') + '>' + v.vals.map(function (x) { return '<filter val="' + escXml(x) + '"/>'; }).join('') + '</filters></filterColumn>';
+    }).join('');
+    escribir('xl/tables/table' + n + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="' + n + '" name="' + t.nombre + '" displayName="' + t.nombre + '" ref="' + ref + '" totalsRowShown="0"><autoFilter ref="' + ref + '">' + fc + '</autoFilter><tableColumns count="' + t.cols.length + '">' +
+      t.cols.map(function (c, j) { return '<tableColumn id="' + (j + 1) + '" name="' + escXml(c) + '"/>'; }).join('') + '</tableColumns><tableStyleInfo name="TableStyleLight1" showFirstColumn="0" showLastColumn="0" showRowStripes="0" showColumnStripes="0"/></table>');
+    extraT += '<Override PartName="/xl/tables/table' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>';
+    var ph = porHoja[t.indice] || (porHoja[t.indice] = { tablas: [], slicers: [] });
+    ph.tablas.push(n);
+    t.slicers.forEach(function (s, k) {
+      nCache++;
+      escribir('xl/slicerCaches/slicerCache' + nCache + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<slicerCacheDefinition xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" name="' + escXml(s.cache) + '" sourceName="' + escXml(t.cols[s.col - t.c1]) + '"><extLst><x:ext uri="{2F2917AC-EB37-4324-AD4E-5DD8C200BD13}" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><x15:tableSlicerCache tableId="' + n + '" column="' + (s.col - t.c1 + 1) + '"/></x:ext></extLst></slicerCacheDefinition>');
+      extraT += '<Override PartName="/xl/slicerCaches/slicerCache' + nCache + '.xml" ContentType="application/vnd.ms-excel.slicerCache+xml"/>';
+      wbRels = wbRels.replace('</Relationships>', '<Relationship Id="rIdSc' + nCache + '" Type="http://schemas.microsoft.com/office/2007/relationships/slicerCache" Target="slicerCaches/slicerCache' + nCache + '.xml"/></Relationships>');
+      caches += '<x14:slicerCache r:id="rIdSc' + nCache + '"/>';
+      nombres += '<definedName name="' + escXml(s.cache) + '">#N/A</definedName>';
+      ph.slicers.push({ s: s, t: t, k: ph.slicers.length });
+    });
+  });
+  Object.keys(porHoja).forEach(function (indice, ih) {
+    var ph = porHoja[indice], ruta = 'xl/worksheets/sheet' + indice + '.xml', xh = leer(ruta); if (!xh) return;
+    var rutaRels = 'xl/worksheets/_rels/sheet' + indice + '.xml.rels', rels = relsDe(indice);
+    rels = rels.replace('</Relationships>', ph.tablas.map(function (n) { return '<Relationship Id="rIdTb' + n + '" Type="' + REL + '/table" Target="../tables/table' + n + '.xml"/>'; }).join('') + '</Relationships>');
+    xh = antesDe(xh, '<tableParts count="' + ph.tablas.length + '">' + ph.tablas.map(function (n) { return '<tablePart r:id="rIdTb' + n + '"/>'; }).join('') + '</tableParts>', ['<extLst', '</worksheet>']);
+    if (ph.slicers.length) {
+      var ns = Number(indice);
+      escribir('xl/slicers/slicer' + ns + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<slicers xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        ph.slicers.map(function (o) { return '<slicer name="' + escXml(o.s.nombreSl) + '" cache="' + escXml(o.s.cache) + '" caption="' + escXml(o.s.caption) + '" rowHeight="241300"/>'; }).join('') + '</slicers>');
+      extraT += '<Override PartName="/xl/slicers/slicer' + ns + '.xml" ContentType="application/vnd.ms-excel.slicer+xml"/>';
+      rels = rels.replace('</Relationships>', '<Relationship Id="rIdSl' + ns + '" Type="http://schemas.microsoft.com/office/2007/relationships/slicer" Target="../slicers/slicer' + ns + '.xml"/></Relationships>');
+      xh = agregarExt(xh, '<ext uri="{3A4CF648-6AED-40f4-86FF-DC5316D8AED3}" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><x14:slicerList xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><x14:slicer r:id="rIdSl' + ns + '"/></x14:slicerList></ext>');
+      // Dibujo con el recuadro de cada segmentación (a la derecha de su tabla)
+      var anclas = ph.slicers.map(function (o, k) {
+        var c0 = o.t.c2 + 2 + k * 3, r0 = o.t.r1, id = 3000 + k;
+        var pos = function (c, r) { return '<xdr:col>' + c + '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + r + '</xdr:row><xdr:rowOff>0</xdr:rowOff>'; };
+        return '<xdr:twoCellAnchor editAs="oneCell"><xdr:from>' + pos(c0, r0) + '</xdr:from><xdr:to>' + pos(c0 + 3, r0 + 12) + '</xdr:to>' +
+          '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:sle15="http://schemas.microsoft.com/office/drawing/2012/slicer" Requires="sle15">' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + id + '" name="' + escXml(o.s.nombreSl) + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2010/slicer"><sle:slicer xmlns:sle="http://schemas.microsoft.com/office/drawing/2010/slicer" name="' + escXml(o.s.nombreSl) + '"/></a:graphicData></a:graphic></xdr:graphicFrame>' +
+          '</mc:Choice><mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="0" name=""/><xdr:cNvSpPr><a:spLocks noTextEdit="1"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="2286000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:prstClr val="white"/></a:solidFill><a:ln w="1"><a:solidFill><a:prstClr val="green"/></a:solidFill></a:ln></xdr:spPr><xdr:txBody><a:bodyPr vertOverflow="clip" horzOverflow="clip"/><a:lstStyle/><a:p><a:r><a:rPr lang="es-CR" sz="1100"/><a:t>Segmentación: ' + escXml(o.s.caption) + ' (necesita Excel 2013 o más nuevo)</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:twoCellAnchor>';
+      }).join('');
+      var mDib = /Id="([^"]+)"[^>]*Type="[^"]*\/drawing"[^>]*Target="\.\.\/drawings\/([^"]+)"|Type="[^"]*\/drawing"[^>]*Target="\.\.\/drawings\/([^"]+)"/.exec(rels);
+      var dibRuta = mDib ? 'xl/drawings/' + (mDib[2] || mDib[3]) : null, dib = dibRuta ? leer(dibRuta) : null;
+      if (dib) escribir(dibRuta, dib.replace('</xdr:wsDr>', anclas + '</xdr:wsDr>'));
+      else {
+        var nd = 'drawingSeg' + indice + '.xml';
+        escribir('xl/drawings/' + nd, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' + anclas + '</xdr:wsDr>');
+        extraT += '<Override PartName="/xl/drawings/' + nd + '" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+        rels = rels.replace('</Relationships>', '<Relationship Id="rIdDs' + indice + '" Type="' + REL + '/drawing" Target="../drawings/' + nd + '"/></Relationships>');
+        xh = antesDe(xh, '<drawing r:id="rIdDs' + indice + '"/>', ['<legacyDrawing', '<legacyDrawingHF', '<picture', '<oleObjects', '<controls', '<webPublishItems', '<tableParts', '<extLst', '</worksheet>']);
+      }
+    }
+    escribir(rutaRels, rels);
+    escribir(ruta, xh);
+  });
+  if (caches) {
+    if (!/<workbook[^>]*xmlns:r=/.test(wbX)) wbX = wbX.replace('<workbook ', '<workbook xmlns:r="' + REL + '" ');
+    if (wbX.indexOf('<definedNames>') !== -1) wbX = wbX.replace('</definedNames>', nombres + '</definedNames>');
+    else if (wbX.indexOf('<definedNames/>') !== -1) wbX = wbX.replace('<definedNames/>', '<definedNames>' + nombres + '</definedNames>');
+    else wbX = wbX.replace('</sheets>', '</sheets><definedNames>' + nombres + '</definedNames>');
+    var ext = '<ext uri="{46BE6895-7355-4a93-B00E-2C351335B9C9}" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><x15:slicerCaches xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">' + caches + '</x15:slicerCaches></ext>';
+    if (wbX.indexOf('<extLst>') !== -1) wbX = wbX.replace('</extLst>', ext + '</extLst>');
+    else wbX = wbX.replace('</workbook>', '<extLst>' + ext + '</extLst></workbook>');
+    escribir('xl/workbook.xml', wbX);
+    escribir('xl/_rels/workbook.xml.rels', wbRels);
+  }
+  escribir('[Content_Types].xml', tipos.replace('</Types>', extraT + '</Types>'));
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (20) · Obtener datos desde una base de datos (SQL Server, MySQL, PostgreSQL)
+// La hoja no habla directo con la base: le manda la consulta al puente de Vercel
+// (/api/base-datos), que se conecta, corre SOLO consultas de lectura y devuelve las filas.
+// Las conexiones pueden estar guardadas en Vercel (BD_CONEXIONES, se ven con ☁) o ser
+// directas: esas se guardan solo en este equipo (nunca en el libro ni en la nube).
+// Cada consulta queda en el libro (opcionesLibro.consultasBD) y se repite con
+// 🔄 Actualizar consultas.
+// ════════════════════════════════════════════════════════════════
+var BD_PUENTE_URL = 'https://matriz-contable-app.vercel.app/api/base-datos';
+var X20_TIPOS = { sqlserver: { n: 'SQL Server', p: 1433 }, mysql: { n: 'MySQL / MariaDB', p: 3306 }, postgres: { n: 'PostgreSQL', p: 5432 } };
+var x20AliasCache = null;
+function x20ConsultasBD() { if (!Array.isArray(opcionesLibro.consultasBD)) opcionesLibro.consultasBD = []; return opcionesLibro.consultasBD; }
+function x20Locales() { try { var a = JSON.parse(localStorage.getItem('mcr_bd_conexiones') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function x20GuardarLocales(a) { try { localStorage.setItem('mcr_bd_conexiones', JSON.stringify(a)); } catch (e) {} }
+async function x20Puente(cuerpo) {
+  if (typeof currentUser === 'undefined' || !currentUser) throw new Error('Para conectarte a una base de datos tenés que iniciar sesión en Matriz Contable.');
+  cuerpo.idToken = await currentUser.getIdToken();
+  var r, d;
+  try { r = await fetchViaXHR(BD_PUENTE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }); }
+  catch (e) { throw new Error('No se pudo llegar al puente de bases de datos (¿hay internet?).'); }
+  try { d = await r.json(); } catch (e) { throw new Error('El puente respondió algo que no se entiende (código ' + r.status + ').'); }
+  if (!r.ok || d.error) throw new Error(d.error || ('Error ' + r.status));
+  return d;
+}
+// La referencia guardada en la consulta → lo que se le manda al puente
+function x20CuerpoConexion(ref) {
+  if (ref && ref.alias) return { alias: ref.alias };
+  var cx = x20Locales().filter(function (c) { return c.id === (ref && ref.local); })[0];
+  if (!cx) throw new Error('La conexión "' + ((ref && ref.etiqueta) || '?') + '" no está guardada en este equipo. Abrí Datos → Desde base de datos y creala aquí con el mismo nombre.');
+  var clave = cx.clave;
+  if (!clave) { clave = window.prompt('Contraseña de la base "' + cx.nombre + '" (usuario ' + cx.usuario + '):', ''); if (clave === null) throw new Error('Sin contraseña no se puede conectar.'); }
+  return { conexion: { tipo: cx.tipo, host: cx.host, puerto: cx.puerto, base: cx.base, usuario: cx.usuario, clave: clave, ssl: !!cx.ssl } };
+}
+// Valores de la base → como los guarda la hoja
+function x20Valor(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return isFinite(v) ? String(v) : '';
+  if (typeof v === 'boolean') return v ? 'VERDADERO' : 'FALSO';
+  var s = String(v);
+  var f = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(s);
+  if (f) {
+    var fecha = f[3] + '/' + f[2] + '/' + f[1];
+    if (f[4] !== undefined && !(f[4] === '00' && f[5] === '00' && (!f[6] || f[6] === '00'))) fecha += ' ' + f[4] + ':' + f[5] + (f[6] && f[6] !== '00' ? ':' + f[6] : '');
+    return fecha;
+  }
+  // Decimales que la base manda como texto ("1500.50"); los códigos con ceros a la izquierda quedan como texto
+  if (/^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(s)) return String(Number(s));
+  return s;
+}
+function x20Citar(tipo, nombre) {
+  return String(nombre).split('.').map(function (p) {
+    if (tipo === 'sqlserver') return '[' + p.replace(/\]/g, ']]') + ']';
+    if (tipo === 'mysql') return '`' + p.replace(/`/g, '``') + '`';
+    return '"' + p.replace(/"/g, '""') + '"';
+  }).join('.');
+}
+// Trae todas las páginas (de hasta 50.000 filas) hasta llegar al máximo
+async function x20Ejecutar(q, progreso) {
+  var base = x20CuerpoConexion(q.conexion), desde = 0, cols = null, filas = [], max = Math.min(MAX_FILAS_HOJA - 1, Number(q.max) || 100000);
+  while (true) {
+    var d = await x20Puente(Object.assign({ accion: 'consulta', sql: q.sql, desde: desde }, base));
+    cols = cols || d.columnas;
+    for (var i = 0; i < d.filas.length && filas.length < max; i++) filas.push(d.filas[i]);
+    if (progreso) progreso(filas.length);
+    if (d.siguiente === null || d.siguiente === undefined || filas.length >= max) return { cols: cols || [], filas: filas, cortado: d.siguiente !== null && d.siguiente !== undefined };
+    desde = d.siguiente;
+  }
+}
+function x20CargarEnHoja(q, t) {
+  var h = q.destino;
+  if (sheets.indexOf(h) === -1) crearHojaVaciaConNombre(h);
+  if (sheetProtegida[h]) throw new Error('La hoja "' + h + '" está protegida.');
+  var d = sheetData[h] = {}, vistos = {};
+  t.cols.forEach(function (c, j) {
+    var n = String(c || 'Columna' + (j + 1)), b = n, k = 2;
+    while (vistos[n.toLowerCase()]) n = b + ' ' + k++;
+    vistos[n.toLowerCase()] = 1; d[cellId(0, j)] = n;
+  });
+  t.filas.forEach(function (f, i) { for (var j = 0; j < f.length; j++) { var v = x20Valor(f[j]); if (v !== '') d[cellId(i + 1, j)] = v; } });
+  var fm = sheetFormats[h] = sheetFormats[h] || {};
+  Object.keys(fm).forEach(function (k) { if (/^[A-Z]+1$/.test(k)) delete fm[k]; });
+  t.cols.forEach(function (c, j) { fm[cellId(0, j)] = Object.assign({}, fm[cellId(0, j)] || {}, { bold: true, bgColor: '#ddebf7' }); });
+  if (!sheetFreeze[h] || !sheetFreeze[h].row) sheetFreeze[h] = { row: 1, col: 0 };
+  q.ultima = Date.now(); q.filas = t.filas.length; q.cortado = !!t.cortado;
+  cacheCalculo = null;
+}
+async function x20ActualizarConsulta(q) {
+  var st = document.getElementById('saveStatus');
+  var t = await x20Ejecutar(q, function (n) { if (st) st.textContent = '🗄 ' + q.nombre + ': ' + n.toLocaleString('es-CR') + ' filas…'; });
+  x20CargarEnHoja(q, t);
+  return t;
+}
+async function x20ActualizarTodas() {
+  var L = x20ConsultasBD(), errores = [], hechas = 0;
+  for (var i = 0; i < L.length; i++) { try { await x20ActualizarConsulta(L[i]); hechas++; } catch (e) { errores.push(L[i].nombre + ': ' + e.message); } }
+  return { hechas: hechas, errores: errores };
+}
+// 🔄 Actualizar consultas: primero las de base de datos (que pueden alimentar a las demás)
+(function () {
+  var oT = actualizarTodasLasConsultas;
+  actualizarTodasLasConsultas = function (silencioso) {
+    var args = arguments, self = this;
+    if (!x20ConsultasBD().length) return oT.apply(self, args);
+    snapshot();
+    x20ActualizarTodas().then(function (r) {
+      if (consultasLibro().length) oT.apply(self, [true]);
+      else { buildTable(); renderAllCells(); autoSave(); }
+      var st = document.getElementById('saveStatus');
+      st.textContent = '🔄 ' + r.hechas + ' consulta(s) de base de datos' + (consultasLibro().length ? ' y ' + consultasLibro().length + ' de la hoja' : '') + ' actualizada(s)' + (r.errores.length ? ' · ' + r.errores.length + ' con error' : '');
+      if (r.errores.length && !silencioso) alert('No se pudieron actualizar:\n\n' + r.errores.join('\n'));
+    });
+  };
+})();
+
+// ── Panel ──
+function abrirBaseDatosX20(editar) {
+  var q = editar || null, locales = x20Locales();
+  var opcCx = function (sel) {
+    var h = '';
+    (x20AliasCache || []).forEach(function (a) { h += '<option value="a:' + escHtml(a.alias) + '"' + (sel === 'a:' + a.alias ? ' selected' : '') + '>☁ ' + escHtml(a.alias) + ' (' + escHtml((X20_TIPOS[a.tipo] || {}).n || a.tipo) + ')</option>'; });
+    locales.forEach(function (c) { h += '<option value="l:' + c.id + '"' + (sel === 'l:' + c.id ? ' selected' : '') + '>💻 ' + escHtml(c.nombre) + ' (' + escHtml(X20_TIPOS[c.tipo].n) + ')</option>'; });
+    return h + '<option value="nueva"' + (sel === 'nueva' || !h ? ' selected' : '') + '>➕ Nueva conexión…</option>';
+  };
+  var selIni = q ? (q.conexion.alias ? 'a:' + q.conexion.alias : 'l:' + q.conexion.local) : (locales[0] ? 'l:' + locales[0].id : 'nueva');
+  var lista = x20ConsultasBD().map(function (x, i) {
+    return '<div class="lpItem"><span><b>' + escHtml(x.nombre) + '</b> → ' + escHtml(x.destino) + '<br><small>' + escHtml(x.conexion.alias ? '☁ ' + x.conexion.alias : '💻 ' + (x.conexion.etiqueta || '')) + (x.ultima ? ' · ' + (x.filas || 0).toLocaleString('es-CR') + ' filas · ' + new Date(x.ultima).toLocaleString('es-CR') : '') + (x.cortado ? ' · ⚠ cortada en el máximo' : '') + '</small></span><span><button type="button" data-act="' + i + '">🔄</button><button type="button" data-ed="' + i + '">✏️</button><button type="button" data-bo="' + i + '">🗑</button></span></div>';
+  }).join('');
+  var html = '<div class="mcrNota">Traé datos de <b>SQL Server</b>, <b>MySQL/MariaDB</b> o <b>PostgreSQL</b>. Solo se permiten consultas de lectura (SELECT). La base tiene que aceptar conexiones desde internet; lo más seguro es usar un usuario que solo pueda leer.</div>' +
+    (lista ? '<div class="x11FcSec">Consultas de este libro</div>' + lista : '') +
+    '<div class="x11FcSec">' + (q ? 'Modificar consulta' : 'Nueva consulta') + '</div>' +
+    '<label class="mcrF">Conexión</label><select id="x20Cx" class="mcrI">' + opcCx(selIni) + '</select>' +
+    '<div id="x20Nueva" style="display:none;border:1px solid #cfd8dc;border-radius:8px;padding:8px;margin:6px 0;">' +
+      '<label class="mcrF">Tipo</label><select id="x20Tipo" class="mcrI">' + Object.keys(X20_TIPOS).map(function (k) { return '<option value="' + k + '">' + X20_TIPOS[k].n + '</option>'; }).join('') + '</select>' +
+      '<label class="mcrF">Servidor</label><input id="x20Host" class="mcrI" placeholder="servidor.ejemplo.com o 200.1.2.3" autocapitalize="off" autocomplete="off">' +
+      '<div style="display:flex;gap:6px;"><div style="flex:1"><label class="mcrF">Puerto</label><input id="x20Puerto" class="mcrI" inputmode="numeric" value="1433"></div><div style="flex:2"><label class="mcrF">Base de datos</label><input id="x20Base" class="mcrI" autocapitalize="off"></div></div>' +
+      '<div style="display:flex;gap:6px;"><div style="flex:1"><label class="mcrF">Usuario</label><input id="x20Usu" class="mcrI" autocapitalize="off" autocomplete="off"></div><div style="flex:1"><label class="mcrF">Contraseña</label><input id="x20Clave" class="mcrI" type="password" autocomplete="new-password"></div></div>' +
+      '<label class="pivChk"><input type="checkbox" id="x20Ssl" checked> Conexión cifrada (SSL/TLS)</label>' +
+      '<label class="pivChk"><input type="checkbox" id="x20Recordar" checked> Recordar la contraseña en este equipo (para actualizar sin escribirla)</label>' +
+      '<label class="mcrF">Nombre de la conexión</label><input id="x20NomCx" class="mcrI" placeholder="Ej: Banco, Contabilidad">' +
+      '<div style="display:flex;gap:6px;margin-top:6px;"><button type="button" id="x20Probar">🔌 Probar</button><button type="button" id="x20GuardarCx">💾 Guardar conexión</button></div>' +
+    '</div>' +
+    '<div id="x20CxAcc" style="display:flex;gap:6px;margin:6px 0;"><button type="button" id="x20Tablas">📋 Ver tablas</button><button type="button" id="x20BorrarCx">🗑 Olvidar conexión</button></div>' +
+    '<div id="x20ListaTablas" style="max-height:160px;overflow:auto;"></div>' +
+    '<label class="mcrF">Consulta SQL</label><textarea id="x20Sql" class="mcrI" rows="5" style="font-family:monospace;font-size:12px;" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="SELECT fecha, detalle, monto FROM movimientos WHERE fecha >= \'2026-01-01\'">' + escHtml(q ? q.sql : '') + '</textarea>' +
+    '<div style="display:flex;gap:6px;"><div style="flex:2"><label class="mcrF">Hoja de destino</label><input id="x20Dest" class="mcrI" value="' + escHtml(q ? q.destino : '') + '" placeholder="Ej: Movimientos"></div><div style="flex:1"><label class="mcrF">Máximo de filas</label><input id="x20Max" class="mcrI" inputmode="numeric" value="' + (q && q.max ? q.max : 100000) + '"></div></div>' +
+    '<button type="button" id="x20Prev" style="margin-top:6px;">👁 Vista previa</button><div id="x20Vista" class="mcrNota" style="overflow:auto;max-height:220px;"></div>';
+  abrirPanel('🗄 Desde base de datos', html, [{ texto: 'Cerrar' }, { texto: q ? 'Guardar y cargar' : 'Cargar en la hoja', ok: true, accion: function () {
+    var ref; try { ref = refActual(); } catch (e) { alert(e.message); return false; }
+    var sql = g('x20Sql').value.trim(), dest = g('x20Dest').value.trim();
+    if (!sql) { alert('Escribí la consulta SQL.'); return false; }
+    if (!dest) { alert('Poné el nombre de la hoja donde van los datos.'); return false; }
+    if (sheetPivoteConfig[dest]) { alert('"' + dest + '" es una tabla dinámica; elegí otra hoja.'); return false; }
+    var otra = x20ConsultasBD().filter(function (x) { return x.destino === dest && x !== q; })[0];
+    if (otra) { alert('La hoja "' + dest + '" ya la llena la consulta "' + otra.nombre + '".'); return false; }
+    if (sheets.indexOf(dest) !== -1 && !q && Object.keys(sheetData[dest] || {}).length && !confirm('La hoja "' + dest + '" ya tiene datos y se van a reemplazar. ¿Seguimos?')) return false;
+    var nueva = { nombre: q ? q.nombre : dest, conexion: ref, sql: sql, destino: dest, max: Math.max(1, Math.min(MAX_FILAS_HOJA - 1, parseInt(g('x20Max').value, 10) || 100000)) };
+    snapshot();
+    var L = x20ConsultasBD(), i = q ? L.indexOf(q) : -1;
+    if (i >= 0) L[i] = Object.assign(q, nueva); else L.push(nueva);
+    var obj = i >= 0 ? L[i] : nueva;
+    document.getElementById('saveStatus').textContent = '🗄 Conectando…';
+    x20ActualizarConsulta(obj).then(function (t) {
+      activeSheet = obj.destino; buildTable(); renderAllCells(); autoSave();
+      if (typeof renderTabs === 'function') try { renderTabs(); } catch (e) {}
+      document.getElementById('saveStatus').textContent = '🗄 ' + t.filas.length.toLocaleString('es-CR') + ' filas en "' + obj.destino + '"' + (t.cortado ? ' (se cortó en el máximo de ' + obj.max.toLocaleString('es-CR') + ')' : '');
+    }).catch(function (e) { autoSave(); alert('No se pudo traer la consulta:\n\n' + e.message); });
+  } }]);
+  function g(id) { return document.getElementById(id); }
+  function valorSel() { return g('x20Cx').value; }
+  function cxActual() {
+    var v = valorSel();
+    if (v.indexOf('l:') === 0) return x20Locales().filter(function (c) { return c.id === v.slice(2); })[0] || null;
+    if (v.indexOf('a:') === 0) return (x20AliasCache || []).filter(function (a) { return a.alias === v.slice(2); })[0] || null;
+    return null;
+  }
+  function tipoActual() { var v = valorSel(), c = cxActual(); return v === 'nueva' ? g('x20Tipo').value : (c ? c.tipo : 'postgres'); }
+  function datosForm() {
+    return { tipo: g('x20Tipo').value, host: g('x20Host').value.trim(), puerto: parseInt(g('x20Puerto').value, 10) || X20_TIPOS[g('x20Tipo').value].p, base: g('x20Base').value.trim(), usuario: g('x20Usu').value.trim(), clave: g('x20Clave').value, ssl: g('x20Ssl').checked };
+  }
+  function refActual() {
+    var v = valorSel(), c = cxActual();
+    if (v.indexOf('a:') === 0) return { alias: v.slice(2) };
+    if (v.indexOf('l:') === 0 && c) return { local: c.id, etiqueta: c.nombre };
+    throw new Error('Primero guardá la conexión (💾 Guardar conexión).');
+  }
+  function cuerpoActual() {
+    if (valorSel() === 'nueva') { var f = datosForm(); if (!f.host || !f.usuario) throw new Error('Faltan el servidor y el usuario.'); return { conexion: f }; }
+    return x20CuerpoConexion(refActual());
+  }
+  function mostrarPorTipo() {
+    var nueva = valorSel() === 'nueva';
+    g('x20Nueva').style.display = nueva ? '' : 'none';
+    g('x20BorrarCx').style.display = valorSel().indexOf('l:') === 0 ? '' : 'none';
+  }
+  function tabla(cols, filas, max) {
+    return '<table style="border-collapse:collapse;font-size:11px;"><tr>' + cols.map(function (c) { return '<th style="border:1px solid #ccc;padding:2px 4px;background:#eef3f8;">' + escHtml(c) + '</th>'; }).join('') + '</tr>' +
+      filas.slice(0, max).map(function (f) { return '<tr>' + f.map(function (v) { return '<td style="border:1px solid #ddd;padding:2px 4px;white-space:nowrap;">' + escHtml(x20Valor(v)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+  }
+  mostrarPorTipo();
+  g('x20Cx').addEventListener('change', function () { mostrarPorTipo(); g('x20ListaTablas').innerHTML = ''; });
+  g('x20Tipo').addEventListener('change', function () { g('x20Puerto').value = X20_TIPOS[g('x20Tipo').value].p; });
+  g('x20Probar').addEventListener('click', function () {
+    var b = this; b.disabled = true; b.textContent = '⏳ Probando…';
+    var cu; try { cu = cuerpoActual(); } catch (e) { alert(e.message); b.disabled = false; b.textContent = '🔌 Probar'; return; }
+    x20Puente(Object.assign({ accion: 'probar' }, cu)).then(function (d) { b.textContent = '✅ Conecta (' + d.ms + ' ms)'; }).catch(function (e) { b.textContent = '🔌 Probar'; alert('No conecta:\n\n' + e.message); }).then(function () { b.disabled = false; });
+  });
+  g('x20GuardarCx').addEventListener('click', function () {
+    var f = datosForm(), nom = g('x20NomCx').value.trim() || (f.base || f.host);
+    if (!f.host || !f.usuario) { alert('Faltan el servidor y el usuario.'); return; }
+    var L = x20Locales(), id = 'cx' + Date.now().toString(36);
+    if (L.some(function (c) { return c.nombre.toLowerCase() === nom.toLowerCase(); })) { alert('Ya hay una conexión que se llama "' + nom + '".'); return; }
+    if (!g('x20Recordar').checked) delete f.clave;
+    L.push(Object.assign({ id: id, nombre: nom }, f)); x20GuardarLocales(L);
+    locales = L; g('x20Cx').innerHTML = opcCx('l:' + id); mostrarPorTipo();
+    aviso('💾 Conexión "' + nom + '" guardada en este equipo');
+  });
+  g('x20BorrarCx').addEventListener('click', function () {
+    var c = cxActual(); if (!c || !confirm('¿Olvidar la conexión "' + c.nombre + '" en este equipo?')) return;
+    var L = x20Locales().filter(function (x) { return x.id !== c.id; }); x20GuardarLocales(L); locales = L;
+    g('x20Cx').innerHTML = opcCx(L[0] ? 'l:' + L[0].id : 'nueva'); mostrarPorTipo();
+  });
+  g('x20Tablas').addEventListener('click', function () {
+    var box = g('x20ListaTablas'), cu; try { cu = cuerpoActual(); } catch (e) { alert(e.message); return; }
+    box.textContent = '⏳ Buscando tablas…';
+    x20Puente(Object.assign({ accion: 'tablas' }, cu)).then(function (d) {
+      if (!d.filas.length) { box.textContent = 'No se ven tablas con este usuario.'; return; }
+      box.innerHTML = d.filas.map(function (f) { var n = (f[0] ? f[0] + '.' : '') + f[1]; return '<button type="button" class="x20Tab" data-t="' + escHtml(n) + '" style="margin:2px;">' + (/view/i.test(f[2]) ? '👁 ' : '▦ ') + escHtml(n) + '</button>'; }).join('');
+    }).catch(function (e) { box.textContent = '⚠ ' + e.message; });
+  });
+  g('x20ListaTablas').addEventListener('click', function (e) {
+    var b = e.target.closest('.x20Tab'); if (!b) return;
+    var t = b.getAttribute('data-t'), tipo = tipoActual();
+    g('x20Sql').value = 'SELECT * FROM ' + x20Citar(tipo, t);
+    if (!g('x20Dest').value) g('x20Dest').value = t.split('.').pop().slice(0, 28);
+  });
+  g('x20Prev').addEventListener('click', function () {
+    var box = g('x20Vista'), cu; try { cu = cuerpoActual(); } catch (e) { alert(e.message); return; }
+    box.textContent = '⏳ Consultando…';
+    x20Puente(Object.assign({ accion: 'consulta', sql: g('x20Sql').value }, cu)).then(function (d) {
+      box.innerHTML = '<div>' + (d.siguiente !== null ? 'Más de ' + d.filas.length.toLocaleString('es-CR') : d.filas.length.toLocaleString('es-CR')) + ' filas · ' + d.ms + ' ms. Primeras 20:</div>' + tabla(d.columnas, d.filas, 20);
+    }).catch(function (e) { box.textContent = '⚠ ' + e.message; });
+  });
+  g('mcrPanelBody').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var L = x20ConsultasBD();
+    if (b.hasAttribute('data-ed')) { cerrarPanel(); abrirBaseDatosX20(L[+b.getAttribute('data-ed')]); }
+    else if (b.hasAttribute('data-bo')) {
+      var x = L[+b.getAttribute('data-bo')];
+      if (!confirm('¿Borrar la consulta "' + x.nombre + '"? La hoja "' + x.destino + '" se queda con los datos que ya tiene.')) return;
+      snapshot(); L.splice(L.indexOf(x), 1); autoSave(); cerrarPanel(); abrirBaseDatosX20();
+    } else if (b.hasAttribute('data-act')) {
+      var y = L[+b.getAttribute('data-act')]; b.disabled = true; b.textContent = '⏳';
+      snapshot();
+      x20ActualizarConsulta(y).then(function (t) { buildTable(); renderAllCells(); autoSave(); cerrarPanel(); abrirBaseDatosX20(); document.getElementById('saveStatus').textContent = '🗄 ' + t.filas.length.toLocaleString('es-CR') + ' filas en "' + y.destino + '"'; })
+        .catch(function (er) { b.disabled = false; b.textContent = '🔄'; alert(er.message); });
+    }
+  });
+  // Conexiones guardadas en Vercel (solo las habilitadas para este usuario)
+  if (x20AliasCache === null && typeof currentUser !== 'undefined' && currentUser) {
+    x20Puente({ accion: 'conexiones' }).then(function (d) {
+      x20AliasCache = d.conexiones || [];
+      var s = g('x20Cx'); if (s && x20AliasCache.length) { var v = s.value; s.innerHTML = opcCx(v); mostrarPorTipo(); }
+    }).catch(function () { x20AliasCache = []; });
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (21) · Volumen: hojas grandes con poca memoria y ediciones rápidas
+// Antes, cada cambio copiaba el libro entero tres veces: la foto para deshacer (hasta 25
+// copias), la base del historial y el guardado en localStorage (que con hojas grandes ni
+// siquiera cabía). Con 1 millón de filas eso pasaba de 900 MB y cada edición tardaba ~6 s.
+// Ahora las hojas de más de X21_UMBRAL celdas se "vigilan": cada escritura anota solo la
+// celda que cambió y su valor anterior. Con eso salen el deshacer, el historial y el
+// guardado sin copiar el libro. Las hojas grandes se guardan en IndexedDB por pedazos de
+// filas, y solo se reescriben los pedazos que cambiaron.
+// ════════════════════════════════════════════════════════════════
+var X21_UMBRAL = 20000, X21_PEDAZO = 5000;
+var x21Pendientes = [], x21KeysOverride = null, x21Hojas = {}, x21PorProxy = new WeakMap(), x21Seq = 0, x21Entradas = new Map(), x21Abierta = null, x21Cargando = {};
+function x21EsFormula(v) { return typeof v === 'string' && (v.charAt(0) === '=' || v.charAt(0) === '{'); }
+function x21Plano(o) { var r = o && x21PorProxy.get(o); return r ? r.t : o; }
+function x21Activo() { for (var h in x21Hojas) return true; return x21Pendientes.length > 0; }
+function x21Rec(h) { var o = sheetData && sheetData[h]; return o ? x21PorProxy.get(o) || null : null; }
+function x21FilaDe(k) { var m = /\d+$/.exec(k); return m ? +m[0] - 1 : -1; }
+function x21Envolver(h) {
+  var obj = sheetData[h]; if (!obj || typeof obj !== 'object' || x21PorProxy.has(obj)) return null;
+  var rec = { h: h, t: obj, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0 };
+  for (var k in obj) {
+    if (x21EsFormula(obj[k])) rec.formulas.add(k);
+    var m = /^([A-Z]+)(\d+)$/.exec(k);
+    if (m) { var c = colIndex(m[1]), r = +m[2] - 1; if (c > rec.maxCol) rec.maxCol = c; if (r > rec.maxFila) rec.maxFila = r; }
+  }
+  function anotar(k, viejo) {
+    if (!rec.undo.has(k)) rec.undo.set(k, viejo);
+    if (!rec.hist.has(k)) rec.hist.set(k, viejo);
+    rec.calc.add(k);
+    rec.ver++;
+    var m2 = /^([A-Z]+)(\d+)$/.exec(k);
+    if (m2) {
+      var r2 = +m2[2] - 1, c2 = colIndex(m2[1]);
+      rec.sucios[Math.floor(r2 / X21_PEDAZO)] = 1;
+      if (c2 > rec.maxCol) rec.maxCol = c2;
+      if (r2 > rec.maxFila) rec.maxFila = r2;
+    }
+    x21ProgramarGuardado();
+  }
+  rec.p = new Proxy(obj, {
+    set: function (t, k, v) { if (t[k] !== v || !(k in t)) { anotar(k, t[k]); t[k] = v; if (x21EsFormula(v)) rec.formulas.add(k); else rec.formulas.delete(k); } return true; },
+    deleteProperty: function (t, k) { if (k in t) { anotar(k, t[k]); delete t[k]; rec.formulas.delete(k); } return true; }
+  });
+  x21PorProxy.set(rec.p, rec);
+  x21Hojas[h] = rec;
+  sheetData[h] = rec.p;
+  // Lo que el cálculo incremental anotó celda por celda de esta hoja ya no hace falta
+  try { if (calcInc && calcInc.libro) calcIncReiniciar(); } catch (e) {}
+  return rec;
+}
+// Las funciones que recorren una hoja vigilada leen directo el objeto (mucho más rápido)
+(function () {
+  var oK = Object.keys, oE = Object.entries, oV = Object.values, oJ = JSON.stringify;
+  Object.keys = function (o) { if (x21KeysOverride && o === x21KeysOverride.o) return x21KeysOverride.k.slice(); return oK(x21Plano(o)); };
+  if (oE) Object.entries = function (o) { return oE(x21Plano(o)); };
+  if (oV) Object.values = function (o) { return oV(x21Plano(o)); };
+  JSON.stringify = function (v, r, s) {
+    if (v && typeof v === 'object' && x21Activo()) {
+      if (x21PorProxy.has(v)) v = x21Plano(v);
+      else if (!Array.isArray(v)) {
+        var ks = oK(v);
+        if (ks.length < 200) {
+          var copia = null;
+          for (var i = 0; i < ks.length; i++) {
+            var x = v[ks[i]];
+            if (x && typeof x === 'object' && (x21PorProxy.has(x) || x === sheetData)) {
+              copia = copia || Object.assign({}, v);
+              copia[ks[i]] = x21PorProxy.has(x) ? x21Plano(x) : x21LibroPlano(x);
+            }
+          }
+          if (copia) v = copia;
+        }
+      }
+    }
+    return oJ.call(JSON, v, r, s);
+  };
+})();
+function x21LibroPlano(sd) { var o = {}; for (var h in sd) o[h] = x21Plano(sd[h]); return o; }
+// Revisa nombres cambiados, hojas reemplazadas o borradas, y envuelve las que crecieron
+function x21Revisar(alCambiar) {
+  Object.keys(x21Hojas).forEach(function (h) {
+    var rec = x21Hojas[h];
+    if (sheetData[h] === rec.p) return;
+    var nuevo = null;
+    for (var n in sheetData) if (sheetData[n] === rec.p) { nuevo = n; break; }
+    delete x21Hojas[h];
+    if (nuevo) { rec.h = nuevo; x21Hojas[nuevo] = rec; rec.todoSucio = true; return; }
+    // Reemplazada o borrada: queda pendiente para que la próxima foto la pueda deshacer
+    if (alCambiar) alCambiar(h, rec); else x21Pendientes.push({ h: h, rec: rec });
+  });
+  for (var h2 in sheetData) {
+    var o = sheetData[h2];
+    if (!o || typeof o !== 'object' || x21PorProxy.has(o)) continue;
+    if (Object.keys(o).length >= X21_UMBRAL) x21Envolver(h2);
+  }
+}
+function x21RevertirEn(t, mapa, rec) {
+  mapa.forEach(function (v, k) {
+    if (v === undefined) delete t[k]; else t[k] = v;
+    if (rec) { rec.calc.add(k); if (x21EsFormula(v)) rec.formulas.add(k); else rec.formulas.delete(k); var r = x21FilaDe(k); if (r >= 0) rec.sucios[Math.floor(r / X21_PEDAZO)] = 1; rec.ver++; }
+  });
+}
+// Pasa lo anotado desde la última foto a la entrada de deshacer que está abierta
+function x21Cerrar() {
+  var e = x21Abierta ? x21Entradas.get(x21Abierta) : null;
+  function reemplazada(h, rec) {
+    if (!e) return;
+    x21RevertirEn(rec.t, rec.undo, null);
+    if (e.cambios[h]) { x21RevertirEn(rec.t, e.cambios[h], null); delete e.cambios[h]; }
+    if (!Object.prototype.hasOwnProperty.call(e.reemplazos, h)) e.reemplazos[h] = rec.t;
+  }
+  var pend = x21Pendientes; x21Pendientes = [];
+  pend.forEach(function (x) { reemplazada(x.h, x.rec); });
+  x21Revisar(reemplazada);
+  Object.keys(x21Hojas).forEach(function (h) {
+    var rec = x21Hojas[h];
+    if (e && rec.undo.size) {
+      var m = e.cambios[h] || (e.cambios[h] = new Map());
+      rec.undo.forEach(function (v, k) { if (!m.has(k)) m.set(k, v); });
+    }
+    rec.undo = new Map();
+  });
+}
+function x21IdDe(json) { var m = /^\{"__x21":(\d+)/.exec(json || ''); return m ? +m[1] : 0; }
+function x21EstadoJSON(id) {
+  var real = sheetData, f = {}, grandes = [];
+  for (var h in real) { if (x21PorProxy.has(real[h])) { f[h] = {}; grandes.push(h); } else f[h] = real[h]; }
+  var s;
+  sheetData = f;
+  try { s = estadoActualComoJSON(); } finally { sheetData = real; }
+  return '{"__x21":' + id + ',"__x21g":' + JSON.stringify(grandes) + ',' + s.slice(1);
+}
+function x21Recortar(pila) {
+  while (pila.length > 25) { var id = x21IdDe(pila.shift()); if (id) x21Entradas.delete(id); }
+}
+function x21NuevaEntrada() { var id = ++x21Seq; x21Entradas.set(id, { cambios: {}, reemplazos: {} }); return id; }
+// Lo inverso de una entrada, armado con el estado de ahora (para rehacer o volver a deshacer)
+function x21Inversa(e) {
+  var inv = { cambios: {}, reemplazos: {} };
+  Object.keys(e.cambios).forEach(function (h) {
+    var t = x21Plano(sheetData[h]) || {}, m = new Map();
+    e.cambios[h].forEach(function (v, k) { m.set(k, t[k]); });
+    inv.cambios[h] = m;
+  });
+  Object.keys(e.reemplazos).forEach(function (h) { inv.reemplazos[h] = sheetData[h] ? x21Plano(sheetData[h]) : undefined; });
+  return inv;
+}
+function x21Aplicar(est, e) {
+  var nuevo = est.sheetData || {}, grandes = est.__x21g || [];
+  grandes.forEach(function (h) {
+    if (e && Object.prototype.hasOwnProperty.call(e.reemplazos, h)) {
+      if (e.reemplazos[h] === undefined) delete nuevo[h]; else nuevo[h] = e.reemplazos[h];
+      return;
+    }
+    var cur = sheetData[h], rec = cur ? x21PorProxy.get(cur) : null, t = rec ? rec.t : (cur || {});
+    if (e && e.cambios[h]) {
+      if (rec) e.cambios[h].forEach(function (v, k) { if (!rec.hist.has(k)) rec.hist.set(k, t[k]); });
+      x21RevertirEn(t, e.cambios[h], rec);
+    }
+    nuevo[h] = rec ? rec.p : t;
+  });
+  // Entradas viejas (de antes de que la hoja fuera grande) traen todos los datos
+  sheets = est.sheets; sheetData = nuevo; sheetFormats = est.sheetFormats;
+  sheetNotes = est.sheetNotes || {}; colWidths = est.colWidths || {}; activeSheet = est.activeSheet; ROWS = est.ROWS || ROWS; COLS = est.COLS || COLS;
+  sheetCondFormats = est.sheetCondFormats || sheetCondFormats; sheetValidations = est.sheetValidations || sheetValidations;
+  rangosNombrados = est.rangosNombrados || rangosNombrados;
+  sheetHiddenRows = est.sheetHiddenRows || sheetHiddenRows; sheetHiddenCols = est.sheetHiddenCols || sheetHiddenCols;
+  sheetGroupsRow = est.sheetGroupsRow || sheetGroupsRow; sheetGroupsCol = est.sheetGroupsCol || sheetGroupsCol;
+  macros = est.macros || macros;
+  sheetSparklines = est.sheetSparklines || sheetSparklines; sheetSlicers = est.sheetSlicers || sheetSlicers;
+  sheetGraficos = est.sheetGraficos || sheetGraficos;
+  sheetEscenarios = est.sheetEscenarios || sheetEscenarios;
+  sheetCondFormatsAvanzado = est.sheetCondFormatsAvanzado || sheetCondFormatsAvanzado;
+  sheetControles = est.sheetControles || sheetControles;
+  sheetValidacionNativa = est.sheetValidacionNativa || sheetValidacionNativa;
+  sheetAutoFiltro = est.sheetAutoFiltro || sheetAutoFiltro;
+  sheetCeldasDesbloqueadas = est.sheetCeldasDesbloqueadas || sheetCeldasDesbloqueadas;
+  vistasGuardadas = est.vistasGuardadas || vistasGuardadas;
+  sheetMerges = est.sheetMerges || sheetMerges; sheetFreeze = est.sheetFreeze || sheetFreeze;
+  // Las hojas que volvieron (reemplazadas o borradas) se vigilan de nuevo; lo demás se olvida
+  Object.keys(x21Hojas).forEach(function (h) { var rec = x21Hojas[h]; var sigue = false; for (var n in sheetData) if (sheetData[n] === rec.p) sigue = true; if (!sigue) delete x21Hojas[h]; else rec.undo = new Map(); });
+  x21Revisar();
+  Object.keys(x21Hojas).forEach(function (h) { x21Hojas[h].todoSucio = true; });
+  cacheCalculo = null;
+  x21ProgramarGuardado();
+}
+(function () {
+  var oS = snapshot, oU = undo, oR = redo;
+  snapshot = function () {
+    x21Cerrar();
+    if (!x21Activo() || grabandoMacro) { x21Abierta = null; return oS.apply(this, arguments); }
+    var id = x21NuevaEntrada(), json = x21EstadoJSON(id);
+    undoStack.push(json); marcarHoraDeshacer(json); x21Recortar(undoStack);
+    x21Abierta = id;
+    redoStack.forEach(function (j) { var i2 = x21IdDe(j); if (i2) x21Entradas.delete(i2); });
+    redoStack.length = 0;
+    document.getElementById('btnUndo').disabled = false;
+    document.getElementById('btnRedo').disabled = true;
+  };
+  undo = function () {
+    if (!undoStack.length) return;
+    var id = x21IdDe(undoStack[undoStack.length - 1]);
+    if (!id && !x21Activo()) return oU.apply(this, arguments);
+    soltarCeldaEnfocadaSinEditar();
+    x21Cerrar();
+    var e = id ? x21Entradas.get(id) : { cambios: {}, reemplazos: {} };
+    if (!id) Object.keys(x21Hojas).forEach(function (h) { e.reemplazos[h] = x21Hojas[h].t; });
+    var rid = ++x21Seq; x21Entradas.set(rid, id ? x21Inversa(e) : { cambios: {}, reemplazos: e.reemplazos });
+    redoStack.push(x21EstadoJSON(rid)); x21Recortar(redoStack);
+    var est = JSON.parse(undoStack.pop());
+    if (!id) Object.keys(x21Hojas).forEach(function (h) { delete x21Hojas[h]; });
+    x21Aplicar(est, id ? e : null);
+    if (id) x21Entradas.delete(id);
+    x21Abierta = null;
+    ccSaltarProximo = true; buildTable(); autoSave(); ccSaltarProximo = false;
+    if (!undoStack.length) document.getElementById('btnUndo').disabled = true;
+    document.getElementById('btnRedo').disabled = false;
+  };
+  redo = function () {
+    if (!redoStack.length) return;
+    var id = x21IdDe(redoStack[redoStack.length - 1]);
+    if (!id && !x21Activo()) return oR.apply(this, arguments);
+    soltarCeldaEnfocadaSinEditar();
+    x21Cerrar();
+    var e = id ? x21Entradas.get(id) : { cambios: {}, reemplazos: {} };
+    var uid = ++x21Seq; x21Entradas.set(uid, id ? x21Inversa(e) : { cambios: {}, reemplazos: {} });
+    var json = x21EstadoJSON(uid); undoStack.push(json); marcarHoraDeshacer(json); x21Recortar(undoStack);
+    var est = JSON.parse(redoStack.pop());
+    x21Aplicar(est, id ? e : null);
+    if (id) x21Entradas.delete(id);
+    x21Abierta = uid;
+    ccSaltarProximo = true; buildTable(); autoSave(); ccSaltarProximo = false;
+    document.getElementById('btnUndo').disabled = false;
+    if (!redoStack.length) document.getElementById('btnRedo').disabled = true;
+  };
+})();
+// Historial: las hojas vigiladas no se copian; sus cambios salen de lo anotado
+(function () {
+  var oReg = registrarHistorialLocal, oFoto = fotoDeDatosHistorial;
+  fotoDeDatosHistorial = function () {
+    if (!x21Activo()) return oFoto.apply(this, arguments);
+    var foto = {};
+    Object.keys(sheetData || {}).forEach(function (h) { if (!x21PorProxy.has(sheetData[h])) foto[h] = Object.assign({}, sheetData[h]); });
+    return foto;
+  };
+  registrarHistorialLocal = function () {
+    x21Revisar();
+    if (!x21Activo()) return oReg.apply(this, arguments);
+    var extra = [];
+    Object.keys(x21Hojas).forEach(function (h) {
+      var rec = x21Hojas[h];
+      if (!(typeof applyingRemote !== 'undefined' && applyingRemote)) rec.hist.forEach(function (viejo, k) { var nuevo = rec.t[k]; if (viejo !== nuevo) extra.push({ h: h, c: k, a: viejo === undefined ? '' : viejo, d: nuevo === undefined ? '' : nuevo }); });
+      rec.hist = new Map();
+    });
+    var real = sheetData, f = {};
+    for (var h in real) if (!x21PorProxy.has(real[h])) f[h] = real[h];
+    sheetData = f;
+    try { oReg.apply(this, arguments); } finally { sheetData = real; }
+    if (!extra.length || !Array.isArray(historialCambios)) return;
+    try { ccRegistrar(extra); } catch (eCC) {}
+    var ahora = Date.now(), usuario = (typeof currentUser !== 'undefined' && currentUser && (currentUser.email || currentUser.displayName)) || 'Este dispositivo';
+    if (extra.length > 200) {
+      var porHoja = {}; extra.forEach(function (x) { porHoja[x.h] = (porHoja[x.h] || 0) + 1; });
+      extra = Object.keys(porHoja).map(function (h2) { return { h: h2, c: '(varias)', a: '', d: porHoja[h2] + ' celdas cambiadas de una vez', masivo: true }; });
+    }
+    extra.forEach(function (x) { var en = { h: x.h, c: x.c, a: recortarHistorial(x.a), d: recortarHistorial(x.d), t: ahora, u: usuario }; if (x.masivo) en.m = 1; historialCambios.push(en); });
+    if (historialCambios.length > 2000) historialCambios = historialCambios.slice(historialCambios.length - 2000);
+    try { localStorage.setItem('mcr_historial_v6', JSON.stringify(historialCambios)); } catch (err) {}
+  };
+})();
+// Lo que antes recorría la hoja entera en cada edición
+(function () {
+  var oSp = calcularSpills;
+  calcularSpills = function (hoja) {
+    var rec = x21Rec(hoja);
+    if (!rec) return oSp.apply(this, arguments);
+    // Solo hace falta mirar las fórmulas, que ya están anotadas
+    var ant = x21KeysOverride; x21KeysOverride = { o: sheetData[hoja], k: Array.from(rec.formulas) };
+    try { return oSp.apply(this, arguments); } finally { x21KeysOverride = ant; }
+  };
+  var oFirma = firmaHoja;
+  firmaHoja = function (h) { var rec = x21Rec(h); return rec ? h + ':x21:' + rec.ver : oFirma.apply(this, arguments); };
+  var oErr = programarErroresFondo;
+  programarErroresFondo = function () {
+    // En hojas grandes no se revisan errores en segundo plano (se puede pedir a mano)
+    if (x21Rec(activeSheet)) { if (erroresFondo.hoja) erroresFondo = { hoja: null, mapa: {}, firma: '' }; return; }
+    return oErr.apply(this, arguments);
+  };
+  var oCola = x16FondoArmarCola;
+  x16FondoArmarCola = function () {
+    if (!x21Activo()) return oCola.apply(this, arguments);
+    var real = sheetData, f = {};
+    for (var h in real) { var rec = x21PorProxy.get(real[h]); if (rec) { var o = {}; rec.formulas.forEach(function (id) { o[id] = rec.t[id]; }); f[h] = o; } else f[h] = real[h]; }
+    sheetData = f;
+    try { return oCola.apply(this, arguments); } finally { sheetData = real; }
+  };
+})();
+
+// ── Guardar las hojas grandes en IndexedDB por pedazos de filas ──
+var X21_DB = { db: null };
+function x21Db() {
+  return new Promise(function (ok, no) {
+    if (X21_DB.db) return ok(X21_DB.db);
+    if (!window.indexedDB) return no(new Error('sin IndexedDB'));
+    var rq = indexedDB.open('mcr_hojas_grandes', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('pedazos'); };
+    rq.onsuccess = function () { X21_DB.db = rq.result; ok(X21_DB.db); };
+    rq.onerror = function () { no(rq.error); };
+  });
+}
+function x21Tx(modo, fn) {
+  return x21Db().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('pedazos', modo), st = tx.objectStore('pedazos'), r = fn(st); tx.oncomplete = function () { ok(r && r.result !== undefined ? r.result : r); }; tx.onerror = function () { no(tx.error); }; tx.onabort = function () { no(tx.error); }; }); });
+}
+function x21PedazoDe(rec, n) {
+  var o = {}, t = rec.t, r1 = n * X21_PEDAZO, r2 = Math.min(rec.maxFila, r1 + X21_PEDAZO - 1), letras = [];
+  for (var c = 0; c <= rec.maxCol; c++) letras.push(colLetter(c));
+  for (var r = r1; r <= r2; r++) for (var j = 0; j < letras.length; j++) { var id = letras[j] + (r + 1), v = t[id]; if (v !== undefined) o[id] = v; }
+  return o;
+}
+var x21GuardadoTimer = null, x21Guardando = false;
+function x21ProgramarGuardado() {
+  if (x21GuardadoTimer) return;
+  x21GuardadoTimer = setTimeout(function () { x21GuardadoTimer = null; x21GuardarPedazos(); }, 1500);
+}
+function x21GuardarPedazos() {
+  if (x21Guardando) { x21ProgramarGuardado(); return; }
+  var tareas = [];
+  Object.keys(x21Hojas).forEach(function (h) {
+    var rec = x21Hojas[h]; if (x21Cargando[h]) return;
+    var total = Math.floor(rec.maxFila / X21_PEDAZO) + 1;
+    var lista = rec.todoSucio ? Array.apply(null, Array(total)).map(function (_, i) { return i; }) : Object.keys(rec.sucios).map(Number);
+    rec.sucios = {}; rec.todoSucio = false;
+    lista.forEach(function (n) { tareas.push({ h: h, rec: rec, n: n }); });
+    tareas.push({ h: h, rec: rec, n: -1, total: total });
+  });
+  if (!tareas.length) return;
+  x21Guardando = true;
+  var i = 0;
+  (function paso() {
+    if (i >= tareas.length) { x21Guardando = false; x21LimpiarSobrantes(); return; }
+    var lote = tareas.slice(i, i + 4); i += 4;
+    x21Tx('readwrite', function (st) {
+      lote.forEach(function (x) {
+        if (x.n < 0) st.put({ total: x.total, maxCol: x.rec.maxCol, maxFila: x.rec.maxFila }, x.h + '|meta');
+        else st.put(x21PedazoDe(x.rec, x.n), x.h + '|' + x.n);
+      });
+    }).then(function () { setTimeout(paso, 0); }).catch(function () { x21Guardando = false; lote.forEach(function (x) { if (x.n >= 0) x.rec.sucios[x.n] = 1; }); });
+  })();
+}
+function x21LimpiarSobrantes() {
+  x21Tx('readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
+    var borrar = (keys || []).filter(function (k) {
+      var p = String(k).split('|'), n = p.pop(), h = p.join('|'), rec = x21Hojas[h];
+      if (!rec || x21Cargando[h]) return !rec && !x21Cargando[h];
+      return n !== 'meta' && +n > Math.floor(rec.maxFila / X21_PEDAZO);
+    });
+    if (borrar.length) return x21Tx('readwrite', function (st) { borrar.forEach(function (k) { st.delete(k); }); });
+  }).catch(function () {});
+}
+// Lo que va a localStorage: las hojas chicas completas y una marca para las grandes
+function x21DatosParaLocalStorage() {
+  if (!x21Activo()) return JSON.stringify(sheetData);
+  var o = {}, grandes = [];
+  for (var h in sheetData) { if (x21PorProxy.has(sheetData[h]) || x21Cargando[h]) { grandes.push(h); o[h] = {}; } else o[h] = sheetData[h]; }
+  o.__x21idb__ = grandes;
+  return JSON.stringify(o);
+}
+// Al abrir: si había hojas grandes guardadas aparte, se traen de IndexedDB
+function x21RestaurarHojasGrandes() {
+  var lista = sheetData && sheetData.__x21idb__;
+  if (!Array.isArray(lista)) return;
+  delete sheetData.__x21idb__;
+  if (!lista.length) return;
+  lista.forEach(function (h) { x21Cargando[h] = true; if (!sheetData[h]) sheetData[h] = {}; });
+  var st = document.getElementById('saveStatus');
+  if (st) st.textContent = '⏳ Abriendo hojas grandes…';
+  x21Tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
+    var porHoja = {};
+    (keys || []).forEach(function (k) { var p = String(k).split('|'), n = p.pop(), h = p.join('|'); if (lista.indexOf(h) !== -1 && n !== 'meta') (porHoja[h] = porHoja[h] || []).push(k); });
+    var hojas = Object.keys(porHoja), i = 0;
+    return new Promise(function (ok) {
+      (function sig() {
+        if (i >= lista.length) return ok();
+        var h = lista[i++], ks = porHoja[h] || [];
+        x21Tx('readonly', function (s) { var res = []; ks.forEach(function (k) { var rq = s.get(k); rq.onsuccess = function () { res.push(rq.result); }; }); return { result: res }; }).then(function (res) {
+          var obj = {};
+          (res || []).forEach(function (pz) { for (var k in pz) obj[k] = pz[k]; });
+          var actual = x21Plano(sheetData[h]) || {};
+          for (var k2 in actual) obj[k2] = actual[k2]; // lo que se haya escrito mientras cargaba
+          sheetData[h] = obj;
+          delete x21Cargando[h];
+          var rec = Object.keys(obj).length >= X21_UMBRAL ? x21Envolver(h) : null;
+          if (rec) rec.todoSucio = false;
+          setTimeout(sig, 0);
+        }).catch(function () { delete x21Cargando[h]; setTimeout(sig, 0); });
+      })();
+    }).then(function () { return hojas; });
+  }).then(function () {
+    cacheCalculo = null;
+    try { reiniciarBaseHistorial(); } catch (e) {}
+    buildTable();
+    if (st) st.textContent = '✅ Hojas grandes listas';
+  }).catch(function () {
+    lista.forEach(function (h) { delete x21Cargando[h]; });
+    if (st) st.textContent = '⚠ No se pudieron abrir las hojas grandes de este equipo';
+  });
+}
 
 // ══════════════════════════════════════════════
 // NUMBERS (3) · 2) Bloquear objetos
@@ -56769,7 +58740,7 @@ function abrirEditorConsulta() {
 }
 document.getElementById('btnConsultas').addEventListener('click', abrirListaConsultas);
 document.getElementById('btnActualizarConsultas').addEventListener('click', function () {
-  if (!consultasLibro().length) { alert('Este libro no tiene consultas. Creá una con 🧩 Consultas.'); return; }
+  if (!consultasLibro().length && !x20ConsultasBD().length) { alert('Este libro no tiene consultas. Creá una con 🧩 Consultas o con 🗄 Desde base de datos.'); return; }
   actualizarTodasLasConsultas();
 });
 document.getElementById('btnAutofiltro').addEventListener('click', function () {
@@ -58381,6 +60352,8 @@ if(document.getElementById("btnExportD104"))document.getElementById("btnExportD1
 
 var ultimoBackup=0;function respaldoAutomatico(){
   if(!window.firebase)return;
+  // Con hojas grandes el respaldo ya vive en IndexedDB por pedazos (no cabe aquí)
+  if(typeof x21Activo==='function'&&x21Activo())return;
   var ahora=Date.now();
   if(ahora-ultimoBackup<60000)return;
   ultimoBackup=ahora;
@@ -58390,7 +60363,7 @@ var ultimoBackup=0;function respaldoAutomatico(){
       console.log('✅ Backup automático guardado');
     }).catch(e=>console.error('Error backup:',e));
   }else{
-    localStorage.setItem('mcrBackupLocal',JSON.stringify({...datos,local:true}));
+    try{localStorage.setItem('mcrBackupLocal',JSON.stringify({...datos,local:true}));}catch(eBk){return;}
     console.log('✅ Backup local guardado');
   }
 }
