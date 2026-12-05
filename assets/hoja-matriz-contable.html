@@ -18778,6 +18778,20 @@ function alternarOcultarFormulas() {
     ? '🙈 Fórmulas ocultas en ' + n + ' celda(s)' + (sheetProtegida[activeSheet] ? '' : ': se esconden cuando protejás la hoja (🔓 Proteger Hoja)')
     : '👁 Las fórmulas vuelven a verse en ' + n + ' celda(s)';
 }
+// "9+9=", "1,5 × 4 =", "A1+B1=" (escrito como en una calculadora, con el = al final)
+// → "=9+9", "=1,5*4", "=A1+B1". Solo cuentas: números, celdas, + − × ÷ ^ % y paréntesis.
+function x22Calculadora(v) {
+  var m = /^([^=]*[^=\s])\s*=$/.exec(String(v || ''));
+  if (!m) return v;
+  var e = m[1].replace(/[×✕]/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/(\d)\s*[xX]\s*(?=[\d(])/g, '$1*');
+  if (!/^[\s\d.,+\-*\/^%()A-Za-z$]+$/.test(e)) return v;
+  var sinRefs = e.replace(/\$?[A-Za-z]{1,3}\$?\d+/g, '0');
+  if (/[A-Za-z]/.test(sinRefs)) return v;           // tiene palabras: es texto
+  if (!/\d/.test(e) || !/[\d)%]\s*[+\-*\/^]\s*[\d(A-Za-z$-]/.test(e)) return v;   // tiene que haber una cuenta
+  var p = 0; for (var i = 0; i < e.length; i++) { if (e[i] === '(') p++; else if (e[i] === ')' && --p < 0) return v; }
+  if (p !== 0) return v;
+  return '=' + e.replace(/\s+/g, '').replace(/[a-z]{1,3}\d+/g, function (r) { return r.toUpperCase(); });
+}
 function commitCell(el) {
   var id = el.dataset.id;
   if (sheetProtegida[activeSheet] && !celdaDesbloqueada(activeSheet, id) && !intentarDesbloquearRango(activeSheet, id)) {
@@ -18793,6 +18807,9 @@ function commitCell(el) {
     return;
   }
   var val = el.textContent.trim();
+  // Como calculadora: "9+9=" se guarda como la fórmula =9+9
+  var antCalc = (sheetData[activeSheet] && sheetData[activeSheet][id]) || '';
+  if (val !== antCalc || el.dataset.editado === '1') { var vCalc = x22Calculadora(val); if (vCalc !== val) { val = vCalc; setTimeout(function () { var st = document.getElementById('saveStatus'); if (st) st.textContent = '🧮 Se calculó como fórmula: ' + vCalc; }, 0); } }
   var anterior = (sheetData[activeSheet] && sheetData[activeSheet][id]) || '';
   if (val !== anterior && !validarAlConfirmar(id, val, anterior)) { el.textContent = anterior; el.classList.remove('selected'); renderAllCells(); return; }
   if (el.dataset.editado === '1' && val !== anterior) { var vAC = aplicarAutocorreccion(val); if (vAC !== val) { document.getElementById('saveStatus').textContent = '✍ Autocorrección: ' + vAC.slice(0, 60) + ' (Ctrl+Z para deshacer)'; val = vAC; el.textContent = val; } }
