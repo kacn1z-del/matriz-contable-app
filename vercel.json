@@ -43,6 +43,15 @@
     {
       "source": "/api/webproxy",
       "destination": "/api/servicios?__ruta=webproxy"
+    },
+    {
+      "source": "/api/base-datos",
+      "destination": "/api/servicios?__ruta=base-datos"
     }
-  ]
+  ],
+  "functions": {
+    "api/servicios.js": {
+      "maxDuration": 60
+    }
+  }
 }
