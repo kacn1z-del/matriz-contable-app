@@ -4,7 +4,10 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@dojocoding/hacienda-sdk": "latest"
+    "@dojocoding/hacienda-sdk": "latest",
+    "pg": "^8.23.1",
+    "mysql2": "^3.26.1",
+    "mssql": "^12.8.4"
   },
   "overrides": {
     "jose": "^4.15.9"
