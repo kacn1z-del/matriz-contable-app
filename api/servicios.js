@@ -1,10 +1,10 @@
 /**
  * api/servicios.js
- * Una sola función de Vercel que atiende 11 rutas (el plan Hobby permite 12 funciones):
+ * Una sola función de Vercel que atiende 12 rutas (el plan Hobby permite 12 funciones):
  * avisos-vencimientos, consultar-estado, drive-config, enviar-aviso, enviar-correo-factura,
- * notificar-cambio, paypal-config, paypal-suscripcion, revisar-pendientes, sibo-chat y webproxy.
+ * notificar-cambio, paypal-config, paypal-suscripcion, revisar-pendientes, sibo-chat, webproxy y base-datos.
  * Las direcciones de siempre (/api/sibo-chat, etc.) siguen iguales gracias a vercel.json.
- * Este archivo junta el código de esos 11 archivos tal cual; los originales quedan en el
+ * Este archivo junta el código de esos 12 archivos tal cual; los originales quedan en el
  * repo pero .vercelignore evita que Vercel los cuente como funciones.
  */
 // api/avisos-vencimientos.js
@@ -105,14 +105,14 @@ async function leerDoc(uid) {
 }
 async function listarDocs() {
   const token = await tokenGoogle(), lista = [];
-  let pagina = "";
+  let pagina2 = "";
   do {
-    const r = await fetch(BASE_FS + "avisosVencimientos?pageSize=300" + (pagina ? "&pageToken=" + encodeURIComponent(pagina) : ""), { headers: { Authorization: "Bearer " + token } });
+    const r = await fetch(BASE_FS + "avisosVencimientos?pageSize=300" + (pagina2 ? "&pageToken=" + encodeURIComponent(pagina2) : ""), { headers: { Authorization: "Bearer " + token } });
     if (!r.ok) throw new Error("No se pudo listar (" + r.status + ")");
     const d = await r.json();
     (d.documents || []).forEach((doc) => lista.push({ uid: doc.name.split("/").pop(), datos: deCampos(doc.fields) }));
-    pagina = d.nextPageToken || "";
-  } while (pagina);
+    pagina2 = d.nextPageToken || "";
+  } while (pagina2);
   return lista;
 }
 function hoyCR() {
@@ -1099,7 +1099,254 @@ async function handler11(req, res) {
   }
 }
 
-// _servicios.entry.js
+// api/base-datos.js
+import dns from "node:dns/promises";
+import net from "node:net";
+import pg from "pg";
+import mysql from "mysql2/promise";
+import mssql from "mssql";
+pg.types.setTypeParser(1082, (v) => v);
+pg.types.setTypeParser(1114, (v) => v);
+var MAX_BYTES = 35e5;
+var MAX_FILAS_PAGINA = 5e4;
+var TIEMPO_MS = 25e3;
+function responder(res, codigo, obj) {
+  res.statusCode = codigo;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(obj));
+}
+async function leerCuerpo2(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  if (typeof req.body === "string") {
+    try {
+      return JSON.parse(req.body);
+    } catch (e) {
+      return {};
+    }
+  }
+  const partes = [];
+  for await (const p of req) partes.push(p);
+  try {
+    return JSON.parse(Buffer.concat(partes).toString("utf8") || "{}");
+  } catch (e) {
+    return {};
+  }
+}
+async function verificarUsuario(idToken) {
+  if (!idToken) return null;
+  const key = process.env.FIREBASE_API_KEY;
+  if (!key) throw new Error("Falta FIREBASE_API_KEY en Vercel");
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + key, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken })
+  });
+  if (!r.ok) return null;
+  const d = await r.json();
+  const u = d.users && d.users[0];
+  return u ? { uid: u.localId, email: String(u.email || "").toLowerCase() } : null;
+}
+function conexionesGuardadas() {
+  try {
+    return JSON.parse(process.env.BD_CONEXIONES || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+}
+function puedeUsar(cx, usuario) {
+  const lista = Array.isArray(cx.usuarios) ? cx.usuarios.map((x) => String(x).toLowerCase()) : [];
+  return lista.includes("*") || usuario.email && lista.includes(usuario.email);
+}
+function ipPrivada(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return a === 10 || a === 127 || a === 0 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 100 && b >= 64 && b <= 127 || a >= 224;
+  }
+  const x = ip.toLowerCase();
+  return x === "::1" || x === "::" || x.startsWith("fc") || x.startsWith("fd") || x.startsWith("fe80") || x.startsWith("::ffff:127.") || x.startsWith("::ffff:10.") || x.startsWith("::ffff:192.168.");
+}
+async function revisarHost(host) {
+  const h = String(host || "").trim();
+  if (!h || /[\s/\\]/.test(h)) throw new Error("El servidor no es v\xE1lido.");
+  const ips = net.isIP(h) ? [{ address: h }] : await dns.lookup(h, { all: true }).catch(() => {
+    throw new Error('No se encontr\xF3 el servidor "' + h + '".');
+  });
+  if (!ips.length || ips.some((i) => ipPrivada(i.address))) throw new Error("Ese servidor es una direcci\xF3n interna; el puente solo se conecta a servidores accesibles desde internet.");
+}
+function sqlSoloLectura(sql) {
+  let s = String(sql || "");
+  const sinTextos = s.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"]|"")*"/g, '""').replace(/\[[^\]]*\]/g, "[]").replace(/`[^`]*`/g, "``");
+  const limpio = sinTextos.trim().replace(/;\s*$/, "");
+  if (!limpio) throw new Error("La consulta est\xE1 vac\xEDa.");
+  if (limpio.includes(";")) throw new Error("Solo se permite una instrucci\xF3n a la vez.");
+  if (!/^(select|with)\b/i.test(limpio)) throw new Error("Solo se permiten consultas de lectura (SELECT).");
+  const prohibidas = /\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|exec|execute|call|into|rename|lock|set|use|declare|copy|vacuum|attach|load|handler|kill|shutdown|backup|restore|openrowset|opendatasource|bulk|pg_sleep|sleep|benchmark|waitfor|xp_\w+|sp_\w+|dblink\w*|lo_\w+|pg_read\w*|pg_write\w*|load_file|outfile|dumpfile)\b/i;
+  const m = prohibidas.exec(limpio);
+  if (m) throw new Error('La consulta usa "' + m[1].toUpperCase() + '", que no se permite (el puente es solo de lectura).');
+  return s.trim().replace(/;\s*$/, "");
+}
+function valorJson(v) {
+  if (v === null || v === void 0) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v.toISOString();
+  if (typeof v === "bigint") return v.toString();
+  if (Buffer.isBuffer(v)) return "0x" + v.toString("hex").slice(0, 200);
+  if (typeof v === "object") return JSON.stringify(v);
+  return v;
+}
+async function abrir(cx) {
+  const tipo = String(cx.tipo || "").toLowerCase();
+  const puerto = Number(cx.puerto) || void 0;
+  if (tipo === "postgres" || tipo === "postgresql") {
+    const c = new pg.Client({ host: cx.host, port: puerto || 5432, database: cx.base, user: cx.usuario, password: cx.clave, ssl: cx.ssl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 1e4, statement_timeout: TIEMPO_MS, query_timeout: TIEMPO_MS + 2e3, application_name: "MatrizContable" });
+    await c.connect();
+    return {
+      tipo: "postgres",
+      async correr(sql, desde) {
+        await c.query("BEGIN READ ONLY");
+        try {
+          const r = await c.query({ text: "SELECT * FROM (" + sql + ") AS _mc LIMIT " + (MAX_FILAS_PAGINA + 1) + " OFFSET " + desde, rowMode: "array" });
+          return { columnas: r.fields.map((f) => f.name), filas: r.rows, base: desde };
+        } finally {
+          await c.query("ROLLBACK").catch(() => {
+          });
+        }
+      },
+      tablas: "SELECT table_schema AS esquema, table_name AS tabla, table_type AS tipo FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1,2",
+      columnas: (t) => ({ sql: "SELECT column_name AS columna, data_type AS tipo FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 ORDER BY ordinal_position", p: t }),
+      async meta(q) {
+        const r = await c.query(q.sql || q, q.p || []);
+        return { columnas: r.fields.map((f) => f.name), filas: r.rows.map((o) => r.fields.map((f) => o[f.name])) };
+      },
+      cerrar: () => c.end().catch(() => {
+      })
+    };
+  }
+  if (tipo === "mysql" || tipo === "mariadb") {
+    const c = await mysql.createConnection({ host: cx.host, port: puerto || 3306, database: cx.base, user: cx.usuario, password: cx.clave, ssl: cx.ssl ? { rejectUnauthorized: false } : void 0, connectTimeout: 1e4, dateStrings: true, charset: "utf8mb4", supportBigNumbers: true, bigNumberStrings: true, multipleStatements: false });
+    return {
+      tipo: "mysql",
+      async correr(sql, desde) {
+        await c.query("START TRANSACTION READ ONLY");
+        try {
+          const [filas, campos] = await c.query({ sql: "SELECT * FROM (" + sql + ") AS _mc LIMIT " + (MAX_FILAS_PAGINA + 1) + " OFFSET " + desde, rowsAsArray: true, timeout: TIEMPO_MS });
+          return { columnas: (campos || []).map((f) => f.name), filas, base: desde };
+        } finally {
+          await c.query("ROLLBACK").catch(() => {
+          });
+        }
+      },
+      tablas: "SELECT table_schema AS esquema, table_name AS tabla, table_type AS tipo FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY 2",
+      columnas: (t) => ({ sql: "SELECT column_name AS columna, column_type AS tipo FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position", p: t }),
+      async meta(q) {
+        const [filas, campos] = await c.query({ sql: q.sql || q, values: q.p || [], rowsAsArray: true });
+        return { columnas: campos.map((f) => f.name), filas };
+      },
+      cerrar: () => c.end().catch(() => {
+      })
+    };
+  }
+  if (tipo === "sqlserver" || tipo === "mssql") {
+    const pool = await new mssql.ConnectionPool({ server: cx.host, port: puerto || 1433, database: cx.base, user: cx.usuario, password: cx.clave, connectionTimeout: 1e4, requestTimeout: TIEMPO_MS, options: { encrypt: !!cx.ssl, trustServerCertificate: true, appName: "MatrizContable", readOnlyIntent: true }, pool: { max: 1, min: 0 } }).connect();
+    return {
+      tipo: "sqlserver",
+      async correr(sql, desde) {
+        const rq = pool.request();
+        rq.arrayRowMode = true;
+        const r = await rq.query(sql);
+        const cols = r.columns && r.columns[0] ? r.columns[0].map((c) => c.name) : Object.keys(r.recordset && r.recordset.columns || {});
+        return { columnas: cols, filas: r.recordset || [], base: 0 };
+      },
+      tablas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabla, TABLE_TYPE AS tipo FROM INFORMATION_SCHEMA.TABLES ORDER BY 1,2",
+      columnas: (t) => ({ sql: "SELECT COLUMN_NAME AS columna, DATA_TYPE AS tipo FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = @p0 AND TABLE_NAME = @p1 ORDER BY ORDINAL_POSITION", p: t }),
+      async meta(q) {
+        const rq = pool.request();
+        (q.p || []).forEach((v, i) => rq.input("p" + i, v));
+        const r = await rq.query(q.sql || q);
+        const cols = Object.keys(r.recordset && r.recordset.columns || {});
+        return { columnas: cols, filas: (r.recordset || []).map((o) => cols.map((k) => o[k])) };
+      },
+      cerrar: () => pool.close().catch(() => {
+      })
+    };
+  }
+  throw new Error("Tipo de base de datos no soportado: us\xE1 postgres, mysql o sqlserver.");
+}
+function pagina(resultado, desde) {
+  const filas = resultado.filas || [], base = resultado.base || 0;
+  const salida = [];
+  let bytes = 200 + JSON.stringify(resultado.columnas).length;
+  for (let i = desde - base; i < filas.length && salida.length < MAX_FILAS_PAGINA; i++) {
+    const f = filas[i].map(valorJson);
+    bytes += JSON.stringify(f).length + 1;
+    if (bytes > MAX_BYTES && salida.length) break;
+    salida.push(f);
+  }
+  const fin = desde + salida.length;
+  return { columnas: resultado.columnas, filas: salida, desde, siguiente: fin < base + filas.length ? fin : null };
+}
+async function handler12(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+  if (req.method !== "POST") return responder(res, 405, { error: "Us\xE1 POST." });
+  const t0 = Date.now();
+  let con = null;
+  try {
+    const b = await leerCuerpo2(req);
+    const usuario = await verificarUsuario(b.idToken);
+    if (!usuario) return responder(res, 401, { error: "Ten\xE9s que iniciar sesi\xF3n en Matriz Contable para usar bases de datos." });
+    const guardadas = conexionesGuardadas();
+    if (b.accion === "conexiones") {
+      const lista = Object.keys(guardadas).filter((k) => puedeUsar(guardadas[k], usuario)).map((k) => ({ alias: k, tipo: guardadas[k].tipo, base: guardadas[k].base || "" }));
+      return responder(res, 200, { conexiones: lista, directa: process.env.BD_PERMITIR_DIRECTA !== "0" });
+    }
+    let cx;
+    if (b.alias) {
+      cx = guardadas[b.alias];
+      if (!cx || !puedeUsar(cx, usuario)) return responder(res, 403, { error: 'La conexi\xF3n "' + b.alias + '" no existe o no est\xE1 habilitada para ' + (usuario.email || "este usuario") + "." });
+    } else {
+      if (process.env.BD_PERMITIR_DIRECTA === "0") return responder(res, 403, { error: "Las conexiones directas est\xE1n apagadas en el servidor." });
+      cx = b.conexion || {};
+      if (!cx.host || !cx.usuario) return responder(res, 400, { error: "Faltan el servidor o el usuario de la base." });
+    }
+    await revisarHost(cx.host);
+    con = await abrir(cx);
+    if (b.accion === "probar") {
+      await con.meta("SELECT 1 AS ok");
+      return responder(res, 200, { ok: true, tipo: con.tipo, ms: Date.now() - t0 });
+    }
+    if (b.accion === "tablas") {
+      const r = await con.meta(con.tablas);
+      return responder(res, 200, Object.assign({ ms: Date.now() - t0 }, r));
+    }
+    if (b.accion === "columnas") {
+      const p = String(b.tabla || "").split(".");
+      const q = con.columnas(p.length > 1 ? [p[0], p.slice(1).join(".")] : [con.tipo === "sqlserver" ? "dbo" : con.tipo === "postgres" ? "public" : cx.base, p[0]]);
+      const r = await con.meta(q);
+      return responder(res, 200, Object.assign({ ms: Date.now() - t0 }, r));
+    }
+    if (b.accion === "consulta") {
+      const sql = sqlSoloLectura(b.sql);
+      const desde = Math.max(0, Number(b.desde) || 0);
+      const r = await con.correr(sql, desde);
+      return responder(res, 200, Object.assign(pagina(r, desde), { ms: Date.now() - t0 }));
+    }
+    return responder(res, 400, { error: "Acci\xF3n desconocida." });
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    return responder(res, 400, { error: msg.replace(/password[^,;]*/gi, "clave ***").slice(0, 500) });
+  } finally {
+    if (con) await con.cerrar();
+  }
+}
+
+// entry.js
 var RUTAS = {
   "avisos-vencimientos": handler,
   "consultar-estado": handler2,
@@ -1111,9 +1358,10 @@ var RUTAS = {
   "paypal-suscripcion": handler8,
   "revisar-pendientes": handler9,
   "sibo-chat": handler10,
-  "webproxy": handler11
+  "webproxy": handler11,
+  "base-datos": handler12
 };
-async function handler12(req, res) {
+async function handler13(req, res) {
   const q = req.query || {};
   let ruta = String(q.__ruta || "");
   if (!ruta) {
@@ -1131,5 +1379,5 @@ async function handler12(req, res) {
   return fn(req, res);
 }
 export {
-  handler12 as default
+  handler13 as default
 };
