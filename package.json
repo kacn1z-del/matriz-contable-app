@@ -40,7 +40,10 @@
     "expo-print": "~13.0.1",
     "expo-image-picker": "~15.0.5",
     "expo-local-authentication": "~14.0.1",
-    "@dojocoding/hacienda-sdk": "latest"
+    "@dojocoding/hacienda-sdk": "latest",
+    "pg": "^8.23.1",
+    "mysql2": "^3.26.1",
+    "mssql": "^12.8.4"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0"
