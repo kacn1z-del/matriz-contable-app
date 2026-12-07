@@ -44821,6 +44821,7 @@ function xlsxBase64ConImagenes(wb, hojas) {
   });
   try { extra += escribirCasillasCelda(leer, escribir, hojas); } catch (eCas) { console.warn('Casillas en celda', eCas); }
   try { if (planCtlExport) extra += escribirMetaControlesExcel(leer, escribir, planCtlExport.meta); } catch (eMeta) { console.warn('Metadatos de controles', eMeta); }
+  try { extra += escribirHilosExcel(leer, escribir); } catch (eHilo) { console.warn('Comentarios con hilo', eHilo); }
   escribir('[Content_Types].xml', tipos.replace('</Types>', extra + '</Types>'));
   if (dxfsExportar.length) { var est = leer('xl/styles.xml'); if (est) escribir('xl/styles.xml', agregarDxfsAEstilos(est, dxfsExportar)); }
   // Que Excel recalcule todas las fórmulas al abrir (los resultados guardados son los de la app)
@@ -44850,16 +44851,18 @@ function exportarExcelInterno() {
   var huboDatos = false;
   var usedNames = {};
   var ordenExport = [], nombresExport = {};
+  hilosExcelExport = {};
   sheets.forEach(function (sheetName) {
     var data = sheetData[sheetName] || {};
-    if (!Object.keys(data).length && !(sheetGraficos[sheetName] || []).length) return;
+    if (!Object.keys(data).length && !(sheetGraficos[sheetName] || []).length && !Object.keys(sheetNotes[sheetName] || {}).length) return;
     huboDatos = true;
     var maxRow = 0, maxCol = 0;
     var formatosHoja = sheetFormats[sheetName] || {};
-    var idsHoja = Object.keys(data).concat(Object.keys(formatosHoja));
+    var notasHoja = sheetNotes[sheetName] || {};
+    var idsHoja = Object.keys(data).concat(Object.keys(formatosHoja), Object.keys(notasHoja));
     idsHoja.forEach(function (key) {
       var m = key.match(/^([A-Z]+)(\d+)$/); if (!m) return;
-      if (!(data[key] !== undefined && data[key] !== '') && !estiloCeldaExcel(formatosHoja[key])) return;
+      if (!(data[key] !== undefined && data[key] !== '') && !estiloCeldaExcel(formatosHoja[key]) && !notasHoja[key]) return;
       var r = parseInt(m[2]) - 1; var c = colIndex(m[1]);
       if (r > maxRow) maxRow = r; if (c > maxCol) maxCol = c;
     });
@@ -44879,6 +44882,7 @@ function exportarExcelInterno() {
         if (crudo === undefined || crudo === null || crudo === '') {
           // Celda vacía pero con color/borde: se exporta igual para no perder tablas dibujadas.
           if (estiloCelda) ws[refExcel] = { t: 's', v: '', s: estiloCelda };
+          notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
           continue;
         }
         crudo = String(crudo);
@@ -44913,8 +44917,7 @@ function exportarExcelInterno() {
         var zExcel = formatoNumeroExcel(fmtCelda);
         if (zExcel && ws[refExcel].t === 'n') ws[refExcel].z = zExcel;
         if (ws[refExcel].t === 's' && fmtCelda && fmtCelda.esTexto) ws[refExcel].z = '@';
-        var hiloX = typeof hiloDeNotas === 'function' ? hiloDeNotas(sheetName, idCelda) : [];
-        if (hiloX.length) ws[refExcel].c = hiloX.map(function (k) { return { a: String(k.autor || 'Matriz Contable CR'), t: String(k.texto || '') }; });
+        notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
         if (estiloCelda) ws[refExcel].s = estiloCelda;
       }
     }
@@ -44994,7 +44997,7 @@ function exportarExcelInterno() {
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
   var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
   if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
-  x17PivExport = null; x18ExtrasExport = null;
+  x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null;
   if (!wbout) wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
   // Con código VBA: .xlsm con las macros adentro
   var vbaXlsm = null, vbaFallo = '';
@@ -45220,15 +45223,30 @@ function importarNombresExcel(wb, renombradas) {
   return n;
 }
 // Comentarios y vínculos de cada celda
-function importarComentariosYVinculos(hoja, wsX) {
+function importarComentariosYVinculos(hoja, wsX, hilos) {
   var nNotas = 0, nVinc = 0;
+  hilos = hilos || {};
+  Object.keys(hilos).forEach(function (ref) {
+    var pos = XLSX.utils.decode_cell(ref);
+    if (!(pos.r >= 0 && pos.c >= 0) || pos.r >= MAX_FILAS_HOJA || pos.c >= MAX_COLUMNAS) return;
+    sheetNotes[hoja] = sheetNotes[hoja] || {};
+    sheetNotes[hoja][cellId(pos.r, pos.c)] = hilos[ref]; nNotas++;
+  });
   Object.keys(wsX).forEach(function (ref) {
     if (ref.charAt(0) === '!') return;
     var cel = wsX[ref], pos = XLSX.utils.decode_cell(ref), id = cellId(pos.r, pos.c);
-    if (cel.c && cel.c.length) {
+    if (cel.c && cel.c.length && !hilos[ref]) {
       sheetNotes[hoja] = sheetNotes[hoja] || {};
-      sheetNotes[hoja][id] = cel.c.map(function (k) { return { texto: String(k.t || '').trim(), autor: String(k.a || 'Excel'), fecha: null }; }).filter(function (k) { return k.texto; });
-      if (!sheetNotes[hoja][id].length) delete sheetNotes[hoja][id]; else nNotas++;
+      var hiloI = [];
+      cel.c.forEach(function (k) {
+        if (k.T) return; // parte de un hilo: el hilo completo viene de leerHilosXlsx
+        var a = String(k.a || 'Excel'), t = String(k.t || '').trim();
+        var proy = /^tc=/.test(a) ? hiloDesdeProyeccionExcel(t) : null;
+        if (proy) { hiloI = hiloI.concat(proy); return; }
+        if (t) hiloI.push({ texto: t, autor: a, fecha: null, nota: true });
+      });
+      sheetNotes[hoja][id] = hiloI;
+      if (!hiloI.length) delete sheetNotes[hoja][id]; else nNotas++;
     }
     if (cel.l && cel.l.Target && !cel.f) {
       var texto = sheetData[hoja][id] !== undefined ? String(sheetData[hoja][id]) : String(cel.l.Target);
@@ -45239,6 +45257,185 @@ function importarComentariosYVinculos(hoja, wsX) {
 }
 // ── Exportar: formato condicional "básico" (mayor que, contiene, fórmula…) ──
 // Necesita estilos diferenciales (dxf) en styles.xml: se juntan aquí y se agregan al final.
+// ── Comentarios con hilo de Excel 365 (threadedComments + persons) ──
+// En la app un comentario es un hilo: [{texto, autor, fecha, resp, menciones, resuelto}].
+// Excel 365 los guarda en xl/threadedComments/*.xml (raíz + respuestas, con fecha,
+// menciones y "resuelto") y además deja una nota clásica de respaldo ("[Threaded comment]…")
+// para versiones viejas, cuyo autor es "tc={id del comentario raíz}".
+var hilosExcelExport = null; // { indiceHoja: [{ref, hilo, idRaiz}] } mientras se exporta
+var NS_HILOS_XL = 'http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments';
+var REL_HILO_XL = 'http://schemas.microsoft.com/office/2017/10/relationships/threadedComment';
+var REL_PERSONA_XL = 'http://schemas.microsoft.com/office/2017/10/relationships/person';
+var AVISO_HILO_XL = '[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; however, any edits to it will get removed if the file is opened in a newer version of Excel. Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n\n';
+function guidExcel() {
+  var b = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  var h = Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('').toUpperCase();
+  return '{' + h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20) + '}';
+}
+// ¿Va como comentario con hilo o como nota clásica? Las notas que vinieron de Excel
+// (sin fecha) y las notas viejas de un solo texto siguen siendo notas; lo que se
+// escribió en la app (con autor y fecha), las respuestas, menciones y "resuelto" van con hilo.
+function hiloEsComentarioExcel(hilo) {
+  if (!hilo || !hilo.length) return false;
+  if (hilo.length > 1 || hilo[0].resuelto) return true;
+  if ((hilo[0].menciones || []).length || (typeof mencionesDeTexto === 'function' && mencionesDeTexto(hilo[0].texto).length)) return true;
+  return !!hilo[0].fecha && !hilo[0].nota;
+}
+// Pone la nota de la celda en el objeto de SheetJS y, si es un hilo, lo anota para escribirlo después.
+function notaCeldaParaExcel(ws, ref, hoja, idCelda, indiceHoja) {
+  var hilo = typeof hiloDeNotas === 'function' ? hiloDeNotas(hoja, idCelda) : [];
+  hilo = hilo.filter(function (k) { return k && String(k.texto || '').trim(); });
+  if (!hilo.length) return false;
+  if (!ws[ref]) ws[ref] = { t: 'z' };
+  if (!hiloEsComentarioExcel(hilo) || !hilosExcelExport) {
+    ws[ref].c = hilo.map(function (k) { return { a: String(k.autor || 'Matriz Contable CR'), t: String(k.texto || '') }; });
+    return true;
+  }
+  var idRaiz = guidExcel(), t = AVISO_HILO_XL;
+  hilo.forEach(function (k, i) {
+    var nm = k.nombresMencion || {}, tx = String(k.texto).replace(RE_MENCION, function (todo, pre, tok) { var l = tok.replace(/[.,;:]+$/, ''); return pre + '@' + (nm[l] || l) + tok.slice(l.length); });
+    t += (i ? 'Reply:' : 'Comment:') + '\n    ' + tx + '\n';
+  });
+  ws[ref].c = [{ a: 'tc=' + idRaiz, t: t }];
+  (hilosExcelExport[indiceHoja] = hilosExcelExport[indiceHoja] || []).push({ ref: ref, hilo: hilo, idRaiz: idRaiz });
+  return true;
+}
+function fechaHiloExcel(f) {
+  var d = f ? new Date(f) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  return d.toISOString().replace(/(\.\d{2})\d*Z$/, '$1').replace(/Z$/, '');
+}
+// Escribe threadedComments/persons en el paquete ya armado. Devuelve los Override para [Content_Types].
+function escribirHilosExcel(leer, escribir) {
+  if (!hilosExcelExport) return '';
+  var indices = Object.keys(hilosExcelExport);
+  if (!indices.length) return '';
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;'); };
+  var escT = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var personas = {}, listaP = [];
+  function persona(nombre, usuario) {
+    nombre = String(nombre || 'Matriz Contable CR').trim() || 'Matriz Contable CR';
+    usuario = String(usuario || nombre).trim();
+    var k = usuario.toLowerCase();
+    if (!personas[k]) { personas[k] = { id: guidExcel(), nombre: nombre, usuario: usuario }; listaP.push(personas[k]); }
+    return personas[k].id;
+  }
+  var NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var tipos = '', n = 0;
+  indices.forEach(function (ind) {
+    var rutaHoja = 'xl/worksheets/sheet' + ind + '.xml', rutaRels = 'xl/worksheets/_rels/sheet' + ind + '.xml.rels';
+    if (!leer(rutaHoja)) return;
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<ThreadedComments xmlns="' + NS_HILOS_XL + '" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+    hilosExcelExport[ind].forEach(function (h) {
+      h.hilo.forEach(function (k, i) {
+        var orig = String(k.texto || ''), texto = '', ments = '', ult = 0, nombres = k.nombresMencion || {};
+        RE_MENCION.lastIndex = 0; var m;
+        while ((m = RE_MENCION.exec(orig))) {
+          var tok = m[2].replace(/[.,;:]+$/, ''); if (!tok) continue;
+          var ini = m.index + m[1].length, visible = String(nombres[tok] || tok);
+          texto += orig.slice(ult, ini);
+          ments += '<mention mentionpersonId="' + persona(visible, tok) + '" mentionId="' + guidExcel() + '" startIndex="' + texto.length + '" length="' + (visible.length + 1) + '"/>';
+          texto += '@' + visible; ult = ini + 1 + tok.length;
+        }
+        texto += orig.slice(ult);
+        var fecha = fechaHiloExcel(k.fecha);
+        x += '<threadedComment ref="' + h.ref + '"' + (fecha ? ' dT="' + fecha + '"' : '') + ' personId="' + persona(k.autor, k.autorCorreo || k.autor) + '" id="' + (i ? guidExcel() : h.idRaiz) + '"' +
+          (i ? ' parentId="' + h.idRaiz + '"' : (k.resuelto ? ' done="1"' : '')) + '><text>' + escT(texto) + '</text>' + (ments ? '<mentions>' + ments + '</mentions>' : '') + '</threadedComment>';
+      });
+    });
+    x += '</ThreadedComments>';
+    n++;
+    escribir('xl/threadedComments/threadedComment' + n + '.xml', x);
+    tipos += '<Override PartName="/xl/threadedComments/threadedComment' + n + '.xml" ContentType="application/vnd.ms-excel.threadedcomments+xml"/>';
+    var rel = '<Relationship Id="rIdHilo' + n + '" Type="' + REL_HILO_XL + '" Target="../threadedComments/threadedComment' + n + '.xml"/>';
+    var rels = leer(rutaRels);
+    rels = rels ? rels.replace('</Relationships>', rel + '</Relationships>') : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rel + '</Relationships>';
+    escribir(rutaRels, rels);
+  });
+  if (!n) return '';
+  var px = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<personList xmlns="' + NS_HILOS_XL + '" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+  listaP.forEach(function (p) { px += '<person displayName="' + esc(p.nombre) + '" id="' + p.id + '" userId="' + esc(p.usuario) + '" providerId="None"/>'; });
+  px += '</personList>';
+  escribir('xl/persons/person.xml', px);
+  tipos += '<Override PartName="/xl/persons/person.xml" ContentType="application/vnd.ms-excel.person+xml"/>';
+  var wr = leer('xl/_rels/workbook.xml.rels');
+  if (wr && wr.indexOf(REL_PERSONA_XL) === -1) escribir('xl/_rels/workbook.xml.rels', wr.replace('</Relationships>', '<Relationship Id="rIdPersonas1" Type="' + REL_PERSONA_XL + '" Target="persons/person.xml"/></Relationships>'));
+  return tipos;
+}
+// ── Importar: lee los hilos de una hoja. archivo(ruta) → texto; devuelve { 'A1': hilo } ──
+function leerPersonasXlsx(archivo, relsLibro) {
+  var out = {};
+  var r = (String(relsLibro || '').match(/<Relationship\s[^>]*\/?>/g) || []).filter(function (t) { return t.indexOf(REL_PERSONA_XL) !== -1; })[0];
+  var dest = r ? (r.match(/Target="([^"]*)"/) || [])[1] : '';
+  var xml = dest ? archivo('xl/' + dest.replace(/^\/?(xl\/)?/, '')) : '';
+  if (!xml) xml = archivo('xl/persons/person.xml');
+  (String(xml || '').match(/<(?:\w+:)?person\s[^>]*\/?>/g) || []).forEach(function (t) {
+    var at = function (n) { var m = t.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? desescXmlHilo(m[1]) : ''; };
+    var uid = at('userId'), correo = (uid.match(/[^\s:@]+@[^\s:@]+\.[A-Za-z]{2,}/) || [])[0] || '';
+    out[at('id')] = { nombre: at('displayName') || correo || uid || 'Excel', correo: correo };
+  });
+  return out;
+}
+function desescXmlHilo(t) { return String(t).replace(/&#10;/g, '\n').replace(/&#13;/g, '').replace(/&#x([0-9a-f]+);/gi, function (a, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (a, d) { return String.fromCharCode(+d); }).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+function leerHilosXlsx(xml, personas) {
+  var porId = {}, orden = [], out = {};
+  (String(xml || '').match(/<(?:\w+:)?threadedComment\b[\s\S]*?(?:\/>|<\/(?:\w+:)?threadedComment>)/g) || []).forEach(function (blk) {
+    var tag = blk.match(/^<[^>]*>/)[0];
+    var at = function (n) { var m = tag.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : ''; };
+    var texto = desescXmlHilo((blk.match(/<(?:\w+:)?text>([\s\S]*?)<\/(?:\w+:)?text>/) || ['', ''])[1]).replace(/\r\n?/g, '\n');
+    // Menciones: "@Nombre Apellido" → "@correo" o "@NombreApellido" (la app usa una palabra por mención)
+    var ments = (blk.match(/<(?:\w+:)?mention\s[^>]*\/?>/g) || []).map(function (mt) {
+      var g = function (n) { var m = mt.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : ''; };
+      return { p: personas[g('mentionpersonId')] || null, ini: parseInt(g('startIndex'), 10), lon: parseInt(g('length'), 10) };
+    }).filter(function (m) { return isFinite(m.ini) && isFinite(m.lon) && m.ini >= 0 && m.ini + m.lon <= texto.length; }).sort(function (a, b) { return b.ini - a.ini; });
+    var menciones = [], nombres = null;
+    ments.forEach(function (m) {
+      var visto = texto.substr(m.ini, m.lon).replace(/^@/, '');
+      var tok = (m.p && m.p.correo) || String((m.p && m.p.nombre) || visto).replace(/\s+/g, '');
+      if (!tok) return;
+      texto = texto.slice(0, m.ini) + '@' + tok + texto.slice(m.ini + m.lon);
+      if (menciones.indexOf(tok) === -1) menciones.unshift(tok);
+      if (visto && visto !== tok) { nombres = nombres || {}; nombres[tok] = visto; }
+    });
+    var per = personas[at('personId')], dT = at('dT'), fecha = null;
+    if (dT) { var d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(dT) ? dT : dT + 'Z'); if (!isNaN(d.getTime())) fecha = d.toISOString(); }
+    var c = { texto: texto, autor: per ? per.nombre : 'Excel', fecha: fecha, _ref: at('ref').replace(/\$/g, '').toUpperCase(), _id: at('id'), _padre: at('parentId') };
+    if (menciones.length) c.menciones = menciones;
+    if (nombres) c.nombresMencion = nombres;
+    if (per && per.correo && per.correo !== per.nombre) c.autorCorreo = per.correo;
+    if (/^(1|true)$/i.test(at('done'))) c.resuelto = true;
+    porId[c._id] = c; orden.push(c);
+  });
+  orden.forEach(function (c) {
+    var raiz = c._padre && porId[c._padre] ? porId[c._padre] : null;
+    var ref = raiz ? raiz._ref : c._ref;
+    if (!ref) return;
+    var hilo = out[ref] = out[ref] || [];
+    if (!raiz) { var resu = c.resuelto; hilo.unshift(c); delete c.resuelto; if (resu) hilo[0].resuelto = true; }
+    else { c.resp = 0; hilo.push(c); }
+  });
+  Object.keys(out).forEach(function (ref) {
+    var h = out[ref];
+    h.forEach(function (c, i) { if (i === 0) delete c.resp; delete c._ref; delete c._id; delete c._padre; });
+    out[ref] = h.filter(function (c) { return String(c.texto).trim(); });
+    if (!out[ref].length) delete out[ref];
+  });
+  return out;
+}
+// Nota clásica que es el respaldo de un comentario con hilo, cuando el hilo no está en el archivo.
+function hiloDesdeProyeccionExcel(texto, autorTc) {
+  var t = String(texto || '').replace(/\r\n?/g, '\n');
+  var i = t.search(/(^|\n)Comment:\n/);
+  if (i === -1) return null;
+  var partes = t.slice(i).split(/(?:^|\n)(Comment|Reply):\n/), out = [];
+  for (var k = 1; k < partes.length; k += 2) {
+    var cuerpo = String(partes[k + 1] || '').split('\n').map(function (l) { return l.replace(/^ {4}/, ''); }).join('\n').trim();
+    if (cuerpo) { var c = { texto: cuerpo, autor: 'Excel', fecha: null }; if (out.length) c.resp = 0; out.push(c); }
+  }
+  return out.length ? out : null;
+}
 var dxfsExportar = [];
 // ¿Este rango con nombre se puede guardar como nombre definido de Excel?
 function nombreExportableExcel(k) {
@@ -45314,6 +45511,7 @@ function leerExtrasXlsx(binario) {
   if (!wbXml) return {};
   var dxfs = []; try { dxfs = leerDxfsXlsx(archivo); } catch (eDx) {}
   var tema = null; try { tema = xlTema(archivo); } catch (eTm) {}
+  var personasXlsx = null;
   function archivoBytes(ruta) {
     for (var i = 0; i < cfb.FullPaths.length; i++) {
       var fp = cfb.FullPaths[i];
@@ -45366,6 +45564,14 @@ function leerExtrasXlsx(binario) {
         var rutaDib = resolver(rutaHoja, relsH[idDib]);
         ex.dibujo = leerDibujoXlsx(archivo(rutaDib), rutaDib, mapaRels(archivo(rutaDib.replace(/([^\/]+)$/, '_rels/$1.rels'))), L);
       }
+      try {
+        var relHilo = (String(relsHoja || '').match(/<Relationship\s[^>]*\/?>/g) || []).filter(function (t) { return t.indexOf(REL_HILO_XL) !== -1; });
+        relHilo.forEach(function (t) {
+          if (!personasXlsx) personasXlsx = leerPersonasXlsx(archivo, rels);
+          var hl = leerHilosXlsx(archivo(resolver(rutaHoja, attr(t, 'Target'))), personasXlsx);
+          if (Object.keys(hl).length) ex.hilos = Object.assign(ex.hilos || {}, hl);
+        });
+      } catch (eHl) { console.warn('Comentarios con hilo:', eHl); }
       var co = leerControlesYObjetosXlsx(xml, rutaHoja, relsH, L);
       if (co.controles.length) ex.controles = co.controles;
       if (co.objetos.length) ex.objetos = co.objetos;
@@ -46528,7 +46734,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           if (px > 0) colWidths[it.nombre][ci] = Math.round(px);
         });
         aplicarExtrasXlsx(it.nombre, wsX, extrasXlsx[it.orig] || {});
-        try { importarComentariosYVinculos(it.nombre, wsX); } catch (eCm) {}
+        try { importarComentariosYVinculos(it.nombre, wsX, (extrasXlsx[it.orig] || {}).hilos); } catch (eCm) {}
       });
       try { importarNombresExcel(wb, renombradas); } catch (eNm) {}
       if (!creadas.length && !vbaHojasVacias.length && !hojasGrafico.length) { alert('El archivo no tiene datos para importar.'); document.getElementById('excelFileInput').value = ''; return; }
