@@ -203,7 +203,9 @@ function vbaFinMacro() {
     if (JSON.stringify(cod) !== JSON.stringify(v.codigos || {})) { v.codigos = cod; vbaEstado.refDatos = v; }
   }
   vbaPintar(true);
+  vbaRun.sinDetectar = true; // lo que cambió la macro ya disparó sus eventos desde el motor
   autoSave();
+  vbaRun.sinDetectar = false;
 }
 function vbaPintar(final) {
   if (vbaRun.maxFila + 1 > ROWS) ROWS = Math.min(MAX_FILAS_HOJA, vbaRun.maxFila + 1);
@@ -225,7 +227,7 @@ function vbaEjecutarMacro(nombre, opciones) {
   if (vbaRun.corriendo) { aviso('Ya hay una macro en ejecución.'); return Promise.resolve(false); }
   var p = vbaAsegurarProyecto();
   if (!p) { aviso('Primero habilitá el contenido VBA de este libro.'); return Promise.resolve(false); }
-  vbaCerrarVentana();
+  if (!(opciones && opciones.programada)) vbaCerrarVentana();
   vbaChipNombre(nombre);
   return p.ejecutar(nombre, opciones).then(function () {
     var st = document.getElementById('saveStatus'); if (st && !/^📜/.test(st.textContent)) st.textContent = '▶ Macro «' + nombre.replace(/^.*\./, '') + '» terminada';
@@ -251,14 +253,8 @@ function vbaColaEventos(llamadas) {
     Promise.resolve().then(f).then(sig, function (e) { vbaMostrarError(e); });
   })();
 }
-function vbaAlEditarCelda(hoja, id) {
-  if (vbaRun.corriendo) return;
-  var p = vbaProyectoDelLibro(); if (!p || !p.excel.eventos) return;
-  var r = filaDe(id), c = colDe(id), rango = { hoja: hoja, r1: r, c1: c, r2: r, c2: c }, cola = [];
-  if (p.tieneEvento('Worksheet_Change', hoja)) cola.push(function () { return p.disparar('Worksheet_Change', hoja, [{ rango: rango }]); });
-  if (p.tieneEvento('Workbook_SheetChange')) cola.push(function () { return p.disparar('Workbook_SheetChange', null, [{ hoja: hoja }, { rango: rango }]); });
-  if (cola.length) vbaColaEventos(cola);
-}
+// La edición de una celda ya se detecta al guardar (vbaDetectarCambiosUsuario, en autoSave): esto queda por si acaso
+function vbaAlEditarCelda(hoja, id) { if (typeof vbaDetectarCambiosUsuario === 'function') vbaDetectarCambiosUsuario(); }
 function vbaAlCambiarHoja(anterior, nueva) {
   if (vbaRun.corriendo || anterior === nueva) return;
   var p = vbaProyectoDelLibro(); if (!p || !p.excel.eventos) return;

@@ -52,6 +52,8 @@ var CONSTANTES = {
   xlthin: 2, xlmedium: -4138, xlthick: 4, xlhairline: 1,
   xledgeleft: 7, xledgetop: 8, xledgebottom: 9, xledgeright: 10, xlinsidevertical: 11, xlinsidehorizontal: 12, xldiagonaldown: 5, xldiagonalup: 6,
   xlcalculationmanual: -4135, xlcalculationautomatic: -4105, xlcalculationsemiautomatic: 2,
+  xlportrait: 1, xllandscape: 2, xlpaperletter: 1, xlpapera4: 9, xlpaperlegal: 5, xldownthenover: 1, xloverthendown: 2,
+  xlprinterrorsdisplayed: 0, xlprinterrorsblank: 1, xlprinterrorsdash: 2, xlprinterrorsna: 3, xlpagebreakmanual: -4135, xlpagebreakautomatic: -4105, xlpagebreaknone: -4142,
   xlcelltypeblanks: 4, xlcelltypeconstants: 2, xlcelltypeformulas: -4123, xlcelltypelastcell: 11, xlcelltypevisible: 12, xlcelltypecomments: -4144,
   xlworksheet: -4167, xlsheetvisible: -1, xlsheethidden: 0, xlsheetveryhidden: 2,
   xla1: 1, xlr1c1: -4150, xlerrdiv0: 2007, xlerrna: 2042, xlerrname: 2029, xlerrnull: 2000, xlerrnum: 2036, xlerrref: 2023, xlerrvalue: 2015,

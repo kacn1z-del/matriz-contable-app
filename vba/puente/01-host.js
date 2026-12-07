@@ -408,6 +408,30 @@ function crearHostMatriz() {
     },
     quitarAutoFiltro: function (h) { sheetAutoFiltro[h] = null; },
     tieneAutoFiltro: function (h) { return !!sheetAutoFiltro[h]; },
+    ocupado: function () { return vbaRun.corriendo > 0; },
+    correrProgramada: function (nombre) { vbaEjecutarMacro(nombre, { programada: true }); },
+    leerEstiloCelda: function (h, r, c) { var f = (sheetFormats[h] || {})[id(r, c)]; return (f && f.estilo) || 'Normal'; },
+    ponerEstiloCelda: function (h, r, c, nombre) {
+      vbaHojaOk(h); if (vbaRun.enUDF) throw new MotorVBA.ErrorVBA(1004);
+      var en = { 'good': 'Bueno', 'bad': 'Malo', 'neutral': 'Neutral', 'title': 'Título', 'heading 1': 'Título 1', 'heading 2': 'Título 2', 'heading 3': 'Título 3', 'heading 4': 'Título 4', 'total': 'Total', 'note': 'Nota', 'warning text': 'Advertencia', 'input': 'Entrada', 'output': 'Salida', 'calculation': 'Cálculo', 'currency': 'Moneda ₡', 'percent': 'Porcentaje', 'normal': 'Normal' };
+      var n = String(nombre || 'Normal'), lista = typeof estilosCeldaDisponibles === 'function' ? estilosCeldaDisponibles() : [];
+      n = en[n.toLowerCase()] || n;
+      var est = lista.filter(function (e) { return e.n.toLowerCase() === n.toLowerCase(); })[0];
+      if (!est) throw new MotorVBA.ErrorVBA(450, 'No existe el estilo "' + nombre + '"');
+      var F = sheetFormats[h] || (sheetFormats[h] = {}), cid = id(r, c), f = F[cid] || (F[cid] = {});
+      if (est.n !== 'Moneda ₡' && est.n !== 'Porcentaje') CLAVES_ESTILO.forEach(function (k) { delete f[k]; });
+      Object.keys(est.f).forEach(function (k) { f[k] = JSON.parse(JSON.stringify(est.f[k])); });
+      if (est.n === 'Normal') { delete f.currency; delete f.percent; delete f.estilo; } else if (est.n !== 'Moneda ₡' && est.n !== 'Porcentaje') f.estilo = est.n;
+      if (!Object.keys(f).length) delete F[cid];
+      vbaAnotarCelda(r, c);
+    },
+    leerPagina: function (h) { var g = colWidths[h] && colWidths[h].pagina; return g ? JSON.parse(JSON.stringify(g)) : {}; },
+    ponerPagina: function (h, c) { colWidths[h] = colWidths[h] || {}; colWidths[h].pagina = c; if (typeof actualizarDisenoPagina === 'function' && h === activeSheet) try { actualizarDisenoPagina(); } catch (e) {} },
+    encabezadoPie: function (tipo, valor) {
+      if (valor === undefined) return typeof encPieAExcel === 'function' ? encPieAExcel(tipo === 'enc' ? pdfEncabezadoTexto : pdfPiePaginaTexto).replace(/^&C/, '') : '';
+      var t = typeof encPieDeExcel === 'function' ? encPieDeExcel(valor) : String(valor);
+      if (tipo === 'enc') pdfEncabezadoTexto = t; else pdfPiePaginaTexto = t;
+    },
     mostrarTodo: function (h) { if (sheetAutoFiltro[h]) { sheetAutoFiltro[h].filtros = {}; sheetAutoFiltro[h].colores = {}; } },
     rangoAutoFiltro: function (h) {
       var af = sheetAutoFiltro[h]; if (!af) return null;

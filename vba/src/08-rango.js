@@ -426,6 +426,7 @@ Rango.prototype = {
       case 'interior': return this.interior();
       case 'borders': return a.length ? this.bordes(aNumero(v_(a[0]))) : this.bordes();
       case 'numberformat': case 'numberformatlocal': return this.formato().formatoNumero || 'General';
+      case 'style': { var bE = this.limites(), nE = H.leerEstiloCelda ? H.leerEstiloCelda(this.hoja, bE.r1, bE.c1) : 'Normal'; return new ObjExcel('Style', M, { obtener: function (k) { return k === 'name' || k === 'namelocal' || k === '' ? nE : (k === 'builtin' ? true : NO_ENCONTRADO); }, asignar: function () {}, porDefecto: function () { return nE; } }); }
       case 'horizontalalignment': { var al = this.formato().alinH; return al === 'center' ? -4108 : al === 'right' ? -4152 : al === 'left' ? -4131 : 1; }
       case 'verticalalignment': { var av = this.formato().alinV; return av === 'top' ? -4160 : av === 'middle' ? -4108 : -4107; }
       case 'wraptext': return !!this.formato().ajustar;
@@ -614,7 +615,8 @@ Rango.prototype = {
       }
       case 'mergecells': this.combinar(aBooleano(v)); return;
       case 'name': H.ponerRangoNombrado && H.ponerRangoNombrado(aTexto(v), this.refHost()); return;
-      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'style': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
+      case 'style': { var nomE = v instanceof ObjExcel && v.tipoNombre === 'Style' ? v.obtener('name') : aTexto(v), selfE = this; if (!H.ponerEstiloCelda) return; this.cadaCelda(function (r, c) { H.ponerEstiloCelda(selfE.hoja, r, c, nomE); }, true); return; }
+      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
     }
     return NO_ENCONTRADO;
   },

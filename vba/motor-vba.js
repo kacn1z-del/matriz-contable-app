@@ -2164,6 +2164,8 @@ var CONSTANTES = {
   xlthin: 2, xlmedium: -4138, xlthick: 4, xlhairline: 1,
   xledgeleft: 7, xledgetop: 8, xledgebottom: 9, xledgeright: 10, xlinsidevertical: 11, xlinsidehorizontal: 12, xldiagonaldown: 5, xldiagonalup: 6,
   xlcalculationmanual: -4135, xlcalculationautomatic: -4105, xlcalculationsemiautomatic: 2,
+  xlportrait: 1, xllandscape: 2, xlpaperletter: 1, xlpapera4: 9, xlpaperlegal: 5, xldownthenover: 1, xloverthendown: 2,
+  xlprinterrorsdisplayed: 0, xlprinterrorsblank: 1, xlprinterrorsdash: 2, xlprinterrorsna: 3, xlpagebreakmanual: -4135, xlpagebreakautomatic: -4105, xlpagebreaknone: -4142,
   xlcelltypeblanks: 4, xlcelltypeconstants: 2, xlcelltypeformulas: -4123, xlcelltypelastcell: 11, xlcelltypevisible: 12, xlcelltypecomments: -4144,
   xlworksheet: -4167, xlsheetvisible: -1, xlsheethidden: 0, xlsheetveryhidden: 2,
   xla1: 1, xlr1c1: -4150, xlerrdiv0: 2007, xlerrna: 2042, xlerrname: 2029, xlerrnull: 2000, xlerrnum: 2036, xlerrref: 2023, xlerrvalue: 2015,
@@ -2894,6 +2896,124 @@ function ModeloExcel(proyecto, host) {
     asignar: function () { return NO_ENCONTRADO; }
   });
 }
+// PageSetup de una hoja: lee y escribe la configuración de página de la app (colWidths[hoja].pagina)
+var PS_PAPEL = { carta: 1, a4: 9, oficio: 5 }, PS_PAPEL_INV = { 1: 'carta', 9: 'a4', 5: 'oficio' };
+var PS_ERR = { mostrar: 0, blanco: 1, guiones: 2, nd: 3 }, PS_ERR_INV = ['mostrar', 'blanco', 'guiones', 'nd'];
+var PS_FRANJA = 12.5, PT_MM = 25.4 / 72;
+function pageSetupObj(M, h) {
+  var H = M.host;
+  var leer = function () { return (H.leerPagina && H.leerPagina(h)) || {}; };
+  var poner = function (c) { if (H.ponerPagina) H.ponerPagina(h, c); };
+  var mm = function (v, d) { v = parseFloat(v); return isFinite(v) && v >= 0 ? v : d; };
+  var abs = function (r) { return String(r || '').replace(/^([A-Z]+)(\d+)$/i, '$$$1$$$2').toUpperCase(); };
+  return new ObjExcel('PageSetup', M, {
+    obtener: function (n) {
+      var c = leer(), g = c.margenes || {}, mg = mm(c.margen, 12);
+      switch (n) {
+        case 'orientation': return c.orientacion === 'landscape' ? 2 : 1;
+        case 'papersize': return PS_PAPEL[c.papel || 'carta'] || 1;
+        case 'zoom': return (c.paginasAncho || c.paginasAlto || c.ajuste === 'ancho') ? false : (c.escala || 100);
+        case 'fittopageswide': return c.ajuste === 'ancho' ? 1 : (c.paginasAncho || (c.paginasAlto ? false : 1));
+        case 'fittopagestall': return c.ajuste === 'ancho' ? false : (c.paginasAlto || (c.paginasAncho ? false : 1));
+        case 'printarea': { if (!c.area) return ''; var p = String(c.area).split(':'); return abs(p[0]) + (p[1] ? ':' + abs(p[1]) : ''); }
+        case 'printtitlerows': { var f = c.filasRep; return f ? '$' + (f.a + 1) + ':$' + (f.b + 1) : ''; }
+        case 'printtitlecolumns': return '';
+        case 'leftmargin': return mm(g.izq, mg) / PT_MM;
+        case 'rightmargin': return mm(g.der, mm(g.izq, mg)) / PT_MM;
+        case 'topmargin': return (mm(g.sup, 6.5) + PS_FRANJA) / PT_MM;
+        case 'bottommargin': return (mm(g.inf, 12.5) + 6) / PT_MM;
+        case 'headermargin': return 6 / PT_MM;
+        case 'footermargin': return 4 / PT_MM;
+        case 'centerhorizontally': return !!c.centrarH;
+        case 'centervertically': return !!c.centrarV;
+        case 'printgridlines': return !!c.cuadricula;
+        case 'blackandwhite': return !!c.byn;
+        case 'draft': return !!c.borrador;
+        case 'firstpagenumber': return c.primeraPag > 1 ? c.primeraPag : -4105;
+        case 'order': return c.ordenPag === 'derecha' ? 2 : 1;
+        case 'printerrors': return PS_ERR[c.errImp || 'mostrar'] || 0;
+        case 'centerheader': return H.encabezadoPie ? H.encabezadoPie('enc') : '';
+        case 'centerfooter': return H.encabezadoPie ? H.encabezadoPie('pie') : '';
+        case 'leftheader': case 'rightheader': case 'leftfooter': case 'rightfooter': case 'printheadings': case 'printcomments': case 'printquality': case 'differentfirstpageheaderfooter': case 'oddandevenpagesheaderfooter': case 'scalewithdocheaderfooter': case 'alignmarginsheaderfooter': return n.indexOf('header') !== -1 || n.indexOf('footer') !== -1 ? (n.indexOf('margins') !== -1 || n.indexOf('scale') !== -1 ? true : (n.indexOf('different') !== -1 || n.indexOf('oddandeven') !== -1 ? false : '')) : (n === 'printcomments' ? -4142 : (n === 'printquality' ? 600 : false));
+        case 'parent': return new Hoja(M, h);
+      }
+      return NO_ENCONTRADO;
+    },
+    asignar: function (n, a, v) {
+      var c = leer(), x = v_(v);
+      if (!c.margenes) c.margenes = {};
+      switch (n) {
+        case 'orientation': c.orientacion = aNumero(x) === 2 ? 'landscape' : 'portrait'; break;
+        case 'papersize': c.papel = PS_PAPEL_INV[aNumero(x)] || c.papel || 'carta'; break;
+        case 'zoom':
+          if (x === false || (typeof x === 'boolean')) { if (!c.paginasAncho && !c.paginasAlto && c.ajuste !== 'ancho') c.paginasAncho = 1; delete c.escala; }
+          else { c.escala = Math.max(10, Math.min(400, Math.round(aNumero(x)))); delete c.paginasAncho; delete c.paginasAlto; c.ajuste = 'normal'; }
+          break;
+        case 'fittopageswide': case 'fittopagestall': {
+          var k = n === 'fittopageswide' ? 'paginasAncho' : 'paginasAlto', otro = n === 'fittopageswide' ? 'paginasAlto' : 'paginasAncho';
+          if (c.ajuste === 'ancho') { c.paginasAncho = 1; c.paginasAlto = 0; c.ajuste = 'normal'; }
+          c[k] = typeof x === 'boolean' ? 0 : Math.max(0, Math.min(50, Math.round(aNumero(x))));
+          if (c[otro] === undefined) c[otro] = 0;
+          if (!c.paginasAncho && !c.paginasAlto) { delete c.paginasAncho; delete c.paginasAlto; }
+          delete c.escala; break;
+        }
+        case 'printarea': { var t = aTexto(x).replace(/\$/g, '').replace(/^.*!/, '').split(',')[0].trim().toUpperCase(); if (t && !/^[A-Z]+\d+(:[A-Z]+\d+)?$/.test(t)) throw err(1004, 'PrintArea no válida: ' + aTexto(x)); c.area = t; break; }
+        case 'printtitlerows': { var tr = aTexto(x).replace(/\$/g, '').replace(/^.*!/, '').trim(), m = /^(\d+)(?::(\d+))?$/.exec(tr); if (!tr) delete c.filasRep; else if (m) { var a1 = +m[1] - 1, b1 = +(m[2] || m[1]) - 1; c.filasRep = { a: Math.min(a1, b1), b: Math.max(a1, b1) }; c.repetir = true; } else throw err(1004, 'PrintTitleRows no válida: ' + tr); break; }
+        case 'leftmargin': c.margenes.izq = Math.round(aNumero(x) * PT_MM * 10) / 10; break;
+        case 'rightmargin': c.margenes.der = Math.round(aNumero(x) * PT_MM * 10) / 10; break;
+        case 'topmargin': c.margenes.sup = Math.max(0, Math.round((aNumero(x) * PT_MM - PS_FRANJA) * 10) / 10); break;
+        case 'bottommargin': c.margenes.inf = Math.max(0, Math.round((aNumero(x) * PT_MM - 6) * 10) / 10); break;
+        case 'centerhorizontally': c.centrarH = aBooleano(x); break;
+        case 'centervertically': c.centrarV = aBooleano(x); break;
+        case 'printgridlines': c.cuadricula = aBooleano(x); break;
+        case 'blackandwhite': c.byn = aBooleano(x); break;
+        case 'draft': c.borrador = aBooleano(x); break;
+        case 'firstpagenumber': { var fp = aNumero(x); if (fp > 1) c.primeraPag = Math.round(fp); else delete c.primeraPag; break; }
+        case 'order': if (aNumero(x) === 2) c.ordenPag = 'derecha'; else delete c.ordenPag; break;
+        case 'printerrors': { var e = PS_ERR_INV[aNumero(x)]; if (e && e !== 'mostrar') c.errImp = e; else delete c.errImp; break; }
+        case 'centerheader': case 'leftheader': case 'rightheader': if (H.encabezadoPie && (n === 'centerheader' || aTexto(x))) H.encabezadoPie('enc', aTexto(x)); return;
+        case 'centerfooter': case 'leftfooter': case 'rightfooter': if (H.encabezadoPie && (n === 'centerfooter' || aTexto(x))) H.encabezadoPie('pie', aTexto(x)); return;
+        case 'headermargin': case 'footermargin': case 'printheadings': case 'printcomments': case 'printquality': case 'differentfirstpageheaderfooter': case 'oddandevenpagesheaderfooter': case 'scalewithdocheaderfooter': case 'alignmarginsheaderfooter': case 'printtitlecolumns': return;
+        default: return NO_ENCONTRADO;
+      }
+      if (!Object.keys(c.margenes).length) delete c.margenes;
+      poner(c);
+    }
+  });
+}
+// HPageBreaks / VPageBreaks: Count, Item(i).Location, Add Before:=Range
+function saltosObj(M, h, eje) {
+  var H = M.host, k = eje === 'f' ? 'saltosF' : 'saltosC';
+  var lista = function () { var c = (H.leerPagina && H.leerPagina(h)) || {}; return (c[k] || []).slice().sort(function (a, b) { return a - b; }); };
+  var item = function (i) {
+    var L = lista(); if (i < 1 || i > L.length) throw err(9, 'Subíndice fuera del intervalo');
+    var pos = L[i - 1];
+    return new ObjExcel(eje === 'f' ? 'HPageBreak' : 'VPageBreak', M, {
+      obtener: function (n, a) {
+        if (n === 'location') return eje === 'f' ? M.rango(h, pos, 0) : M.rango(h, 0, pos);
+        if (n === 'type') return -4135; if (n === 'extent') return 1;
+        if (n === 'delete') { var c = H.leerPagina(h) || {}; c[k] = (c[k] || []).filter(function (x) { return x !== pos; }); H.ponerPagina(h, c); return VACIO; }
+        return NO_ENCONTRADO;
+      },
+      asignar: function () { return NO_ENCONTRADO; }
+    });
+  };
+  return new ObjExcel(eje === 'f' ? 'HPageBreaks' : 'VPageBreaks', M, {
+    obtener: function (n, a, nm) {
+      if (n === 'count') return lista().length;
+      if (n === 'item' || n === '') return item(aNumero(v_(argReq(a, nm, 0, 'index'))));
+      if (n === 'add') {
+        var r = argReq(a, nm, 0, 'before'); if (!(r instanceof Rango)) throw err(13, 'Add necesita un rango');
+        var b = r.limites(), pos = eje === 'f' ? b.r1 : b.c1;
+        if (pos > 0) { var c = H.leerPagina(h) || {}; c[k] = c[k] || []; if (c[k].indexOf(pos) === -1) c[k].push(pos); c[k].sort(function (x, y) { return x - y; }); H.ponerPagina(h, c); }
+        return VACIO;
+      }
+      return NO_ENCONTRADO;
+    },
+    asignar: function () { return NO_ENCONTRADO; },
+    elementos: function () { return lista().map(function (_, i) { return item(i + 1); }); }
+  });
+}
 // Objeto genérico con funciones obtener/asignar
 function ObjExcel(tipo, modelo, impl) {
   this.tipoNombre = tipo; this.modelo = modelo;
@@ -2988,6 +3108,8 @@ ModeloExcel.prototype = {
       case 'username': return (this.host.usuario && this.host.usuario()) || 'Usuario';
       case 'path': case 'defaultfilepath': case 'startuppath': return '';
       case 'pathseparator': return '/';
+      case 'centimeterstopoints': return aNumero(v_(argReq(a, nm, 0, 'centimeters'))) * 72 / 2.54;
+      case 'inchestopoints': return aNumero(v_(argReq(a, nm, 0, 'inches'))) * 72;
       case 'decimalseparator': return CONFIG.decimal;
       case 'thousandsseparator': return CONFIG.miles;
       case 'usesystemseparators': return true;
@@ -3256,12 +3378,31 @@ ModeloExcel.prototype = {
     return new Espera(correrAsincrono(gen), undefined);
   },
   alHora: function (a, nm) {
-    var cuando = aFecha(v_(argReq(a, nm, 0, 'earliesttime'))), macro = aTexto(v_(argReq(a, nm, 1, 'procedure'))), programar = arg(a, nm, 3, 'schedule', true);
-    if (!aBooleano(v_(programar))) return VACIO;
-    var ahora = ahoraFecha().s, ms = (cuando.s < 1 ? (cuando.s - (ahora - Math.floor(ahora))) : (cuando.s - ahora)) * MS_DIA;
-    var self = this;
-    if (ms < 0) ms = 0;
-    if (ms < MS_DIA) setTimeout(function () { self.proy.ejecutar(macro.replace(/^.*!/, '')).catch(function () {}); }, ms);
+    // Application.OnTime EarliestTime, Procedure, [LatestTime], [Schedule]
+    var cuando = aFecha(v_(argReq(a, nm, 0, 'earliesttime'))), macro = aTexto(v_(argReq(a, nm, 1, 'procedure'))).replace(/^'|'$/g, '');
+    var ult = arg(a, nm, 2, 'latesttime'), programar = arg(a, nm, 3, 'schedule', true);
+    var ahora = ahoraFecha().s, aMs = function (s) { return (s < 1 ? (s - (ahora - Math.floor(ahora))) : (s - ahora)) * MS_DIA; };
+    var clave = macro.toLowerCase().replace(/^.*!/, '') + '|' + Math.round(cuando.s * 86400);
+    var T = ModeloExcel.programadas || (ModeloExcel.programadas = {});
+    if (!aBooleano(v_(programar))) {
+      if (!T[clave]) throw err(1004, 'No hay ninguna macro "' + macro + '" programada a esa hora');
+      clearTimeout(T[clave].id); delete T[clave]; return VACIO;
+    }
+    var ms = Math.max(0, aMs(cuando.s)), limite = ult === undefined || ult === null || ult === VACIO ? null : Date.now() + Math.max(0, aMs(aFecha(v_(ult)).s));
+    if (ms > 2147483000) throw err(1004, 'OnTime: la hora está demasiado lejos (más de 24 días)');
+    var self = this, host = this.host;
+    var correr = function () {
+      // Si hay una macro corriendo, se espera (como Excel); con LatestTime, se descarta si ya pasó
+      if (host.ocupado && host.ocupado()) {
+        if (limite !== null && Date.now() > limite) { delete T[clave]; return; }
+        T[clave].id = setTimeout(correr, 250); return;
+      }
+      delete T[clave];
+      var nombre = macro.replace(/^.*!/, '');
+      if (host.correrProgramada) host.correrProgramada(nombre); else self.proy.ejecutar(nombre).catch(function () {});
+    };
+    if (T[clave]) clearTimeout(T[clave].id);
+    T[clave] = { id: setTimeout(correr, ms), macro: macro };
     return VACIO;
   },
   cuadroEntrada: function (a, nm, h) {
@@ -3328,9 +3469,11 @@ Hoja.prototype = {
       case 'showalldata': H.mostrarTodo && H.mostrarTodo(h); return VACIO;
       case 'autofilter': return autoFiltroObj(M, h);
       case 'sort': return this.objetoOrden();
-      case 'printout': case 'printpreview': case 'setbackgroundpicture': case 'resetallpagebreaks': return VACIO;
+      case 'resetallpagebreaks': if (H.ponerPagina) { var cpR = H.leerPagina(h) || {}; cpR.saltosF = []; cpR.saltosC = []; H.ponerPagina(h, cpR); } return VACIO;
+      case 'printout': case 'printpreview': case 'setbackgroundpicture': return VACIO;
       case 'tab': return new ObjExcel('Tab', M, { obtener: function (k) { return k === 'color' || k === 'colorindex' ? -4142 : NO_ENCONTRADO; }, asignar: function () {} });
-      case 'pagesetup': return new ObjExcel('PageSetup', M, { obtener: function () { return VACIO; }, asignar: function () {} });
+      case 'pagesetup': return pageSetupObj(M, h);
+      case 'hpagebreaks': case 'vpagebreaks': { var colS = saltosObj(M, h, n === 'hpagebreaks' ? 'f' : 'c'); return a.length ? colS.obtener('', a, nm) : colS; }
       case 'outline': return new ObjExcel('Outline', M, { obtener: function () { return VACIO; }, asignar: function () {} });
       case 'standardwidth': return 8.43;
       case 'shapes': case 'chartobjects': case 'oleobjects': case 'pictures': case 'buttons': case 'checkboxes': case 'dropdowns': case 'optionbuttons': case 'spinners': case 'scrollbars': case 'listboxes': case 'textboxes': case 'labels': case 'groupboxes': case 'editboxes': case 'groupobjects':
@@ -3860,6 +4003,7 @@ Rango.prototype = {
       case 'interior': return this.interior();
       case 'borders': return a.length ? this.bordes(aNumero(v_(a[0]))) : this.bordes();
       case 'numberformat': case 'numberformatlocal': return this.formato().formatoNumero || 'General';
+      case 'style': { var bE = this.limites(), nE = H.leerEstiloCelda ? H.leerEstiloCelda(this.hoja, bE.r1, bE.c1) : 'Normal'; return new ObjExcel('Style', M, { obtener: function (k) { return k === 'name' || k === 'namelocal' || k === '' ? nE : (k === 'builtin' ? true : NO_ENCONTRADO); }, asignar: function () {}, porDefecto: function () { return nE; } }); }
       case 'horizontalalignment': { var al = this.formato().alinH; return al === 'center' ? -4108 : al === 'right' ? -4152 : al === 'left' ? -4131 : 1; }
       case 'verticalalignment': { var av = this.formato().alinV; return av === 'top' ? -4160 : av === 'middle' ? -4108 : -4107; }
       case 'wraptext': return !!this.formato().ajustar;
@@ -4048,7 +4192,8 @@ Rango.prototype = {
       }
       case 'mergecells': this.combinar(aBooleano(v)); return;
       case 'name': H.ponerRangoNombrado && H.ponerRangoNombrado(aTexto(v), this.refHost()); return;
-      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'style': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
+      case 'style': { var nomE = v instanceof ObjExcel && v.tipoNombre === 'Style' ? v.obtener('name') : aTexto(v), selfE = this; if (!H.ponerEstiloCelda) return; this.cadaCelda(function (r, c) { H.ponerEstiloCelda(selfE.hoja, r, c, nomE); }, true); return; }
+      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
     }
     return NO_ENCONTRADO;
   },
@@ -6474,6 +6619,76 @@ function escribirFormulario(nombre, formulario, avisos) {
   archivos['o'] = Uint8Array.from(r.o);
   return archivos;
 }
+
+// ── 14-eventos.js ──
+// ── Eventos de cambio provocados por el código (como en Excel) ──
+// Cuando una macro escribe en celdas (Value, Formula, ClearContents, Copy Destination…), Excel dispara
+// Worksheet_Change y Workbook_SheetChange EN ESE MOMENTO, salvo que Application.EnableEvents = False.
+// Aquí se corren en línea con un Diferido, así el orden y el efecto de EnableEvents son los de Excel.
+var CAMBIA_ASIG = { '': 1, value: 1, value2: 1, item: 1, cells: 1, formula: 1, formulalocal: 1, formula2: 1, formulaarray: 1, formular1c1: 1, formular1c1local: 1, formula2r1c1: 1 };
+var CAMBIA_MET = { clear: 1, clearcontents: 1, 'delete': 1, insert: 1, pastespecial: 1, replace: 1, sort: 1, filldown: 1, fillright: 1, fillup: 1, fillleft: 1, removeduplicates: 1, texttocolumns: 1 };
+var PROF_MAX_EVENTOS = 40;
+(function () {
+  var asig = Rango.prototype.asignar, obt = Rango.prototype.obtener;
+  Rango.prototype.asignar = function (n, a, v, f) {
+    var r = asig.call(this, n, a, v, f);
+    if (r === NO_ENCONTRADO || !CAMBIA_ASIG[n]) return r;
+    var t = this;
+    if ((n === '' && a && a.length) || n === 'item' || n === 'cells') { try { t = this.item(v_(a[0]), a.length > 1 ? v_(a[1]) : undefined); } catch (e) { t = this; } }
+    return t.eventoCambio(r);
+  };
+  Rango.prototype.obtener = function (n, a, nm, f) {
+    var r = obt.call(this, n, a, nm, f);
+    if (r === NO_ENCONTRADO || r instanceof Diferido) return r;
+    if (CAMBIA_MET[n]) return this.eventoCambio(r);
+    if (n === 'copy' || n === 'cut' || n === 'autofill') {
+      var d = arg(a || [], nm || {}, 0, 'destination');
+      if (d instanceof Rango) {
+        if (n !== 'autofill') { var bo = this.limites(), bd = d.limites(); if (bd.r1 === bd.r2 && bd.c1 === bd.c2) d = new Rango(this.modelo, d.hoja, [{ r1: bd.r1, c1: bd.c1, r2: bd.r1 + bo.r2 - bo.r1, c2: bd.c1 + bo.c2 - bo.c1 }]); }
+        return d.eventoCambio(r);
+      }
+    }
+    return r;
+  };
+  Rango.prototype.eventoCambio = function (r) {
+    var M = this.modelo, p = M && M.proy;
+    if (!M || !M.eventos || !p || typeof p.hayEventoCambio !== 'function' || !p.hayEventoCambio(this.hoja)) return r;
+    if (r instanceof Espera) return r;
+    var hoja = this.hoja, areas = this.areas.map(function (x) { return { r1: x.r1, c1: x.c1, r2: x.r2, c2: x.c2 }; });
+    return new Diferido((function* () { yield* p.eventosCambioGen(hoja, new Rango(M, hoja, areas)); return r; })());
+  };
+})();
+Proyecto.prototype.hayEventoCambio = function (hoja) { return this.tieneEvento('Worksheet_Change', hoja) || this.tieneEvento('Workbook_SheetChange'); };
+Proyecto.prototype.eventosCambioGen = function* (hoja, rango) {
+  if (!this.excel.eventos) return;
+  this.profEventos = (this.profEventos || 0) + 1;
+  try {
+    if (this.profEventos > PROF_MAX_EVENTOS) throw err(28, 'Espacio de pila insuficiente: Worksheet_Change se llama a sí mismo sin parar (usá Application.EnableEvents = False antes de escribir en la hoja)');
+    var interp = this.interprete, inst = this.documentoDeHoja(hoja), p = inst && inst.info.ast && inst.info.ast.procs['worksheet_change'];
+    if (p) yield* interp.llamarProc({ proc: p, inst: inst }, [{ v: rango }], interp.nuevoFrame(inst, null), {});
+    if (!this.excel.eventos) return;
+    var il = this.instanciaLibro(), q = il && il.info.ast && il.info.ast.procs['workbook_sheetchange'];
+    if (q) yield* interp.llamarProc({ proc: q, inst: il }, [{ v: new Hoja(this.excel, hoja) }, { v: rango }], interp.nuevoFrame(il, null), {});
+  } finally { this.profEventos--; }
+};
+// Evento con argumentos ByRef (Cancel…): devuelve los valores finales de los argumentos.
+// args: valores de VBA o { rango: {hoja, r1, c1, r2, c2} } / { areas: [...], hoja } / { hoja }
+Proyecto.prototype.dispararRef = function (evento, hoja, args) {
+  var self = this;
+  var cajas = (args || []).map(function (a) {
+    var v = a;
+    if (a && a.areas) v = new Rango(self.excel, a.hoja, a.areas.map(function (x) { return { r1: x.r1, c1: x.c1, r2: x.r2, c2: x.c2 }; }));
+    else if (a && a.rango) v = self.excel.rango(a.rango.hoja, a.rango.r1, a.rango.c1, a.rango.r2, a.rango.c2);
+    else if (a && a.hoja && Object.keys(a).length === 1) v = new Hoja(self.excel, a.hoja);
+    var slot = new Slot(v, typeof v === 'boolean' ? 'boolean' : null);
+    return { v: v, slot: slot }; // slot: así los argumentos ByRef (Cancel) vuelven con el valor que dejó el evento
+  });
+  if (!this.excel.eventos) return Promise.resolve(null);
+  var inst = hoja ? this.documentoDeHoja(hoja) : this.instanciaLibro();
+  var p = inst && inst.info.ast && inst.info.ast.procs[evento.toLowerCase()];
+  if (!p) return Promise.resolve(null);
+  return this.correr({ proc: p, inst: inst }, cajas).then(function () { return cajas.map(function (c) { return v_(c.slot.v); }); });
+};
 
 return {
   version: '1.0.0',

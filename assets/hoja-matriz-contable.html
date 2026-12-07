@@ -6710,6 +6710,8 @@ var CONSTANTES = {
   xlthin: 2, xlmedium: -4138, xlthick: 4, xlhairline: 1,
   xledgeleft: 7, xledgetop: 8, xledgebottom: 9, xledgeright: 10, xlinsidevertical: 11, xlinsidehorizontal: 12, xldiagonaldown: 5, xldiagonalup: 6,
   xlcalculationmanual: -4135, xlcalculationautomatic: -4105, xlcalculationsemiautomatic: 2,
+  xlportrait: 1, xllandscape: 2, xlpaperletter: 1, xlpapera4: 9, xlpaperlegal: 5, xldownthenover: 1, xloverthendown: 2,
+  xlprinterrorsdisplayed: 0, xlprinterrorsblank: 1, xlprinterrorsdash: 2, xlprinterrorsna: 3, xlpagebreakmanual: -4135, xlpagebreakautomatic: -4105, xlpagebreaknone: -4142,
   xlcelltypeblanks: 4, xlcelltypeconstants: 2, xlcelltypeformulas: -4123, xlcelltypelastcell: 11, xlcelltypevisible: 12, xlcelltypecomments: -4144,
   xlworksheet: -4167, xlsheetvisible: -1, xlsheethidden: 0, xlsheetveryhidden: 2,
   xla1: 1, xlr1c1: -4150, xlerrdiv0: 2007, xlerrna: 2042, xlerrname: 2029, xlerrnull: 2000, xlerrnum: 2036, xlerrref: 2023, xlerrvalue: 2015,
@@ -7440,6 +7442,124 @@ function ModeloExcel(proyecto, host) {
     asignar: function () { return NO_ENCONTRADO; }
   });
 }
+// PageSetup de una hoja: lee y escribe la configuración de página de la app (colWidths[hoja].pagina)
+var PS_PAPEL = { carta: 1, a4: 9, oficio: 5 }, PS_PAPEL_INV = { 1: 'carta', 9: 'a4', 5: 'oficio' };
+var PS_ERR = { mostrar: 0, blanco: 1, guiones: 2, nd: 3 }, PS_ERR_INV = ['mostrar', 'blanco', 'guiones', 'nd'];
+var PS_FRANJA = 12.5, PT_MM = 25.4 / 72;
+function pageSetupObj(M, h) {
+  var H = M.host;
+  var leer = function () { return (H.leerPagina && H.leerPagina(h)) || {}; };
+  var poner = function (c) { if (H.ponerPagina) H.ponerPagina(h, c); };
+  var mm = function (v, d) { v = parseFloat(v); return isFinite(v) && v >= 0 ? v : d; };
+  var abs = function (r) { return String(r || '').replace(/^([A-Z]+)(\d+)$/i, '$$$1$$$2').toUpperCase(); };
+  return new ObjExcel('PageSetup', M, {
+    obtener: function (n) {
+      var c = leer(), g = c.margenes || {}, mg = mm(c.margen, 12);
+      switch (n) {
+        case 'orientation': return c.orientacion === 'landscape' ? 2 : 1;
+        case 'papersize': return PS_PAPEL[c.papel || 'carta'] || 1;
+        case 'zoom': return (c.paginasAncho || c.paginasAlto || c.ajuste === 'ancho') ? false : (c.escala || 100);
+        case 'fittopageswide': return c.ajuste === 'ancho' ? 1 : (c.paginasAncho || (c.paginasAlto ? false : 1));
+        case 'fittopagestall': return c.ajuste === 'ancho' ? false : (c.paginasAlto || (c.paginasAncho ? false : 1));
+        case 'printarea': { if (!c.area) return ''; var p = String(c.area).split(':'); return abs(p[0]) + (p[1] ? ':' + abs(p[1]) : ''); }
+        case 'printtitlerows': { var f = c.filasRep; return f ? '$' + (f.a + 1) + ':$' + (f.b + 1) : ''; }
+        case 'printtitlecolumns': return '';
+        case 'leftmargin': return mm(g.izq, mg) / PT_MM;
+        case 'rightmargin': return mm(g.der, mm(g.izq, mg)) / PT_MM;
+        case 'topmargin': return (mm(g.sup, 6.5) + PS_FRANJA) / PT_MM;
+        case 'bottommargin': return (mm(g.inf, 12.5) + 6) / PT_MM;
+        case 'headermargin': return 6 / PT_MM;
+        case 'footermargin': return 4 / PT_MM;
+        case 'centerhorizontally': return !!c.centrarH;
+        case 'centervertically': return !!c.centrarV;
+        case 'printgridlines': return !!c.cuadricula;
+        case 'blackandwhite': return !!c.byn;
+        case 'draft': return !!c.borrador;
+        case 'firstpagenumber': return c.primeraPag > 1 ? c.primeraPag : -4105;
+        case 'order': return c.ordenPag === 'derecha' ? 2 : 1;
+        case 'printerrors': return PS_ERR[c.errImp || 'mostrar'] || 0;
+        case 'centerheader': return H.encabezadoPie ? H.encabezadoPie('enc') : '';
+        case 'centerfooter': return H.encabezadoPie ? H.encabezadoPie('pie') : '';
+        case 'leftheader': case 'rightheader': case 'leftfooter': case 'rightfooter': case 'printheadings': case 'printcomments': case 'printquality': case 'differentfirstpageheaderfooter': case 'oddandevenpagesheaderfooter': case 'scalewithdocheaderfooter': case 'alignmarginsheaderfooter': return n.indexOf('header') !== -1 || n.indexOf('footer') !== -1 ? (n.indexOf('margins') !== -1 || n.indexOf('scale') !== -1 ? true : (n.indexOf('different') !== -1 || n.indexOf('oddandeven') !== -1 ? false : '')) : (n === 'printcomments' ? -4142 : (n === 'printquality' ? 600 : false));
+        case 'parent': return new Hoja(M, h);
+      }
+      return NO_ENCONTRADO;
+    },
+    asignar: function (n, a, v) {
+      var c = leer(), x = v_(v);
+      if (!c.margenes) c.margenes = {};
+      switch (n) {
+        case 'orientation': c.orientacion = aNumero(x) === 2 ? 'landscape' : 'portrait'; break;
+        case 'papersize': c.papel = PS_PAPEL_INV[aNumero(x)] || c.papel || 'carta'; break;
+        case 'zoom':
+          if (x === false || (typeof x === 'boolean')) { if (!c.paginasAncho && !c.paginasAlto && c.ajuste !== 'ancho') c.paginasAncho = 1; delete c.escala; }
+          else { c.escala = Math.max(10, Math.min(400, Math.round(aNumero(x)))); delete c.paginasAncho; delete c.paginasAlto; c.ajuste = 'normal'; }
+          break;
+        case 'fittopageswide': case 'fittopagestall': {
+          var k = n === 'fittopageswide' ? 'paginasAncho' : 'paginasAlto', otro = n === 'fittopageswide' ? 'paginasAlto' : 'paginasAncho';
+          if (c.ajuste === 'ancho') { c.paginasAncho = 1; c.paginasAlto = 0; c.ajuste = 'normal'; }
+          c[k] = typeof x === 'boolean' ? 0 : Math.max(0, Math.min(50, Math.round(aNumero(x))));
+          if (c[otro] === undefined) c[otro] = 0;
+          if (!c.paginasAncho && !c.paginasAlto) { delete c.paginasAncho; delete c.paginasAlto; }
+          delete c.escala; break;
+        }
+        case 'printarea': { var t = aTexto(x).replace(/\$/g, '').replace(/^.*!/, '').split(',')[0].trim().toUpperCase(); if (t && !/^[A-Z]+\d+(:[A-Z]+\d+)?$/.test(t)) throw err(1004, 'PrintArea no válida: ' + aTexto(x)); c.area = t; break; }
+        case 'printtitlerows': { var tr = aTexto(x).replace(/\$/g, '').replace(/^.*!/, '').trim(), m = /^(\d+)(?::(\d+))?$/.exec(tr); if (!tr) delete c.filasRep; else if (m) { var a1 = +m[1] - 1, b1 = +(m[2] || m[1]) - 1; c.filasRep = { a: Math.min(a1, b1), b: Math.max(a1, b1) }; c.repetir = true; } else throw err(1004, 'PrintTitleRows no válida: ' + tr); break; }
+        case 'leftmargin': c.margenes.izq = Math.round(aNumero(x) * PT_MM * 10) / 10; break;
+        case 'rightmargin': c.margenes.der = Math.round(aNumero(x) * PT_MM * 10) / 10; break;
+        case 'topmargin': c.margenes.sup = Math.max(0, Math.round((aNumero(x) * PT_MM - PS_FRANJA) * 10) / 10); break;
+        case 'bottommargin': c.margenes.inf = Math.max(0, Math.round((aNumero(x) * PT_MM - 6) * 10) / 10); break;
+        case 'centerhorizontally': c.centrarH = aBooleano(x); break;
+        case 'centervertically': c.centrarV = aBooleano(x); break;
+        case 'printgridlines': c.cuadricula = aBooleano(x); break;
+        case 'blackandwhite': c.byn = aBooleano(x); break;
+        case 'draft': c.borrador = aBooleano(x); break;
+        case 'firstpagenumber': { var fp = aNumero(x); if (fp > 1) c.primeraPag = Math.round(fp); else delete c.primeraPag; break; }
+        case 'order': if (aNumero(x) === 2) c.ordenPag = 'derecha'; else delete c.ordenPag; break;
+        case 'printerrors': { var e = PS_ERR_INV[aNumero(x)]; if (e && e !== 'mostrar') c.errImp = e; else delete c.errImp; break; }
+        case 'centerheader': case 'leftheader': case 'rightheader': if (H.encabezadoPie && (n === 'centerheader' || aTexto(x))) H.encabezadoPie('enc', aTexto(x)); return;
+        case 'centerfooter': case 'leftfooter': case 'rightfooter': if (H.encabezadoPie && (n === 'centerfooter' || aTexto(x))) H.encabezadoPie('pie', aTexto(x)); return;
+        case 'headermargin': case 'footermargin': case 'printheadings': case 'printcomments': case 'printquality': case 'differentfirstpageheaderfooter': case 'oddandevenpagesheaderfooter': case 'scalewithdocheaderfooter': case 'alignmarginsheaderfooter': case 'printtitlecolumns': return;
+        default: return NO_ENCONTRADO;
+      }
+      if (!Object.keys(c.margenes).length) delete c.margenes;
+      poner(c);
+    }
+  });
+}
+// HPageBreaks / VPageBreaks: Count, Item(i).Location, Add Before:=Range
+function saltosObj(M, h, eje) {
+  var H = M.host, k = eje === 'f' ? 'saltosF' : 'saltosC';
+  var lista = function () { var c = (H.leerPagina && H.leerPagina(h)) || {}; return (c[k] || []).slice().sort(function (a, b) { return a - b; }); };
+  var item = function (i) {
+    var L = lista(); if (i < 1 || i > L.length) throw err(9, 'Subíndice fuera del intervalo');
+    var pos = L[i - 1];
+    return new ObjExcel(eje === 'f' ? 'HPageBreak' : 'VPageBreak', M, {
+      obtener: function (n, a) {
+        if (n === 'location') return eje === 'f' ? M.rango(h, pos, 0) : M.rango(h, 0, pos);
+        if (n === 'type') return -4135; if (n === 'extent') return 1;
+        if (n === 'delete') { var c = H.leerPagina(h) || {}; c[k] = (c[k] || []).filter(function (x) { return x !== pos; }); H.ponerPagina(h, c); return VACIO; }
+        return NO_ENCONTRADO;
+      },
+      asignar: function () { return NO_ENCONTRADO; }
+    });
+  };
+  return new ObjExcel(eje === 'f' ? 'HPageBreaks' : 'VPageBreaks', M, {
+    obtener: function (n, a, nm) {
+      if (n === 'count') return lista().length;
+      if (n === 'item' || n === '') return item(aNumero(v_(argReq(a, nm, 0, 'index'))));
+      if (n === 'add') {
+        var r = argReq(a, nm, 0, 'before'); if (!(r instanceof Rango)) throw err(13, 'Add necesita un rango');
+        var b = r.limites(), pos = eje === 'f' ? b.r1 : b.c1;
+        if (pos > 0) { var c = H.leerPagina(h) || {}; c[k] = c[k] || []; if (c[k].indexOf(pos) === -1) c[k].push(pos); c[k].sort(function (x, y) { return x - y; }); H.ponerPagina(h, c); }
+        return VACIO;
+      }
+      return NO_ENCONTRADO;
+    },
+    asignar: function () { return NO_ENCONTRADO; },
+    elementos: function () { return lista().map(function (_, i) { return item(i + 1); }); }
+  });
+}
 // Objeto genérico con funciones obtener/asignar
 function ObjExcel(tipo, modelo, impl) {
   this.tipoNombre = tipo; this.modelo = modelo;
@@ -7534,6 +7654,8 @@ ModeloExcel.prototype = {
       case 'username': return (this.host.usuario && this.host.usuario()) || 'Usuario';
       case 'path': case 'defaultfilepath': case 'startuppath': return '';
       case 'pathseparator': return '/';
+      case 'centimeterstopoints': return aNumero(v_(argReq(a, nm, 0, 'centimeters'))) * 72 / 2.54;
+      case 'inchestopoints': return aNumero(v_(argReq(a, nm, 0, 'inches'))) * 72;
       case 'decimalseparator': return CONFIG.decimal;
       case 'thousandsseparator': return CONFIG.miles;
       case 'usesystemseparators': return true;
@@ -7802,12 +7924,31 @@ ModeloExcel.prototype = {
     return new Espera(correrAsincrono(gen), undefined);
   },
   alHora: function (a, nm) {
-    var cuando = aFecha(v_(argReq(a, nm, 0, 'earliesttime'))), macro = aTexto(v_(argReq(a, nm, 1, 'procedure'))), programar = arg(a, nm, 3, 'schedule', true);
-    if (!aBooleano(v_(programar))) return VACIO;
-    var ahora = ahoraFecha().s, ms = (cuando.s < 1 ? (cuando.s - (ahora - Math.floor(ahora))) : (cuando.s - ahora)) * MS_DIA;
-    var self = this;
-    if (ms < 0) ms = 0;
-    if (ms < MS_DIA) setTimeout(function () { self.proy.ejecutar(macro.replace(/^.*!/, '')).catch(function () {}); }, ms);
+    // Application.OnTime EarliestTime, Procedure, [LatestTime], [Schedule]
+    var cuando = aFecha(v_(argReq(a, nm, 0, 'earliesttime'))), macro = aTexto(v_(argReq(a, nm, 1, 'procedure'))).replace(/^'|'$/g, '');
+    var ult = arg(a, nm, 2, 'latesttime'), programar = arg(a, nm, 3, 'schedule', true);
+    var ahora = ahoraFecha().s, aMs = function (s) { return (s < 1 ? (s - (ahora - Math.floor(ahora))) : (s - ahora)) * MS_DIA; };
+    var clave = macro.toLowerCase().replace(/^.*!/, '') + '|' + Math.round(cuando.s * 86400);
+    var T = ModeloExcel.programadas || (ModeloExcel.programadas = {});
+    if (!aBooleano(v_(programar))) {
+      if (!T[clave]) throw err(1004, 'No hay ninguna macro "' + macro + '" programada a esa hora');
+      clearTimeout(T[clave].id); delete T[clave]; return VACIO;
+    }
+    var ms = Math.max(0, aMs(cuando.s)), limite = ult === undefined || ult === null || ult === VACIO ? null : Date.now() + Math.max(0, aMs(aFecha(v_(ult)).s));
+    if (ms > 2147483000) throw err(1004, 'OnTime: la hora está demasiado lejos (más de 24 días)');
+    var self = this, host = this.host;
+    var correr = function () {
+      // Si hay una macro corriendo, se espera (como Excel); con LatestTime, se descarta si ya pasó
+      if (host.ocupado && host.ocupado()) {
+        if (limite !== null && Date.now() > limite) { delete T[clave]; return; }
+        T[clave].id = setTimeout(correr, 250); return;
+      }
+      delete T[clave];
+      var nombre = macro.replace(/^.*!/, '');
+      if (host.correrProgramada) host.correrProgramada(nombre); else self.proy.ejecutar(nombre).catch(function () {});
+    };
+    if (T[clave]) clearTimeout(T[clave].id);
+    T[clave] = { id: setTimeout(correr, ms), macro: macro };
     return VACIO;
   },
   cuadroEntrada: function (a, nm, h) {
@@ -7874,9 +8015,11 @@ Hoja.prototype = {
       case 'showalldata': H.mostrarTodo && H.mostrarTodo(h); return VACIO;
       case 'autofilter': return autoFiltroObj(M, h);
       case 'sort': return this.objetoOrden();
-      case 'printout': case 'printpreview': case 'setbackgroundpicture': case 'resetallpagebreaks': return VACIO;
+      case 'resetallpagebreaks': if (H.ponerPagina) { var cpR = H.leerPagina(h) || {}; cpR.saltosF = []; cpR.saltosC = []; H.ponerPagina(h, cpR); } return VACIO;
+      case 'printout': case 'printpreview': case 'setbackgroundpicture': return VACIO;
       case 'tab': return new ObjExcel('Tab', M, { obtener: function (k) { return k === 'color' || k === 'colorindex' ? -4142 : NO_ENCONTRADO; }, asignar: function () {} });
-      case 'pagesetup': return new ObjExcel('PageSetup', M, { obtener: function () { return VACIO; }, asignar: function () {} });
+      case 'pagesetup': return pageSetupObj(M, h);
+      case 'hpagebreaks': case 'vpagebreaks': { var colS = saltosObj(M, h, n === 'hpagebreaks' ? 'f' : 'c'); return a.length ? colS.obtener('', a, nm) : colS; }
       case 'outline': return new ObjExcel('Outline', M, { obtener: function () { return VACIO; }, asignar: function () {} });
       case 'standardwidth': return 8.43;
       case 'shapes': case 'chartobjects': case 'oleobjects': case 'pictures': case 'buttons': case 'checkboxes': case 'dropdowns': case 'optionbuttons': case 'spinners': case 'scrollbars': case 'listboxes': case 'textboxes': case 'labels': case 'groupboxes': case 'editboxes': case 'groupobjects':
@@ -8406,6 +8549,7 @@ Rango.prototype = {
       case 'interior': return this.interior();
       case 'borders': return a.length ? this.bordes(aNumero(v_(a[0]))) : this.bordes();
       case 'numberformat': case 'numberformatlocal': return this.formato().formatoNumero || 'General';
+      case 'style': { var bE = this.limites(), nE = H.leerEstiloCelda ? H.leerEstiloCelda(this.hoja, bE.r1, bE.c1) : 'Normal'; return new ObjExcel('Style', M, { obtener: function (k) { return k === 'name' || k === 'namelocal' || k === '' ? nE : (k === 'builtin' ? true : NO_ENCONTRADO); }, asignar: function () {}, porDefecto: function () { return nE; } }); }
       case 'horizontalalignment': { var al = this.formato().alinH; return al === 'center' ? -4108 : al === 'right' ? -4152 : al === 'left' ? -4131 : 1; }
       case 'verticalalignment': { var av = this.formato().alinV; return av === 'top' ? -4160 : av === 'middle' ? -4108 : -4107; }
       case 'wraptext': return !!this.formato().ajustar;
@@ -8594,7 +8738,8 @@ Rango.prototype = {
       }
       case 'mergecells': this.combinar(aBooleano(v)); return;
       case 'name': H.ponerRangoNombrado && H.ponerRangoNombrado(aTexto(v), this.refHost()); return;
-      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'style': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
+      case 'style': { var nomE = v instanceof ObjExcel && v.tipoNombre === 'Style' ? v.obtener('name') : aTexto(v), selfE = this; if (!H.ponerEstiloCelda) return; this.cadaCelda(function (r, c) { H.ponerEstiloCelda(selfE.hoja, r, c, nomE); }, true); return; }
+      case 'locked': case 'formulahidden': case 'shrinktofit': case 'addindent': case 'readingorder': case 'showdetail': case 'useStandardHeight': case 'usestandardheight': case 'usestandardwidth': return;
     }
     return NO_ENCONTRADO;
   },
@@ -11021,6 +11166,76 @@ function escribirFormulario(nombre, formulario, avisos) {
   return archivos;
 }
 
+// ── 14-eventos.js ──
+// ── Eventos de cambio provocados por el código (como en Excel) ──
+// Cuando una macro escribe en celdas (Value, Formula, ClearContents, Copy Destination…), Excel dispara
+// Worksheet_Change y Workbook_SheetChange EN ESE MOMENTO, salvo que Application.EnableEvents = False.
+// Aquí se corren en línea con un Diferido, así el orden y el efecto de EnableEvents son los de Excel.
+var CAMBIA_ASIG = { '': 1, value: 1, value2: 1, item: 1, cells: 1, formula: 1, formulalocal: 1, formula2: 1, formulaarray: 1, formular1c1: 1, formular1c1local: 1, formula2r1c1: 1 };
+var CAMBIA_MET = { clear: 1, clearcontents: 1, 'delete': 1, insert: 1, pastespecial: 1, replace: 1, sort: 1, filldown: 1, fillright: 1, fillup: 1, fillleft: 1, removeduplicates: 1, texttocolumns: 1 };
+var PROF_MAX_EVENTOS = 40;
+(function () {
+  var asig = Rango.prototype.asignar, obt = Rango.prototype.obtener;
+  Rango.prototype.asignar = function (n, a, v, f) {
+    var r = asig.call(this, n, a, v, f);
+    if (r === NO_ENCONTRADO || !CAMBIA_ASIG[n]) return r;
+    var t = this;
+    if ((n === '' && a && a.length) || n === 'item' || n === 'cells') { try { t = this.item(v_(a[0]), a.length > 1 ? v_(a[1]) : undefined); } catch (e) { t = this; } }
+    return t.eventoCambio(r);
+  };
+  Rango.prototype.obtener = function (n, a, nm, f) {
+    var r = obt.call(this, n, a, nm, f);
+    if (r === NO_ENCONTRADO || r instanceof Diferido) return r;
+    if (CAMBIA_MET[n]) return this.eventoCambio(r);
+    if (n === 'copy' || n === 'cut' || n === 'autofill') {
+      var d = arg(a || [], nm || {}, 0, 'destination');
+      if (d instanceof Rango) {
+        if (n !== 'autofill') { var bo = this.limites(), bd = d.limites(); if (bd.r1 === bd.r2 && bd.c1 === bd.c2) d = new Rango(this.modelo, d.hoja, [{ r1: bd.r1, c1: bd.c1, r2: bd.r1 + bo.r2 - bo.r1, c2: bd.c1 + bo.c2 - bo.c1 }]); }
+        return d.eventoCambio(r);
+      }
+    }
+    return r;
+  };
+  Rango.prototype.eventoCambio = function (r) {
+    var M = this.modelo, p = M && M.proy;
+    if (!M || !M.eventos || !p || typeof p.hayEventoCambio !== 'function' || !p.hayEventoCambio(this.hoja)) return r;
+    if (r instanceof Espera) return r;
+    var hoja = this.hoja, areas = this.areas.map(function (x) { return { r1: x.r1, c1: x.c1, r2: x.r2, c2: x.c2 }; });
+    return new Diferido((function* () { yield* p.eventosCambioGen(hoja, new Rango(M, hoja, areas)); return r; })());
+  };
+})();
+Proyecto.prototype.hayEventoCambio = function (hoja) { return this.tieneEvento('Worksheet_Change', hoja) || this.tieneEvento('Workbook_SheetChange'); };
+Proyecto.prototype.eventosCambioGen = function* (hoja, rango) {
+  if (!this.excel.eventos) return;
+  this.profEventos = (this.profEventos || 0) + 1;
+  try {
+    if (this.profEventos > PROF_MAX_EVENTOS) throw err(28, 'Espacio de pila insuficiente: Worksheet_Change se llama a sí mismo sin parar (usá Application.EnableEvents = False antes de escribir en la hoja)');
+    var interp = this.interprete, inst = this.documentoDeHoja(hoja), p = inst && inst.info.ast && inst.info.ast.procs['worksheet_change'];
+    if (p) yield* interp.llamarProc({ proc: p, inst: inst }, [{ v: rango }], interp.nuevoFrame(inst, null), {});
+    if (!this.excel.eventos) return;
+    var il = this.instanciaLibro(), q = il && il.info.ast && il.info.ast.procs['workbook_sheetchange'];
+    if (q) yield* interp.llamarProc({ proc: q, inst: il }, [{ v: new Hoja(this.excel, hoja) }, { v: rango }], interp.nuevoFrame(il, null), {});
+  } finally { this.profEventos--; }
+};
+// Evento con argumentos ByRef (Cancel…): devuelve los valores finales de los argumentos.
+// args: valores de VBA o { rango: {hoja, r1, c1, r2, c2} } / { areas: [...], hoja } / { hoja }
+Proyecto.prototype.dispararRef = function (evento, hoja, args) {
+  var self = this;
+  var cajas = (args || []).map(function (a) {
+    var v = a;
+    if (a && a.areas) v = new Rango(self.excel, a.hoja, a.areas.map(function (x) { return { r1: x.r1, c1: x.c1, r2: x.r2, c2: x.c2 }; }));
+    else if (a && a.rango) v = self.excel.rango(a.rango.hoja, a.rango.r1, a.rango.c1, a.rango.r2, a.rango.c2);
+    else if (a && a.hoja && Object.keys(a).length === 1) v = new Hoja(self.excel, a.hoja);
+    var slot = new Slot(v, typeof v === 'boolean' ? 'boolean' : null);
+    return { v: v, slot: slot }; // slot: así los argumentos ByRef (Cancel) vuelven con el valor que dejó el evento
+  });
+  if (!this.excel.eventos) return Promise.resolve(null);
+  var inst = hoja ? this.documentoDeHoja(hoja) : this.instanciaLibro();
+  var p = inst && inst.info.ast && inst.info.ast.procs[evento.toLowerCase()];
+  if (!p) return Promise.resolve(null);
+  return this.correr({ proc: p, inst: inst }, cajas).then(function () { return cajas.map(function (c) { return v_(c.slot.v); }); });
+};
+
 return {
   version: '1.0.0',
   CONFIG: CONFIG,
@@ -11457,6 +11672,30 @@ function crearHostMatriz() {
     },
     quitarAutoFiltro: function (h) { sheetAutoFiltro[h] = null; },
     tieneAutoFiltro: function (h) { return !!sheetAutoFiltro[h]; },
+    ocupado: function () { return vbaRun.corriendo > 0; },
+    correrProgramada: function (nombre) { vbaEjecutarMacro(nombre, { programada: true }); },
+    leerEstiloCelda: function (h, r, c) { var f = (sheetFormats[h] || {})[id(r, c)]; return (f && f.estilo) || 'Normal'; },
+    ponerEstiloCelda: function (h, r, c, nombre) {
+      vbaHojaOk(h); if (vbaRun.enUDF) throw new MotorVBA.ErrorVBA(1004);
+      var en = { 'good': 'Bueno', 'bad': 'Malo', 'neutral': 'Neutral', 'title': 'Título', 'heading 1': 'Título 1', 'heading 2': 'Título 2', 'heading 3': 'Título 3', 'heading 4': 'Título 4', 'total': 'Total', 'note': 'Nota', 'warning text': 'Advertencia', 'input': 'Entrada', 'output': 'Salida', 'calculation': 'Cálculo', 'currency': 'Moneda ₡', 'percent': 'Porcentaje', 'normal': 'Normal' };
+      var n = String(nombre || 'Normal'), lista = typeof estilosCeldaDisponibles === 'function' ? estilosCeldaDisponibles() : [];
+      n = en[n.toLowerCase()] || n;
+      var est = lista.filter(function (e) { return e.n.toLowerCase() === n.toLowerCase(); })[0];
+      if (!est) throw new MotorVBA.ErrorVBA(450, 'No existe el estilo "' + nombre + '"');
+      var F = sheetFormats[h] || (sheetFormats[h] = {}), cid = id(r, c), f = F[cid] || (F[cid] = {});
+      if (est.n !== 'Moneda ₡' && est.n !== 'Porcentaje') CLAVES_ESTILO.forEach(function (k) { delete f[k]; });
+      Object.keys(est.f).forEach(function (k) { f[k] = JSON.parse(JSON.stringify(est.f[k])); });
+      if (est.n === 'Normal') { delete f.currency; delete f.percent; delete f.estilo; } else if (est.n !== 'Moneda ₡' && est.n !== 'Porcentaje') f.estilo = est.n;
+      if (!Object.keys(f).length) delete F[cid];
+      vbaAnotarCelda(r, c);
+    },
+    leerPagina: function (h) { var g = colWidths[h] && colWidths[h].pagina; return g ? JSON.parse(JSON.stringify(g)) : {}; },
+    ponerPagina: function (h, c) { colWidths[h] = colWidths[h] || {}; colWidths[h].pagina = c; if (typeof actualizarDisenoPagina === 'function' && h === activeSheet) try { actualizarDisenoPagina(); } catch (e) {} },
+    encabezadoPie: function (tipo, valor) {
+      if (valor === undefined) return typeof encPieAExcel === 'function' ? encPieAExcel(tipo === 'enc' ? pdfEncabezadoTexto : pdfPiePaginaTexto).replace(/^&C/, '') : '';
+      var t = typeof encPieDeExcel === 'function' ? encPieDeExcel(valor) : String(valor);
+      if (tipo === 'enc') pdfEncabezadoTexto = t; else pdfPiePaginaTexto = t;
+    },
     mostrarTodo: function (h) { if (sheetAutoFiltro[h]) { sheetAutoFiltro[h].filtros = {}; sheetAutoFiltro[h].colores = {}; } },
     rangoAutoFiltro: function (h) {
       var af = sheetAutoFiltro[h]; if (!af) return null;
@@ -11751,7 +11990,9 @@ function vbaFinMacro() {
     if (JSON.stringify(cod) !== JSON.stringify(v.codigos || {})) { v.codigos = cod; vbaEstado.refDatos = v; }
   }
   vbaPintar(true);
+  vbaRun.sinDetectar = true; // lo que cambió la macro ya disparó sus eventos desde el motor
   autoSave();
+  vbaRun.sinDetectar = false;
 }
 function vbaPintar(final) {
   if (vbaRun.maxFila + 1 > ROWS) ROWS = Math.min(MAX_FILAS_HOJA, vbaRun.maxFila + 1);
@@ -11773,7 +12014,7 @@ function vbaEjecutarMacro(nombre, opciones) {
   if (vbaRun.corriendo) { aviso('Ya hay una macro en ejecución.'); return Promise.resolve(false); }
   var p = vbaAsegurarProyecto();
   if (!p) { aviso('Primero habilitá el contenido VBA de este libro.'); return Promise.resolve(false); }
-  vbaCerrarVentana();
+  if (!(opciones && opciones.programada)) vbaCerrarVentana();
   vbaChipNombre(nombre);
   return p.ejecutar(nombre, opciones).then(function () {
     var st = document.getElementById('saveStatus'); if (st && !/^📜/.test(st.textContent)) st.textContent = '▶ Macro «' + nombre.replace(/^.*\./, '') + '» terminada';
@@ -11799,14 +12040,8 @@ function vbaColaEventos(llamadas) {
     Promise.resolve().then(f).then(sig, function (e) { vbaMostrarError(e); });
   })();
 }
-function vbaAlEditarCelda(hoja, id) {
-  if (vbaRun.corriendo) return;
-  var p = vbaProyectoDelLibro(); if (!p || !p.excel.eventos) return;
-  var r = filaDe(id), c = colDe(id), rango = { hoja: hoja, r1: r, c1: c, r2: r, c2: c }, cola = [];
-  if (p.tieneEvento('Worksheet_Change', hoja)) cola.push(function () { return p.disparar('Worksheet_Change', hoja, [{ rango: rango }]); });
-  if (p.tieneEvento('Workbook_SheetChange')) cola.push(function () { return p.disparar('Workbook_SheetChange', null, [{ hoja: hoja }, { rango: rango }]); });
-  if (cola.length) vbaColaEventos(cola);
-}
+// La edición de una celda ya se detecta al guardar (vbaDetectarCambiosUsuario, en autoSave): esto queda por si acaso
+function vbaAlEditarCelda(hoja, id) { if (typeof vbaDetectarCambiosUsuario === 'function') vbaDetectarCambiosUsuario(); }
 function vbaAlCambiarHoja(anterior, nueva) {
   if (vbaRun.corriendo || anterior === nueva) return;
   var p = vbaProyectoDelLibro(); if (!p || !p.excel.eventos) return;
@@ -14767,6 +15002,82 @@ function vbaCrearFormulario() {
   vbaGuardarCodigoEditado(conf);
   vbaAbrirDisenador(n);
 }
+
+// ── puente/09-eventos.js ──
+// ── Eventos por cambios del usuario y al guardar / imprimir ──
+// Antes de cada acción del usuario (snapshot) se toma una "sombra" de las hojas que tienen
+// Worksheet_Change o Workbook_SheetChange; al terminarla (autoSave) se comparan y se dispara
+// UN evento por hoja con Target = todas las celdas que cambiaron (pegar, borrar, rellenar, deshacer…).
+// Los cambios hechos por las macros disparan sus eventos en el momento, desde el motor.
+var vbaSombra = {}, vbaSombraProy = null;
+function vbaSombraAntes() {
+  if (vbaRun.corriendo) return;
+  var p = vbaDatos() ? vbaProyectoDelLibro() : null;
+  vbaSombra = {}; vbaSombraProy = p;
+  if (!p) return;
+  sheets.forEach(function (h) { if (p.hayEventoCambio(h)) vbaSombra[h] = Object.assign({}, sheetData[h] || {}); });
+}
+// Celdas sueltas → rectángulos (tramos por fila, unidos hacia abajo si tienen las mismas columnas)
+function vbaAreasDeIds(ids) {
+  var porFila = {};
+  ids.forEach(function (k) { var r = filaDe(k), c = colDe(k); (porFila[r] = porFila[r] || []).push(c); });
+  var tramos = [];
+  Object.keys(porFila).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+    var cs = porFila[r].sort(function (a, b) { return a - b; }), ini = cs[0], ant = cs[0];
+    for (var i = 1; i <= cs.length; i++) {
+      if (i < cs.length && cs[i] === ant + 1) { ant = cs[i]; continue; }
+      tramos.push({ r1: r, c1: ini, r2: r, c2: ant });
+      if (i < cs.length) { ini = ant = cs[i]; }
+    }
+  });
+  var areas = [];
+  tramos.forEach(function (t) {
+    var prev = areas.filter(function (a) { return a.c1 === t.c1 && a.c2 === t.c2 && a.r2 === t.r1 - 1; })[0];
+    if (prev) prev.r2 = t.r2; else areas.push(t);
+  });
+  return areas.slice(0, 2000);
+}
+function vbaDetectarCambiosUsuario() {
+  if (vbaRun.corriendo) return;
+  if (vbaRun.sinDetectar) { vbaRun.sinDetectar = false; vbaSombraAntes(); return; }
+  var hojas = Object.keys(vbaSombra); if (!hojas.length) return;
+  var p = vbaProyectoDelLibro();
+  if (!p || p !== vbaSombraProy) { vbaSombraAntes(); return; }
+  var cola = [];
+  hojas.forEach(function (h) {
+    if (sheets.indexOf(h) === -1) return;
+    var antes = vbaSombra[h], ahora = sheetData[h] || {}, ids = [], k;
+    var txt = function (v) { return v === undefined || v === null ? '' : String(v); };
+    for (k in antes) if (txt(ahora[k]) !== txt(antes[k])) ids.push(k);
+    for (k in ahora) if (!(k in antes) && txt(ahora[k]) !== '') ids.push(k);
+    vbaSombra[h] = Object.assign({}, ahora);
+    ids = ids.filter(function (x) { return /^[A-Z]+\d+$/.test(x); });
+    if (!ids.length || !p.excel.eventos) return;
+    var areas = vbaAreasDeIds(ids);
+    if (p.tieneEvento('Worksheet_Change', h)) cola.push(function () { return p.dispararRef('Worksheet_Change', h, [{ hoja: h, areas: areas }]); });
+    if (p.tieneEvento('Workbook_SheetChange')) cola.push(function () { return p.dispararRef('Workbook_SheetChange', null, [{ hoja: h }, { hoja: h, areas: areas }]); });
+  });
+  if (cola.length) vbaColaEventos(cola);
+}
+// ── Guardar / imprimir ──
+function vbaVerdad(v) { return v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && /^(true|verdadero|-1|1)$/i.test(v)); }
+function vbaHayEventoLibro(ev) { var p = vbaDatos() ? vbaProyectoDelLibro() : null; return !!(p && p.excel.eventos && p.tieneEvento(ev)); }
+// Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean) → promesa de "¿cancelar?"
+function vbaAntesDeGuardar(comoUI) {
+  if (vbaRun.corriendo || !vbaHayEventoLibro('Workbook_BeforeSave')) return Promise.resolve(false);
+  return vbaProyectoDelLibro().dispararRef('Workbook_BeforeSave', null, [!!comoUI, false])
+    .then(function (r) { return !!(r && vbaVerdad(r[1])); }, function (e) { vbaMostrarError(e); return true; });
+}
+function vbaDespuesDeGuardar(ok) {
+  if (vbaRun.corriendo || !vbaHayEventoLibro('Workbook_AfterSave')) return;
+  vbaProyectoDelLibro().dispararRef('Workbook_AfterSave', null, [!!ok]).catch(vbaMostrarError);
+}
+// Workbook_BeforePrint(Cancel As Boolean)
+function vbaAntesDeImprimir() {
+  if (vbaRun.corriendo || !vbaHayEventoLibro('Workbook_BeforePrint')) return Promise.resolve(false);
+  return vbaProyectoDelLibro().dispararRef('Workbook_BeforePrint', null, [false])
+    .then(function (r) { return !!(r && vbaVerdad(r[0])); }, function (e) { vbaMostrarError(e); return true; });
+}
 </script>
 <!-- MOTOR-VBA:FIN -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -15068,6 +15379,7 @@ function estadoActualComoJSON() {
   return JSON.stringify({ sheets: sheets, sheetData: sheetData, sheetFormats: sheetFormats, sheetNotes: sheetNotes, colWidths: colWidths, sheetCondFormats: sheetCondFormats, sheetValidations: sheetValidations, rangosNombrados: rangosNombrados, sheetHiddenRows: sheetHiddenRows, sheetHiddenCols: sheetHiddenCols, sheetGroupsRow: sheetGroupsRow, sheetGroupsCol: sheetGroupsCol, macros: macros, sheetSparklines: sheetSparklines, sheetGraficos: sheetGraficos, sheetSlicers: sheetSlicers, sheetEscenarios: sheetEscenarios, sheetCondFormatsAvanzado: sheetCondFormatsAvanzado, sheetControles: sheetControles, sheetValidacionNativa: sheetValidacionNativa, sheetAutoFiltro: sheetAutoFiltro, sheetCeldasDesbloqueadas: sheetCeldasDesbloqueadas, vistasGuardadas: vistasGuardadas, opcionesLibro: opcionesLibro, sheetMerges: sheetMerges, sheetFreeze: sheetFreeze, activeSheet: activeSheet, ROWS: ROWS, COLS: COLS });
 }
 function snapshot() {
+  if (typeof vbaSombraAntes === 'function') { try { vbaSombraAntes(); } catch (eSom) {} }
   var json = estadoActualComoJSON();
   // Si se está grabando una macro, este es el "antes" contra el que se va
   // a comparar el estado una vez que termine la acción (ver autoSave()).
@@ -15961,6 +16273,686 @@ function calculoRapido(expr) {
   if (typeof res !== 'number' || !isFinite(res)) return null;
   return salidaMotor(MN(res));
 }
+// ══════════════════════════════════════════════
+// Funciones de Excel que faltaban en el motor (también las usa
+// WorksheetFunction desde VBA): nombres viejos de estadística (NORMDIST,
+// TDIST…), trigonometría inversa e hiperbólica, conversiones entre bases,
+// números complejos (IM…), Bessel, cupones y bonos con período irregular,
+// funciones de base de datos y algunas de texto. Cada entrada recibe los
+// argumentos sin evaluar (como splitArgs) y devuelve el texto del resultado,
+// o null para que siga el resto del motor.
+// ══════════════════════════════════════════════
+function fxNum(a) { if (/^\s*\(\s*1\s*=\s*[01]\s*\)\s*$/.test(a || '')) return /=\s*1/.test(a) ? 1 : 0; var v = resolveArg(a); if (typeof v === 'boolean') return v ? 1 : 0; var t = String(v == null ? '' : v).trim().toUpperCase(); if (t === 'VERDADERO' || t === 'TRUE') return 1; if (t === 'FALSO' || t === 'FALSE') return 0; return toNum(v); }
+function fxErr(v) { return typeof v === 'string' && /^#[A-Z\/0!?]+[!?A]?$/.test(v.trim()) ? v.trim() : null; }
+function fxOpc(args, i, def) { return args[i] === undefined || String(args[i]).trim() === '' ? def : fxNum(args[i]); }
+function fxNums(args) {
+  var out = [];
+  args.forEach(function (a) {
+    if (!a || !String(a).trim()) return;
+    if (isRange(a)) { rangeNumerosReales(a).forEach(function (n) { out.push(n); }); return; }
+    var v = resolveArg(a), t = String(v == null ? '' : v).trim();
+    if (t === '') return;
+    if (/^\{.*\}$/.test(t)) { t.slice(1, -1).split(/[;,\\]/).forEach(function (p) { var n = parseFloat(limpiaNum(p)); if (!isNaN(n)) out.push(n); }); return; }
+    var n = parseFloat(limpiaNum(t)); if (!isNaN(n)) out.push(n);
+  });
+  return out;
+}
+function fxRes(n) { return typeof n === 'string' ? n : (isFinite(n) ? fmtNum(n) : '#NUM!'); }
+function fxBool(b) { return b ? 'VERDADERO' : 'FALSO'; }
+function fxSerial(a) { var v = resolveArg(a); var s = serialDeValorFin(typeof v === 'number' ? v : String(v)); return s; }
+function fxFechaTexto(serial) { return fechaLocalDeSerial(serial).toLocaleDateString('es-CR'); }
+
+// ── Gamma, error y normal ──
+function fxGamma(x) {
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * fxGamma(1 - x));
+  var g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  x -= 1; var a = c[0], t = x + g + 0.5;
+  for (var i = 1; i < 9; i++) a += c[i] / (x + i);
+  return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
+}
+function fxErf(x) {
+  var ax = Math.abs(x), r;
+  if (ax < 3) {
+    var term = ax, s = ax, n = 0;
+    while (Math.abs(term) > 1e-17 * Math.abs(s)) { n++; term *= -ax * ax / n; s += term / (2 * n + 1); if (n > 200) break; }
+    r = 2 / Math.sqrt(Math.PI) * s;
+  } else {
+    // Fracción continua de erfc para |x| grande
+    var f = 0; for (var k = 60; k >= 1; k--) f = k / 2 / (ax + f);
+    r = 1 - Math.exp(-ax * ax) / Math.sqrt(Math.PI) / (ax + f);
+  }
+  return x < 0 ? -r : r;
+}
+function fxPhiAcum(z) { return 0.5 * (1 + fxErf(z / Math.SQRT2)); }
+
+// ── Bessel por integrales (convergen muy rápido con trapecios/Simpson) ──
+function fxBesselJ(x, n) {
+  var N = Math.max(200, Math.ceil(Math.abs(x) * 4 + 4 * n)), h = Math.PI / N, s = 0;
+  for (var i = 0; i <= N; i++) { var t = i * h, w = (i === 0 || i === N) ? 0.5 : 1; s += w * Math.cos(n * t - x * Math.sin(t)); }
+  return s * h / Math.PI;
+}
+function fxSimpson(f, a, b, N) { if (N % 2) N++; var h = (b - a) / N, s = f(a) + f(b); for (var i = 1; i < N; i++) s += (i % 2 ? 4 : 2) * f(a + i * h); return s * h / 3; }
+function fxBesselY(x, n) {
+  var N = Math.max(200, Math.ceil(x * 4 + 4 * n)), h = Math.PI / N, s1 = 0;
+  for (var i = 0; i <= N; i++) { var t = i * h, w = (i === 0 || i === N) ? 0.5 : 1; s1 += w * Math.sin(x * Math.sin(t) - n * t); }
+  s1 = s1 * h / Math.PI;
+  var sg = n % 2 ? -1 : 1;
+  var T = Math.asinh(Math.max(1, (40 + n * 12) / x)) + 1;
+  var s2 = fxSimpson(function (t) { return (Math.exp(n * t) + sg * Math.exp(-n * t)) * Math.exp(-x * Math.sinh(t)); }, 0, T, 6000);
+  return s1 - s2 / Math.PI;
+}
+function fxBesselI(x, n) {
+  var term = Math.pow(x / 2, n) / fxGamma(n + 1), s = term;
+  for (var k = 1; k < 500; k++) { term *= (x * x / 4) / (k * (k + n)); s += term; if (Math.abs(term) < 1e-17 * Math.abs(s)) break; }
+  return s;
+}
+function fxBesselK(x, n) {
+  var T = Math.acosh(Math.max(1, 750 / x)) + 1, h = 0.01, s = 0;
+  for (var t = 0; t <= T; t += h) { var w = t === 0 ? 0.5 : 1; s += w * Math.exp(-x * Math.cosh(t)) * Math.cosh(n * t); }
+  return s * h;
+}
+
+// ── Complejos ──
+function fxCx(a) {
+  var v = resolveArg(a), t = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+  if (t === '') return { re: 0, im: 0, suf: 'i' };
+  var num = '(?:\\d+(?:[.,]\\d*)?|[.,]\\d+)(?:[eE][+-]?\\d+)?';
+  var m;
+  if ((m = new RegExp('^([+-]?' + num + ')$').exec(t))) return { re: parseFloat(m[1].replace(',', '.')), im: 0, suf: 'i' };
+  if ((m = new RegExp('^([+-]?(?:' + num + ')?)([ij])$').exec(t))) return { re: 0, im: fxCoef(m[1]), suf: m[2] };
+  if ((m = new RegExp('^([+-]?' + num + ')([+-](?:' + num + ')?)([ij])$').exec(t))) return { re: parseFloat(m[1].replace(',', '.')), im: fxCoef(m[2]), suf: m[3] };
+  return null;
+}
+function fxCoef(s) { if (s === '' || s === '+') return 1; if (s === '-') return -1; return parseFloat(s.replace(',', '.')); }
+function fxCxTexto(z, suf) {
+  function n(x) { var r = +x.toPrecision(15); return Math.abs(r) < 1e-14 ? 0 : r; }
+  var re = n(z.re), im = n(z.im); suf = suf || 'i';
+  if (im === 0) return String(re);
+  var pIm = im === 1 ? suf : im === -1 ? '-' + suf : String(im) + suf;
+  if (re === 0) return pIm;
+  return String(re) + (im > 0 ? '+' : '') + pIm;
+}
+function fxCxSufijo(lista) { var s = null; for (var i = 0; i < lista.length; i++) { if (lista[i].im !== 0) { if (s && s !== lista[i].suf) return null; s = lista[i].suf; } } return s || 'i'; }
+function fxCxMul(a, b) { return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }; }
+function fxCxDiv(a, b) { var d = b.re * b.re + b.im * b.im; return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d }; }
+function fxCxLista(args) {
+  var out = [];
+  for (var i = 0; i < args.length; i++) {
+    var vals = isRange(args[i]) ? rangeVals(args[i]) : [null];
+    for (var k = 0; k < vals.length; k++) {
+      var z = vals[k] === null ? fxCx(args[i]) : fxCx('"' + String(vals[k]) + '"');
+      if (!z) return null;
+      out.push(z);
+    }
+  }
+  return out;
+}
+function fxCxUnario(args, f) {
+  var z = fxCx(args[0]); if (!z) return '#NUM!';
+  var r = f(z); if (typeof r === 'string') return r;
+  return fxCxTexto(r, z.suf);
+}
+
+// ── Bases numéricas (10 dígitos con complemento a dos, como Excel) ──
+var FX_BASES = { 2: { lim: 512 }, 8: { lim: 536870912 }, 16: { lim: 549755813888 } };
+function fxDeBase(a, base) {
+  var t = String(resolveArg(a)).trim().toUpperCase();
+  if (t === '') return 0;
+  if (t.length > 10) return '#NUM!';
+  var ok = base === 2 ? /^[01]+$/ : base === 8 ? /^[0-7]+$/ : /^[0-9A-F]+$/;
+  if (!ok.test(t)) return '#NUM!';
+  var v = parseInt(t, base);
+  if (t.length === 10 && v >= FX_BASES[base].lim) v -= FX_BASES[base].lim * 2;
+  return v;
+}
+function fxABase(v, base, lugares) {
+  if (typeof v === 'string') return v;
+  v = Math.trunc(v);
+  var lim = FX_BASES[base].lim;
+  if (v < -lim || v >= lim) return '#NUM!';
+  if (v < 0) return (v + lim * 2).toString(base).toUpperCase();
+  var s = v.toString(base).toUpperCase();
+  if (lugares !== undefined) { lugares = Math.trunc(lugares); if (lugares < s.length || lugares > 10) return '#NUM!'; s = ('0000000000' + s).slice(-lugares); }
+  return s;
+}
+function fxConv(de, a) { return function (args) { var v = de === 10 ? Math.trunc(fxNum(args[0])) : fxDeBase(args[0], de); if (typeof v === 'string') return v; if (a === 10) return String(v); return fxABase(v, a, args[1] !== undefined && String(args[1]).trim() !== '' ? fxNum(args[1]) : undefined); }; }
+
+// ── Fechas de cupón y conteo de días ──
+function fxYMD(s) { var d = new Date(Date.UTC(1899, 11, 30) + Math.round(s) * 86400000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
+function fxSerialYMD(y, m, d) { return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000); }
+function fxUltimoDia(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+function fxSumarMeses(s, n, finMes) {
+  var f = fxYMD(s), m0 = f.y * 12 + (f.m - 1) + n, y = Math.floor(m0 / 12), m = m0 - y * 12 + 1;
+  var ud = fxUltimoDia(y, m);
+  return fxSerialYMD(y, m, finMes ? ud : Math.min(f.d, ud));
+}
+function fxEsFinMes(s) { var f = fxYMD(s); return f.d === fxUltimoDia(f.y, f.m); }
+function fxDias360(a, b, europeo) {
+  var A = fxYMD(a), B = fxYMD(b), d1 = A.d, d2 = B.d;
+  if (europeo) { if (d1 === 31) d1 = 30; if (d2 === 31) d2 = 30; }
+  else {
+    var feb1 = A.m === 2 && d1 === fxUltimoDia(A.y, 2), feb2 = B.m === 2 && d2 === fxUltimoDia(B.y, 2);
+    if (feb1 && feb2) d2 = 30;
+    if (feb1) d1 = 30;
+    if (d2 === 31 && d1 >= 30) d2 = 30;
+    if (d1 === 31) d1 = 30;
+  }
+  return (B.y - A.y) * 360 + (B.m - A.m) * 30 + (d2 - d1);
+}
+function fxDiasBase(a, b, base) { return base === 0 ? fxDias360(a, b, false) : base === 4 ? fxDias360(a, b, true) : b - a; }
+function fxLargoPeriodo(ini, fin, frec, base) { return base === 1 ? fin - ini : base === 3 ? 365 / frec : 360 / frec; }
+function fxCupones(args) {
+  var liq = fxSerial(args[0]), ven = fxSerial(args[1]), frec = Math.trunc(fxNum(args[2])), base = Math.trunc(fxOpc(args, 3, 0));
+  if (isNaN(liq) || isNaN(ven)) return '#VALOR!';
+  if (liq >= ven || [1, 2, 4].indexOf(frec) === -1 || base < 0 || base > 4) return '#NUM!';
+  var paso = 12 / frec, fm = fxEsFinMes(ven), k = 1, pcd;
+  while ((pcd = fxSumarMeses(ven, -k * paso, fm)) > liq) k++;
+  return { liq: liq, ven: ven, frec: frec, base: base, pcd: pcd, ncd: fxSumarMeses(ven, -(k - 1) * paso, fm), num: k };
+}
+function fxCupDias(c) { return fxLargoPeriodo(c.pcd, c.ncd, c.frec, c.base); }
+function fxCupDiasBS(c) { return fxDiasBase(c.pcd, c.liq, c.base); }
+
+// ── Bonos con primer o último período irregular ──
+function fxOddL(args, precioDado) {
+  // ODDLPRICE(liq; ven; ult_interes; tasa; rendto; amort; frec; [base])
+  // ODDLYIELD(liq; ven; ult_interes; tasa; precio; amort; frec; [base])
+  var liq = fxSerial(args[0]), ven = fxSerial(args[1]), ult = fxSerial(args[2]);
+  var tasa = fxNum(args[3]), x = fxNum(args[4]), amort = fxNum(args[5]), frec = Math.trunc(fxNum(args[6])), base = Math.trunc(fxOpc(args, 7, 0));
+  if ([liq, ven, ult].some(isNaN)) return '#VALOR!';
+  if (!(ven > liq && liq > ult) || [1, 2, 4].indexOf(frec) === -1 || base < 0 || base > 4 || tasa < 0 || x <= 0 || amort <= 0) return '#NUM!';
+  var paso = 12 / frec, fm = fxEsFinMes(ult), sDC = 0, sA = 0, sDSC = 0, i = 0, ini = ult;
+  while (ini < ven && i < 1000) {
+    var fin = fxSumarMeses(ult, (i + 1) * paso, fm), NL = fxLargoPeriodo(ini, fin, frec, base);
+    sDC += fxDiasBase(ini, Math.min(fin, ven), base) / NL;
+    if (liq > ini) sA += fxDiasBase(ini, Math.min(liq, fin), base) / NL;
+    if (Math.min(fin, ven) > liq) sDSC += fxDiasBase(Math.max(liq, ini), Math.min(fin, ven), base) / NL;
+    ini = fin; i++;
+  }
+  var c = 100 * tasa / frec;
+  if (!precioDado) return (amort + sDC * c) / (1 + sDSC * x / frec) - sA * c;
+  return ((amort + sDC * c) / (x + sA * c) - 1) * frec / sDSC;
+}
+function fxOddFPrecio(liq, ven, emi, pri, tasa, rend, amort, frec, base) {
+  var paso = 12 / frec, fm = fxEsFinMes(pri), q = [pri];
+  while (q[q.length - 1] > emi && q.length < 1000) q.push(fxSumarMeses(pri, -q.length * paso, fm));
+  var sDC = 0, sA = 0, T1 = null;
+  for (var i = 0; i + 1 < q.length; i++) {
+    var fin = q[i], ini = q[i + 1], NL = fxLargoPeriodo(ini, fin, frec, base), desde = Math.max(emi, ini);
+    sDC += fxDiasBase(desde, fin, base) / NL;
+    if (liq > desde) sA += fxDiasBase(desde, Math.min(liq, fin), base) / NL;
+    if (liq >= ini && liq < fin) T1 = i + fxDiasBase(liq, fin, base) / NL;
+  }
+  if (T1 === null) return NaN;
+  var N = Math.round(((fxYMD(ven).y - fxYMD(pri).y) * 12 + fxYMD(ven).m - fxYMD(pri).m) / paso);
+  var c = 100 * tasa / frec, v = 1 + rend / frec, p = amort / Math.pow(v, T1 + N) + c * sDC / Math.pow(v, T1);
+  for (var k = 1; k <= N; k++) p += c / Math.pow(v, T1 + k);
+  return p - c * sA;
+}
+function fxOddF(args, precioDado) {
+  // ODDFPRICE(liq; ven; emision; primer_cupon; tasa; rendto; amort; frec; [base]) / ODDFYIELD(…; precio; …)
+  var liq = fxSerial(args[0]), ven = fxSerial(args[1]), emi = fxSerial(args[2]), pri = fxSerial(args[3]);
+  var tasa = fxNum(args[4]), x = fxNum(args[5]), amort = fxNum(args[6]), frec = Math.trunc(fxNum(args[7])), base = Math.trunc(fxOpc(args, 8, 0));
+  if ([liq, ven, emi, pri].some(isNaN)) return '#VALOR!';
+  if (!(ven > pri && pri > liq && liq > emi) || [1, 2, 4].indexOf(frec) === -1 || base < 0 || base > 4 || tasa < 0 || x < 0 || amort <= 0) return '#NUM!';
+  if (!precioDado) return fxOddFPrecio(liq, ven, emi, pri, tasa, x, amort, frec, base);
+  var lo = -frec + 1e-6, hi = 10, flo = fxOddFPrecio(liq, ven, emi, pri, tasa, lo, amort, frec, base) - x, fhi = fxOddFPrecio(liq, ven, emi, pri, tasa, hi, amort, frec, base) - x;
+  if (flo * fhi > 0) return '#NUM!';
+  for (var it = 0; it < 200; it++) {
+    var mid = (lo + hi) / 2, fm = fxOddFPrecio(liq, ven, emi, pri, tasa, mid, amort, frec, base) - x;
+    if (Math.abs(fm) < 1e-12 || hi - lo < 1e-14) return mid;
+    if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// ── Bases de datos (BDSUMA, BDPRODUCTO…): valores del campo en las filas que cumplen los criterios ──
+function dbCriterio(baseArg, campo, critArg) {
+  if (!isRange(baseArg)) return [];
+  var m = matrizDeRangoFin(baseArg);
+  if (!m.length) return [];
+  var enc = m[0].map(function (h) { return String(h == null ? '' : h).trim().toUpperCase(); });
+  var col = -1, ct = String(campo == null ? '' : campo).trim();
+  col = enc.indexOf(ct.toUpperCase());
+  if (col === -1 && /^\d+$/.test(ct)) col = parseInt(ct, 10) - 1;
+  if (col < 0 || col >= enc.length) return [];
+  var crit = critArg && isRange(critArg) ? matrizDeRangoFin(critArg) : [[]];
+  var critEnc = (crit[0] || []).map(function (h) { return enc.indexOf(String(h == null ? '' : h).trim().toUpperCase()); });
+  var filasCrit = crit.slice(1);
+  var out = [];
+  for (var r = 1; r < m.length; r++) {
+    var ok = !filasCrit.length;
+    for (var k = 0; k < filasCrit.length && !ok; k++) {
+      var cumple = true;
+      for (var c = 0; c < critEnc.length && cumple; c++) {
+        var cv = filasCrit[k][c];
+        if (cv === '' || cv === null || cv === undefined) continue;
+        if (critEnc[c] === -1) { cumple = false; continue; }
+        if (!matchCrit(m[r][critEnc[c]], cv)) cumple = false;
+      }
+      ok = cumple;
+    }
+    if (ok) out.push(m[r][col]);
+  }
+  return out;
+}
+function fxNumerosBD(args) {
+  return dbCriterio(args[0], resolveArg(args[1]), args[2]).filter(function (v) {
+    if (v === '' || v === null || v === undefined || typeof v === 'boolean') return false;
+    return !isNaN(parseFloat(limpiaNum(String(v))));
+  }).map(function (v) { return toNum(v); });
+}
+function fxVarianza(xs, muestra) {
+  var n = xs.length; if (n < (muestra ? 2 : 1)) return '#DIV/0!';
+  var m = xs.reduce(function (a, b) { return a + b; }, 0) / n, s = 0;
+  xs.forEach(function (x) { s += (x - m) * (x - m); });
+  return s / (muestra ? n - 1 : n);
+}
+
+// ── Texto ──
+function fxBahtTexto(n) {
+  var dig = ['', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า'], pos = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน'];
+  function grupo(x) { // hasta 999 999
+    var s = '', d = String(x), L = d.length;
+    for (var i = 0; i < L; i++) {
+      var v = +d[i], p = L - i - 1;
+      if (!v) continue;
+      if (p === 1 && v === 1) s += 'สิบ';
+      else if (p === 1 && v === 2) s += 'ยี่สิบ';
+      else if (p === 0 && v === 1 && L > 1) s += 'เอ็ด';
+      else s += dig[v] + pos[p];
+    }
+    return s;
+  }
+  function entero(x) {
+    if (x === 0) return '';
+    var millon = Math.floor(x / 1e6), resto = x % 1e6;
+    return (millon ? entero(millon) + 'ล้าน' : '') + grupo(resto);
+  }
+  var neg = n < 0; n = Math.abs(Math.round(n * 100) / 100);
+  var baht = Math.floor(n), sat = Math.round((n - baht) * 100);
+  if (baht === 0 && sat === 0) return 'ศูนย์บาทถ้วน';
+  var s = (neg ? 'ลบ' : '') + (baht ? entero(baht) + 'บาท' : '');
+  s += sat ? entero(sat) + 'สตางค์' : 'ถ้วน';
+  return s;
+}
+function fxFijo(args) {
+  var n = fxNum(args[0]), d = Math.trunc(fxOpc(args, 1, 2)), sinSep = fxBool4(args, 2) === true;
+  if (d > 127) return '#VALOR!';
+  var f = Math.pow(10, d), r = Math.round(Math.abs(n) * f) / f * (n < 0 ? -1 : 1);
+  var txt = new Intl.NumberFormat('es-CR', { minimumFractionDigits: Math.max(0, d), maximumFractionDigits: Math.max(0, d), useGrouping: !sinSep }).format(r);
+  return txt;
+}
+
+// ── Tabla de funciones ──
+function fxAlias(destino, extra) {
+  return function (args) {
+    var a = args.slice();
+    if (extra) a = extra(a);
+    if (typeof a === 'string') return a;
+    return computeExpr(destino + '(' + a.join(';') + ')');
+  };
+}
+function fxUna(f, dominio) { return function (args) { var x = fxNum(args[0]); if (dominio && !dominio(x)) return '#NUM!'; return fxRes(f(x)); }; }
+function fxTrigRecip(f) { return function (args) { var x = fxNum(args[0]); if (Math.abs(x) >= 134217728) return '#NUM!'; var v = f(x); return v === 0 ? '#DIV/0!' : fxRes(1 / v); }; }
+
+var FX_EXTRA = {
+  // Estadística: nombres de Excel 2007 y anteriores
+  NORMDIST: fxAlias('NORM.DIST'), NORMINV: fxAlias('NORM.INV'),
+  LOGNORMDIST: fxAlias('LOGNORM.DIST', function (a) { return a.slice(0, 3).concat(['VERDADERO']); }), LOGINV: fxAlias('LOGNORM.INV'),
+  TDIST: function (args) {
+    var x = fxNum(args[0]), df = Math.trunc(fxNum(args[1])), colas = Math.trunc(fxNum(args[2]));
+    if (x < 0 || df < 1 || (colas !== 1 && colas !== 2)) return '#NUM!';
+    return computeExpr((colas === 1 ? 'T.DIST.RT(' : 'T.DIST.2T(') + args[0] + ';' + df + ')');
+  },
+  TINV: fxAlias('T.INV.2T'), CHIDIST: fxAlias('CHISQ.DIST.RT'), CHIINV: fxAlias('CHISQ.INV.RT'), CHITEST: fxAlias('CHISQ.TEST'),
+  FDIST: fxAlias('F.DIST.RT'), FINV: fxAlias('F.INV.RT'), FTEST: fxAlias('F.TEST'),
+  BETADIST: fxAlias('BETA.DIST', function (a) { return a.slice(0, 3).concat(['VERDADERO']).concat(a.slice(3)); }), BETAINV: fxAlias('BETA.INV'),
+  BINOMDIST: fxAlias('BINOM.DIST'), CRITBINOM: fxAlias('BINOM.INV'), EXPONDIST: fxAlias('EXPON.DIST'),
+  GAMMADIST: fxAlias('GAMMA.DIST'), GAMMAINV: fxAlias('GAMMA.INV'),
+  HYPGEOMDIST: fxAlias('HYPGEOM.DIST', function (a) { return a.slice(0, 4).concat(['FALSO']); }),
+  NEGBINOMDIST: fxAlias('NEGBINOM.DIST', function (a) { return a.slice(0, 3).concat(['FALSO']); }),
+  POISSON: fxAlias('POISSON.DIST'), WEIBULL: fxAlias('WEIBULL.DIST'), ZTEST: fxAlias('Z.TEST'),
+  COVAR: fxAlias('COVARIANCE.P'), STDEVP: fxAlias('STDEV.P'), 'MODE.SNGL': fxAlias('MODE'), 'MODA.UNO': fxAlias('MODE'),
+  'PERCENTILE.INC': fxAlias('PERCENTILE'), 'QUARTILE.INC': fxAlias('QUARTILE'), 'RANK.EQ': fxAlias('RANK'),
+  GAMMA: function (args) { var x = fxNum(args[0]); if (x <= 0 && x === Math.floor(x)) return '#NUM!'; return fxRes(fxGamma(x)); },
+  PHI: function (args) { var x = fxNum(args[0]); return fxRes(Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI)); },
+  GAUSS: function (args) { return fxRes(fxPhiAcum(fxNum(args[0])) - 0.5); },
+  AVEDEV: function (args) { var xs = fxNums(args); if (!xs.length) return '#NUM!'; var m = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length; return fxRes(xs.reduce(function (a, x) { return a + Math.abs(x - m); }, 0) / xs.length); },
+  DEVSQ: function (args) { var xs = fxNums(args); if (!xs.length) return '#NUM!'; var m = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length; return fxRes(xs.reduce(function (a, x) { return a + (x - m) * (x - m); }, 0)); },
+  'SKEW.P': function (args) {
+    var xs = fxNums(args), n = xs.length; if (n < 1) return '#DIV/0!';
+    var m = xs.reduce(function (a, b) { return a + b; }, 0) / n, s2 = 0, s3 = 0;
+    xs.forEach(function (x) { s2 += (x - m) * (x - m); s3 += Math.pow(x - m, 3); });
+    var sd = Math.sqrt(s2 / n); if (sd === 0) return '#DIV/0!';
+    return fxRes(s3 / n / Math.pow(sd, 3));
+  },
+  STANDARDIZE: function (args) { var x = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]); if (s <= 0) return '#NUM!'; return fxRes((x - m) / s); },
+  // Matemáticas
+  ACOSH: fxUna(Math.acosh, function (x) { return x >= 1; }), ASINH: fxUna(Math.asinh), ATANH: fxUna(Math.atanh, function (x) { return x > -1 && x < 1; }),
+  ACOT: fxUna(function (x) { return Math.PI / 2 - Math.atan(x); }), ACOTH: fxUna(function (x) { return 0.5 * Math.log((x + 1) / (x - 1)); }, function (x) { return Math.abs(x) > 1; }),
+  COT: fxTrigRecip(Math.tan), CSC: fxTrigRecip(Math.sin), SEC: fxTrigRecip(Math.cos),
+  COTH: fxTrigRecip(Math.tanh), CSCH: fxTrigRecip(Math.sinh), SECH: fxTrigRecip(Math.cosh),
+  SQRTPI: fxUna(function (x) { return Math.sqrt(x * Math.PI); }, function (x) { return x >= 0; }),
+  MULTINOMIAL: function (args) {
+    var xs = fxNums(args).map(Math.trunc); if (xs.some(function (x) { return x < 0; })) return '#NUM!';
+    var r = 1, tot = 0;
+    xs.forEach(function (x) { for (var i = 1; i <= x; i++) { tot++; r = r * tot / i; } });
+    return fxRes(Math.round(r));
+  },
+  COMBINA: function (args) {
+    var n = Math.trunc(fxNum(args[0])), k = Math.trunc(fxNum(args[1]));
+    if (n < 0 || k < 0) return '#NUM!';
+    if (k === 0) return '1';
+    var N = n + k - 1, r = 1; for (var i = 1; i <= k; i++) r = r * (N - k + i) / i;
+    return fxRes(Math.round(r));
+  },
+  DECIMAL: function (args) {
+    // En inglés, DECIMAL(texto; base) convierte a decimal; en Excel en español DECIMAL es FIXED.
+    var t0 = String(args[0] || '').trim();
+    var esTexto = /^".*"$/.test(t0) || (isNaN(parseFloat(limpiaNum(String(resolveArg(t0))))) && !/^[A-Za-z]+\d+$/.test(t0));
+    if (args.length === 2 && esTexto) {
+      var t = String(resolveArg(args[0])).trim().toUpperCase(), base = Math.trunc(fxNum(args[1]));
+      if (base < 2 || base > 36 || t.length > 255) return '#NUM!';
+      var v = 0; for (var i = 0; i < t.length; i++) { var d = parseInt(t[i], 36); if (isNaN(d) || d >= base) return '#NUM!'; v = v * base + d; }
+      return fxRes(v);
+    }
+    return fxFijo(args);
+  },
+  'CEILING.PRECISE': function (args) { var x = fxNum(args[0]), s = Math.abs(fxOpc(args, 1, 1)); return s === 0 ? '0' : fxRes(Math.ceil(x / s) * s); },
+  'FLOOR.PRECISE': function (args) { var x = fxNum(args[0]), s = Math.abs(fxOpc(args, 1, 1)); return s === 0 ? '0' : fxRes(Math.floor(x / s) * s); },
+  'ECMA.CEILING': fxAlias('CEILING'),
+  // Ingeniería
+  BIN2HEX: fxConv(2, 16), BIN2OCT: fxConv(2, 8), BIN2DEC: fxConv(2, 10), HEX2BIN: fxConv(16, 2), HEX2OCT: fxConv(16, 8), HEX2DEC: fxConv(16, 10),
+  OCT2BIN: fxConv(8, 2), OCT2HEX: fxConv(8, 16), OCT2DEC: fxConv(8, 10), DEC2BIN: fxConv(10, 2), DEC2HEX: fxConv(10, 16), DEC2OCT: fxConv(10, 8),
+  BITLSHIFT: function (args) { var n = fxNum(args[0]), s = Math.trunc(fxNum(args[1])); if (n < 0 || n !== Math.floor(n) || n >= 281474976710656 || Math.abs(s) > 53) return '#NUM!'; var r = s >= 0 ? n * Math.pow(2, s) : Math.floor(n / Math.pow(2, -s)); return r >= 281474976710656 ? '#NUM!' : fxRes(r); },
+  BITRSHIFT: function (args) { var n = fxNum(args[0]), s = Math.trunc(fxNum(args[1])); if (n < 0 || n !== Math.floor(n) || n >= 281474976710656 || Math.abs(s) > 53) return '#NUM!'; var r = s >= 0 ? Math.floor(n / Math.pow(2, s)) : n * Math.pow(2, -s); return r >= 281474976710656 ? '#NUM!' : fxRes(r); },
+  BESSELI: function (args) { var x = fxNum(args[0]), n = Math.trunc(fxNum(args[1])); if (n < 0) return '#NUM!'; return fxRes(fxBesselI(x, n)); },
+  BESSELK: function (args) { var x = fxNum(args[0]), n = Math.trunc(fxNum(args[1])); if (n < 0 || x <= 0) return '#NUM!'; return fxRes(fxBesselK(x, n)); },
+  BESSELJ: function (args) { var x = fxNum(args[0]), n = Math.trunc(fxNum(args[1])); if (n < 0) return '#NUM!'; return fxRes(fxBesselJ(x, n)); },
+  BESSELY: function (args) { var x = fxNum(args[0]), n = Math.trunc(fxNum(args[1])); if (n < 0 || x <= 0) return '#NUM!'; return fxRes(fxBesselY(x, n)); },
+  IMABS: function (args) { var z = fxCx(args[0]); return z ? fxRes(Math.hypot(z.re, z.im)) : '#NUM!'; },
+  IMAGINARY: function (args) { var z = fxCx(args[0]); return z ? fxRes(z.im) : '#NUM!'; },
+  IMREAL: function (args) { var z = fxCx(args[0]); return z ? fxRes(z.re) : '#NUM!'; },
+  IMARGUMENT: function (args) { var z = fxCx(args[0]); if (!z) return '#NUM!'; if (z.re === 0 && z.im === 0) return '#DIV/0!'; return fxRes(Math.atan2(z.im, z.re)); },
+  IMCONJUGATE: function (args) { return fxCxUnario(args, function (z) { return { re: z.re, im: -z.im }; }); },
+  IMCOS: function (args) { return fxCxUnario(args, function (z) { return { re: Math.cos(z.re) * Math.cosh(z.im), im: -Math.sin(z.re) * Math.sinh(z.im) }; }); },
+  IMSIN: function (args) { return fxCxUnario(args, function (z) { return { re: Math.sin(z.re) * Math.cosh(z.im), im: Math.cos(z.re) * Math.sinh(z.im) }; }); },
+  IMEXP: function (args) { return fxCxUnario(args, function (z) { var e = Math.exp(z.re); return { re: e * Math.cos(z.im), im: e * Math.sin(z.im) }; }); },
+  IMLN: function (args) { return fxCxUnario(args, function (z) { if (z.re === 0 && z.im === 0) return '#NUM!'; return { re: Math.log(Math.hypot(z.re, z.im)), im: Math.atan2(z.im, z.re) }; }); },
+  IMSQRT: function (args) { return fxCxUnario(args, function (z) { var r = Math.sqrt(Math.hypot(z.re, z.im)), t = Math.atan2(z.im, z.re) / 2; return { re: r * Math.cos(t), im: r * Math.sin(t) }; }); },
+  IMPOWER: function (args) {
+    var p = fxNum(args[1]);
+    return fxCxUnario(args, function (z) { var r = Math.hypot(z.re, z.im); if (r === 0) return p > 0 ? { re: 0, im: 0 } : '#NUM!'; var t = Math.atan2(z.im, z.re), rp = Math.pow(r, p); return { re: rp * Math.cos(p * t), im: rp * Math.sin(p * t) }; });
+  },
+  IMDIV: function (args) { var a = fxCx(args[0]), b = fxCx(args[1]); if (!a || !b) return '#NUM!'; if (b.re === 0 && b.im === 0) return '#NUM!'; var s = fxCxSufijo([a, b]); if (!s) return '#VALOR!'; return fxCxTexto(fxCxDiv(a, b), s); },
+  IMSUB: function (args) { var a = fxCx(args[0]), b = fxCx(args[1]); if (!a || !b) return '#NUM!'; var s = fxCxSufijo([a, b]); if (!s) return '#VALOR!'; return fxCxTexto({ re: a.re - b.re, im: a.im - b.im }, s); },
+  IMSUM: function (args) { var l = fxCxLista(args); if (!l) return '#NUM!'; var s = fxCxSufijo(l); if (!s) return '#VALOR!'; return fxCxTexto(l.reduce(function (a, z) { return { re: a.re + z.re, im: a.im + z.im }; }, { re: 0, im: 0 }), s); },
+  IMPRODUCT: function (args) { var l = fxCxLista(args); if (!l) return '#NUM!'; var s = fxCxSufijo(l); if (!s) return '#VALOR!'; return fxCxTexto(l.reduce(fxCxMul, { re: 1, im: 0 }), s); },
+  // Finanzas
+  COUPDAYBS: function (args) { var c = fxCupones(args); return typeof c === 'string' ? c : fxRes(fxCupDiasBS(c)); },
+  COUPDAYS: function (args) { var c = fxCupones(args); return typeof c === 'string' ? c : fxRes(fxCupDias(c)); },
+  COUPDAYSNC: function (args) { var c = fxCupones(args); if (typeof c === 'string') return c; return fxRes(c.base === 0 ? fxCupDias(c) - fxCupDiasBS(c) : fxDiasBase(c.liq, c.ncd, c.base)); },
+  COUPNCD: function (args) { var c = fxCupones(args); return typeof c === 'string' ? c : fxFechaTexto(c.ncd); },
+  COUPPCD: function (args) { var c = fxCupones(args); return typeof c === 'string' ? c : fxFechaTexto(c.pcd); },
+  COUPNUM: function (args) { var c = fxCupones(args); return typeof c === 'string' ? c : String(c.num); },
+  ODDFPRICE: function (args) { return fxRes(fxOddF(args, false)); }, ODDFYIELD: function (args) { return fxRes(fxOddF(args, true)); },
+  ODDLPRICE: function (args) { return fxRes(fxOddL(args, false)); }, ODDLYIELD: function (args) { return fxRes(fxOddL(args, true)); },
+  RECEIVED: function (args) {
+    var liq = fxSerial(args[0]), ven = fxSerial(args[1]), inv = fxNum(args[2]), desc = fxNum(args[3]), base = Math.trunc(fxOpc(args, 4, 0));
+    if (isNaN(liq) || isNaN(ven)) return '#VALOR!';
+    if (liq >= ven || inv <= 0 || desc <= 0 || base < 0 || base > 4) return '#NUM!';
+    var dias = fxDiasBase(liq, ven, base), anio = base === 3 ? 365 : base === 1 ? fxDiasAnioReal(liq, ven) : 360;
+    var den = 1 - desc * dias / anio; return den <= 0 ? '#NUM!' : fxRes(inv / den);
+  },
+  TBILLEQ: function (args) {
+    var liq = fxSerial(args[0]), ven = fxSerial(args[1]), desc = fxNum(args[2]);
+    if (isNaN(liq) || isNaN(ven)) return '#VALOR!';
+    var dsm = ven - liq; if (dsm <= 0 || dsm > 366 || desc <= 0) return '#NUM!';
+    if (dsm <= 182) return fxRes(365 * desc / (360 - desc * dsm));
+    var precio = 1 - desc * dsm / 360, t = dsm / 365;
+    return fxRes((-t + Math.sqrt(t * t - (2 * t - 1) * (1 - 1 / precio))) / (t - 0.5));
+  },
+  // Bases de datos
+  DCOUNT: function (args) { return String(fxNumerosBD(args).length); },
+  DPRODUCT: function (args) { var xs = fxNumerosBD(args); return fxRes(xs.length ? xs.reduce(function (a, b) { return a * b; }, 1) : 0); },
+  DSTDEV: function (args) { var v = fxVarianza(fxNumerosBD(args), true); return typeof v === 'string' ? v : fxRes(Math.sqrt(v)); },
+  DSTDEVP: function (args) { var v = fxVarianza(fxNumerosBD(args), false); return typeof v === 'string' ? v : fxRes(Math.sqrt(v)); },
+  DVAR: function (args) { return fxRes(fxVarianza(fxNumerosBD(args), true)); },
+  DVARP: function (args) { return fxRes(fxVarianza(fxNumerosBD(args), false)); },
+  // Texto y lógicas
+  FIXED: fxFijo,
+  UNICHAR: function (args) { var n = Math.trunc(fxNum(args[0])); if (n < 1 || n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF)) return '#VALOR!'; return String.fromCodePoint(n); },
+  PHONETIC: function (args) { var a = args[0] || ''; if (isRange(a)) return rangeVals(a).map(function (v) { return v == null ? '' : String(v); }).join(''); return String(resolveArg(a)); },
+  BAHTTEXT: function (args) { return fxBahtTexto(fxNum(args[0])); },
+  TRUE: function () { return 'VERDADERO'; }, FALSE: function () { return 'FALSO'; }
+};
+function fxDiasAnioReal(a, b) {
+  var ya = fxYMD(a).y, yb = fxYMD(b).y, tot = 0;
+  for (var y = ya; y <= yb; y++) tot += fxSerialYMD(y + 1, 1, 1) - fxSerialYMD(y, 1, 1);
+  return tot / (yb - ya + 1);
+}
+// Nombres en español (Excel en español) que apuntan a las mismas funciones
+(function () {
+  var es = {
+    'ACOSH': 'ACOSH', 'ASENOH': 'ASINH', 'ATANH': 'ATANH', 'ACOT': 'ACOT', 'ACOTH': 'ACOTH', 'COT': 'COT', 'COTH': 'COTH', 'CSC': 'CSC', 'CSCH': 'CSCH', 'SEC': 'SEC', 'SECH': 'SECH',
+    'RAIZ2PI': 'SQRTPI', 'MULTINOMIAL': 'MULTINOMIAL', 'COMBINA': 'COMBINA', 'DESVPROM': 'AVEDEV', 'DESVIA2': 'DEVSQ', 'COEFICIENTE.ASIMETRIA.P': 'SKEW.P', 'NORMALIZACION': 'STANDARDIZE',
+    'FI': 'PHI', 'MULTIPLO.SUPERIOR.EXACTO': 'CEILING.PRECISE', 'MULTIPLO.INFERIOR.EXACTO': 'FLOOR.PRECISE',
+    'BIN.A.HEX': 'BIN2HEX', 'BIN.A.OCT': 'BIN2OCT', 'BIN.A.DEC': 'BIN2DEC', 'HEX.A.BIN': 'HEX2BIN', 'HEX.A.OCT': 'HEX2OCT', 'HEX.A.DEC': 'HEX2DEC', 'OCT.A.BIN': 'OCT2BIN', 'OCT.A.HEX': 'OCT2HEX', 'OCT.A.DEC': 'OCT2DEC',
+    'DEC.A.BIN': 'DEC2BIN', 'DEC.A.HEX': 'DEC2HEX', 'DEC.A.OCT': 'DEC2OCT', 'BIT.DESPLIZQDA': 'BITLSHIFT', 'BIT.DESPLDCHA': 'BITRSHIFT',
+    'IM.ABS': 'IMABS', 'IMAGINARIO': 'IMAGINARY', 'IM.REAL': 'IMREAL', 'IM.ANGULO': 'IMARGUMENT', 'IM.CONJUGADA': 'IMCONJUGATE', 'IM.COS': 'IMCOS', 'IM.SENO': 'IMSIN', 'IM.EXP': 'IMEXP', 'IM.LN': 'IMLN',
+    'IM.RAIZ2': 'IMSQRT', 'IM.POT': 'IMPOWER', 'IM.DIV': 'IMDIV', 'IM.SUSTR': 'IMSUB', 'IM.SUM': 'IMSUM', 'IM.PRODUCT': 'IMPRODUCT',
+    'CUPON.DIAS.L1': 'COUPDAYBS', 'CUPON.DIAS': 'COUPDAYS', 'CUPON.DIAS.L2': 'COUPDAYSNC', 'CUPON.FECHA.L2': 'COUPNCD', 'CUPON.FECHA.L1': 'COUPPCD', 'CUPON.NUM': 'COUPNUM',
+    'PRECIO.PER.IRREGULAR.1': 'ODDFPRICE', 'RENDTO.PER.IRREGULAR.1': 'ODDFYIELD', 'PRECIO.PER.IRREGULAR.2': 'ODDLPRICE', 'RENDTO.PER.IRREGULAR.2': 'ODDLYIELD',
+    'CANTIDAD.RECIBIDA': 'RECEIVED', 'LETRA.DE.TES.EQV.A.BONO': 'TBILLEQ',
+    'BDCONTAR': 'DCOUNT', 'BDPRODUCTO': 'DPRODUCT', 'BDDESVEST': 'DSTDEV', 'BDDESVESTP': 'DSTDEVP', 'BDVAR': 'DVAR', 'BDVARP': 'DVARP',
+    'UNICAR': 'UNICHAR', 'FONETICO': 'PHONETIC', 'TEXTOBAHT': 'BAHTTEXT', 'VERDADERO': 'TRUE', 'FALSO': 'FALSE'
+  };
+  Object.keys(es).forEach(function (k) { if (!FX_EXTRA[k]) FX_EXTRA[k] = FX_EXTRA[es[k]]; });
+  Object.keys(FX_EXTRA).forEach(function (n) { if (FN_MOTOR_NOMBRES.indexOf(n) === -1) FN_MOTOR_NOMBRES.push(n); });
+})();
+// ── Distribuciones continuas exactas (gamma y beta incompletas regularizadas) ──
+function fxLnGamma(x) {
+  if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - fxLnGamma(1 - x);
+  var c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  x -= 1; var a = c[0], t = x + 7.5;
+  for (var i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+// P(a, x) y Q(a, x) = 1 - P
+function fxGammaP(a, x) {
+  if (x <= 0) return 0;
+  if (x < a + 1) {
+    var ap = a, sum = 1 / a, del = sum;
+    for (var n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-16) break; }
+    return sum * Math.exp(-x + a * Math.log(x) - fxLnGamma(a));
+  }
+  return 1 - fxGammaQcf(a, x);
+}
+function fxGammaQ(a, x) { if (x <= 0) return 1; return x < a + 1 ? 1 - fxGammaP(a, x) : fxGammaQcf(a, x); }
+function fxGammaQcf(a, x) {
+  var b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (var i = 1; i < 1000; i++) {
+    var an = -i * (i - a); b += 2;
+    d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+    d = 1 / d; var del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-16) break;
+  }
+  return Math.exp(-x + a * Math.log(x) - fxLnGamma(a)) * h;
+}
+// I_x(a, b)
+function fxBetaI(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  var bt = Math.exp(fxLnGamma(a + b) - fxLnGamma(a) - fxLnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  if (x < (a + 1) / (a + b + 2)) return bt * fxBetaCf(x, a, b) / a;
+  return 1 - bt * fxBetaCf(1 - x, b, a) / b;
+}
+function fxBetaCf(x, a, b) {
+  var qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; var h = d;
+  for (var m = 1; m <= 1000; m++) {
+    var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d;
+    var del = d * c; h *= del; if (Math.abs(del - 1) < 1e-16) break;
+  }
+  return h;
+}
+function fxNormInvStd(p) {
+  // Acklam + un paso de Halley con erf
+  var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239];
+  var b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  var c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  var d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  var q, r, x;
+  if (p < 0.02425) { q = Math.sqrt(-2 * Math.log(p)); x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  else if (p <= 1 - 0.02425) { q = p - 0.5; r = q * q; x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+  else { q = Math.sqrt(-2 * Math.log(1 - p)); x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  for (var k = 0; k < 2; k++) { var e = fxPhiAcum(x) - p, u = e * Math.sqrt(2 * Math.PI) * Math.exp(x * x / 2); x = x - u / (1 + x * u / 2); }
+  return x;
+}
+// Inversa genérica de una función creciente por bisección (y la decreciente con sentido = -1)
+function fxInvertir(f, p, lo, hi, sentido) {
+  sentido = sentido || 1;
+  var g = function (x) { return sentido * (f(x) - p); };
+  var n = 0; while (g(hi) < 0 && n++ < 200) hi *= 2;
+  if (g(hi) < 0) return NaN;
+  for (var i = 0; i < 300; i++) { var m = (lo + hi) / 2; if (m === lo || m === hi) break; if (g(m) < 0) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+function fxTcdf(t, v) { var x = v / (v + t * t), tail = 0.5 * fxBetaI(x, v / 2, 0.5); return t >= 0 ? 1 - tail : tail; }
+function fxTcola(t, v) { return 0.5 * fxBetaI(v / (v + t * t), v / 2, 0.5); } // P(T > t) para t >= 0
+function fxTpdf(t, v) { return Math.exp(fxLnGamma((v + 1) / 2) - fxLnGamma(v / 2) - 0.5 * Math.log(v * Math.PI) - (v + 1) / 2 * Math.log(1 + t * t / v)); }
+function fxTinvCola(p, v) { // t >= 0 con P(T > t) = p (p <= 0.5)
+  return fxInvertir(function (t) { return fxTcola(t, v); }, p, 0, 10, -1);
+}
+function fxTinv(p, v) { return p === 0.5 ? 0 : p > 0.5 ? fxTinvCola(1 - p, v) : -fxTinvCola(p, v); }
+function fxFcdf(x, d1, d2) { return x <= 0 ? 0 : fxBetaI(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2); }
+function fxFcola(x, d1, d2) { return x <= 0 ? 1 : fxBetaI(d2 / (d2 + d1 * x), d2 / 2, d1 / 2); }
+function fxFpdf(x, d1, d2) { if (x < 0) return 0; if (x === 0) return d1 < 2 ? Infinity : d1 === 2 ? 1 : 0; return Math.exp(0.5 * (d1 * Math.log(d1 * x) + d2 * Math.log(d2) - (d1 + d2) * Math.log(d1 * x + d2)) - Math.log(x) - (fxLnGamma(d1 / 2) + fxLnGamma(d2 / 2) - fxLnGamma((d1 + d2) / 2))); }
+function fxGammaPdf(x, a, b) { if (x < 0) return 0; if (x === 0) return a < 1 ? Infinity : a === 1 ? 1 / b : 0; return Math.exp((a - 1) * Math.log(x) - x / b - a * Math.log(b) - fxLnGamma(a)); }
+function fxBool4(args, i) {
+  if (args[i] === undefined || String(args[i]).trim() === '') return null;
+  var a = String(args[i]).trim();
+  if (/[=<>]/.test(a) && a.charAt(0) !== '"') return !!evalCond(a.replace(/^\((.*)\)$/, '$1'));
+  var t = String(resolveArg(a)).trim().toUpperCase();
+  if (t === 'VERDADERO' || t === 'TRUE') return true;
+  if (t === 'FALSO' || t === 'FALSE') return false;
+  return toNum(t) !== 0;
+}
+var FX_DIST = {
+  'NORM.DIST': function (args) { var x = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]), c = fxBool4(args, 3); if (c === null) return '#VALOR!'; if (s <= 0) return '#NUM!'; var z = (x - m) / s; return fxRes(c ? fxPhiAcum(z) : Math.exp(-z * z / 2) / (s * Math.sqrt(2 * Math.PI))); },
+  NORMDIST: function (args) { return FX_DIST['NORM.DIST'](args); },
+  'NORM.INV': function (args) { var p = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]); if (p <= 0 || p >= 1 || s <= 0) return '#NUM!'; return fxRes(m + s * fxNormInvStd(p)); },
+  NORMINV: function (args) { return FX_DIST['NORM.INV'](args); },
+  'NORM.S.DIST': function (args) { var z = fxNum(args[0]), c = fxBool4(args, 1); if (c === null) c = true; return fxRes(c ? fxPhiAcum(z) : Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI)); },
+  NORMSDIST: function (args) { return fxRes(fxPhiAcum(fxNum(args[0]))); },
+  'NORM.S.INV': function (args) { var p = fxNum(args[0]); if (p <= 0 || p >= 1) return '#NUM!'; return fxRes(fxNormInvStd(p)); },
+  NORMSINV: function (args) { return FX_DIST['NORM.S.INV'](args); },
+  'LOGNORM.DIST': function (args) { var x = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]), c = fxBool4(args, 3); if (c === null) return '#VALOR!'; if (x <= 0 || s <= 0) return '#NUM!'; var z = (Math.log(x) - m) / s; return fxRes(c ? fxPhiAcum(z) : Math.exp(-z * z / 2) / (x * s * Math.sqrt(2 * Math.PI))); },
+  LOGNORMDIST: function (args) { var x = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]); if (x <= 0 || s <= 0) return '#NUM!'; return fxRes(fxPhiAcum((Math.log(x) - m) / s)); },
+  'LOGNORM.INV': function (args) { var p = fxNum(args[0]), m = fxNum(args[1]), s = fxNum(args[2]); if (p <= 0 || p >= 1 || s <= 0) return '#NUM!'; return fxRes(Math.exp(m + s * fxNormInvStd(p))); },
+  LOGINV: function (args) { return FX_DIST['LOGNORM.INV'](args); },
+  'T.DIST': function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])), c = fxBool4(args, 2); if (c === null) return '#VALOR!'; if (v < 1) return '#NUM!'; return fxRes(c ? fxTcdf(x, v) : fxTpdf(x, v)); },
+  'T.DIST.RT': function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (v < 1) return '#NUM!'; return fxRes(x >= 0 ? fxTcola(x, v) : 1 - fxTcola(-x, v)); },
+  'T.DIST.2T': function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (x < 0 || v < 1) return '#NUM!'; return fxRes(2 * fxTcola(x, v)); },
+  TDIST: function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])), col = Math.trunc(fxNum(args[2])); if (x < 0 || v < 1 || (col !== 1 && col !== 2)) return '#NUM!'; return fxRes(col * fxTcola(x, v)); },
+  'T.INV': function (args) { var p = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (p <= 0 || p >= 1 || v < 1) return '#NUM!'; return fxRes(fxTinv(p, v)); },
+  'T.INV.2T': function (args) { var p = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (p <= 0 || p > 1 || v < 1) return '#NUM!'; return fxRes(fxTinvCola(p / 2, v)); },
+  TINV: function (args) { return FX_DIST['T.INV.2T'](args); },
+  'CHISQ.DIST': function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])), c = fxBool4(args, 2); if (c === null) return '#VALOR!'; if (x < 0 || v < 1) return '#NUM!'; return fxRes(c ? fxGammaP(v / 2, x / 2) : fxGammaPdf(x, v / 2, 2)); },
+  'CHISQ.DIST.RT': function (args) { var x = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (x < 0 || v < 1) return '#NUM!'; return fxRes(fxGammaQ(v / 2, x / 2)); },
+  CHIDIST: function (args) { return FX_DIST['CHISQ.DIST.RT'](args); },
+  'CHISQ.INV': function (args) { var p = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (p < 0 || p >= 1 || v < 1) return '#NUM!'; if (p === 0) return '0'; return fxRes(fxInvertir(function (x) { return fxGammaP(v / 2, x / 2); }, p, 0, Math.max(10, 2 * v))); },
+  'CHISQ.INV.RT': function (args) { var p = fxNum(args[0]), v = Math.trunc(fxNum(args[1])); if (p <= 0 || p > 1 || v < 1) return '#NUM!'; return fxRes(fxInvertir(function (x) { return fxGammaQ(v / 2, x / 2); }, p, 0, Math.max(10, 2 * v), -1)); },
+  CHIINV: function (args) { return FX_DIST['CHISQ.INV.RT'](args); },
+  'F.DIST': function (args) { var x = fxNum(args[0]), d1 = Math.trunc(fxNum(args[1])), d2 = Math.trunc(fxNum(args[2])), c = fxBool4(args, 3); if (c === null) return '#VALOR!'; if (x < 0 || d1 < 1 || d2 < 1) return '#NUM!'; return fxRes(c ? fxFcdf(x, d1, d2) : fxFpdf(x, d1, d2)); },
+  'F.DIST.RT': function (args) { var x = fxNum(args[0]), d1 = Math.trunc(fxNum(args[1])), d2 = Math.trunc(fxNum(args[2])); if (x < 0 || d1 < 1 || d2 < 1) return '#NUM!'; return fxRes(fxFcola(x, d1, d2)); },
+  FDIST: function (args) { return FX_DIST['F.DIST.RT'](args); },
+  'F.INV': function (args) { var p = fxNum(args[0]), d1 = Math.trunc(fxNum(args[1])), d2 = Math.trunc(fxNum(args[2])); if (p < 0 || p >= 1 || d1 < 1 || d2 < 1) return '#NUM!'; if (p === 0) return '0'; return fxRes(fxInvertir(function (x) { return fxFcdf(x, d1, d2); }, p, 0, 10)); },
+  'F.INV.RT': function (args) { var p = fxNum(args[0]), d1 = Math.trunc(fxNum(args[1])), d2 = Math.trunc(fxNum(args[2])); if (p <= 0 || p > 1 || d1 < 1 || d2 < 1) return '#NUM!'; return fxRes(fxInvertir(function (x) { return fxFcola(x, d1, d2); }, p, 0, 10, -1)); },
+  FINV: function (args) { return FX_DIST['F.INV.RT'](args); },
+  'GAMMA.DIST': function (args) { var x = fxNum(args[0]), a = fxNum(args[1]), b = fxNum(args[2]), c = fxBool4(args, 3); if (c === null) return '#VALOR!'; if (x < 0 || a <= 0 || b <= 0) return '#NUM!'; return fxRes(c ? fxGammaP(a, x / b) : fxGammaPdf(x, a, b)); },
+  GAMMADIST: function (args) { return FX_DIST['GAMMA.DIST'](args); },
+  'GAMMA.INV': function (args) { var p = fxNum(args[0]), a = fxNum(args[1]), b = fxNum(args[2]); if (p < 0 || p >= 1 || a <= 0 || b <= 0) return '#NUM!'; if (p === 0) return '0'; return fxRes(b * fxInvertir(function (x) { return fxGammaP(a, x); }, p, 0, Math.max(10, 2 * a))); },
+  GAMMAINV: function (args) { return FX_DIST['GAMMA.INV'](args); },
+  'GAMMALN': function (args) { var x = fxNum(args[0]); if (x <= 0) return '#NUM!'; return fxRes(fxLnGamma(x)); },
+  'BETA.DIST': function (args) {
+    var x = fxNum(args[0]), a = fxNum(args[1]), b = fxNum(args[2]), c = fxBool4(args, 3), A = fxOpc(args, 4, 0), B = fxOpc(args, 5, 1);
+    if (c === null) return '#VALOR!';
+    if (a <= 0 || b <= 0 || x < A || x > B || A === B) return '#NUM!';
+    var z = (x - A) / (B - A);
+    if (c) return fxRes(fxBetaI(z, a, b));
+    return fxRes(Math.exp((a - 1) * Math.log(z) + (b - 1) * Math.log(1 - z) - (fxLnGamma(a) + fxLnGamma(b) - fxLnGamma(a + b))) / (B - A));
+  },
+  BETADIST: function (args) { var a = args.slice(0, 3).concat(['VERDADERO']).concat(args.slice(3)); return FX_DIST['BETA.DIST'](a); },
+  'BETA.INV': function (args) { var p = fxNum(args[0]), a = fxNum(args[1]), b = fxNum(args[2]), A = fxOpc(args, 3, 0), B = fxOpc(args, 4, 1); if (p <= 0 || p > 1 || a <= 0 || b <= 0 || A >= B) return '#NUM!'; var lo = 0, hi = 1; for (var i = 0; i < 200; i++) { var m = (lo + hi) / 2; if (fxBetaI(m, a, b) < p) lo = m; else hi = m; } return fxRes(A + (B - A) * (lo + hi) / 2); },
+  BETAINV: function (args) { return FX_DIST['BETA.INV'](args); }
+};
+(function () {
+  Object.keys(FX_DIST).forEach(function (k) { FX_EXTRA[k] = FX_DIST[k]; });
+  FX_EXTRA['GAMMA.LN'] = FX_EXTRA.GAMMALN; FX_EXTRA['GAMMALN.PRECISE'] = FX_EXTRA.GAMMALN;
+  // Nombres en español seguros (los de Excel en español)
+  var es = { 'DISTR.NORM.N': 'NORM.DIST', 'DISTR.NORM': 'NORMDIST', 'INV.NORM': 'NORM.INV', 'DISTR.NORM.ESTAND.N': 'NORM.S.DIST', 'DISTR.NORM.ESTAND': 'NORMSDIST', 'INV.NORM.ESTAND': 'NORM.S.INV',
+    'DISTR.LOG.NORM': 'LOGNORMDIST', 'DISTR.LOG.INV': 'LOGINV', 'INV.LOGNORM': 'LOGNORM.INV', 'DISTR.T.N': 'T.DIST', 'DISTR.T.CD': 'T.DIST.RT', 'DISTR.T.2C': 'T.DIST.2T', 'DISTR.T': 'TDIST',
+    'INV.T': 'T.INV', 'INV.T.2C': 'T.INV.2T', 'DISTR.T.INV': 'TINV', 'DISTR.CHICUAD': 'CHISQ.DIST', 'DISTR.CHICUAD.CD': 'CHISQ.DIST.RT', 'DISTR.CHI': 'CHIDIST', 'INV.CHICUAD': 'CHISQ.INV',
+    'INV.CHICUAD.CD': 'CHISQ.INV.RT', 'PRUEBA.CHI.INV': 'CHIINV', 'DISTR.F.N': 'F.DIST', 'DISTR.F.CD': 'F.DIST.RT', 'DISTR.F': 'FDIST', 'INV.F': 'F.INV', 'INV.F.CD': 'F.INV.RT', 'DISTR.F.INV': 'FINV',
+    'DISTR.GAMMA.N': 'GAMMA.DIST', 'DISTR.GAMMA': 'GAMMADIST', 'INV.GAMMA': 'GAMMA.INV', 'DISTR.GAMMA.INV': 'GAMMAINV', 'GAMMA.LN.EXACTO': 'GAMMALN', 'DISTR.BETA.N': 'BETA.DIST', 'DISTR.BETA': 'BETADIST',
+    'INV.BETA.N': 'BETA.INV', 'DISTR.BETA.INV': 'BETAINV' };
+  Object.keys(es).forEach(function (k) { FX_EXTRA[k] = FX_EXTRA[es[k]]; if (FN_MOTOR_NOMBRES.indexOf(k) === -1) FN_MOTOR_NOMBRES.push(k); });
+  Object.keys(FX_DIST).forEach(function (n) { if (FN_MOTOR_NOMBRES.indexOf(n) === -1) FN_MOTOR_NOMBRES.push(n); });
+})();
+// ── Pruebas de hipótesis ──
+function fxMediaVar(xs) { var n = xs.length, m = xs.reduce(function (a, b) { return a + b; }, 0) / n, s = 0; xs.forEach(function (x) { s += (x - m) * (x - m); }); return { n: n, m: m, v: n > 1 ? s / (n - 1) : NaN }; }
+function fxMatrizNums(a) { return isRange(a) ? matrizDeRangoFin(a).map(function (f) { return f.map(function (v) { var t = String(v == null ? '' : v).trim(); return t === '' || isNaN(parseFloat(limpiaNum(t))) ? null : toNum(t); }); }) : null; }
+var FX_PRUEBAS = {
+  'Z.TEST': function (args) {
+    var xs = fxNums([args[0]]); if (!xs.length) return '#N/A';
+    var e = fxMediaVar(xs), x = fxNum(args[1]), s = args[2] !== undefined && String(args[2]).trim() !== '' ? fxNum(args[2]) : Math.sqrt(e.v);
+    if (!(s > 0)) return '#DIV/0!';
+    return fxRes(1 - fxPhiAcum((e.m - x) / (s / Math.sqrt(e.n))));
+  },
+  'F.TEST': function (args) {
+    var a = fxMediaVar(fxNums([args[0]])), b = fxMediaVar(fxNums([args[1]]));
+    if (a.n < 2 || b.n < 2 || !(a.v > 0) || !(b.v > 0)) return '#DIV/0!';
+    var f = a.v / b.v, c = fxFcdf(f, a.n - 1, b.n - 1);
+    return fxRes(2 * Math.min(c, 1 - c));
+  },
+  'T.TEST': function (args) {
+    var colas = Math.trunc(fxNum(args[2])), tipo = Math.trunc(fxNum(args[3]));
+    if ((colas !== 1 && colas !== 2) || tipo < 1 || tipo > 3) return '#NUM!';
+    var t, df;
+    if (tipo === 1) {
+      var m1 = fxMatrizNums(args[0]), m2 = fxMatrizNums(args[1]); if (!m1 || !m2) return '#VALOR!';
+      var p1 = [].concat.apply([], m1), p2 = [].concat.apply([], m2); if (p1.length !== p2.length) return '#N/A';
+      var dif = []; p1.forEach(function (v, i) { if (v !== null && p2[i] !== null) dif.push(v - p2[i]); });
+      var e = fxMediaVar(dif); if (e.n < 2) return '#DIV/0!';
+      t = e.m / Math.sqrt(e.v / e.n); df = e.n - 1;
+    } else {
+      var a = fxMediaVar(fxNums([args[0]])), b = fxMediaVar(fxNums([args[1]]));
+      if (a.n < 2 || b.n < 2) return '#DIV/0!';
+      if (tipo === 2) { df = a.n + b.n - 2; var sp = ((a.n - 1) * a.v + (b.n - 1) * b.v) / df; t = (a.m - b.m) / Math.sqrt(sp * (1 / a.n + 1 / b.n)); }
+      else { var qa = a.v / a.n, qb = b.v / b.n; t = (a.m - b.m) / Math.sqrt(qa + qb); df = (qa + qb) * (qa + qb) / (qa * qa / (a.n - 1) + qb * qb / (b.n - 1)); }
+    }
+    return fxRes(colas * fxTcola(Math.abs(t), df));
+  },
+  'CHISQ.TEST': function (args) {
+    var o = fxMatrizNums(args[0]), e = fxMatrizNums(args[1]); if (!o || !e) return '#VALOR!';
+    if (o.length !== e.length || o[0].length !== e[0].length) return '#N/A';
+    var x2 = 0;
+    for (var r = 0; r < o.length; r++) for (var c = 0; c < o[0].length; c++) { if (o[r][c] === null || e[r][c] === null) continue; if (e[r][c] === 0) return '#DIV/0!'; x2 += Math.pow(o[r][c] - e[r][c], 2) / e[r][c]; }
+    var R = o.length, C = o[0].length, df = R > 1 && C > 1 ? (R - 1) * (C - 1) : R * C - 1;
+    if (df < 1) return '#N/A';
+    return fxRes(fxGammaQ(df / 2, x2 / 2));
+  }
+};
+(function () {
+  var al = { ZTEST: 'Z.TEST', FTEST: 'F.TEST', TTEST: 'T.TEST', CHITEST: 'CHISQ.TEST', 'PRUEBA.Z.N': 'Z.TEST', 'PRUEBA.Z': 'Z.TEST', 'PRUEBA.F.N': 'F.TEST', 'PRUEBA.F': 'F.TEST', 'PRUEBA.T.N': 'T.TEST', 'PRUEBA.T': 'T.TEST', 'PRUEBA.CHICUAD': 'CHISQ.TEST', 'PRUEBA.CHI': 'CHISQ.TEST' };
+  Object.keys(FX_PRUEBAS).forEach(function (k) { FX_EXTRA[k] = FX_PRUEBAS[k]; });
+  Object.keys(al).forEach(function (k) { FX_EXTRA[k] = FX_PRUEBAS[al[k]]; });
+  Object.keys(FX_EXTRA).forEach(function (n) { if (FN_MOTOR_NOMBRES.indexOf(n) === -1) FN_MOTOR_NOMBRES.push(n); });
+})();
 function computeExpr(expr) {
   if (!calcInc.apagado) { var rapido = calculoRapido(expr); if (rapido !== null) return rapido; }
   expr = normalizarComaDecimal(expr);
@@ -15989,6 +16981,14 @@ function computeExpr(expr) {
       return expr.substring(open + 1, end);
     }
     var inner, args;
+    // Funciones agregadas en FX_EXTRA (nombres viejos de Excel, IM…, cupones, BD…)
+    if (puedeSerFuncion) {
+      var fxM = /^([A-ZÁÉÍÓÚÑ_][A-ZÁÉÍÓÚÑ0-9_.]*)\(/.exec(exprUp);
+      if (fxM && Object.prototype.hasOwnProperty.call(FX_EXTRA, fxM[1])) {
+        var fxIn = matchFn(fxM[1].replace(/\./g, '\\.'));
+        if (fxIn !== null) { var fxR = FX_EXTRA[fxM[1]](fxIn.trim() === '' ? [] : splitArgs(fxIn), fxIn); if (fxR !== null && fxR !== undefined) return fxR; }
+      }
+    }
     // ── LAMBDA(x;y;cuerpo)(a;b): se llama en el acto; se traduce a LET(x;a;y;b;cuerpo) ──
     if (/^LAMBDA\(/.test(exprUp)) {
       var abreL = expr.indexOf('('), profL = 0, cierraL = -1;
@@ -33585,18 +34585,20 @@ function aplicarEstiloCelda(estilo) {
     if (estilo.f.currency) delete f.percent;
     if (estilo.f.percent) delete f.currency;
     if (estilo.n === 'Normal') delete f.currency, delete f.percent;
+    if (estilo.n === 'Normal') delete f.estilo; else if (estilo.n !== 'Moneda ₡' && estilo.n !== 'Porcentaje') f.estilo = estilo.n;
   });
   renderAllCells(); autoSave();
   document.getElementById('saveStatus').textContent = '🅰 Estilo "' + estilo.n + '" aplicado a ' + ids.length + (ids.length === 1 ? ' celda' : ' celdas');
 }
 document.getElementById('btnEstilosCelda').addEventListener('click', function () {
   if (!idsSeleccionActual().length) { alert('Tocá primero una celda o seleccioná un rango.'); return; }
-  var html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + ESTILOS_CELDA.map(function (e, i) {
+  var listaEst = estilosCeldaDisponibles();
+  var html = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + listaEst.map(function (e, i) {
     return '<button type="button" class="estiloCeldaBtn" data-i="' + i + '" style="padding:10px 6px;border-radius:8px;border:1px solid #cfd8c4;min-height:42px;' + e.vista + '">' + e.n + '</button>';
   }).join('') + '</div><div class="mcrNota" style="margin-top:8px;">Se aplica a lo que tengas seleccionado. "Normal" quita colores, negrita y bordes.</div>';
   abrirPanel('🅰 Estilos de celda', html, [{ texto: 'Cerrar' }]);
   document.querySelectorAll('.estiloCeldaBtn').forEach(function (b) {
-    b.addEventListener('click', function () { aplicarEstiloCelda(ESTILOS_CELDA[parseInt(b.getAttribute('data-i'), 10)]); cerrarPanel(); });
+    b.addEventListener('click', function () { aplicarEstiloCelda(listaEst[parseInt(b.getAttribute('data-i'), 10)]); cerrarPanel(); });
   });
 });
 
@@ -43006,6 +44008,12 @@ function generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opciones)
   // Con opciones.vistaPrevia, las mismas instrucciones de dibujo van a un lienzo en pantalla
   // (PdfLienzo) en lugar del PDF: así la vista previa es idéntica a lo que se imprime.
   var vistaPrevia = !!(opciones && opciones.vistaPrevia);
+  // Workbook_BeforePrint de VBA: puede cancelar la impresión / el PDF
+  if (!vistaPrevia && !(opciones && (opciones.doc || opciones.sinEventoImprimir)) && typeof vbaHayEventoLibro === 'function' && vbaHayEventoLibro('Workbook_BeforePrint')) {
+    var opcImp = Object.assign({}, opciones || {}, { sinEventoImprimir: true });
+    vbaAntesDeImprimir().then(function (cancelar) { if (cancelar) document.getElementById('saveStatus').textContent = '🖨 Impresión cancelada por la macro (Workbook_BeforePrint)'; else generarYCompartirPdfReporte(paraImprimir, orientacion, rango, opcImp); });
+    return;
+  }
   var jsPDFLib = vistaPrevia ? PdfLienzo : (window.jspdf && window.jspdf.jsPDF);
   if (!jsPDFLib) { alert('No se pudo cargar el generador de PDF. Revisá tu conexión a internet.'); return; }
   var data = sheetData[activeSheet] || {};
@@ -44006,8 +45014,8 @@ function ctlRefExcel(ref, hoja, nombresExport, siempreHoja) {
 }
 
 // ════════════ MS-OFORMS: persistencia binaria de los controles ActiveX (Microsoft Forms 2.0) ════════════
-var AX_CLSID = { CommandButton: 'D7053240-CE69-11CD-A777-00DD01143C57', CheckBox: '8BD21D40-EC42-11CE-9E0D-00AA006002FA', OptionButton: '8BD21D50-EC42-11CE-9E0D-00AA006002FA',
-  ToggleButton: '8BD21D60-EC42-11CE-9E0D-00AA006002FA', TextBox: '8BD21D10-EC42-11CE-9E0D-00AA006002FA', ListBox: '8BD21D20-EC42-11CE-9E0D-00AA006002FA', ComboBox: '8BD21D30-EC42-11CE-9E0D-00AA006002FA',
+var AX_CLSID = { CommandButton: 'D7053240-CE69-11CD-A777-00DD01143C57', CheckBox: '8BD21D40-EC42-11CE-9E0D-00AA006002F3', OptionButton: '8BD21D50-EC42-11CE-9E0D-00AA006002F3',
+  ToggleButton: '8BD21D60-EC42-11CE-9E0D-00AA006002F3', TextBox: '8BD21D10-EC42-11CE-9E0D-00AA006002F3', ListBox: '8BD21D20-EC42-11CE-9E0D-00AA006002F3', ComboBox: '8BD21D30-EC42-11CE-9E0D-00AA006002F3',
   Label: '978C9E23-D4B0-11CE-BF2D-00AA003F40D0', SpinButton: '79176FB0-B7F2-11CE-97EF-00AA006D2776', ScrollBar: 'DFD181E0-5E2F-11CE-A449-00AA004A803D' };
 function axGuid(g) {
   var h = g.replace(/-/g, ''), b = [], le = function (s) { for (var i = s.length - 2; i >= 0; i -= 2) b.push(parseInt(s.substr(i, 2), 16)); };
@@ -44779,6 +45787,7 @@ function xlsxBase64ConImagenes(wb, hojas) {
       for (var qv = 0; qv < candV.length; qv++) { var ixv = xmlHoja.indexOf(candV[qv]); if (ixv !== -1) { corteV = ixv; break; } }
       if (corteV !== -1) { xmlHoja = xmlHoja.slice(0, corteV) + h.dv + xmlHoja.slice(corteV); escribir(rutaHoja, xmlHoja); }
     }
+    if (h.pagina) { try { xmlHoja = pagExcelInsertar(leer(rutaHoja), h.pagina); escribir(rutaHoja, xmlHoja); } catch (ePgX) { console.warn('Configuración de página', ePgX); } }
     if (h.controles && h.controles.length) {
       ctxCtl.indice = h.indice; ctxCtl.controles = h.controles; ctxCtl.ws = h.ws;
       try { extra += escribirControlesExcel(ctxCtl).tipos; } catch (eCtl) { console.warn('Controles de formulario no exportados', eCtl); }
@@ -44824,6 +45833,7 @@ function xlsxBase64ConImagenes(wb, hojas) {
   try { extra += escribirHilosExcel(leer, escribir); } catch (eHilo) { console.warn('Comentarios con hilo', eHilo); }
   escribir('[Content_Types].xml', tipos.replace('</Types>', extra + '</Types>'));
   if (dxfsExportar.length) { var est = leer('xl/styles.xml'); if (est) escribir('xl/styles.xml', agregarDxfsAEstilos(est, dxfsExportar)); }
+  try { escribirEstilosNombradosExcel(leer, escribir); } catch (eEstN) { console.warn('Tema y estilos con nombre', eEstN); }
   // Que Excel recalcule todas las fórmulas al abrir (los resultados guardados son los de la app)
   var wbX = leer('xl/workbook.xml');
   if (wbX) {
@@ -44842,7 +45852,9 @@ document.getElementById('btnExcelExport').addEventListener('click', function () 
     if (duenoCacheExport) iniciarCacheCalculo();
     try { exportarExcelInterno(); } finally { if (duenoCacheExport) terminarCacheCalculo(); }
   }
-  if (hayImagenesEnHojas()) precargarImagenes().then(correr); else correr();
+  var seguir = function () { if (hayImagenesEnHojas()) precargarImagenes().then(correr); else correr(); if (typeof vbaDespuesDeGuardar === 'function') setTimeout(function () { vbaDespuesDeGuardar(true); }, 0); };
+  if (typeof vbaHayEventoLibro === 'function' && vbaHayEventoLibro('Workbook_BeforeSave')) vbaAntesDeGuardar(true).then(function (cancelar) { if (cancelar) document.getElementById('saveStatus').textContent = '📤 Exportación cancelada por la macro (Workbook_BeforeSave)'; else seguir(); });
+  else seguir();
 });
 function exportarExcelInterno() {
   if (!window.XLSX) { alert('No se pudo cargar el generador de Excel. Revisá tu conexión a internet.'); return; }
@@ -44851,7 +45863,7 @@ function exportarExcelInterno() {
   var huboDatos = false;
   var usedNames = {};
   var ordenExport = [], nombresExport = {};
-  hilosExcelExport = {};
+  hilosExcelExport = {}; estilosNombradosExport = {};
   sheets.forEach(function (sheetName) {
     var data = sheetData[sheetName] || {};
     if (!Object.keys(data).length && !(sheetGraficos[sheetName] || []).length && !Object.keys(sheetNotes[sheetName] || {}).length) return;
@@ -44881,7 +45893,7 @@ function exportarExcelInterno() {
         var refExcel = XLSX.utils.encode_cell({ r: r, c: c });
         if (crudo === undefined || crudo === null || crudo === '') {
           // Celda vacía pero con color/borde: se exporta igual para no perder tablas dibujadas.
-          if (estiloCelda) ws[refExcel] = { t: 's', v: '', s: estiloCelda };
+          if (estiloCelda) { ws[refExcel] = { t: 's', v: '', s: estiloCelda }; notarEstiloNombradoExcel(ordenExport.length + 1, refExcel, fmtCelda); }
           notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
           continue;
         }
@@ -44919,6 +45931,7 @@ function exportarExcelInterno() {
         if (ws[refExcel].t === 's' && fmtCelda && fmtCelda.esTexto) ws[refExcel].z = '@';
         notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
         if (estiloCelda) ws[refExcel].s = estiloCelda;
+        notarEstiloNombradoExcel(ordenExport.length + 1, refExcel, fmtCelda);
       }
     }
     ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxRow, c: maxCol } });
@@ -44962,6 +45975,7 @@ function exportarExcelInterno() {
     var abs = function (c) { var m = /^([A-Z]+)(\d+)$/.exec(c); return '$' + m[1] + '$' + m[2]; };
     nombresX.push({ Name: k, Ref: "'" + nombresExport[rn.hoja].replace(/'/g, "''") + "'!" + abs(rn.from) + (rn.to && rn.to !== rn.from ? ':' + abs(rn.to) : '') });
   });
+  try { nombresX = nombresX.concat(pagExcelNombres(ordenExport, nombresExport)); } catch (ePgN) { console.warn('Área de impresión', ePgN); }
   if (nombresX.length) { wb.Workbook = wb.Workbook || {}; wb.Workbook.Names = nombresX; }
   if (opcionesLibro && opcionesLibro.fecha1904) { wb.Workbook = wb.Workbook || {}; wb.Workbook.WBProps = Object.assign(wb.Workbook.WBProps || {}, { date1904: true }); }
   var wbout = null, conImagenes = 0, nNativos = 0, nCond = 0, nControlesX = 0;
@@ -44985,6 +45999,7 @@ function exportarExcelInterno() {
       if (P.dvs.length) porHoja[nombreH].dv = dvsDeControlesExcel(P.dvs, porHoja[nombreH].dv);
     });
     var imgHojas = Object.keys(porHoja).map(function (nh) { return { indice: ordenExport.indexOf(nh) + 1, imagenes: porHoja[nh].imagenes, cond: porHoja[nh].cond || '', pane: porHoja[nh].pane || '', dv: porHoja[nh].dv || '', controles: porHoja[nh].controles || [], ws: porHoja[nh].ws, casillas: porHoja[nh].casillas || [] }; }).filter(function (h) { return h.indice > 0; });
+    imgHojas.forEach(function (h) { try { h.pagina = pagExcelXml(ordenExport[h.indice - 1]); } catch (ePg) { console.warn('Configuración de página', ePg); } });
     x17PivExport = null;
     try { x17PivExport = x17PivotesParaExportar(nombresExport, ordenExport, wb); } catch (eP) { x17PivExport = null; }
     x18ExtrasExport = null;
@@ -44997,7 +46012,7 @@ function exportarExcelInterno() {
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
   var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
   if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
-  x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null;
+  x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null; estilosNombradosExport = null;
   if (!wbout) wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
   // Con código VBA: .xlsm con las macros adentro
   var vbaXlsm = null, vbaFallo = '';
@@ -45436,6 +46451,264 @@ function hiloDesdeProyeccionExcel(texto, autorTc) {
   }
   return out.length ? out : null;
 }
+// ── Configuración de página ↔ Excel (pageSetup, márgenes, encabezado/pie, saltos, área y títulos) ──
+// La app guarda todo en colWidths[hoja].pagina (ver configPagina). Márgenes de la app en mm;
+// el superior se mide debajo de la franja del encabezado (12,5 mm), en Excel se mide desde el borde.
+var PAG_FRANJA_ENC = 12.5;
+var PAPEL_EXCEL = { carta: 1, a4: 9, oficio: 5 }, PAPEL_DE_EXCEL = { 1: 'carta', 9: 'a4', 5: 'oficio' };
+var ERR_IMP_EXCEL = { blanco: 'blank', guiones: 'dash', nd: 'NA' }, ERR_IMP_DE_EXCEL = { blank: 'blanco', dash: 'guiones', NA: 'nd' };
+function cfgPaginaDe(hoja) {
+  var g = (colWidths[hoja] && colWidths[hoja].pagina) || {};
+  var cfg = { papel: 'carta', margen: 12, ajuste: 'normal', cuadricula: false, repetir: true, orientacion: 'portrait', area: '' };
+  Object.keys(g).forEach(function (k) { cfg[k] = g[k]; });
+  cfg.margen = parseFloat(cfg.margen) || 12;
+  return cfg;
+}
+function hayCfgPagina(hoja) { var g = colWidths[hoja] && colWidths[hoja].pagina; return !!(g && Object.keys(g).length); }
+// Texto de la app ({pagina} {total} {fecha}) → código de Excel (&P &N &D), centrado
+function encPieAExcel(t) {
+  t = String(t || ''); if (!t.trim()) return '';
+  return '&C' + t.replace(/&/g, '&&').replace(/\{pagina\}/gi, '&P').replace(/\{total\}/gi, '&N').replace(/\{fecha\}/gi, '&D').replace(/\{hora\}/gi, '&T').replace(/\{hoja\}/gi, '&A').replace(/\{archivo\}/gi, '&F');
+}
+// Código de Excel → texto de la app (las tres secciones se juntan con " · ")
+function encPieDeExcel(t) {
+  t = String(t || ''); if (!t) return '';
+  var secs = { L: '', C: '', R: '' }, actual = 'C', i = 0;
+  while (i < t.length) {
+    var ch = t.charAt(i);
+    if (ch !== '&') { secs[actual] += ch; i++; continue; }
+    var nx = t.charAt(i + 1);
+    if (nx === '&') { secs[actual] += '&'; i += 2; continue; }
+    if (nx === '"') { var fin = t.indexOf('"', i + 2); i = fin === -1 ? t.length : fin + 1; continue; } // fuente
+    if (/[LCR]/.test(nx)) { actual = nx; i += 2; continue; }
+    var m = /^\d+/.exec(t.slice(i + 1)); if (m) { i += 1 + m[0].length; continue; } // tamaño de letra
+    var mapa = { P: '{pagina}', N: '{total}', D: '{fecha}', T: '{hora}', A: '{hoja}', F: '{archivo}' };
+    if (mapa[nx]) secs[actual] += mapa[nx];
+    i += 2; // &B &I &U &S &X &Y &K… se ignoran
+  }
+  return [secs.L, secs.C, secs.R].map(function (s) { return s.trim(); }).filter(Boolean).join(' · ');
+}
+// Bloque XML de la hoja: { xml, ajustar } — xml va entre </hyperlinks> y <drawing>
+function pagExcelXml(hoja) {
+  var con = hayCfgPagina(hoja), cfg = cfgPaginaDe(hoja), x = '', mm = function (v) { return (v / 25.4).toFixed(4).replace(/\.?0+$/, ''); };
+  var num = function (v, d) { v = parseFloat(v); return isFinite(v) && v >= 0 ? v : d; };
+  var enc = encPieAExcel(typeof pdfEncabezadoTexto !== 'undefined' ? pdfEncabezadoTexto : ''), pie = encPieAExcel(typeof pdfPiePaginaTexto !== 'undefined' ? pdfPiePaginaTexto : '');
+  var sf = (cfg.saltosF || []).filter(function (r) { return r > 0; }), sc = (cfg.saltosC || []).filter(function (c) { return c > 0; });
+  var epC = (typeof opcionesLibro !== 'undefined' && opcionesLibro.encPie) || {};
+  if (!con && !enc && !pie && !epC.pares && !epC.primera) return null;
+  var ajustar = false;
+  if (con) {
+    if (cfg.centrarH || cfg.centrarV || cfg.cuadricula) x += '<printOptions' + (cfg.centrarH ? ' horizontalCentered="1"' : '') + (cfg.centrarV ? ' verticalCentered="1"' : '') + (cfg.cuadricula ? ' gridLines="1"' : '') + '/>';
+    var M = cfg.margenes || {}, izq = num(M.izq, cfg.margen), der = num(M.der, izq);
+    x += '<pageMargins left="' + mm(izq) + '" right="' + mm(der) + '" top="' + mm(num(M.sup, 6.5) + PAG_FRANJA_ENC) + '" bottom="' + mm(Math.max(9, num(M.inf, 12.5)) + 6) + '" header="' + mm(6) + '" footer="' + mm(4) + '"/>';
+    var ps = ' paperSize="' + (PAPEL_EXCEL[cfg.papel] || 1) + '"';
+    if (cfg.paginasAncho || cfg.paginasAlto) { ajustar = true; ps += ' fitToWidth="' + (cfg.paginasAncho || 0) + '" fitToHeight="' + (cfg.paginasAlto || 0) + '"'; }
+    else if (cfg.ajuste === 'ancho') { ajustar = true; ps += ' fitToWidth="1" fitToHeight="0"'; }
+    else if (cfg.escala && cfg.escala !== 100) ps += ' scale="' + Math.max(10, Math.min(400, Math.round(cfg.escala))) + '"';
+    if (cfg.primeraPag > 1) ps += ' firstPageNumber="' + cfg.primeraPag + '" useFirstPageNumber="1"';
+    if (cfg.ordenPag === 'derecha') ps += ' pageOrder="overThenDown"';
+    ps += ' orientation="' + (cfg.orientacion === 'landscape' ? 'landscape' : 'portrait') + '"';
+    if (cfg.byn) ps += ' blackAndWhite="1"';
+    if (cfg.borrador) ps += ' draft="1"';
+    if (ERR_IMP_EXCEL[cfg.errImp]) ps += ' errors="' + ERR_IMP_EXCEL[cfg.errImp] + '"';
+    x += '<pageSetup' + ps + '/>';
+  }
+  var ep = (typeof opcionesLibro !== 'undefined' && opcionesLibro.encPie) || {}, hfx = '';
+  if (enc) hfx += '<oddHeader>' + escHtml(enc) + '</oddHeader>';
+  if (pie) hfx += '<oddFooter>' + escHtml(pie) + '</oddFooter>';
+  if (ep.pares) hfx += (ep.encPar ? '<evenHeader>' + escHtml(encPieAExcel(ep.encPar)) + '</evenHeader>' : '') + (ep.piePar ? '<evenFooter>' + escHtml(encPieAExcel(ep.piePar)) + '</evenFooter>' : '');
+  if (ep.primera) hfx += (ep.encPrimera ? '<firstHeader>' + escHtml(encPieAExcel(ep.encPrimera)) + '</firstHeader>' : '') + (ep.piePrimera ? '<firstFooter>' + escHtml(encPieAExcel(ep.piePrimera)) + '</firstFooter>' : '');
+  if (hfx || ep.pares || ep.primera) x += '<headerFooter' + (ep.pares ? ' differentOddEven="1"' : '') + (ep.primera ? ' differentFirst="1"' : '') + '>' + hfx + '</headerFooter>';
+  if (con && sf.length) x += '<rowBreaks count="' + sf.length + '" manualBreakCount="' + sf.length + '">' + sf.map(function (r) { return '<brk id="' + r + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>';
+  if (con && sc.length) x += '<colBreaks count="' + sc.length + '" manualBreakCount="' + sc.length + '">' + sc.map(function (c) { return '<brk id="' + c + '" max="1048575" man="1"/>'; }).join('') + '</colBreaks>';
+  return x ? { xml: x, ajustar: ajustar } : null;
+}
+// Mete el bloque en la hoja de SheetJS, en el orden que pide Excel, y marca fitToPage en sheetPr
+function pagExcelInsertar(xml, bloque) {
+  ['printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks'].forEach(function (t) {
+    xml = xml.replace(new RegExp('<' + t + '\\b[^>]*/>', 'g'), '').replace(new RegExp('<' + t + '\\b[^>]*>[\\s\\S]*?</' + t + '>', 'g'), '');
+  });
+  var cand = ['<customProperties', '<cellWatches', '<ignoredErrors', '<smartTags', '<drawing', '<legacyDrawing', '<legacyDrawingHF', '<drawingHF', '<picture', '<oleObjects', '<controls', '<webPublishItems', '<tableParts', '<extLst', '</worksheet>'], corte = -1;
+  for (var i = 0; i < cand.length; i++) { var ix = xml.indexOf(cand[i]); if (ix !== -1) { corte = ix; break; } }
+  if (corte === -1) return xml;
+  xml = xml.slice(0, corte) + bloque.xml + xml.slice(corte);
+  if (bloque.ajustar) {
+    if (/<sheetPr\b[^>]*\/>/.test(xml)) xml = xml.replace(/<sheetPr\b([^>]*)\/>/, '<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>');
+    else if (/<sheetPr\b/.test(xml)) {
+      if (/<pageSetUpPr\b/.test(xml)) xml = xml.replace(/<pageSetUpPr\b([^>]*?)\s*\/>/, function (t, at) { return '<pageSetUpPr' + at.replace(/\sfitToPage="[^"]*"/, '') + ' fitToPage="1"/>'; });
+      else xml = xml.replace('</sheetPr>', '<pageSetUpPr fitToPage="1"/></sheetPr>');
+    } else xml = xml.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+  }
+  return xml;
+}
+// Nombres _xlnm.Print_Area / _xlnm.Print_Titles para SheetJS (Sheet = índice de la hoja)
+function pagExcelNombres(ordenExport, nombresExport) {
+  var out = [];
+  ordenExport.forEach(function (h, i) {
+    if (!hayCfgPagina(h)) return;
+    var cfg = cfgPaginaDe(h), q = "'" + String(nombresExport[h]).replace(/'/g, "''") + "'!";
+    var abs = function (c) { var m = /^([A-Z]+)(\d+)$/.exec(String(c).toUpperCase()); return m ? '$' + m[1] + '$' + m[2] : null; };
+    var ar = String(cfg.area || '').replace(/\$/g, '').trim();
+    if (ar) { var p = ar.split(':'), a1 = abs(p[0]), a2 = abs(p[1] || p[0]); if (a1 && a2) out.push({ Name: '_xlnm.Print_Area', Sheet: i, Ref: q + a1 + ':' + a2 }); }
+    var fr = cfg.filasRep;
+    if (!fr && cfg.repetir !== false && ar) { var mr = /\d+/.exec(ar); if (mr) fr = { a: +mr[0] - 1, b: +mr[0] - 1 }; }
+    else if (!fr && cfg.repetir !== false) fr = { a: 0, b: 0 };
+    if (fr) out.push({ Name: '_xlnm.Print_Titles', Sheet: i, Ref: q + '$' + (fr.a + 1) + ':$' + (fr.b + 1) });
+  });
+  return out;
+}
+// ── Importar ──
+function pagDesdeXmlHoja(xml) {
+  var at = function (tag, n) { var m = tag && tag.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : null; };
+  var tag = function (n) { return (xml.match(new RegExp('<' + n + '\\b[^>]*>')) || [null])[0]; };
+  var out = {}, hay = false;
+  var po = tag('printOptions');
+  if (po) { if (/^(1|true)$/.test(at(po, 'horizontalCentered'))) out.centrarH = true; if (/^(1|true)$/.test(at(po, 'verticalCentered'))) out.centrarV = true; if (/^(1|true)$/.test(at(po, 'gridLines'))) out.cuadricula = true; hay = true; }
+  var pm = tag('pageMargins');
+  if (pm) {
+    var mm = function (n, d) { var v = parseFloat(at(pm, n)); return isFinite(v) ? Math.round(v * 25.4 * 10) / 10 : d; };
+    var l = mm('left', 17.8), r = mm('right', 17.8), t = mm('top', 19.1), b = mm('bottom', 19.1);
+    out.margen = l; out.margenes = { sup: Math.max(0, Math.round((t - PAG_FRANJA_ENC) * 10) / 10), inf: Math.max(0, Math.round((b - 6) * 10) / 10) };
+    if (r !== l) out.margenes.der = r;
+    hay = true;
+  }
+  var ps = tag('pageSetup');
+  if (ps) {
+    var o = at(ps, 'orientation'); if (o === 'landscape') out.orientacion = 'landscape'; else if (o === 'portrait') out.orientacion = 'portrait';
+    var pap = PAPEL_DE_EXCEL[at(ps, 'paperSize') || '1']; if (pap) out.papel = pap;
+    var fit = /<pageSetUpPr\b[^>]*\bfitToPage="(1|true)"/.test(xml);
+    if (fit) {
+      var fw = at(ps, 'fitToWidth'), fh = at(ps, 'fitToHeight'); fw = fw === null ? 1 : +fw; fh = fh === null ? 1 : +fh;
+      if (fw === 1 && fh === 0) out.ajuste = 'ancho'; else { out.ajuste = 'normal'; out.paginasAncho = fw || 0; out.paginasAlto = fh || 0; if (!out.paginasAncho && !out.paginasAlto) delete out.paginasAncho, delete out.paginasAlto; }
+    } else { var sc = parseInt(at(ps, 'scale') || '100', 10); if (sc && sc !== 100) out.escala = sc; }
+    if (/^(1|true)$/.test(at(ps, 'useFirstPageNumber'))) { var fp = parseInt(at(ps, 'firstPageNumber'), 10); if (fp > 1) out.primeraPag = fp; }
+    if (at(ps, 'pageOrder') === 'overThenDown') out.ordenPag = 'derecha';
+    if (/^(1|true)$/.test(at(ps, 'blackAndWhite'))) out.byn = true;
+    if (/^(1|true)$/.test(at(ps, 'draft'))) out.borrador = true;
+    if (ERR_IMP_DE_EXCEL[at(ps, 'errors')]) out.errImp = ERR_IMP_DE_EXCEL[at(ps, 'errors')];
+    hay = true;
+  }
+  var brks = function (n) { var blk = (xml.match(new RegExp('<' + n + '\\b[^>]*>[\\s\\S]*?</' + n + '>')) || [''])[0]; return (blk.match(/<brk\b[^>]*>/g) || []).map(function (b) { return parseInt(at(b, 'id'), 10); }).filter(function (v) { return v > 0; }).sort(function (a, b) { return a - b; }); };
+  var f = brks('rowBreaks'), c = brks('colBreaks');
+  if (f.length) { out.saltosF = f; hay = true; } if (c.length) { out.saltosC = c; hay = true; }
+  var hf = (xml.match(/<headerFooter\b[^>]*>([\s\S]*?)<\/headerFooter>/) || [])[1] || '';
+  var dx = function (t) { return String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
+  var oh = (hf.match(/<oddHeader>([\s\S]*?)<\/oddHeader>/) || [])[1], of = (hf.match(/<oddFooter>([\s\S]*?)<\/oddFooter>/) || [])[1];
+  var res = { pagina: hay ? out : null };
+  var hft = (xml.match(/<headerFooter\b[^>]*>/) || [''])[0], g = function (n) { var m2 = hf.match(new RegExp('<' + n + '>([\\s\\S]*?)</' + n + '>')); return m2 ? encPieDeExcel(dx(m2[1])) : ''; };
+  if (/differentOddEven="(1|true)"/.test(hft)) res.encPie = { pares: true, encPar: g('evenHeader'), piePar: g('evenFooter') };
+  if (/differentFirst="(1|true)"/.test(hft)) { res.encPie = res.encPie || {}; res.encPie.primera = true; res.encPie.encPrimera = g('firstHeader'); res.encPie.piePrimera = g('firstFooter'); }
+  if (oh) res.encabezado = encPieDeExcel(dx(oh));
+  if (of) res.pie = encPieDeExcel(dx(of));
+  return res;
+}
+// Print_Area / Print_Titles del workbook.xml → { índiceHoja: { area, filasRep } }
+function pagNombresDeLibro(wbXml) {
+  var out = {};
+  (String(wbXml || '').match(/<definedName\b[^>]*>[\s\S]*?<\/definedName>/g) || []).forEach(function (d) {
+    var nom = (d.match(/\sname="([^"]*)"/) || [])[1], ls = (d.match(/\slocalSheetId="(\d+)"/) || [])[1];
+    if (ls === undefined || !/^_xlnm\.Print_(Area|Titles)$/i.test(nom || '')) return;
+    var ref = d.replace(/^<[^>]*>/, '').replace(/<\/definedName>$/, '').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    var o = out[ls] = out[ls] || {};
+    ref.split(',').forEach(function (parte) {
+      var r = parte.replace(/^.*!/, '').replace(/\$/g, '').trim();
+      if (/Area$/i.test(nom)) { if (!o.area && /^[A-Z]+\d+(:[A-Z]+\d+)?$/i.test(r)) o.area = r.toUpperCase(); }
+      else { var m = /^(\d+):(\d+)$/.exec(r); if (m) o.filasRep = { a: +m[1] - 1, b: +m[2] - 1 }; }
+    });
+  });
+  return out;
+}
+// ── Tema del libro y estilos de celda con nombre ↔ Excel ──
+// El tema original (xl/theme/theme1.xml) se guarda en opcionesLibro.temaExcel y vuelve tal cual al exportar.
+// Cada celda con estilo de la galería lleva f.estilo = 'Bueno' (o el nombre de un estilo propio del libro);
+// al exportar se escribe como estilo de celda de Excel (cellStyleXfs + cellStyles) y la celda queda "basada" en él.
+var ESTILOS_EXCEL_ID = { 'Normal': 0, 'Moneda ₡': 4, 'Porcentaje': 5, 'Nota': 10, 'Advertencia': 11, 'Título': 15, 'Título 1': 16, 'Título 2': 17, 'Título 3': 18, 'Título 4': 19, 'Entrada': 20, 'Salida': 21, 'Cálculo': 22, 'Total': 25, 'Bueno': 26, 'Malo': 27, 'Neutral': 28, 'Encabezado de tabla': -1 };
+var ESTILOS_EXCEL_EN = { 0: 'Normal', 3: 'Comma', 4: 'Currency', 5: 'Percent', 10: 'Note', 11: 'Warning Text', 15: 'Title', 16: 'Heading 1', 17: 'Heading 2', 18: 'Heading 3', 19: 'Heading 4', 20: 'Input', 21: 'Output', 22: 'Calculation', 23: 'Check Cell', 24: 'Linked Cell', 25: 'Total', 26: 'Good', 27: 'Bad', 28: 'Neutral', 53: 'Explanatory Text' };
+var ESTILOS_DE_EXCEL_ID = { 4: 'Moneda ₡', 5: 'Porcentaje', 10: 'Nota', 11: 'Advertencia', 15: 'Título', 16: 'Título 1', 17: 'Título 2', 18: 'Título 3', 19: 'Título 4', 20: 'Entrada', 21: 'Salida', 22: 'Cálculo', 23: 'Celda de comprobación', 24: 'Celda vinculada', 25: 'Total', 26: 'Bueno', 27: 'Malo', 28: 'Neutral', 53: 'Texto explicativo' };
+// Lista de la galería: los de siempre + los estilos propios que trajo el libro
+function estilosCeldaDisponibles() {
+  var extra = ((typeof opcionesLibro !== 'undefined' && opcionesLibro.estilosLibro) || []).filter(function (e) { return !ESTILOS_CELDA.some(function (b) { return b.n === e.n; }); });
+  return ESTILOS_CELDA.concat(extra.map(function (e) {
+    var f = e.f || {}, v = (f.bgColor ? 'background:' + f.bgColor + ';' : 'background:#fff;') + (f.fontColor ? 'color:' + f.fontColor + ';' : '') + (f.bold ? 'font-weight:800;' : '') + (f.italic ? 'font-style:italic;' : '');
+    return { n: e.n, f: f, vista: v, delLibro: true };
+  }));
+}
+// ── Importar ──
+// styles.xml → nombre de estilo por índice de cellXfs (solo los que no son "Normal")
+function estilosNombradosXlsx(xmlEst) {
+  var bloque = function (n) { var m = String(xmlEst || '').match(new RegExp('<' + n + '\\b[^>]*>([\\s\\S]*?)</' + n + '>')); return m ? m[1] : ''; };
+  var xfs = function (b) { return b.match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || []; };
+  var at = function (t, n) { var m = t.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : null; };
+  var nombres = {};
+  (bloque('cellStyles').match(/<cellStyle\b[^>]*\/?>/g) || []).forEach(function (cs) {
+    var id = at(cs, 'builtinId'), nom = String(at(cs, 'name') || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'");
+    var xf = at(cs, 'xfId'); if (xf === null) return;
+    if (id !== null && /^(0|1|2|8|9)$/.test(id)) return; // Normal, niveles de esquema e hipervínculos
+    nombres[xf] = id !== null && ESTILOS_DE_EXCEL_ID[id] ? ESTILOS_DE_EXCEL_ID[id] : nom;
+  });
+  var out = {};
+  xfs(bloque('cellXfs')).forEach(function (x, i) { var xi = at(x, 'xfId'); if (xi !== null && nombres[xi]) out[i] = nombres[xi]; });
+  return out;
+}
+// Hoja → { 'A1': 'Bueno' }
+function estilosNombradosHoja(xmlHoja, porXf) {
+  if (!porXf || !Object.keys(porXf).length) return null;
+  var out = {}, n = 0;
+  (String(xmlHoja).match(/<c\s[^>]*>/g) || []).forEach(function (t) {
+    var s = (t.match(/\ss="(\d+)"/) || [])[1]; if (s === undefined || !porXf[s]) return;
+    var r = (t.match(/\sr="([A-Z]+\d+)"/) || [])[1]; if (!r) return;
+    out[r] = porXf[s]; n++;
+  });
+  return n ? out : null;
+}
+// ── Exportar ──
+// Después de escribir: cada estilo usado → cellStyleXfs + cellStyles, y los cellXfs de sus celdas apuntan a él
+var estilosNombradosExport = null; // { indiceHoja: { ref: nombre } }
+function notarEstiloNombradoExcel(indiceHoja, ref, f) {
+  if (!estilosNombradosExport || !f || !f.estilo || f.estilo === 'Normal') return;
+  (estilosNombradosExport[indiceHoja] = estilosNombradosExport[indiceHoja] || {})[ref] = f.estilo;
+}
+function escribirEstilosNombradosExcel(leer, escribir) {
+  var est = leer('xl/styles.xml'); if (!est) return;
+  // Tema original del libro
+  if (opcionesLibro && opcionesLibro.temaExcel && /<a:theme\b/.test(opcionesLibro.temaExcel) && leer('xl/theme/theme1.xml') !== null) escribir('xl/theme/theme1.xml', opcionesLibro.temaExcel);
+  if (!estilosNombradosExport || !Object.keys(estilosNombradosExport).length) return;
+  var porXf = {};
+  Object.keys(estilosNombradosExport).forEach(function (ind) {
+    var xml = leer('xl/worksheets/sheet' + ind + '.xml'), refs = estilosNombradosExport[ind]; if (!xml) return;
+    (xml.match(/<c\s[^>]*>/g) || []).forEach(function (t) {
+      var r = (t.match(/\sr="([A-Z]+\d+)"/) || [])[1], s = (t.match(/\ss="(\d+)"/) || [])[1];
+      if (r && s !== undefined && refs[r] && porXf[s] === undefined) porXf[s] = refs[r];
+    });
+  });
+  if (!Object.keys(porXf).length) return;
+  var mCX = est.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/), mSX = est.match(/<cellStyleXfs\b[^>]*>([\s\S]*?)<\/cellStyleXfs>/), mCS = est.match(/<cellStyles\b[^>]*>([\s\S]*?)<\/cellStyles>/);
+  if (!mCX) return;
+  var cx = mCX[1].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || [];
+  var sx = mSX ? (mSX[1].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) || []) : ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'];
+  var cs = mCS ? (mCS[1].match(/<cellStyle\b[^>]*\/?>/g) || []) : ['<cellStyle name="Normal" xfId="0" builtinId="0"/>'];
+  var idxEstilo = {};
+  var escA = function (t) { return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+  Object.keys(porXf).forEach(function (s) {
+    var nombre = porXf[s], x = cx[+s]; if (!x) return;
+    if (idxEstilo[nombre] === undefined) {
+      var cab = x.match(/^<xf\b[^>]*?\/?>/)[0].replace(/\s(xfId|applyNumberFormat|applyFont|applyFill|applyBorder|applyAlignment|applyProtection|quotePrefix|pivotButton)="[^"]*"/g, '').replace(/\/?>$/, '');
+      var hijos = /\/>$/.test(x.match(/^<xf\b[^>]*?\/?>/)[0]) ? '' : x.replace(/^<xf\b[^>]*>/, '').replace(/<\/xf>$/, '');
+      sx.push(hijos ? cab + '>' + hijos + '</xf>' : cab + '/>');
+      idxEstilo[nombre] = sx.length - 1;
+      var bid = ESTILOS_EXCEL_ID[nombre];
+      cs.push(bid !== undefined && bid > 0 ? '<cellStyle name="' + ESTILOS_EXCEL_EN[bid] + '" xfId="' + idxEstilo[nombre] + '" builtinId="' + bid + '"/>' : '<cellStyle name="' + escA(nombre) + '" xfId="' + idxEstilo[nombre] + '"/>');
+    }
+    var conXf = /\sxfId="/.test(x) ? x.replace(/\sxfId="[^"]*"/, ' xfId="' + idxEstilo[nombre] + '"') : x.replace(/^<xf\b/, '<xf xfId="' + idxEstilo[nombre] + '"');
+    cx[+s] = conXf;
+  });
+  var nuevoCX = '<cellXfs count="' + cx.length + '">' + cx.join('') + '</cellXfs>';
+  est = est.split(mCX[0]).join(nuevoCX);
+  var nuevoSX = '<cellStyleXfs count="' + sx.length + '">' + sx.join('') + '</cellStyleXfs>', nuevoCS = '<cellStyles count="' + cs.length + '">' + cs.join('') + '</cellStyles>';
+  if (mSX) est = est.split(mSX[0]).join(nuevoSX); else est = est.replace(/<cellXfs\b/, function () { return nuevoSX + '<cellXfs'; });
+  if (mCS) est = est.split(mCS[0]).join(nuevoCS); else est = est.replace(/<\/cellXfs>/, function () { return '</cellXfs>' + nuevoCS; });
+  escribir('xl/styles.xml', est);
+}
 var dxfsExportar = [];
 // ¿Este rango con nombre se puede guardar como nombre definido de Excel?
 function nombreExportableExcel(k) {
@@ -45525,7 +46798,10 @@ function leerExtrasXlsx(binario) {
   var destinos = {};
   (rels.match(/<Relationship\s[^>]*\/?>/g) || []).forEach(function (r) { destinos[attr(r, 'Id')] = attr(r, 'Target'); });
   var out = {};
-  (wbXml.match(/<sheet\s[^>]*\/?>/g) || []).forEach(function (t) {
+  var nombresPag = {}; try { nombresPag = pagNombresDeLibro(wbXml); } catch (eNp) {}
+  var porXfEst = {}; try { porXfEst = estilosNombradosXlsx(archivo('xl/styles.xml')); } catch (eEn) {}
+  try { var temaX = archivo('xl/theme/theme1.xml'); if (temaX) Object.defineProperty(out, '_tema', { value: temaX, enumerable: false }); } catch (eTx) {}
+  (wbXml.match(/<sheet\s[^>]*\/?>/g) || []).forEach(function (t, iHojaWb) {
     var nombre = desescapar(attr(t, 'name') || ''), dest = destinos[attr(t, 'r:id')];
     if (!nombre || !dest) return;
     var xml = archivo('xl/' + dest.replace(/^\/?(xl\/)?/, ''));
@@ -45549,6 +46825,15 @@ function leerExtrasXlsx(binario) {
     });
     if (listas.length) ex.listas = listas;
     try { ex.condicionales = condicionalesDeHojaXlsx(xml, dxfs); } catch (eCf) {}
+    try {
+      var pgX = pagDesdeXmlHoja(xml), npX = nombresPag[String(iHojaWb)];
+      if (pgX.pagina) ex.pagina = pgX.pagina;
+      if (npX) { ex.pagina = ex.pagina || {}; if (npX.area) ex.pagina.area = npX.area; if (npX.filasRep) { ex.pagina.filasRep = npX.filasRep; ex.pagina.repetir = true; } }
+      if (pgX.encabezado) ex.encabezado = pgX.encabezado;
+      var enH = estilosNombradosHoja(xml, porXfEst); if (enH) ex.estilosNombre = enH;
+      if (pgX.encPie) ex.encPie = pgX.encPie;
+      if (pgX.pie) ex.pie = pgX.pie;
+    } catch (ePgI) { console.warn('Configuración de página:', ePgI); }
     // Objetos: hoja → dibujo (gráficos, formas, imágenes) y controles / objetos incrustados
     try {
       var rutaHoja = 'xl/' + dest.replace(/^\/?(xl\/)?/, ''), relsHoja = archivo(rutaHoja.replace(/([^\/]+)$/, '_rels/$1.rels'));
@@ -45966,6 +47251,8 @@ function xlVmlFormas(vml) {
 var XL_ACTIVEX = { 'D7053240-CE69-11CD-A777-00DD01143C57': 'Button', '8BD21D40-EC42-11CE-9E0D-00AA006002FA': 'Checkbox', '8BD21D30-EC42-11CE-9E0D-00AA006002FA': 'Drop',
   '8BD21D20-EC42-11CE-9E0D-00AA006002FA': 'List', '8BD21D50-EC42-11CE-9E0D-00AA006002FA': 'Radio', 'DFD181E0-5E2F-11CE-A449-00AA004A803D': 'Scroll',
   '79176FB0-B7F2-11CE-97EF-00AA006D2776': 'Spin', '8BD21D60-EC42-11CE-9E0D-00AA006002FA': 'Toggle', '978C9E23-D4B0-11CE-BF2D-00AA003F40D0': 'Label', '8BD21D10-EC42-11CE-9E0D-00AA006002FA': 'Edit' };
+// Los CLSID de Microsoft Forms terminan en …6002F3; las versiones anteriores de la app escribían …6002FA: se aceptan los dos.
+Object.keys(XL_ACTIVEX).forEach(function (k) { if (/6002FA$/.test(k)) XL_ACTIVEX[k.replace(/FA$/, 'F3')] = XL_ACTIVEX[k]; });
 // Texto de un control ActiveX guardado en binario (MS-OFORMS): se busca la primera cadena legible
 function xlTextoActiveX(bytes, xmlAx) {
   var m = /<ax:ocxPr\s+ax:name="Caption"\s+ax:value="([^"]*)"/i.exec(xmlAx || '');
@@ -46652,6 +47939,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       var extrasXlsx = {};
       try { extrasXlsx = leerExtrasXlsx(ev.target.result); } catch (eExt) { extrasXlsx = {}; }
       var infoMc = null; try { infoMc = mcLeerExtraExcel(ev.target.result); } catch (eMc) { infoMc = null; }
+      try { if (extrasXlsx._tema && /<a:theme\b/.test(extrasXlsx._tema) && extrasXlsx._tema.length < 400000) opcionesLibro.temaExcel = extrasXlsx._tema; } catch (eTm2) {}
       // Libro sin nada (recién abierto): las hojas vacías se quitan al traer el Excel
       var hojasVaciasPrevias = sheets.filter(function (h) { return !Object.keys(sheetData[h] || {}).length && !Object.keys(sheetFormats[h] || {}).length && !(sheetGraficos[h] || []).length; });
       var libroVacio = hojasVaciasPrevias.length === sheets.length;
@@ -46734,6 +48022,26 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           if (px > 0) colWidths[it.nombre][ci] = Math.round(px);
         });
         aplicarExtrasXlsx(it.nombre, wsX, extrasXlsx[it.orig] || {});
+        try {
+          var exPg = extrasXlsx[it.orig] || {};
+          if (exPg.estilosNombre) {
+            var fmE = sheetFormats[it.nombre] || (sheetFormats[it.nombre] = {}), defs = opcionesLibro.estilosLibro || [];
+            Object.keys(exPg.estilosNombre).forEach(function (ref) {
+              var pE = XLSX.utils.decode_cell(ref); if (pE.r >= MAX_FILAS || pE.c >= MAX_COLS) return;
+              var idE = cellId(pE.r, pE.c), nomE = exPg.estilosNombre[ref], fE = fmE[idE] || (fmE[idE] = {});
+              fE.estilo = nomE;
+              if (!ESTILOS_CELDA.some(function (b) { return b.n === nomE; }) && !defs.some(function (d) { return d.n === nomE; })) {
+                var defF = {}; CLAVES_ESTILO.forEach(function (k) { if (fE[k] !== undefined) defF[k] = JSON.parse(JSON.stringify(fE[k])); });
+                defs.push({ n: nomE, f: defF });
+              }
+            });
+            if (defs.length) opcionesLibro.estilosLibro = defs;
+          }
+          if (exPg.pagina) { colWidths[it.nombre] = colWidths[it.nombre] || {}; colWidths[it.nombre].pagina = Object.assign({}, colWidths[it.nombre].pagina || {}, exPg.pagina); }
+          if (exPg.encabezado && !pdfEncabezadoTexto) pdfEncabezadoTexto = exPg.encabezado;
+          if (exPg.pie && !pdfPiePaginaTexto) pdfPiePaginaTexto = exPg.pie;
+          if (exPg.encPie && !(opcionesLibro.encPie && (opcionesLibro.encPie.pares || opcionesLibro.encPie.primera))) opcionesLibro.encPie = Object.assign(opcionesLibro.encPie || {}, exPg.encPie);
+        } catch (ePgA) {}
         try { importarComentariosYVinculos(it.nombre, wsX, (extrasXlsx[it.orig] || {}).hilos); } catch (eCm) {}
       });
       try { importarNombresExcel(wb, renombradas); } catch (eNm) {}
@@ -48177,6 +49485,7 @@ function guardarMatrizEnNubeV1() {
 // PERSISTENCIA
 // ══════════════════════════════════════════════
 function autoSave() {
+  if (typeof vbaDetectarCambiosUsuario === 'function') { try { vbaDetectarCambiosUsuario(); } catch (eDet) {} }
   try { if (typeof propagarCambiosGrupo === 'function') propagarCambiosGrupo(); } catch (eGr) {}
   try { programarHistorialLocal(); } catch (eHist) {}
   try { localStorage.setItem('mcr_ultima_edicion', String(Date.now())); } catch (eUlt) {}
@@ -56144,7 +57453,7 @@ function xlWordArt(estilo) {
   });
 }
 function xlEncabezadoPie() {
-  var vars = '<div class="xlChips">' + [['{pagina}', 'Número de página'], ['{total}', 'Total de páginas'], ['{fecha}', 'Fecha']].map(function (v) { return '<button type="button" class="xlChipVar" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
+  var vars = '<div class="xlChips">' + [['{pagina}', 'Número de página'], ['{total}', 'Total de páginas'], ['{fecha}', 'Fecha'], ['{hora}', 'Hora'], ['{hoja}', 'Nombre de la hoja'], ['{archivo}', 'Nombre del libro']].map(function (v) { return '<button type="button" class="xlChipVar" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
   abrirPanel('📃 Encabezado y pie de página',
     '<label class="mcrF">Encabezado</label><input id="xlEnc" class="mcrI" placeholder="MATRIZ CONTABLE CR" value="' + escHtml(pdfEncabezadoTexto || '') + '">' + vars.replace(/xlChipVar/g, 'xlChipVar xlEn') +
     '<label class="mcrF">Pie de página</label><input id="xlPie" class="mcrI" placeholder="Página {pagina} de {total}" value="' + escHtml(pdfPiePaginaTexto || '') + '">' + vars.replace(/xlChipVar/g, 'xlChipVar xlPi') +
@@ -60362,13 +61671,18 @@ function abrirFormatoCeldasMasX11() {
 // pares e impares distintas, comentarios al final, encabezados de fila y columna
 // ════════════════════════════════════════════════════════════════
 function x11EP() { if (!opcionesLibro.encPie) opcionesLibro.encPie = {}; return opcionesLibro.encPie; }
-function x11TextoEnc(n) {
+function x11VarsEncPie(t) {
+  return String(t || '').replace(/\{hoja\}/g, activeSheet).replace(/\{hora\}/g, new Date().toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' })).replace(/\{archivo\}/g, (typeof currentMatrizName !== 'undefined' && currentMatrizName) || 'Matriz Contable CR');
+}
+function x11TextoEnc(n) { return x11VarsEncPie(x11TextoEncBase(n)); }
+function x11TextoPie(n) { return x11VarsEncPie(x11TextoPieBase(n)); }
+function x11TextoEncBase(n) {
   var o = x11EP(), base = (pdfEncabezadoTexto && pdfEncabezadoTexto.trim()) ? pdfEncabezadoTexto.trim() : 'MATRIZ CONTABLE CR';
   if (o.primera && n === 1) return o.encPrimera || '';
   if (o.pares && n % 2 === 0) return o.encPar || '';
   return base;
 }
-function x11TextoPie(n) {
+function x11TextoPieBase(n) {
   var o = x11EP();
   if (o.primera && n === 1) return o.piePrimera || '';
   if (o.pares && n % 2 === 0) return o.piePar || '';
@@ -72183,8 +73497,9 @@ document.addEventListener('keydown', function (e) {
   var overlayAbierto = document.querySelector('.show[id$="Overlay"]');
   if (key === 's') {
     e.preventDefault();
-    autoSave();
-    document.getElementById('saveStatus').textContent = '💾 Guardado (Ctrl+S)';
+    var guardarCtrlS = function () { autoSave(); document.getElementById('saveStatus').textContent = '💾 Guardado (Ctrl+S)'; if (typeof vbaDespuesDeGuardar === 'function') vbaDespuesDeGuardar(true); };
+    if (typeof vbaHayEventoLibro === 'function' && vbaHayEventoLibro('Workbook_BeforeSave')) vbaAntesDeGuardar(false).then(function (cancelar) { if (cancelar) document.getElementById('saveStatus').textContent = '💾 Guardado cancelado por la macro (Workbook_BeforeSave)'; else guardarCtrlS(); });
+    else guardarCtrlS();
     return;
   }
   if (key === 'z' && !e.shiftKey) {
