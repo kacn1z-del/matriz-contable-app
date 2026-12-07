@@ -100,7 +100,7 @@ Interprete.prototype = {
         var o = yield* this.evaluar(e.expr, f);
         if (!esObjeto(o)) return false;
         var tn = nombreTipo(o).toLowerCase();
-        return tn === e.tipo || e.tipo === 'object' || (e.tipo === 'range' && tn === 'range');
+        return tn === e.tipo || e.tipo === 'object' || (e.tipo === 'range' && tn === 'range') || (e.tipo === 'control' && !!o.esControlMSForms) || (e.tipo === 'userform' && !!o.esFormulario);
       }
       case 'un': {
         var a = yield* this.evaluar(e.a, f);
@@ -140,6 +140,22 @@ Interprete.prototype = {
   // Módulos, nombres de código de hojas, enumeraciones, constantes, funciones de VBA y objetos de Excel
   resolverGlobal: function* (n, args, nombrados, f, soloNombre) {
     var p = this.proy;
+    // Dentro del código de un formulario: sus controles y sus propiedades sin "Me."
+    var fm = f && f.inst && f.inst.form;
+    if (fm) {
+      var cf = fm.control(n);
+      if (cf) return args.length || Object.keys(nombrados).length ? yield* this.aplicarArgs(cf, args, nombrados, f) : cf;
+      if (OF_IMPLICITOS[n] && !(args.length && OF_SOLO_SIN_ARGS[n])) {
+        var rf = fm.obtener(n, args, nombrados, f);
+        if (rf instanceof Diferido) rf = yield* rf.gen; else if (rf instanceof Espera) rf = yield rf;
+        if (rf !== NO_ENCONTRADO) return rf;
+      }
+    }
+    // Formularios: UserForm1 sin New es la instancia por defecto
+    if (p.clases[n] && p.clases[n].info.tipo === 'formulario') {
+      var uf = yield* p.formularioPredeterminado(n);
+      return soloNombre || (!args.length && !Object.keys(nombrados).length) ? uf : yield* this.aplicarArgs(uf, args, nombrados, f);
+    }
     if (p.instancias[n] && soloNombre) {
       var inst = p.instancias[n];
       if (inst.info.tipo === 'documento') return this.proy.objetoDeDocumento(inst);
@@ -151,12 +167,13 @@ Interprete.prototype = {
     var b = BIBLIOTECA[n];
     if (b) {
       var res = b.call(this, args, nombrados, f);
-      if (res instanceof Espera) res = yield res;
+      if (res instanceof Diferido) res = yield* res.gen;
+      else if (res instanceof Espera) res = yield res;
       return res;
     }
     if (p.excel) {
       var r = p.excel.global(n, args, nombrados, f);
-      if (r !== NO_ENCONTRADO) { if (r instanceof Espera) r = yield r; return r; }
+      if (r !== NO_ENCONTRADO) { if (r instanceof Diferido) r = yield* r.gen; else if (r instanceof Espera) r = yield r; return r; }
     }
     return NO_ENCONTRADO;
   },
@@ -244,6 +261,11 @@ Interprete.prototype = {
         return yield* this.llamarProc({ proc: pc, inst: ci }, ax, f, conSlots ? nombrados : envolverNombrados(nombrados));
       }
       if (ci.vars[n] && ci.vars[n].publico) return yield* this.aplicarArgs(ci.vars[n].v, sinSlots(args), nomSinSlots(nombrados), f);
+      if (typeof obj.obtener === 'function') { // UserForm: Show, Hide, Caption, controles…
+        var rfo = obj.obtener(n, sinSlots(args), nomSinSlots(nombrados), f);
+        if (rfo instanceof Diferido) rfo = yield* rfo.gen; else if (rfo instanceof Espera) rfo = yield rfo;
+        if (rfo !== NO_ENCONTRADO) return rfo;
+      }
       if (n === '' ) throw err(438, 'La clase ' + ci.info.nombre + ' no tiene un miembro predeterminado');
       throw err(438, 'La clase ' + ci.info.nombre + ' no tiene "' + nombre + '"');
     }
@@ -264,7 +286,8 @@ Interprete.prototype = {
     }
     if (typeof obj.obtener !== 'function') throw err(438);
     var r = obj.obtener(n, sinSlots(args), nomSinSlots(nombrados), f);
-    if (r instanceof Espera) r = yield r;
+    if (r instanceof Diferido) r = yield* r.gen;
+    else if (r instanceof Espera) r = yield r;
     if (r === NO_ENCONTRADO) throw err(438, 'El objeto ' + nombreTipo(obj) + ' no admite la propiedad o método "' + nombre + '"');
     return r;
   },
@@ -284,6 +307,12 @@ Interprete.prototype = {
         if (args.length) { var actual = ci.vars[n].v; if (actual instanceof ArregloVBA) { actual.poner(args.map(v_), esSet ? valor : copiarValor(v_(valor))); return; } }
         this.asignarSlot(ci.vars[n], valor, esSet); return;
       }
+      if (typeof obj.asignar === 'function') {
+        var rfa = obj.asignar(n, args, esSet ? valor : v_(valor), f);
+        if (rfa instanceof Diferido) { yield* rfa.gen; return; }
+        if (rfa instanceof Espera) { yield rfa; return; }
+        if (rfa !== NO_ENCONTRADO) return;
+      }
       throw err(438, 'La clase ' + ci.info.nombre + ' no tiene la propiedad "' + nombre + '"');
     }
     if (obj instanceof InstTipo) {
@@ -295,6 +324,7 @@ Interprete.prototype = {
     }
     if (!esObjeto(obj) || typeof obj.asignar !== 'function') throw err(424);
     var r = obj.asignar(n, args, esSet ? valor : v_(valor), f);
+    if (r instanceof Diferido) { yield* r.gen; return; }
     if (r instanceof Espera) yield r;
     if (r === NO_ENCONTRADO) throw err(438, 'No se puede asignar la propiedad "' + nombre + '" de ' + nombreTipo(obj));
   },
@@ -302,6 +332,10 @@ Interprete.prototype = {
     if (slot.constante) throw err(-1, 'No se puede asignar un valor a una constante');
     if (esSet) {
       if (valor !== null && !esObjeto(valor) && !(valor instanceof RefModulo)) throw err(424, 'Se requiere un objeto: Set solo asigna objetos');
+      if (slot.withEvents) { // WithEvents: los eventos del objeto llegan a <variable>_<Evento>
+        if (slot.v && slot.v.quitarOyente) slot.v.quitarOyente(slot.withEvents.inst, slot.withEvents.nombre);
+        if (valor && valor.agregarOyente) valor.agregarOyente(slot.withEvents.inst, slot.withEvents.nombre);
+      }
       slot.v = valor; return;
     }
     if (esObjeto(valor) && !(valor instanceof InstTipo)) valor = valorPorDefecto(valor);
@@ -319,6 +353,13 @@ Interprete.prototype = {
       }
       var pl = this.buscarProc(n, f, esSet ? 'propset' : 'proplet') || this.buscarProc(n, f, 'proplet');
       if (pl) { yield* this.llamarProc(pl, [{ v: valor }], f, {}); return; }
+      // En un formulario: TextBox1 = "x", Caption = "Título"
+      var fmA = f.inst && f.inst.form;
+      if (fmA) {
+        var cA = fmA.control(n);
+        if (cA) { yield* this.asignarMiembro(cA, '', [], valor, esSet, f); return; }
+        if (OF_IMPLICITOS[n]) { var ra = fmA.asignar(n, [], esSet ? valor : v_(valor), f); if (ra instanceof Diferido) { yield* ra.gen; return; } if (ra !== NO_ENCONTRADO) return; }
+      }
       // ActiveCell = 5, Selection = "x": propiedad por defecto de un objeto global
       var g = yield* this.resolverGlobal(n, [], {}, f, true);
       if (g !== NO_ENCONTRADO && esObjeto(g) && !esSet) { yield* this.asignarMiembro(g, '', [], valor, false, f); return; }
@@ -373,6 +414,7 @@ Interprete.prototype = {
         }
         if (esObjeto(base) && typeof base.asignar === 'function' && base.asignaConArgs && base.asignaConArgs(fn.nombre.toLowerCase())) {
           var rr = base.asignar(fn.nombre.toLowerCase(), ea.args, esSet ? valor : v_(valor), f);
+          if (rr instanceof Diferido) { yield* rr.gen; return; }
           if (rr instanceof Espera) yield rr;
           if (rr !== NO_ENCONTRADO) return;
         }
@@ -390,6 +432,7 @@ Interprete.prototype = {
   },
   crearObjeto: function* (clase, f) {
     var c = this.proy.clases[clase];
+    if (c && c.info.tipo === 'formulario') return yield* this.proy.crearFormulario(c);
     if (c) {
       var inst = this.proy.crearInstancia(c.info);
       var obj = { __inst: inst, tipoNombre: c.nombre };
@@ -436,6 +479,7 @@ Interprete.prototype = {
         if (tipoP && !p.esArreglo) { if (esObjeto(v)) v = valorPorDefecto(v); v = convertirATipo(v, tipoP); }
         else if (p.byval) v = copiarValor(v);
         f.vars[pn] = new Slot(v, p.esArreglo ? null : tipoP);
+        if (v && v.retorno) f.vars[pn].objetoFijo = true; // Cancel As MSForms.ReturnBoolean: "Cancel = True" cambia su valor
       }
       if (args.length > nPos && !proc.params.some(function (p) { return p.paramarray; })) throw err(450, 'Se pasaron demasiados argumentos a ' + proc.nombre);
       if (proc.tipo === 'function' || proc.tipo === 'propget') {

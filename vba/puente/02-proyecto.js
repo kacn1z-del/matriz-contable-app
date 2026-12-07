@@ -44,10 +44,11 @@ function vbaAsegurarProyecto() {
   var firma = (conf ? vbaFirmaCodigo(v) : '-') + '|' + comps.map(function (c) { return c.id + ':' + c.firma; }).join(',');
   vbaEstado.refDatos = datos; vbaEstado.versionUsada = vbaEstado.version;
   if (vbaEstado.proyecto && vbaEstado.firma === firma) return vbaEstado.proyecto;
+  if (vbaEstado.proyecto && vbaEstado.proyecto.cerrarFormularios) { try { vbaEstado.proyecto.cerrarFormularios(); } catch (e) {} }
   vbaEstado.firma = firma; vbaEstado.proyecto = null; vbaEstado.mapaUDF = null; vbaEstado.reUDF = null;
   if (!conf && !comps.length) return null;
   var modulos = [], usados = {};
-  if (conf) v.modulos.forEach(function (m) { usados[m.nombre.toLowerCase()] = 1; modulos.push({ nombre: m.nombre, tipo: m.tipo, codigo: m.codigo }); });
+  if (conf) v.modulos.forEach(function (m) { usados[m.nombre.toLowerCase()] = 1; modulos.push({ nombre: m.nombre, tipo: m.tipo, codigo: m.codigo, formulario: m.tipo === 'formulario' && m.formulario ? m.formulario.diseno : null }); });
   comps.forEach(function (c) {
     (c.modulos || []).forEach(function (m) {
       if (m.tipo === 'documento' || m.tipo === 'formulario') return;
@@ -174,18 +175,28 @@ function vbaLlamarUDF(p, nombre, interior, prof) {
 }
 
 // ── Ejecución de macros con la interfaz ──
-function vbaInicioMacro() {
+// modo 'evento': un clic o una tecla en un formulario (UserForm). No muestra el aviso de "Ejecutando"
+// y la copia para Deshacer se toma recién si el evento cambia alguna celda.
+function vbaInicioMacro(modo) {
   if (vbaRun.corriendo++ === 0) {
     if (typeof soltarCeldaEnfocadaSinEditar === 'function') { try { soltarCeldaEnfocadaSinEditar(); } catch (e) {} }
-    snapshot();
+    vbaRun.modoEvento = modo === 'evento';
+    if (vbaRun.modoEvento) vbaRun.copiaPendiente = true; else { vbaRun.copiaPendiente = false; snapshot(); }
     vbaRun.maxFila = -1; vbaRun.maxCol = -1; vbaRun.seleccion = null; vbaRun.pantalla = true; vbaRun.hojasCambiadas = false; vbaRun.estructura = false;
-    vbaChip(true);
+    if (!vbaRun.modoEvento) vbaChip(true);
   }
 }
+function vbaCopiaDeshacerPendiente() { if (vbaRun.copiaPendiente) { vbaRun.copiaPendiente = false; snapshot(); } }
 function vbaFinMacro() {
   if (--vbaRun.corriendo > 0) return;
   vbaRun.corriendo = 0;
   vbaChip(false);
+  if (vbaRun.modoEvento) {
+    vbaRun.modoEvento = false;
+    var tocado = !vbaRun.copiaPendiente || vbaRun.maxFila >= 0 || vbaRun.hojasCambiadas || vbaRun.estructura;
+    vbaRun.copiaPendiente = false;
+    if (!tocado) return;
+  }
   var p = vbaEstado.proyecto, v = vbaDatos();
   if (p && v && vbaConfiable()) {
     var cod = {}; Object.keys(p.codigos).forEach(function (k) { var mod = p.modulos.filter(function (m) { return m.nombre.toLowerCase() === k; })[0]; cod[mod ? mod.nombre : k] = p.codigos[k]; });

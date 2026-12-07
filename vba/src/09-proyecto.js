@@ -12,6 +12,8 @@ function Proyecto(opciones) {
   this.globales = Object.create(null);
   this.procsGlobales = Object.create(null);
   this.codigos = {};             // nombre de código (Sheet1) → nombre de hoja
+  this.predeterminados = {};     // formularios: instancia por defecto (UserForm1 sin New)
+  this.formulariosVivos = [];
   this.errores = [];
   this.interprete = new Interprete(this);
   this.excel = new ModeloExcel(this, this.host);
@@ -22,7 +24,7 @@ function Proyecto(opciones) {
 }
 Proyecto.prototype = {
   agregarModulo: function (m) {
-    var info = { nombre: m.nombre, tipo: m.tipo || 'modulo', codigo: m.codigo || '', ast: null, error: null, deComplemento: !!m.deComplemento };
+    var info = { nombre: m.nombre, tipo: m.tipo || 'modulo', codigo: m.codigo || '', ast: null, error: null, deComplemento: !!m.deComplemento, formulario: m.formulario || null };
     try { info.ast = parsearModulo(info.codigo, info.nombre); }
     catch (e) { info.error = e.message; this.errores.push({ modulo: info.nombre, mensaje: e.message, linea: e.linea || null }); }
     this.modulos.push(info);
@@ -62,7 +64,7 @@ Proyecto.prototype = {
     this.modulos.forEach(function (info) {
       if (!info.ast) return;
       var n = info.nombre.toLowerCase();
-      if (info.tipo === 'clase' || info.tipo === 'formulario') { self.clases[n] = { nombre: info.nombre, ast: info.ast, info: info }; if (info.tipo === 'clase') return; }
+      if (info.tipo === 'clase' || info.tipo === 'formulario') { self.clases[n] = { nombre: info.nombre, ast: info.ast, info: info }; return; }
       var inst = self.crearInstancia(info);
       self.instancias[n] = inst;
       if (info.tipo === 'documento') {
@@ -97,7 +99,7 @@ Proyecto.prototype = {
       });
     });
     this.modulos.forEach(function (info) {
-      if (!info.ast || info.tipo === 'clase') return;
+      if (!info.ast || info.tipo === 'clase' || info.tipo === 'formulario') return;
       var inst = self.instancias[info.nombre.toLowerCase()];
       self.iniciarVariablesModulo(inst, info.tipo === 'modulo');
     });
@@ -117,6 +119,7 @@ Proyecto.prototype = {
           d.vars.forEach(function (v) {
             var sl = correrSincrono(interp.crearSlotDeclarado(v, f));
             sl.publico = !!d.publico;
+            if (v.withEvents) sl.withEvents = { inst: inst, nombre: v.nombre.toLowerCase() };
             inst.vars[v.nombre.toLowerCase()] = sl;
             if (publicas && d.publico) self.globales[v.nombre.toLowerCase()] = sl;
           });

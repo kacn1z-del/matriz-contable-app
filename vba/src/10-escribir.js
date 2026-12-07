@@ -66,6 +66,11 @@ function u32(v) { return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) &
 function registro(id, datos) { return u16(id).concat(u32(datos.length), datos); }
 var VB_BASE_LIBRO = '0{00020819-0000-0000-C000-000000000046}', VB_BASE_HOJA = '0{00020820-0000-0000-C000-000000000046}';
 // Quita la cabecera "VERSION … / Attribute VB_…" que el archivo traiga y pone la correcta
+function guidAzar() {
+  var h = '0123456789ABCDEF', s = '';
+  for (var i = 0; i < 32; i++) s += h[i === 12 ? 4 : i === 16 ? 8 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 16)];
+  return s.slice(0, 8) + '-' + s.slice(8, 12) + '-' + s.slice(12, 16) + '-' + s.slice(16, 20) + '-' + s.slice(20);
+}
 function cabeceraModulo(m) {
   var cuerpo = String(m.codigo || '').replace(/\r\n?/g, '\n');
   cuerpo = cuerpo.replace(/^\s*VERSION\s+[\d.]+\s+CLASS\s*\nBEGIN\n[\s\S]*?\nEND\n/i, '');
@@ -75,6 +80,11 @@ function cabeceraModulo(m) {
   var a = ['Attribute VB_Name = "' + m.nombre + '"'];
   if (m.tipo === 'libro' || m.tipo === 'hoja') a.push('Attribute VB_Base = "' + (m.tipo === 'libro' ? VB_BASE_LIBRO : VB_BASE_HOJA) + '"', 'Attribute VB_GlobalNameSpace = False', 'Attribute VB_Creatable = False',
     'Attribute VB_PredeclaredId = True', 'Attribute VB_Exposed = True', 'Attribute VB_TemplateDerived = False', 'Attribute VB_Customizable = True');
+  else if (m.tipo === 'formulario') {
+    var vbBase = /Attribute\s+VB_Base\s*=\s*"(0\{[0-9A-F-]{36}\}\{[0-9A-F-]{36}\})"/i.exec(String(m.codigo || ''));
+    a.push('Attribute VB_Base = "' + (vbBase ? vbBase[1] : '0{' + guidAzar() + '}{' + guidAzar() + '}') + '"', 'Attribute VB_GlobalNameSpace = False', 'Attribute VB_Creatable = False',
+      'Attribute VB_PredeclaredId = True', 'Attribute VB_Exposed = False', 'Attribute VB_TemplateDerived = False', 'Attribute VB_Customizable = False');
+  }
   else if (m.tipo === 'clase') a.push('Attribute VB_GlobalNameSpace = False', 'Attribute VB_Creatable = False', 'Attribute VB_PredeclaredId = False', 'Attribute VB_Exposed = False');
   var texto = a.join('\n') + '\n' + cuerpo;
   if (!/\n$/.test(texto)) texto += '\n';
@@ -95,7 +105,11 @@ function crearVbaProjectBin(opciones, CFB) {
   var libid = '*\\G{00020430-0000-0000-C000-000000000046}#2.0#0#C:\\Windows\\System32\\stdole2.tlb#OLE Automation';
   d = d.concat(registro(0x0016, bytes1252('stdole')), registro(0x003E, bytesUTF16('stdole')),
     registro(0x000D, u32(libid.length).concat(bytes1252(libid), u32(0), u16(0))));
-  (opciones.referencias || []).forEach(function (r) {
+  var hayFormularios = modulos.some(function (m) { return m.tipo === 'formulario'; });
+  var refs = (opciones.referencias || []).slice();
+  if (hayFormularios && !refs.some(function (r) { return /0D452EE1-E08F-101A-852E-02608C4D0BB4/i.test(r.libid); }))
+    refs.push({ nombre: 'MSForms', libid: '*\\G{0D452EE1-E08F-101A-852E-02608C4D0BB4}#2.0#0#C:\\Windows\\system32\\FM20.DLL#Microsoft Forms 2.0 Object Library' });
+  refs.forEach(function (r) {
     d = d.concat(registro(0x0016, bytes1252(r.nombre)), registro(0x003E, bytesUTF16(r.nombre)),
       registro(0x000D, u32(r.libid.length).concat(bytes1252(r.libid), u32(0), u16(0))));
   });
@@ -109,7 +123,8 @@ function crearVbaProjectBin(opciones, CFB) {
   d = d.concat(u16(0x0010), u32(0));
   // PROJECT (texto). ID y CMG/DPB/GC = proyecto sin contraseña ni bloqueo (cifrados con la clave de ese ID)
   var p = ['ID="{8D807122-0657-42C8-BC6F-4B5FD08031C9}"'];
-  modulos.forEach(function (m) { p.push(m.tipo === 'modulo' ? 'Module=' + m.nombre : m.tipo === 'clase' ? 'Class=' + m.nombre : 'Document=' + m.nombre + '/&H00000000'); });
+  modulos.forEach(function (m) { p.push(m.tipo === 'modulo' ? 'Module=' + m.nombre : m.tipo === 'clase' ? 'Class=' + m.nombre : m.tipo === 'formulario' ? 'BaseClass=' + m.nombre : 'Document=' + m.nombre + '/&H00000000'); });
+  if (hayFormularios) p.push('Package={AC9F2F90-E877-11CE-9F68-00AA00574A4F}');
   p.push('Name="' + nombre + '"', 'HelpContextID="0"', 'VersionCompatible32="393222000"', 'CMG="DBD966ECE4F0E4F0E4F0E4F0"', 'DPB="5557E86E18E919E919E9"', 'GC="CFCD72F0961011111111EE"', '',
     '[Host Extender Info]', '&H00000001={3832D640-CF90-11CF-8E43-00A0C911005A};VBE;&H00000000', '', '[Workspace]');
   modulos.forEach(function (m) { p.push(m.nombre + '=0, 0, 0, 0, C'); });
@@ -125,6 +140,12 @@ function crearVbaProjectBin(opciones, CFB) {
   agregar('/VBA/_VBA_PROJECT', [0xCC, 0x61, 0xFF, 0xFF, 0x00, 0x00, 0x00]);
   agregar('/VBA/dir', comprimirOVBA(Uint8Array.from(d)));
   modulos.forEach(function (m) { agregar('/VBA/' + m.nombre, comprimirOVBA(Uint8Array.from(bytes1252(cabeceraModulo(m))))); });
+  // Diseño de cada formulario: un almacenamiento con el nombre del módulo
+  modulos.forEach(function (m) {
+    if (m.tipo !== 'formulario') return;
+    var arch = escribirFormulario(m.nombre, m.formulario, opciones.avisos);
+    Object.keys(arch).forEach(function (rel) { agregar('/' + m.nombre + '/' + rel, arch[rel]); });
+  });
   try { CFB.utils.cfb_del(cfb, '/\u0001Sh33tJ5'); } catch (e) {}
   var salida = CFB.write(cfb, { type: 'array', fileType: 'cfb' });
   return salida instanceof Uint8Array ? salida : Uint8Array.from(salida);

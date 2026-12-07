@@ -19,6 +19,10 @@ return {
   comprimirOVBA: comprimirOVBA,
   crearVbaProjectBin: crearVbaProjectBin,
   crearProyecto: function (opciones) { return new Proyecto(opciones); },
+  // Vista sin código de un formulario (para el diseñador): mismo modelo que en ejecución
+  escribirFormulario: escribirFormulario,
+  leerDisenoFormulario: leerDisenoFormulario,
+  vistaFormulario: function (nombre, diseno) { return new ObjFormulario({ host: {} }, { info: { nombre: nombre } }, diseno); },
   parsearModulo: parsearModulo,
   ErrorVBA: ErrorVBA,
   valores: { VACIO: VACIO, NULO: NULO, FALTANTE: FALTANTE, Fecha: Fecha, ArregloVBA: ArregloVBA, ErrorCelda: ErrorCelda, arreglo2D: arreglo2D,

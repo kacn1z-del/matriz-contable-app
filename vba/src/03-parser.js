@@ -80,7 +80,7 @@ Parser.prototype = {
       if (this.es('EVENT') || this.es('IMPLEMENTS') || this.es('DEFINT') || this.es('DEFLNG') || this.es('DEFSTR') || this.es('DEFDBL') || this.es('DEFBOOL') || this.es('DEFVAR')) {
         while (!this.finSentencia()) this.p++; this.terminarSentencia(); continue;
       }
-      if (this.p > guardar && !this.es('DIM') && !this.es('CONST') && !this.es('WITHEVENTS')) {
+      if (this.p > guardar && !this.es('DIM') && !this.es('CONST')) {
         // Public x As Long (sin Dim)
         var d = this.declaracion(false);
         d.publico = publico; d.linea = linea; mod.decls.push(d);
@@ -161,8 +161,9 @@ Parser.prototype = {
     return { nombre: n.toLowerCase(), nuevo: nuevo };
   },
   variableDecl: function () {
-    this.aceptar('WITHEVENTS');
+    var conEventos = !!this.aceptar('WITHEVENTS');
     var v = { nombre: this.nombre(), dims: null, tipo: null };
+    if (conEventos) v.withEvents = true;
     if (this.aceptarOp('(')) {
       v.dims = [];
       if (!this.aceptarOp(')')) {

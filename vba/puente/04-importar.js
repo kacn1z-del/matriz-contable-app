@@ -79,7 +79,7 @@ function vbaCodigosDeHojas(res, wb, hojasImportadas) {
 function vbaTrasImportar(res, wb, hojasImportadas, nombreArchivo) {
   if (!res) return '';
   var codigos = vbaCodigosDeHojas(res, wb, hojasImportadas);
-  var mods = res.modulos.map(function (m) { return { nombre: m.nombre, tipo: m.tipo, codigo: m.codigo.replace(/\r\n?/g, '\n') }; });
+  var mods = res.modulos.map(function (m) { var x = { nombre: m.nombre, tipo: m.tipo, codigo: m.codigo.replace(/\r\n?/g, '\n') }; if (m.formulario) x.formulario = m.formulario; return x; });
   var actual = vbaDatos();
   if (!actual) opcionesLibro.vba = { proyecto: res.proyecto || 'VBAProject', archivo: nombreArchivo || '', modulos: mods, codigos: codigos };
   else {

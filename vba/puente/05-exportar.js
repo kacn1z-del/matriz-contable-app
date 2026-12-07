@@ -45,7 +45,10 @@ function vbaModulosParaExcel(v, hojasApp) {
   });
   v.modulos.forEach(function (m) {
     if (m.tipo === 'modulo' || m.tipo === 'clase') salida.push({ nombre: m.nombre, tipo: m.tipo, codigo: m.codigo });
-    else if (m.tipo === 'formulario') avisos.push('El formulario «' + m.nombre + '» no se exporta (su diseño no se conserva en la matriz).');
+    else if (m.tipo === 'formulario') {
+      salida.push({ nombre: m.nombre, tipo: 'formulario', codigo: m.codigo, formulario: m.formulario || null });
+      if (!m.formulario) avisos.push('El formulario «' + m.nombre + '» no tenía diseño guardado: se exportó vacío.');
+    }
   });
   // Funciones con nombre de celda (IVA13, ABC1…): en Excel no se pueden usar en fórmulas
   v.modulos.forEach(function (m) {
@@ -100,7 +103,7 @@ function vbaExportarXlsm(base64Xlsx, nombresExport, extra) {
     mh.codigo = (mh.codigo ? mh.codigo.replace(/\s*$/, '') + '\r\n\r\n' : '') + VBA_MARCA_EVENTOS_INI + '\r\n' + extra.eventos[hApp] + VBA_MARCA_EVENTOS_FIN + '\r\n';
   });
   var refs = extra && extra.msforms ? [{ nombre: 'MSForms', libid: '*\\G{0D452EE1-E08F-101A-852E-02608C4D0BB4}#2.0#0#C:\\Windows\\system32\\FM20.DLL#Microsoft Forms 2.0 Object Library' }] : [];
-  var bin = MotorVBA.crearVbaProjectBin({ modulos: plan.modulos, proyecto: v.proyecto, referencias: refs }, XLSX.CFB);
+  var bin = MotorVBA.crearVbaProjectBin({ modulos: plan.modulos, proyecto: v.proyecto, referencias: refs, avisos: plan.avisos }, XLSX.CFB);
   // Nombre de código del libro y de cada hoja
   var libro = plan.modulos[0].nombre;
   if (/<workbookPr\b[^>]*>/.test(wbXml)) wbXml = wbXml.replace(/<workbookPr\b[^>]*>/, function (t) { return vbaAtributoXml(t, 'codeName', libro); });

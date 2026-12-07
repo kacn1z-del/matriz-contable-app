@@ -87,7 +87,7 @@ function vbaUI() {
   inp2.addEventListener('change', vbaAlImportarModulo);
   document.body.appendChild(inp2);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && vbaRun.corriendo && !document.getElementById('vbaDlgOv').classList.contains('show')) { vbaDetener(); e.preventDefault(); return; }
+    if (e.key === 'Escape' && vbaRun.corriendo && !document.getElementById('vbaDlgOv').classList.contains('show') && !(typeof vbaUFAbierto === 'function' && vbaUFAbierto())) { vbaDetener(); e.preventDefault(); return; }
     if (e.altKey && (e.key === 'F11' || e.keyCode === 122)) { e.preventDefault(); vbaAbrir('codigo'); }
     else if (e.altKey && (e.key === 'F8' || e.keyCode === 119)) { e.preventDefault(); vbaAbrir('macros'); }
   }, true);
@@ -289,12 +289,14 @@ function vbaPintarCodigo(cu, op) {
       var det = m.tipo === 'documento' ? (v.codigos && v.codigos[m.nombre] ? ' (' + v.codigos[m.nombre] + ')' : '') : '';
       return '<div class="it' + (i === vbaModSel ? ' act' : '') + '" data-i="' + i + '">' + (icono[m.tipo] || '📄') + ' ' + vbaEsc(m.nombre) + '<small>' + vbaEsc(det) + '</small></div>';
     }).join('') : '<div class="it" style="cursor:default;color:#64748b">(sin módulos)</div>') +
-    '</div><div class="vbaBarraEd"><button type="button" class="vbaBtn" id="vbaNuevoMod">+ Módulo</button><button type="button" class="vbaBtn" id="vbaNuevaClase">+ Clase</button><button type="button" class="vbaBtn" id="vbaImpMod" title="Importar .bas / .cls o el código de otro libro">📥 Importar</button></div></div>' +
+    '</div><div class="vbaBarraEd"><button type="button" class="vbaBtn" id="vbaNuevoMod">+ Módulo</button><button type="button" class="vbaBtn" id="vbaNuevaClase">+ Clase</button><button type="button" class="vbaBtn" id="vbaNuevoForm" title="Nuevo formulario (UserForm)">+ Formulario</button><button type="button" class="vbaBtn" id="vbaImpMod" title="Importar .bas / .cls o el código de otro libro">📥 Importar</button></div></div>' +
     '<div class="vbaCod">';
   if (mods.length) {
     var m = mods[vbaModSel];
     html += '<div class="vbaBarraEd"><b style="font-family:Consolas,Menlo,monospace">' + vbaEsc(m.nombre) + '</b><span style="flex:1"></span>' +
-      '<button type="button" class="vbaBtn ok" id="vbaGuardar">💾 Guardar</button><button type="button" class="vbaBtn" id="vbaCorrerAqui" title="Ejecuta la Sub donde está el cursor (F5)">▶ Ejecutar</button>' +
+      '<button type="button" class="vbaBtn ok" id="vbaGuardar">💾 Guardar</button>' +
+      (m.tipo === 'formulario' ? '<button type="button" class="vbaBtn" id="vbaDisenar" title="Diseñar el formulario (Mayús+F7)">🪟 Diseño</button><button type="button" class="vbaBtn" id="vbaCorrerAqui" title="Muestra el formulario (F5)">▶ Mostrar</button>'
+        : '<button type="button" class="vbaBtn" id="vbaCorrerAqui" title="Ejecuta la Sub donde está el cursor (F5)">▶ Ejecutar</button>') +
       '<button type="button" class="vbaBtn" id="vbaRenMod">Renombrar</button><button type="button" class="vbaBtn" id="vbaExpMod">📤 Exportar</button>' +
       (m.tipo === 'documento' ? '' : '<button type="button" class="vbaBtn peligro" id="vbaBorrarMod">Quitar</button>') + '</div>' +
       '<textarea id="vbaTexto" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="vbaErr" id="vbaErrores"></div>';
@@ -305,6 +307,7 @@ function vbaPintarCodigo(cu, op) {
   cu.querySelectorAll('.vbaMods .it[data-i]').forEach(function (el) { el.addEventListener('click', function () { if (vbaCambiosSinGuardar() === false) return; vbaModSel = +el.getAttribute('data-i'); vbaPintarCodigo(cu, {}); }); });
   document.getElementById('vbaNuevoMod').addEventListener('click', function () { vbaCrearModulo('modulo'); });
   document.getElementById('vbaNuevaClase').addEventListener('click', function () { vbaCrearModulo('clase'); });
+  document.getElementById('vbaNuevoForm').addEventListener('click', function () { if (vbaCambiosSinGuardar() === false) return; vbaCrearFormulario(); });
   document.getElementById('vbaImpMod').addEventListener('click', function () { document.getElementById('vbaArchivoMod').click(); });
   if (!mods.length) return;
   var ta = document.getElementById('vbaTexto'), mod = mods[vbaModSel];
@@ -314,9 +317,12 @@ function vbaPintarCodigo(cu, op) {
     if (e.key === 'Tab') { e.preventDefault(); var s = ta.selectionStart; ta.setRangeText('    ', s, ta.selectionEnd, 'end'); }
     else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); vbaGuardarModulo(); }
     else if (e.key === 'F5') { e.preventDefault(); vbaCorrerEnCursor(); }
+    else if (e.key === 'F7' && e.shiftKey && mod.tipo === 'formulario') { e.preventDefault(); if (ta.value !== ta.dataset.original) vbaGuardarModulo(); vbaAbrirDisenador(mod.nombre); }
   });
   document.getElementById('vbaGuardar').addEventListener('click', vbaGuardarModulo);
   document.getElementById('vbaCorrerAqui').addEventListener('click', vbaCorrerEnCursor);
+  var dis = document.getElementById('vbaDisenar');
+  if (dis) dis.addEventListener('click', function () { if (ta.value !== ta.dataset.original) vbaGuardarModulo(); vbaAbrirDisenador(mod.nombre); });
   document.getElementById('vbaExpMod').addEventListener('click', function () { vbaExportarModulo(mod); });
   document.getElementById('vbaRenMod').addEventListener('click', function () {
     var confRen = vbaConfiable();
@@ -374,6 +380,7 @@ function vbaCorrerEnCursor() {
   var ta = document.getElementById('vbaTexto'), v = vbaDatos(); if (!ta || !v) return;
   if (ta.value !== ta.dataset.original) vbaGuardarModulo();
   var mod = v.modulos[vbaModSel], antes = ta.value.slice(0, ta.selectionStart), lineas = antes.split('\n'), nombre = null;
+  if (mod.tipo === 'formulario') { vbaMostrarFormulario(mod.nombre); return; }
   for (var i = lineas.length - 1; i >= 0; i--) {
     var m = /^\s*(?:(?:Public|Private|Static)\s+)*Sub\s+([A-Za-z_À-ɏ][\wÀ-ɏ]*)/i.exec(lineas[i]);
     if (m) { nombre = m[1]; break; }
@@ -460,13 +467,13 @@ function vbaPintarComplementos(cu) {
 }
 function vbaPintarAyuda(cu) {
   cu.innerHTML = '<div class="vbaH">Qué corre</div><div class="vbaNota">El código VBA de tus libros (.xlsm, .xls, .xlsb) y de complementos .xlam/.xla se ejecuta acá mismo, sobre la hoja: ' +
-    'Sub y Function, módulos de clase, Type, Enum, On Error, With, colecciones, Dictionary, RegExp, MsgBox e InputBox, y el modelo de Excel más usado ' +
+    'Sub y Function, módulos de clase, formularios (UserForm) con sus controles y eventos, Type, Enum, On Error, With, colecciones, Dictionary, RegExp, MsgBox e InputBox, y el modelo de Excel más usado ' +
     '(Range, Cells, Worksheets, Workbook, Application, WorksheetFunction, Find, Sort, AutoFilter, Copy/PasteSpecial, formatos, nombres, comentarios…). ' +
     'Las funciones de los módulos se usan en las celdas, y corren los eventos Workbook_Open, Worksheet_Change, Worksheet_Activate/Deactivate y Workbook_SheetChange.</div>' +
     '<div class="vbaH">Qué no corre (no es posible fuera de Windows)</div><div class="vbaNota">• Llamadas a DLL de Windows (<b>Declare</b>), objetos COM/ActiveX externos (Outlook, Word, Scripting.FileSystemObject sobre carpetas del disco, ADO).<br>' +
-    '• Complementos <b>.xll</b> y <b>COM</b>.<br>• Formularios de usuario (UserForm) y controles ActiveX: el código se conserva pero su ventana no se muestra.<br>• Leer o escribir archivos del disco (Open … For Input, Dir, Kill).<br>' +
+    '• Complementos <b>.xll</b> y <b>COM</b>.<br>• Controles ActiveX de terceros (calendarios, grillas…) dentro de un formulario: se ven como un recuadro con su nombre.<br>• Leer o escribir archivos del disco (Open … For Input, Dir, Kill).<br>' +
     '• Los eventos que disparan las propias macros al escribir celdas (Excel sí los dispara; acá solo los disparan tus ediciones).</div>' +
     '<div class="vbaH">Seguridad</div><div class="vbaNota">El código de un libro importado no corre hasta que tocás <b>Habilitar contenido</b>, igual que en Excel. El permiso queda guardado para ese código en este dispositivo; si el código cambia, se vuelve a pedir.</div>' +
-    '<div class="vbaH">Al exportar a Excel</div><div class="vbaNota">Si el libro tiene código VBA, <b>Exportar a Excel</b> genera un <b>.xlsm</b> con las macros adentro: módulos, clases, el código de cada hoja y de ThisWorkbook. Excel lo abre con la barra de seguridad de siempre. Los formularios (UserForm) no se exportan. También podés bajar un módulo suelto con <b>📤 Exportar</b> (.bas/.cls).</div>' +
+    '<div class="vbaH">Al exportar a Excel</div><div class="vbaNota">Si el libro tiene código VBA, <b>Exportar a Excel</b> genera un <b>.xlsm</b> con las macros adentro: módulos, clases, el código de cada hoja y de ThisWorkbook. Excel lo abre con la barra de seguridad de siempre. Los formularios (UserForm) se exportan con su diseño. También podés bajar un módulo suelto con <b>📤 Exportar</b> (.bas/.cls).</div>' +
     '<div class="vbaNota">Atajos: <b>Alt+F11</b> abre el código, <b>Alt+F8</b> la lista de macros, <b>F5</b> ejecuta la Sub del cursor, <b>Esc</b> detiene una macro.</div>';
 }

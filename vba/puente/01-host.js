@@ -127,12 +127,14 @@ function vbaCeldaEditable(h, id) {
   if (vbaRun.enUDF) throw new MotorVBA.ErrorVBA(1004, 'Una función usada en una celda no puede cambiar otras celdas');
   if (sheetProtegida[h] && !(typeof celdaDesbloqueada === 'function' && celdaDesbloqueada(h, id)))
     throw new MotorVBA.ErrorVBA(1004, 'La celda o el gráfico que intenta cambiar está en una hoja protegida ("' + h + '")');
+  vbaCopiaDeshacerPendiente();
 }
 function vbaAnotarCelda(r, c) {
   if (r > vbaRun.maxFila) vbaRun.maxFila = r;
   if (c > vbaRun.maxCol) vbaRun.maxCol = c;
 }
 function vbaHojaNueva(nombre, pos) {
+  vbaCopiaDeshacerPendiente();
   if (pos === undefined || pos < 0 || pos > sheets.length) pos = sheets.length;
   sheets.splice(pos, 0, nombre);
   sheetData[nombre] = {}; sheetFormats[nombre] = {}; sheetNotes[nombre] = {}; sheetAttachments[nombre] = {}; sheetProtegida[nombre] = false; sheetProtegidaHash[nombre] = null;
@@ -486,9 +488,10 @@ function crearHostMatriz() {
     nombreLibro: function () { var v = vbaDatos(); return (v && v.archivo) || 'Matriz Contable.xlsm'; },
     usuario: function () { try { return (currentUser && (currentUser.displayName || currentUser.email)) || 'Usuario'; } catch (e) { return 'Usuario'; } },
     exportarPdf: function () { var b = document.getElementById('btnPdf') || document.getElementById('btnPDF'); if (b) b.click(); },
-    inicioMacro: function () { vbaInicioMacro(); },
+    inicioMacro: function (modo) { vbaInicioMacro(modo); },
     finMacro: function (err) { vbaFinMacro(err); }
   };
   if (typeof vbaAgregarHostFormas === 'function') vbaAgregarHostFormas(host);
+  if (typeof vbaAgregarHostFormularios === 'function') vbaAgregarHostFormularios(host);
   return host;
 }

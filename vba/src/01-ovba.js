@@ -121,7 +121,10 @@ function extraerVBAdeCFB(cfb) {
     var codigo = '';
     try { codigo = decodificarTexto(descomprimirOVBA(s, m.desplazamiento), info.pagina); } catch (e) { codigo = "' (No se pudo leer el código de este módulo: " + e.message + ')'; }
     var tipo = tipos[m.nombre.toLowerCase()] || m.tipo;
-    modulos.push({ nombre: m.nombre, tipo: tipo, codigo: codigo.replace(/\r\n?/g, '\n') });
+    var mod = { nombre: m.nombre, tipo: tipo, codigo: codigo.replace(/\r\n?/g, '\n') };
+    // Formulario: su diseño vive en un almacenamiento con el nombre del flujo del módulo
+    if (tipo === 'formulario') { try { mod.formulario = formularioDeCFB(cfb, raiz + (m.stream || m.nombre) + '/'); } catch (e) { mod.formulario = null; } }
+    modulos.push(mod);
   });
   return { proyecto: info.nombreProyecto, pagina: info.pagina, modulos: modulos };
 }

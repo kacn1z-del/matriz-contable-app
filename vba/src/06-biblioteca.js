@@ -28,6 +28,18 @@ var CONSTANTES = {
   vbempty: 0, vbnull: 1, vbinteger: 2, vblong: 3, vbsingle: 4, vbdouble: 5, vbcurrency: 6, vbdate: 7, vbstring: 8, vbobject: 9, vberror: 10, vbboolean: 11, vbvariant: 12, vbdecimal: 14, vbbyte: 17, vbarray: 8192,
   vbusedefault: -2, vbtrue: -1, vbfalse: 0, vbobjecterror: -2147221504,
   vbblack: 0, vbred: 255, vbgreen: 65280, vbyellow: 65535, vbblue: 16711680, vbmagenta: 16711935, vbcyan: 16776960, vbwhite: 16777215,
+  // Formularios (UserForm / MSForms)
+  vbmodal: 1, vbmodeless: 0, vbformcontrolmenu: 0, vbformcode: 1, vbappwindows: 2, vbapptaskmanager: 3, vbformmdiform: 4,
+  fmmultiselectsingle: 0, fmmultiselectmulti: 1, fmmultiselectextended: 2, fmstyledropdowncombo: 0, fmstyledropdownlist: 2,
+  fmorientationauto: -1, fmorientationvertical: 0, fmorientationhorizontal: 1, fmtextalignleft: 1, fmtextaligncenter: 2, fmtextalignright: 3,
+  fmborderstylenone: 0, fmborderstylesingle: 1, fmspecialeffectflat: 0, fmspecialeffectraised: 1, fmspecialeffectsunken: 2, fmspecialeffectetched: 3, fmspecialeffectbump: 6,
+  fmbackstyletransparent: 0, fmbackstyleopaque: 1, fmscrollbarsnone: 0, fmscrollbarshorizontal: 1, fmscrollbarsvertical: 2, fmscrollbarsboth: 3,
+  fmpicturesizemodeclip: 0, fmpicturesizemodestretch: 1, fmpicturesizemodezoom: 3, fmmatchentryfirstletter: 0, fmmatchentrycomplete: 1, fmmatchentrynone: 2,
+  fmliststyleplain: 0, fmliststyleoption: 1, fmmousepointerdefault: 0, fmmousepointerarrow: 1, fmmousepointerhourglass: 11, fmenterfieldbehaviorselectall: 0, fmenterfieldbehaviorrecallselection: 1,
+  fmcyclealltabs: 0, fmcyclecurrentform: 2, fmtabstyletabs: 0, fmtabstylebuttons: 1, fmtabstylenone: 2,
+  vbkeyreturn: 13, vbkeyescape: 27, vbkeytab: 9, vbkeyback: 8, vbkeydelete: 46, vbkeyinsert: 45, vbkeyspace: 32, vbkeyup: 38, vbkeydown: 40, vbkeyleft: 37, vbkeyright: 39,
+  vbkeyhome: 36, vbkeyend: 35, vbkeypageup: 33, vbkeypagedown: 34, vbkeyshift: 16, vbkeycontrol: 17, vbkeymenu: 18, vbkeyadd: 107, vbkeysubtract: 109, vbkeydecimal: 110,
+  vbkeyf1: 112, vbkeyf2: 113, vbkeyf3: 114, vbkeyf4: 115, vbkeyf5: 116, vbkeyf6: 117, vbkeyf7: 118, vbkeyf8: 119, vbkeyf9: 120, vbkeyf10: 121, vbkeyf11: 122, vbkeyf12: 123, vbkey0: 48, vbkey1: 49, vbkey2: 50, vbkey3: 51, vbkey4: 52, vbkey5: 53, vbkey6: 54, vbkey7: 55, vbkey8: 56, vbkey9: 57, vbkeya: 65, vbkeyb: 66, vbkeyc: 67, vbkeyd: 68, vbkeye: 69, vbkeyf: 70, vbkeyg: 71, vbkeyh: 72, vbkeyi: 73, vbkeyj: 74, vbkeyk: 75, vbkeyl: 76, vbkeym: 77, vbkeyn: 78, vbkeyo: 79, vbkeyp: 80, vbkeyq: 81, vbkeyr: 82, vbkeys: 83, vbkeyt: 84, vbkeyu: 85, vbkeyv: 86, vbkeyw: 87, vbkeyx: 88, vbkeyy: 89, vbkeyz: 90,
   // Excel
   xlup: -4162, xldown: -4121, xltoleft: -4159, xltoright: -4161,
   xlvalues: -4163, xlformulas: -4123, xlcomments: -4144, xlpart: 2, xlwhole: 1, xlbyrows: 1, xlbycolumns: 2, xlnext: 1, xlprevious: 2,
@@ -417,6 +429,16 @@ var BIBLIOTECA = {
   },
   // Entorno
   environ: function (a, n) { var k = T(a, n, 0, 'expression').toLowerCase(); return { username: (this.proy.host.usuario && this.proy.host.usuario()) || 'usuario', computername: 'MatrizContable', os: 'MatrizContable' }[k] || ''; },
+  unload: function (args) {
+    var o = args[0];
+    if (o && o.esFormulario) return new Diferido((function* () { yield* o.descargar(1); return VACIO; })());
+    throw err(361, 'No se puede cargar o descargar este objeto');
+  },
+  load: function (args) {
+    var o = args[0];
+    if (o && o.esFormulario) return new Diferido((function* () { if (!o.cargado) { o.proy.iniciarVariablesModulo(o.inst, false); o.inicializado = false; } yield* o.cargar(); return VACIO; })());
+    throw err(361, 'No se puede cargar o descargar este objeto');
+  },
   doevents: function () { return new Espera(new Promise(function (r) { setTimeout(function () { r(0); }, 0); }), 0); },
   beep: function () { return VACIO; },
   shell: function () { throw err(32809, 'Shell (abrir programas de Windows) no está disponible.'); },

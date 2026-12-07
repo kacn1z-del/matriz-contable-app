@@ -580,6 +580,162 @@ Sub Prueba()
     Debug.Print ActiveSheet.Shapes("No existe").Name
     Debug.Print Err.Number
 End Sub`, 'Rectangle 1 1 Verdadero$B$2|-4146 Verdadero|Gastos 5 Verdadero| 3 Bola| 1004', { preparar: conFormas, llamador: 'Rectangle 1' });
+  // ── Formularios (UserForm) ──
+  const conVentana = (guion) => (h) => {
+    h.pasos = []; let veces = 0;
+    h.formularioMostrar = (f) => { h.pasos.push('mostrar ' + f.caption + (f.modal ? '' : ' (no modal)')); if (f.modal) setTimeout(() => guion(f, h.pasos, ++veces), 0); };
+    h.formularioOcultar = () => h.pasos.push('ocultar');
+    h.formularioDescargar = () => h.pasos.push('descargar');
+  };
+  await caso('UserForm: Show modal, eventos, Unload e instancia por defecto', `Public resultado As String
+Sub Prueba()
+  UserForm1.Show
+  Debug.Print "despues: "; resultado
+  Debug.Print "reinicia: "; UserForm1.TextBox1.Text; "|"; UserForm1.Caption
+  Dim f As UserForm1
+  Set f = New UserForm1
+  f.TextBox1 = "otro"
+  Debug.Print TypeName(f); TypeName(f.TextBox1); TypeOf f.TextBox1 Is MSForms.TextBox; f.Controls("TextBox1").Text; f.ListBox1.ListCount; f.ListBox1.List(2)
+  Unload f
+End Sub`,
+    'init 9  2|activate|op1 cambia a Falso|qc 1|term|despues: hola/Dos/2/Verdadero/Verdadero|init 9  2|reinicia: |Alta|init 9  2|UserForm1TextBoxVerdaderootro 3 Tres|qc 1|term',
+    { otros: [{ nombre: 'UserForm1', tipo: 'formulario', codigo: `Private Sub UserForm_Initialize()
+  Me.Caption = "Alta"
+  ListBox1.AddItem "Uno": ListBox1.AddItem "Dos": ListBox1.AddItem "Tres"
+  ComboBox1.List = Array("A", "B", "C")
+  Debug.Print "init"; Controls.Count; Frame1.Controls.Count
+End Sub
+Private Sub UserForm_Activate()
+  Debug.Print "activate"
+End Sub
+Private Sub TextBox1_Change()
+  Label1.Caption = "Hay " & Len(TextBox1.Text)
+End Sub
+Private Sub OptionButton1_Change()
+  Debug.Print "op1 cambia a "; OptionButton1.Value
+End Sub
+Private Sub CommandButton1_Click()
+  resultado = TextBox1.Value & "/" & ListBox1.Value & "/" & ComboBox1.ListIndex & "/" & CheckBox1.Value & "/" & OptionButton2
+  Unload Me
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+  Debug.Print "qc"; CloseMode
+End Sub
+Private Sub UserForm_Terminate()
+  Debug.Print "term"
+End Sub`, formulario: { caption: 'Form', ancho: 240, alto: 180, controles: [
+  { tipo: 'TextBox', nombre: 'TextBox1', x: 10, y: 10, w: 100, h: 18 },
+  { tipo: 'Label', nombre: 'Label1', caption: 'x', x: 10, y: 30, w: 100, h: 18 },
+  { tipo: 'ListBox', nombre: 'ListBox1', x: 10, y: 50, w: 100, h: 50 },
+  { tipo: 'ComboBox', nombre: 'ComboBox1', x: 120, y: 10, w: 100, h: 18 },
+  { tipo: 'CheckBox', nombre: 'CheckBox1', caption: 'Activo', x: 120, y: 30, w: 100, h: 18 },
+  { tipo: 'Frame', nombre: 'Frame1', caption: 'Pago', x: 120, y: 50, w: 100, h: 60, controles: [
+    { tipo: 'OptionButton', nombre: 'OptionButton1', caption: 'Contado', x: 5, y: 5, w: 80, h: 18, valor: '1' },
+    { tipo: 'OptionButton', nombre: 'OptionButton2', caption: 'Crédito', x: 5, y: 25, w: 80, h: 18 } ] },
+  { tipo: 'CommandButton', nombre: 'CommandButton1', caption: 'Aceptar', x: 10, y: 120, w: 72, h: 24, esDefault: true } ] } }],
+      preparar: conVentana(async (f, pasos) => {
+      const c = n => f.control(n);
+      await f.uiCorrer('uiValor', c('TextBox1'), 'hola');
+      await f.uiCorrer('uiIndice', c('ListBox1'), 1);
+      await f.uiCorrer('uiIndice', c('ComboBox1'), 2);
+      await f.uiCorrer('uiClic', c('CheckBox1'));
+      await f.uiCorrer('uiClic', c('OptionButton2'));
+      pasos.push('label=' + c('Label1').caption + ' op1=' + c('OptionButton1').estado);
+      await f.uiCorrer('uiClic', c('CommandButton1'));
+      }) });
+  await caso('UserForm: WithEvents, ControlSource/RowSource, BeforeUpdate, QueryClose, Hide y no modal', `Sub Prueba()
+  Range("D1").Value = "Ana": Range("E1").Value = 10: Range("D2").Value = "Beto": Range("E2").Value = 20: Range("D3").Value = "Caro": Range("E3").Value = 30
+  Range("B1").Value = 99
+  UserForm1.Show
+  Debug.Print "B1 ahora "; Range("B1").Value; " visible "; UserForm1.Visible
+  UserForm1.Show
+  Debug.Print "fin"
+  UserForm1.Show vbModeless
+  Debug.Print "sigue sin esperar"
+End Sub`,
+    'lista: 3 Caro monto:99 paginas: 2 Detalle|clic dinámico en btnDin1 Dinámico|no es número|after 150|cliente  20  Beto|pagina  1 Detalle|no se cierra|B1 ahora 150 visible Falso|fin|lista: 3 Caro monto:150 paginas: 2 Detalle|sigue sin esperar',
+    { otros: [{ nombre: 'cManejador', tipo: 'clase', codigo: `Public WithEvents Boton As MSForms.CommandButton
+Private Sub Boton_Click()
+  Debug.Print "clic dinámico en "; Boton.Name; " "; Boton.Caption
+End Sub` }, { nombre: 'UserForm1', tipo: 'formulario', codigo: `Private col As New Collection
+Private veces As Integer
+Private Sub UserForm_Initialize()
+  Dim b As MSForms.CommandButton, m As cManejador
+  Set b = Me.Controls.Add("Forms.CommandButton.1", "btnDin1", True)
+  b.Caption = "Dinámico": b.Left = 200: b.Top = 150
+  Set m = New cManejador: Set m.Boton = b: col.Add m
+  Debug.Print "lista:"; lstCliente.ListCount; lstCliente.Column(0, 2); " monto:"; txtMonto.Text; " paginas:"; MultiPage1.Pages.Count; MultiPage1.Pages(1).Caption
+End Sub
+Private Sub txtMonto_BeforeUpdate(ByVal Cancel As MSForms.ReturnBoolean)
+  If Not IsNumeric(txtMonto.Text) Then Debug.Print "no es número": Cancel = True
+End Sub
+Private Sub txtMonto_AfterUpdate()
+  Debug.Print "after "; txtMonto.Value
+End Sub
+Private Sub lstCliente_Click()
+  Debug.Print "cliente "; lstCliente.Value; " "; lstCliente.Text
+End Sub
+Private Sub MultiPage1_Change()
+  Debug.Print "pagina "; MultiPage1.Value; MultiPage1.SelectedItem.Caption
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+  veces = veces + 1
+  If CloseMode = vbFormControlMenu And veces = 1 Then Debug.Print "no se cierra": Cancel = True
+End Sub
+Private Sub btnOcultar_Click()
+  Me.Hide
+End Sub`, formulario: { caption: 'Datos', ancho: 300, alto: 200, controles: [
+  { tipo: 'TextBox', nombre: 'txtMonto', x: 10, y: 10, w: 100, h: 18, controlSource: 'Hoja1!B1' },
+  { tipo: 'ListBox', nombre: 'lstCliente', x: 10, y: 30, w: 100, h: 50, rowSource: 'Hoja1!D1:E3', columnCount: 2, boundColumn: 2 },
+  { tipo: 'MultiPage', nombre: 'MultiPage1', x: 120, y: 10, w: 150, h: 100, valor: 0, paginas: [
+     { nombre: 'Page1', caption: 'General', controles: [{ tipo: 'Label', nombre: 'lblA', caption: 'A', x: 4, y: 4, w: 40, h: 12 }] },
+     { nombre: 'Page2', caption: 'Detalle', controles: [] } ] },
+  { tipo: 'CommandButton', nombre: 'btnOcultar', caption: 'Ocultar', x: 10, y: 150, w: 72, h: 24 } ] } }],
+      preparar: conVentana(async (f, pasos, veces) => {
+      const c = n => f.control(n);
+      if (veces === 1) {
+        await f.uiCorrer('uiClic', c('btnDin1'));
+        await f.uiCorrer('uiEntrar', c('txtMonto'));
+        await f.uiCorrer('uiValor', c('txtMonto'), 'abc');
+        const cancel = await f.uiCorrer('uiSalir', c('txtMonto'));
+        pasos.push('salir cancelado=' + cancel);
+        await f.uiCorrer('uiValor', c('txtMonto'), '150');
+        pasos.push('salir cancelado=' + await f.uiCorrer('uiSalir', c('txtMonto')));
+        await f.uiCorrer('uiIndice', c('lstCliente'), 1);
+        await f.uiCorrer('uiValor', c('MultiPage1'), 1);
+        let r = await f.uiCorrer('uiCerrar'); pasos.push('cerrar1=' + r);   // QueryClose cancela la primera vez
+        await f.uiCorrer('uiClic', c('btnOcultar'));
+      } else {
+        pasos.push('otra vez monto=' + c('txtMonto').texto);
+        await f.uiCorrer('uiCerrar');
+      }
+      }) });
+  // Diseño de formulario: escribir los flujos de MS-OFORMS y volver a leerlos
+  (function () {
+    const dis = { caption: 'Cliente "nuevo" ñ', ancho: 300, alto: 210, inicio: 2, fondo: '#ffffcc', controles: [
+      { tipo: 'Label', nombre: 'lbl', x: 6, y: 6, w: 60, h: 12, caption: 'Nombre:', alinear: 3, fuente: { nombre: 'Arial', tam: 10, negrita: true } },
+      { tipo: 'TextBox', nombre: 'txt', x: 70, y: 6, w: 120, h: 18, multiLinea: true, maxLength: 40, controlSource: 'Hoja1!B2', tabIndex: 0 },
+      { tipo: 'ComboBox', nombre: 'cbo', x: 70, y: 30, w: 120, h: 18, estilo: 2, rowSource: 'Hoja1!D1:E9', columnCount: 2, boundColumn: 2, tabIndex: 1 },
+      { tipo: 'CommandButton', nombre: 'ok', x: 200, y: 170, w: 72, h: 24, caption: 'Aceptar', esDefault: true, tabIndex: 3 },
+      { tipo: 'Frame', nombre: 'fra', x: 6, y: 60, w: 140, h: 70, caption: 'Pago', tabIndex: 2, controles: [
+        { tipo: 'OptionButton', nombre: 'op1', x: 6, y: 12, w: 80, h: 16, caption: 'Efectivo', valor: '1', groupName: 'g' },
+        { tipo: 'CheckBox', nombre: 'chk', x: 6, y: 32, w: 80, h: 16, caption: 'IVA', valor: '0', enabled: false } ] },
+      { tipo: 'MultiPage', nombre: 'mp', x: 150, y: 60, w: 140, h: 100, valor: 1, paginas: [
+        { nombre: 'Page1', caption: 'Uno', controles: [{ tipo: 'SpinButton', nombre: 'spn', x: 4, y: 4, w: 13, h: 26, min: 1, max: 9, valor: 3 }] },
+        { nombre: 'Page2', caption: 'Dos', controles: [{ tipo: 'ScrollBar', nombre: 'sb', x: 4, y: 4, w: 100, h: 13, max: 50, grande: 5 }] } ] } ] };
+    const arch = M.escribirFormulario('frmX', { diseno: dis, editado: true }, []);
+    const vb = Buffer.from(arch['\u0003VBFrame']).toString('latin1');
+    const d = M.leerDisenoFormulario(r => arch[r] || null, vb);
+    const busca = (l, n) => { for (const c of l) { if (c.nombre === n) return c; const h = busca(c.controles || [], n) || (c.paginas || []).reduce((a, p) => a || busca(p.controles, n), null); if (h) return h; } return null; };
+    const r = (x) => Math.round(x * 10) / 10;
+    const obtenido = [d.caption, r(d.ancho), r(d.alto), d.inicio, d.fondo, busca(d.controles, 'lbl').caption, busca(d.controles, 'lbl').fuente.nombre, busca(d.controles, 'lbl').fuente.negrita, busca(d.controles, 'lbl').alinear,
+      busca(d.controles, 'txt').multiLinea, busca(d.controles, 'txt').maxLength, busca(d.controles, 'txt').controlSource, busca(d.controles, 'cbo').estilo, busca(d.controles, 'cbo').boundColumn,
+      busca(d.controles, 'ok').esDefault, r(busca(d.controles, 'ok').x), busca(d.controles, 'op1').groupName, busca(d.controles, 'op1').valor, busca(d.controles, 'chk').enabled,
+      busca(d.controles, 'mp').paginas.map(p => p.caption).join('/'), busca(d.controles, 'mp').valor, busca(d.controles, 'spn').max, busca(d.controles, 'spn').valor, busca(d.controles, 'sb').grande].join('|');
+    const esperado = 'Cliente "nuevo" ñ|300|210|2|#ffffcc|Nombre:|Arial|true|3|true|40|Hoja1!B2|2|2|true|200|g|1|false|Uno/Dos|1|9|3|5';
+    if (obtenido === esperado) { ok++; console.log('✔ UserForm: escribir el diseño y volver a leerlo'); }
+    else { mal++; console.log('✘ UserForm: escribir el diseño y volver a leerlo\n   esperado: ' + esperado + '\n   obtenido: ' + obtenido); }
+  })();
   console.log(`\n${ok} correctas, ${mal} con fallas`);
   process.exit(mal ? 1 : 0);
 })();
