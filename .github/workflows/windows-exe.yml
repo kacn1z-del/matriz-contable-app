@@ -1,0 +1,46 @@
+name: App de Windows (.exe)
+
+on:
+  # Se compila solo cuando cambia la app web o la carpeta windows/, o a mano desde Actions → Run workflow
+  push:
+    paths:
+      - 'windows/**'
+      - 'assets/**'
+      - '.github/workflows/windows-exe.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar el .exe
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - name: Descargar el repo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Electron y electron-builder
+        run: npm install --no-audit --no-fund
+
+      - name: Armar el instalador y la versión portable
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # sin certificado de firma
+
+      - name: Subir los .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: MatrizContableCR-Windows
+          path: windows/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
