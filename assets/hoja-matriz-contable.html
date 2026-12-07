@@ -5068,7 +5068,7 @@ function resolverTablaEstructurada(def, spec) {
     }
   }
   var ca = c1, cb = c2;
-  if (cols.length) { ca = Math.min.apply(null, cols); cb = Math.max.apply(null, cols); }
+  if (cols.length) { ca = x23Min(cols); cb = x23Max(cols); }
   var ra, rb;
   if (modo === 'totales') { if (!def.totales) return null; ra = r2 + 1; rb = r2 + 1; }
   else if (esFila) {
@@ -5867,7 +5867,7 @@ function computeExpr(expr) {
         else { var vMx = resolveArg(a); if (!esTextoFecha(String(vMx))) todasFechasMx = false; nums.push(numFechaONum(vMx)); }
       });
       if (!nums.length) return '0';
-      var rMx = Math.max.apply(null, nums);
+      var rMx = nums.reduce(function (a, b) { return b > a ? b : a; }, -Infinity);
       return todasFechasMx ? textoDeSerialFecha(rMx) : fmtNum(rMx);
     }
     if ((inner = matchFn('MIN|MINIMO')) !== null) {
@@ -5879,7 +5879,7 @@ function computeExpr(expr) {
         else { var vMn = resolveArg(a); if (!esTextoFecha(String(vMn))) todasFechasMn = false; nums2.push(numFechaONum(vMn)); }
       });
       if (!nums2.length) return '0';
-      var rMn = Math.min.apply(null, nums2);
+      var rMn = nums2.reduce(function (a, b) { return b < a ? b : a; }, Infinity);
       return todasFechasMn ? textoDeSerialFecha(rMn) : fmtNum(rMn);
     }
     if ((inner = matchFn('CONTAR|COUNT')) !== null) {
@@ -6263,12 +6263,12 @@ if ((inner = matchFn('PROMEDIO|AVERAGE')) !== null) {
 if ((inner = matchFn('MAX|MAXIMO')) !== null) {
       args = splitArgs(inner); nums = [];
       args.forEach(function(a) { if (isRange(a)) rangeNumerosReales(a).forEach(function(n) { nums.push(n); }); else nums.push(resolveNum(a)); });
-      return nums.length ? fmtNum(Math.max.apply(null, nums)) : '0';
+      return nums.length ? fmtNum(x23Max(nums)) : '0';
     }
 if ((inner = matchFn('MIN|MINIMO')) !== null) {
       args = splitArgs(inner); nums = [];
       args.forEach(function(a) { if (isRange(a)) rangeNumerosReales(a).forEach(function(n) { nums.push(n); }); else nums.push(resolveNum(a)); });
-      return nums.length ? fmtNum(Math.min.apply(null, nums)) : '0';
+      return nums.length ? fmtNum(x23Min(nums)) : '0';
     }
 if ((inner = matchFn('CONTAR|COUNT')) !== null) {
       args = splitArgs(inner); var c2 = 0;
@@ -6358,16 +6358,16 @@ if ((inner = matchFn('SUBTOTALES|SUBTOTAL')) !== null) {
         if (fnBase === 1) return stNums.length ? fmtNum(stNums.reduce(function (a, b) { return a + b; }, 0) / stNums.length) : '#DIV/0!';
         if (fnBase === 2) return String(stNums.length);
         if (fnBase === 3) return String(stNoVacias);
-        if (fnBase === 4) return fmtNum(stNums.length ? Math.max.apply(null, stNums) : 0);
-        if (fnBase === 5) return fmtNum(stNums.length ? Math.min.apply(null, stNums) : 0);
+        if (fnBase === 4) return fmtNum(stNums.length ? x23Max(stNums) : 0);
+        if (fnBase === 5) return fmtNum(stNums.length ? x23Min(stNums) : 0);
         if (fnBase === 6) return fmtNum(stNums.length ? stNums.reduce(function (a, b) { return a * b; }, 1) : 0);
       }
       if (args[1] && isRange(args[1])) {
         nums = rangeNums(args[1]);
         if (fnNum === 9 || fnNum === 109) return fmtNum(nums.reduce(function(a,b){return a+b;},0));
         if (fnNum === 1 || fnNum === 101) return fmtNum(nums.reduce(function(a,b){return a+b;},0)/nums.length);
-        if (fnNum === 4 || fnNum === 104) return fmtNum(Math.max.apply(null,nums));
-        if (fnNum === 5 || fnNum === 105) return fmtNum(Math.min.apply(null,nums));
+        if (fnNum === 4 || fnNum === 104) return fmtNum(x23Max(nums));
+        if (fnNum === 5 || fnNum === 105) return fmtNum(x23Min(nums));
         if (fnNum === 2 || fnNum === 102) return String(nums.filter(function(n){return !isNaN(n);}).length);
       }
     }
@@ -6424,7 +6424,7 @@ if ((inner = matchFn('MAX\.SI\.CONJUNTO|MAXIFS')) !== null) {
       var maxCrit = String(resolveArg(args[2] || ''));
       var maxVals = [];
       maxCritRng.forEach(function(v, i){ if (matchCrit(v, maxCrit)) maxVals.push(maxRng[i] || 0); });
-      return maxVals.length ? fmtNum(Math.max.apply(null, maxVals)) : '0';
+      return maxVals.length ? fmtNum(x23Max(maxVals)) : '0';
     }
 if ((inner = matchFn('MIN\.SI\.CONJUNTO|MINIFS')) !== null) {
       args = splitArgs(inner);
@@ -6433,7 +6433,7 @@ if ((inner = matchFn('MIN\.SI\.CONJUNTO|MINIFS')) !== null) {
       var minCrit = String(resolveArg(args[2] || ''));
       var minVals = [];
       minCritRng.forEach(function(v, i){ if (matchCrit(v, minCrit)) minVals.push(minRng[i] || 0); });
-      return minVals.length ? fmtNum(Math.min.apply(null, minVals)) : '0';
+      return minVals.length ? fmtNum(x23Min(minVals)) : '0';
     }
 if ((inner = matchFn('DESVEST\.M|DESVEST|STDEV\.S')) !== null) {
       args = splitArgs(inner); nums = isRange(args[0]) ? rangeNums(args[0]) : args.map(resolveNum);
@@ -7168,12 +7168,12 @@ if ((inner = matchFn('BDPROMEDIO|DAVERAGE')) !== null) {
 if ((inner = matchFn('BDMAX|DMAX')) !== null) {
       args = splitArgs(inner);
       var vs2 = dbCriterio(args[0],resolveArg(args[1]),args[2]).map(toNum);
-      return vs2.length ? fmtNum(Math.max.apply(null,vs2)) : '0';
+      return vs2.length ? fmtNum(x23Max(vs2)) : '0';
     }
 if ((inner = matchFn('BDMIN|DMIN')) !== null) {
       args = splitArgs(inner);
       var vs3 = dbCriterio(args[0],resolveArg(args[1]),args[2]).map(toNum);
-      return vs3.length ? fmtNum(Math.min.apply(null,vs3)) : '0';
+      return vs3.length ? fmtNum(x23Min(vs3)) : '0';
     }
 if ((inner = matchFn('BDCONTAR|DCOUNT')) !== null) {
       args = splitArgs(inner);
@@ -8342,7 +8342,7 @@ if ((inner=matchFn('MODA\.VARIOS|MODE\.MULT'))!==null) {
       nums=isRange(args[0])?rangeNums(args[0]):args.map(resolveNum);
       var freq={};
       nums.forEach(function(n){freq[n]=(freq[n]||0)+1;});
-      var maxF=Math.max.apply(null,Object.values(freq));
+      var maxF=x23Max(Object.values(freq));
       return Object.keys(freq).filter(function(k){return freq[k]===maxF;}).join('; ');
     }
 if ((inner=matchFn('PRUEBA\.FISHER(?!\.)|FISHER(?!\.INV)'))!==null) {
@@ -8693,12 +8693,12 @@ if((inner=matchFn('PROMEDIOA|AVERAGEA'))!==null){
 if((inner=matchFn('MAXA'))!==null){
       args=splitArgs(inner); nums=[];
       args.forEach(function(a){if(isRange(a))rangeNums(a).forEach(function(n){nums.push(n);});else nums.push(resolveNum(a));});
-      return nums.length?fmtNum(Math.max.apply(null,nums)):'0';
+      return nums.length?fmtNum(x23Max(nums)):'0';
     }
 if((inner=matchFn('MINA'))!==null){
       args=splitArgs(inner); nums=[];
       args.forEach(function(a){if(isRange(a))rangeNums(a).forEach(function(n){nums.push(n);});else nums.push(resolveNum(a));});
-      return nums.length?fmtNum(Math.min.apply(null,nums)):'0';
+      return nums.length?fmtNum(x23Min(nums)):'0';
     }
 if((inner=matchFn('CONTARA\.VALORES|COUNTALL'))!==null){
       args=splitArgs(inner); var c=0;
@@ -11728,7 +11728,7 @@ function desplazarFilasPorClave(objs, desde, delta) {
   objs.forEach(function (o) {
     if (!o) return;
     var mover = [];
-    for (var k in x21Plano(o)) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m && parseInt(m[2], 10) - 1 >= desde) mover.push([k, m[1], parseInt(m[2], 10) - 1, o[k]]); }
+    Object.keys(o).forEach(function (k) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m && parseInt(m[2], 10) - 1 >= desde) mover.push([k, m[1], parseInt(m[2], 10) - 1, o[k]]); });
     mover.forEach(function (x) { delete o[x[0]]; });
     mover.forEach(function (x) { if (delta < 0 && x[2] === desde) return; o[x[1] + (x[2] + delta + 1)] = x[3]; });
   });
@@ -13253,7 +13253,7 @@ function renderAllCellsInterno() {
     });
     var validos = valores.filter(function (v) { return v !== null; });
     if (!validos.length) return;
-    var min = Math.min.apply(null, validos), max = Math.max.apply(null, validos);
+    var min = x23Min(validos), max = x23Max(validos);
     var limitesBarra = limitesDeBarra(regla, min, max);
     ids.forEach(function (id, i) {
       var el = document.getElementById('cell_' + id);
@@ -16416,6 +16416,14 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
   var escPiv = cfgH && cfgH.escala;
   if (escPiv && escPiv.desde == null) escPiv = null;
   var filtro = av.filtro && av.filtro.col !== undefined && av.filtro.col !== '' ? av.filtro : null;
+  // Contexto de filtro de cada casilla (para medidas con CALCULAR, TODOS, TOTALAÑO…)
+  var t24 = null, fx24Base = [], agrup24 = av.agrupFilas || (av.agrupNum ? 'x15num' : null);
+  function tabla24() { return t24 || (t24 = x24Tabla(origen, av)); }
+  if (modelo.length) {
+    if (escPiv) fx24Base.push({ col: Number(escPiv.col), prueba: function (v) { return fechaEnEscala(v, escPiv); } });
+    if (filtro) fx24Base.push({ col: Number(filtro.col), prueba: function (v) { return (filtro.excluir || []).indexOf(String(v || '(vacío)')) !== -1 ? false : true; } });
+    if (x15PivExcluir) { var exc24 = x15PivExcluir; fx24Base.push({ col: niveles[0], prueba: function (v, r) { return !exc24[tabla24().clave(niveles[0], agrup24, r)]; } }); }
+  }
   // Árbol de filas: cada nodo junta los números de todo lo que tiene debajo (así los subtotales salen bien con promedio, máx, etc.)
   function nuevoNodo(l, k) { return { l: l, k: k, hijos: {}, orden: [], datos: {} }; }
   var raiz = nuevoNodo('Total general', ''), colKeys = [], colInfo = {};
@@ -16454,7 +16462,7 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
     var nodo = raiz; acumular(raiz, ck, nums);
     niveles.forEach(function (col, li) {
       var kk = clave(col, li === 0 ? (av.agrupFilas || (av.agrupNum ? 'x15num' : null)) : null, r);
-      if (!nodo.hijos[kk.k]) { nodo.hijos[kk.k] = nuevoNodo(kk.l, kk.k); nodo.orden.push(kk.k); }
+      if (!nodo.hijos[kk.k]) { nodo.hijos[kk.k] = nuevoNodo(kk.l, kk.k); nodo.orden.push(kk.k); if (modelo.length) nodo.hijos[kk.k].fx = (nodo.fx || []).concat([{ col: col, agrup: li === 0 ? agrup24 : null, k: kk.k }]); }
       nodo = nodo.hijos[kk.k]; acumular(nodo, ck, nums);
     });
   }
@@ -16471,8 +16479,8 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
       return /^var/.test(fn) ? sc : Math.sqrt(sc);
     }
     if (fn === 'promedio') return arr.reduce(function (a, b) { return a + b; }, 0) / arr.length;
-    if (fn === 'max') return Math.max.apply(null, arr);
-    if (fn === 'min') return Math.min.apply(null, arr);
+    if (fn === 'max') return x23Max(arr);
+    if (fn === 'min') return x23Min(arr);
     return arr.reduce(function (a, b) { return a + b; }, 0);
   }
   // Valor de un nodo en una columna para la medida mi (el campo calculado va al final)
@@ -16484,7 +16492,9 @@ function generarPivoteEnHoja(origen, colFilas, colColumnas, colValores, funcion,
     if (mi < medidas.length) return agregar(d[mi], medidas[mi].fn);
     if (mi >= medidas.length + (calc ? 1 : 0)) {
       var md = modelo[mi - medidas.length - (calc ? 1 : 0)];
-      return x18Resultado(x18Evaluar(md.comp, function (c) { return d[baseModelo + refsModelo.indexOf(c)]; }, (d[baseModelo + refsModelo.indexOf(-1)] || []).length));
+      return x18Resultado(x18Evaluar(md.comp, function (c) { return d[baseModelo + refsModelo.indexOf(c)]; }, (d[baseModelo + refsModelo.indexOf(-1)] || []).length, function () {
+        return new X24Ctx(tabla24(), fx24Base.concat(nodo.fx || [], ck === '\u0000T' || colColumnas === null ? [] : [{ col: colColumnas, agrup: av.agrupCols || null, k: ck }]));
+      }));
     }
     var S = calc.refs.map(function (c, j) { return agregar(d[medidas.length + j], 'suma'); });
     var x; try { x = calc.f(S); } catch (e) { x = NaN; }
@@ -17935,7 +17945,7 @@ document.getElementById('ocrArchivo').addEventListener('change', function () {
 });
 function mostrarResultadoOcr(tabla, destino) {
   if (!tabla.length) { abrirPanel('📷 Datos desde imagen', '<div class="mcrNota">No encontré texto en la foto. Probá con más luz, de frente y sin sombras.</div>', [{ texto: 'Cerrar', ok: true }]); return; }
-  var nCols = Math.max.apply(null, tabla.map(function (f) { return f.length; }));
+  var nCols = x23Max(tabla.map(function (f) { return f.length; }));
   var dudosas = 0;
   var filasHtml = tabla.map(function (f) {
     var tds = ''; for (var c = 0; c < nCols; c++) { var cel = f[c]; var d = cel && cel.conf < 70; if (d) dudosas++; tds += '<td contenteditable="true"' + (d ? ' class="dudoso" title="Revisá este texto"' : '') + '>' + escHtml(cel ? cel.texto : '') + '</td>'; }
@@ -20535,7 +20545,7 @@ function analizarTabla(P) {
     }
   }
   // 8. Distribución
-  if (nums.length && nums[0].noVacios >= 8) { var n0 = nums[0]; ins.push({ icono: '📊', titulo: 'Distribución de “' + n0.nombre + '”', detalle: 'Mirá cómo se reparten los valores: mínimo ' + fmt(Math.min.apply(null, n0.vals.filter(function (t) { return t.trim() !== ''; }).map(numVal).filter(isFinite))) + ', máximo ' + fmt(Math.max.apply(null, n0.vals.filter(function (t) { return t.trim() !== ''; }).map(numVal).filter(isFinite))) + '.', graficoVivo: { tipo: 'histogram', titulo: 'Distribución de ' + n0.nombre, rango: cellId(P.r1 + 1, n0.c) + ':' + cellId(P.r2, n0.c) } }); }
+  if (nums.length && nums[0].noVacios >= 8) { var n0 = nums[0]; ins.push({ icono: '📊', titulo: 'Distribución de “' + n0.nombre + '”', detalle: 'Mirá cómo se reparten los valores: mínimo ' + fmt(x23Min(n0.vals.filter(function (t) { return t.trim() !== ''; }).map(numVal).filter(isFinite))) + ', máximo ' + fmt(x23Max(n0.vals.filter(function (t) { return t.trim() !== ''; }).map(numVal).filter(isFinite))) + '.', graficoVivo: { tipo: 'histogram', titulo: 'Distribución de ' + n0.nombre, rango: cellId(P.r1 + 1, n0.c) + ':' + cellId(P.r2, n0.c) } }); }
   return ins;
 }
 function abrirAnalizarDatos() {
@@ -27389,7 +27399,7 @@ document.getElementById('quickRange').addEventListener('input', function () {
   document.getElementById('quickSum').textContent = 'Suma: ' + fmtNum(Math.round(sum * 100) / 100);
   document.getElementById('quickAvg').textContent = 'Prom: ' + (nums.length ? fmtNum(Math.round(sum / nums.length * 100) / 100) : '0');
   document.getElementById('quickCount').textContent = 'Cont: ' + valores.filter(function (t) { return t !== ''; }).length;
-  var mn = nums.length ? Math.min.apply(null, nums) : 0, mx = nums.length ? Math.max.apply(null, nums) : 0;
+  var mn = nums.length ? x23Min(nums) : 0, mx = nums.length ? x23Max(nums) : 0;
   document.getElementById('quickNum').textContent = 'Núm: ' + nums.length;
   document.getElementById('quickMin').textContent = 'Mín: ' + fmtNum(Math.round(mn * 100) / 100);
   document.getElementById('quickMax').textContent = 'Máx: ' + fmtNum(Math.round(mx * 100) / 100);
@@ -28648,7 +28658,7 @@ function recomendarGraficos(rango) {
     agregar('bar_grouped', 'Columnas agrupadas', 'Compara varias series en cada categoría');
     agregar('bar_stacked', 'Columnas apiladas', 'Muestra el total y cómo se compone');
     if (nS >= 2) {
-      var maxA = Math.max.apply(null, r.series[0].valores.map(Math.abs).concat([0])), maxB = Math.max.apply(null, r.series[1].valores.map(Math.abs).concat([0]));
+      var maxA = x23Max(r.series[0].valores.map(Math.abs).concat([0])), maxB = x23Max(r.series[1].valores.map(Math.abs).concat([0]));
       if (maxA && maxB && (maxA / maxB > 8 || maxB / maxA > 8)) agregar('combo', 'Combinado con eje secundario', 'Las series tienen escalas muy distintas');
     }
     agregar('bar_stacked100', 'Columnas 100 % apiladas', 'Compara la proporción de cada serie');
@@ -28903,7 +28913,7 @@ function crearHojaPrevision(serie, paso, h, conf, m, conStats) {
   }
   var ultFila = n + h;
   // Formato de número con separador de miles (sin decimales si los montos son grandes).
-  var dec = Math.max.apply(null, y.map(Math.abs)) >= 100 ? 0 : 2;
+  var dec = x23Max(y.map(Math.abs)) >= 100 ? 0 : 2;
   for (var rr = 1; rr <= ultFila; rr++) for (var cc = 1; cc <= 4; cc++) {
     var idf = cellId(rr, cc); if (d[idf] === undefined) continue;
     f[idf] = Object.assign({}, f[idf] || {}, { numFormat: { type: 'number', decimals: dec, thousands: true } });
@@ -29948,7 +29958,7 @@ function fmtEjeCorto(n) { var a = Math.abs(n); if (a >= 1e6) return (n / 1e6).to
 function calcularHistograma(values, bins) {
   var v = values.filter(function (x) { return isFinite(x); });
   if (!v.length) return null;
-  var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v);
+  var mn = x23Min(v), mx = x23Max(v);
   var k = Math.max(1, Math.min(40, parseInt(bins, 10) || Math.ceil(Math.log(v.length) / Math.LN2 + 1)));
   if (mn === mx) return { edges: [mn, mx], counts: [v.length] };
   var w = (mx - mn) / k, counts = [], edges = [];
@@ -29962,7 +29972,7 @@ function dibujarHistograma(canvasId, values, opts) {
   var ctx = c.ctx, W = c.W, H = c.H, padL = 38, padR = 8, padT = 14, padB = 28, cW = W - padL - padR, cH = H - padT - padB;
   var h = calcularHistograma(values, opts && opts.bins);
   if (!h) { ctx.fillStyle = '#999'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Sin datos numéricos', W / 2, H / 2); return; }
-  var max = Math.max.apply(null, h.counts) || 1, n = h.counts.length, bw = cW / n;
+  var max = x23Max(h.counts) || 1, n = h.counts.length, bw = cW / n;
   ctx.font = '8px sans-serif'; ctx.textAlign = 'right'; ctx.lineWidth = 1;
   [0, 0.5, 1].forEach(function (fr) { var yy = padT + cH - fr * cH; ctx.strokeStyle = '#e5efd9'; ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke(); ctx.fillStyle = '#5a7a3a'; ctx.fillText(fmtEjeCorto(max * fr), padL - 3, yy + 3); });
   h.counts.forEach(function (cnt, i) {
@@ -29980,7 +29990,7 @@ function dibujarCombinado(canvasId, labels, values, values2) {
   var c = prepararCanvasGrafico(canvasId); if (!c) return;
   var ctx = c.ctx, W = c.W, H = c.H, padL = 38, padR = 38, padT = 14, padB = 26, cW = W - padL - padR, cH = H - padT - padB;
   if (!values2 || !values2.length) { ctx.fillStyle = '#999'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Falta el rango de la serie 2 (la línea)', W / 2, H / 2); return; }
-  var max1 = Math.max.apply(null, values.concat([0])) || 1, max2 = Math.max.apply(null, values2.concat([0])) || 1, n = Math.max(values.length, values2.length);
+  var max1 = x23Max(values.concat([0])) || 1, max2 = x23Max(values2.concat([0])) || 1, n = Math.max(values.length, values2.length);
   ctx.font = '8px sans-serif'; ctx.lineWidth = 1;
   [0, 0.5, 1].forEach(function (fr) {
     var yy = padT + cH - fr * cH; ctx.strokeStyle = '#e5efd9'; ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
@@ -30021,9 +30031,9 @@ function drawChart(canvasId, type, title, labels, values, values2, opts) {
   if (!opts || !opts.tendencia || TIPOS_CON_TENDENCIA.indexOf(type) === -1 || !values || values.length < 2) return;
   var cvs = document.getElementById(canvasId); if (!cvs) return;
   var ctx = cvs.getContext('2d'), W = parseFloat(cvs.dataset.w) || 260, H = parseFloat(cvs.dataset.h) || 160, padL = 38, padR = 8, padT = 8, padB = 26, cW = W - padL - padR, cH = H - padT - padB, n = values.length;
-  var maxAll = values.concat(values2 || []), max = Math.max.apply(null, maxAll) || 1, xs = [], ys = [], px, py;
+  var maxAll = values.concat(values2 || []), max = x23Max(maxAll) || 1, xs = [], ys = [], px, py;
   var parXY = type === 'scatter' && values2 && values2.length;
-  if (parXY) { xs = values.slice(); ys = values2.map(function (v) { return v || 0; }); var xMax = Math.max.apply(null, values) || 1, yMax = Math.max.apply(null, values2) || 1; px = function (x) { return padL + (x / xMax) * cW; }; py = function (y) { return padT + cH - (y / yMax) * cH; }; }
+  if (parXY) { xs = values.slice(); ys = values2.map(function (v) { return v || 0; }); var xMax = x23Max(values) || 1, yMax = x23Max(values2) || 1; px = function (x) { return padL + (x / xMax) * cW; }; py = function (y) { return padT + cH - (y / yMax) * cH; }; }
   else {
     for (var i = 0; i < n; i++) { xs.push(i); ys.push(values[i]); }
     var geo = cvs._geo && cvs._geo.tipo === type ? cvs._geo : null;
@@ -30034,7 +30044,7 @@ function drawChart(canvasId, type, title, labels, values, values2, opts) {
     py = geo ? geo.py : function (y) { return padT + cH - (y / max) * cH; };
   }
   var rg = regresionLineal(xs, ys); if (!rg) return;
-  var xa = Math.min.apply(null, xs), xb = Math.max.apply(null, xs);
+  var xa = x23Min(xs), xb = x23Max(xs);
   ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, cW, cH); ctx.clip();
   ctx.beginPath(); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 3]);
   ctx.moveTo(px(xa), py(rg.m * xa + rg.b)); ctx.lineTo(px(xb), py(rg.m * xb + rg.b)); ctx.stroke();
@@ -30233,7 +30243,7 @@ function dibujarMapaSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
     if (cp) propios[n] = cp;
   });
   var lista = Object.keys(tot).map(function (k) { return tot[k]; });
-  var mn = lista.length ? Math.min.apply(null, lista) : 0, mx = lista.length ? Math.max.apply(null, lista) : 1;
+  var mn = lista.length ? x23Min(lista) : 0, mx = lista.length ? x23Max(lista) : 1;
   if (cfg.ejeMin !== undefined && cfg.ejeMin !== null && isFinite(cfg.ejeMin)) mn = Number(cfg.ejeMin);
   if (cfg.ejeMax !== undefined && cfg.ejeMax !== null && isFinite(cfg.ejeMax)) mx = Number(cfg.ejeMax);
   var base = (cfg.series[0] && cfg.series[0].color) || colorSerieGrafico(cfg, 0);
@@ -30316,7 +30326,7 @@ function dibujarPrevision(ctx, W, H, title, labels, vReal, vPrev, vInf, vSup, no
   if (title) { ctx.fillStyle = '#1e5208'; ctx.font = 'bold ' + (fs + 1) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(textoQueCabe(ctx, title, W - 10), W / 2, fs + 4); padT = fs + 14; }
   var n = Math.max(vReal.length, vPrev.length, labels.length) || 1;
   var todos = [].concat(vReal, vPrev, vInf, vSup).filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
-  var esc = escalaBonita(Math.min.apply(null, todos.concat([0])), Math.max.apply(null, todos.concat([0])), H < 150 ? 3 : 4);
+  var esc = escalaBonita(x23Min(todos.concat([0])), x23Max(todos.concat([0])), H < 150 ? 3 : 4);
   ctx.font = fs + 'px sans-serif';
   var ticks = []; for (var tv = esc.min; tv <= esc.max + esc.paso / 2; tv += esc.paso) ticks.push(Math.round(tv / esc.paso) * esc.paso);
   var anchoEje = 0; ticks.forEach(function (t) { anchoEje = Math.max(anchoEje, ctx.measureText(fmtEjeCorto(t)).width); });
@@ -30872,11 +30882,11 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   var DIA_MS = 86400000, fechasTs = null;
   if (cfg.ejeFechas !== 'texto' && !horizontal && nCat >= 2 && kinds.indexOf('barra') === -1 && !cfg.tablaDatos) {
     var tsTmp = labels.slice(0, nCat).map(function (l) { var t0 = String(l == null ? '' : l).trim(); if (!esFechaEtiqueta(t0)) return null; var dd = fechaDe(t0); return isNaN(dd.getTime()) ? null : dd.getTime(); });
-    if (tsTmp.every(function (t1) { return t1 !== null; }) && Math.max.apply(null, tsTmp) > Math.min.apply(null, tsTmp)) fechasTs = tsTmp;
+    if (tsTmp.every(function (t1) { return t1 !== null; }) && x23Max(tsTmp) > x23Min(tsTmp)) fechasTs = tsTmp;
   }
   if (fechasTs && tend && tend.f) {
     // La tendencia se calcula sobre los días reales
-    var x0T = Math.min.apply(null, fechasTs);
+    var x0T = x23Min(fechasTs);
     tend = ajustarTendencia(fechasTs.map(function (t2) { return (t2 - x0T) / DIA_MS + 1; }), vals[tsi].slice(), cfg.tend, cfg.tendOrden, cfg.tendPeriodo);
   }
   var nSlots = nCat + (tend && tend.f && !fechasTs ? cfg.tendAdelante : 0);
@@ -30905,7 +30915,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     if (cfg.ejeLog && eje === 1 && !apilado) {
       var pos2 = []; series.forEach(function (s, si) { if (ejes[si] === 1) vals[si].forEach(function (v) { if (v > 0) pos2.push(v); }); });
       if (pos2.length) {
-        var e0 = Math.floor(Math.log(Math.min.apply(null, pos2)) / Math.LN10), e1 = Math.ceil(Math.log(Math.max.apply(null, pos2)) / Math.LN10);
+        var e0 = Math.floor(Math.log(x23Min(pos2)) / Math.LN10), e1 = Math.ceil(Math.log(x23Max(pos2)) / Math.LN10);
         if (e1 === e0) e1++;
         if (isFinite(mn) && mn > 0) e0 = Math.floor(Math.log(mn) / Math.LN10);
         if (isFinite(mx) && mx > 0) e1 = Math.ceil(Math.log(mx) / Math.LN10);
@@ -30976,7 +30986,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   var cx = function (i) { return areaX0 + slot * (i + 0.5); }, cy = function (i) { return areaY0 + slot * (i + 0.5); };
   var tMinF = 0, tMaxF = 1, margenF = 0, pxDia = null;
   if (fechasTs) {
-    tMinF = Math.min.apply(null, fechasTs); tMaxF = Math.max.apply(null, fechasTs); margenF = Math.min(18, cW * 0.04);
+    tMinF = x23Min(fechasTs); tMaxF = x23Max(fechasTs); margenF = Math.min(18, cW * 0.04);
     var pxFecha = function (t3) { return areaX0 + margenF + (t3 - tMinF) / (tMaxF - tMinF) * (cW - margenF * 2); };
     pxDia = function (xd) { return pxFecha(tMinF + (xd - 1) * DIA_MS); };
     // i puede ser fraccionario (tendencia): se interpola entre las fechas vecinas
@@ -31261,7 +31271,7 @@ function dibujarDispersionSeries(cvs, ctx, W, H, tipo, title, labels, series, cf
     var pares = xs.map(function (x, i) { return [x, ys[tsi].valores[i]]; }).filter(function (p) { return isFinite(p[0]) && isFinite(p[1]); });
     tend = ajustarTendencia(pares.map(function (p) { return p[0]; }), pares.map(function (p) { return p[1]; }), cfg.tend, cfg.tendOrden, cfg.tendPeriodo);
   }
-  var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+  var xmin = x23Min(xs), xmax = x23Max(xs);
   if (tend && tend.f && cfg.tendAdelante) xmax += (xmax - xmin) / Math.max(1, xs.length - 1) * cfg.tendAdelante;
   var ylo = Infinity, yhi = -Infinity;
   ys.forEach(function (s) { s.valores.forEach(function (v) { ylo = Math.min(ylo, v); yhi = Math.max(yhi, v); }); });
@@ -31567,7 +31577,7 @@ function dibujarCascadaSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
 function dibujarEmbudoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
   var m = marcoGrafico(cvs, ctx, W, H, title, cfg), fs = m.fs, C = m.C, hits = m.hits;
   var vals = ((series[0] && series[0].valores) || []).map(function (v) { return Math.max(0, v); }), n = vals.length; if (!n) return;
-  var max = Math.max.apply(null, vals) || 1, primero = vals[0] || max;
+  var max = x23Max(vals) || 1, primero = vals[0] || max;
   ctx.font = fs + 'px sans-serif';
   var anchoEt = 0; labels.forEach(function (l) { anchoEt = Math.max(anchoEt, ctx.measureText(String(l == null ? '' : l)).width); });
   anchoEt = Math.min(Math.ceil(anchoEt) + 10, W * 0.32);
@@ -31606,7 +31616,7 @@ function dibujarCajaSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
   }).filter(Boolean);
   if (!cajas.length) return;
   var lo = Infinity, hi = -Infinity;
-  cajas.forEach(function (c) { lo = Math.min(lo, c.min, Math.min.apply(null, c.atipicos.concat([c.min]))); hi = Math.max(hi, c.max, Math.max.apply(null, c.atipicos.concat([c.max]))); });
+  cajas.forEach(function (c) { lo = Math.min(lo, c.min, x23Min(c.atipicos.concat([c.min]))); hi = Math.max(hi, c.max, x23Max(c.atipicos.concat([c.max]))); });
   var E = escalaConTicks(lo, hi, cfg, H < 150 ? 3 : 4);
   var x0 = 6 + (cfg.tituloY ? fs + 6 : 0) + anchoTicksGrafico(ctx, E, cfg.ejeFormato, fs), x1 = W - 8, y0 = m.padT, y1 = H - fs - 10 - (cfg.tituloX ? fs + 6 : 0);
   var py = ejeValoresGrafico(ctx, E, x0, x1, y0, y1, fs, C, cfg);
@@ -31686,7 +31696,7 @@ function dibujarBurbujaSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   if (!xs.length) return;
   var ylo = Infinity, yhi = -Infinity, tmax = 0;
   grupos.forEach(function (g) { g.y.forEach(function (v) { ylo = Math.min(ylo, v); yhi = Math.max(yhi, v); }); g.t.forEach(function (v) { tmax = Math.max(tmax, Math.abs(v)); }); });
-  var xlo = Math.min.apply(null, xs), xhi = Math.max.apply(null, xs);
+  var xlo = x23Min(xs), xhi = x23Max(xs);
   var padX = (xhi - xlo) * 0.08 || 1, padY = (yhi - ylo) * 0.12 || 1;
   var EY = escalaConTicks(Math.min(0, ylo - padY), yhi + padY, cfg, H < 150 ? 3 : 4), EX = escalaBonita(xlo - padX, xhi + padX, 4);
   var conLey = cfg.leyenda !== 'no' && (grupos.length > 1 || cfg.leyenda !== 'auto');
@@ -31715,7 +31725,7 @@ function dibujarGanttSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg, ga
   var m = marcoGrafico(cvs, ctx, W, H, title, cfg), fs = m.fs, C = m.C, hits = m.hits;
   var tareas = gantt || ((series[0] && series[0].valores) || []).map(function (v) { return { ini: 0, fin: Math.max(0, v), fecha: false }; });
   var n = tareas.length; if (!n) return;
-  var lo = Math.min.apply(null, tareas.map(function (t) { return t.ini; })), hi = Math.max.apply(null, tareas.map(function (t) { return t.fin; }));
+  var lo = x23Min(tareas.map(function (t) { return t.ini; })), hi = x23Max(tareas.map(function (t) { return t.fin; }));
   var esFecha = tareas.some(function (t) { return t.fecha; });
   if (hi <= lo) hi = lo + 1;
   ctx.font = fs + 'px sans-serif';
@@ -31881,14 +31891,14 @@ function drawChartBase(canvasId, type, title, labels, values, values2, opts) {
   var tiposCategoria = ['bar', 'line', 'area', 'step', 'bar_grouped', 'line_double', 'mixed', 'waterfall'];
   var padL = 38, padR = 8, padB = 26, cW, cH;
   var maxAll = values.concat(values2 || []);
-  var max = Math.max.apply(null, type === 'bubble' ? values : maxAll) || 1;
+  var max = x23Max(type === 'bubble' ? values : maxAll) || 1;
 
   if (tiposCategoria.indexOf(type) !== -1) {
     var n = values.length || 1;
     // En cascada la escala va sobre los acumulados, no sobre cada valor.
     var acum = [], suma = 0; values.forEach(function (v) { acum.push(suma); suma += v; acum.push(suma); });
     var paraEscala = type === 'waterfall' ? acum : maxAll;
-    var esc = escalaBonita(Math.min.apply(null, paraEscala.concat([0])), Math.max.apply(null, paraEscala.concat([0])), H < 150 ? 3 : 4);
+    var esc = escalaBonita(x23Min(paraEscala.concat([0])), x23Max(paraEscala.concat([0])), H < 150 ? 3 : 4);
     ctx.font = fs + 'px sans-serif';
     var ticks = [];
     for (var tv = esc.min; tv <= esc.max + esc.paso / 2; tv += esc.paso) ticks.push(Math.round(tv / esc.paso) * esc.paso);
@@ -31976,7 +31986,7 @@ function drawChartBase(canvasId, type, title, labels, values, values2, opts) {
     var anchoEt = 0; labels.forEach(function (l) { anchoEt = Math.max(anchoEt, ctx.measureText(String(l || '')).width); });
     padL = Math.min(Math.ceil(anchoEt) + 10, Math.round(W * 0.35)); padR = 30; padB = fs + 10;
     cW = W - padL - padR; cH = H - padT - padB;
-    var escH = escalaBonita(Math.min.apply(null, values.concat([0])), Math.max.apply(null, values.concat([0])), 4);
+    var escH = escalaBonita(x23Min(values.concat([0])), x23Max(values.concat([0])), 4);
     var px = function (v) { return padL + (v - escH.min) / (escH.max - escH.min) * cW; }, x0h = px(0);
     var slotH = cH / nh, bh = Math.min(slotH * 0.65, 40);
     ctx.lineWidth = 1; ctx.textAlign = 'center';
@@ -32069,7 +32079,7 @@ function drawChartBase(canvasId, type, title, labels, values, values2, opts) {
     ctx.closePath(); ctx.fill(); ctx.stroke();
   } else if (type === 'scatter') {
     var parXY = !!(values2 && values2.length);
-    var xMax = parXY ? (Math.max.apply(null, values) || 1) : (values.length - 1 || 1), yMax = parXY ? (Math.max.apply(null, values2) || 1) : max;
+    var xMax = parXY ? (x23Max(values) || 1) : (values.length - 1 || 1), yMax = parXY ? (x23Max(values2) || 1) : max;
     if (parXY) { ctx.fillStyle = '#6b8f48'; ctx.font = '8px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(String(Math.round(yMax * 100) / 100), padL - 3, padT + 8); ctx.fillText('0', padL - 3, padT + cH); ctx.textAlign = 'right'; ctx.fillText(String(Math.round(xMax * 100) / 100), W - padR, H - 8); }
     values.forEach(function (v, i4) {
       var xv = parXY ? v : i4, yv = parXY ? (values2[i4] || 0) : v;
@@ -32088,7 +32098,7 @@ function drawChartBase(canvasId, type, title, labels, values, values2, opts) {
   } else if (type === 'bubble') {
     values.forEach(function (v, i11) {
       var x12 = padL + (i11 / (values.length - 1 || 1)) * cW, y12 = padT + cH - (v / max) * cH;
-      var tamB = (values2 && values2.length) ? (values2[i11] || 0) : v, tamMax = (values2 && values2.length) ? (Math.max.apply(null, values2) || 1) : max;
+      var tamB = (values2 && values2.length) ? (values2[i11] || 0) : v, tamMax = (values2 && values2.length) ? (x23Max(values2) || 1) : max;
       var r3 = Math.sqrt(Math.max(0, tamB) / tamMax) * 12 + 3;
       ctx.beginPath(); ctx.arc(x12, y12, r3, 0, Math.PI * 2);
       ctx.fillStyle = colors[i11 % colors.length]; ctx.globalAlpha = 0.6; ctx.fill();
@@ -35887,6 +35897,7 @@ function restore() {
     var pdfPie = localStorage.getItem('mcr_pdfpiepagina_v6');
     if (s) sheets = JSON.parse(s);
     if (d) { sheetData = JSON.parse(d); x21RestaurarHojasGrandes(); }
+    else x21Rescatar(); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
     if (f) sheetFormats = JSON.parse(f);
     if (no) sheetNotes = JSON.parse(no);
     if (at) sheetAttachments = JSON.parse(at);
@@ -37587,7 +37598,7 @@ function sparklineSVG(valores, tipo) {
     var n = parseFloat(limpiaNum(v));
     return isNaN(n) ? 0 : n;
   });
-  var max = Math.max.apply(null, nums), min = Math.min.apply(null, nums);
+  var max = x23Max(nums), min = x23Min(nums);
   if (max === min) { max += 1; min -= 1; }
   var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
   if (tipo === 'barras') {
@@ -38074,7 +38085,7 @@ function prepararGraficoInteractivo(g, d) {
   var s = d.series[k];
   var d2 = Object.assign({}, d, { series: [{ nombre: s.nombre, valores: s.valores }], values: s.valores, values2: null });
   return { d: d2, k: k, n: n, nombre: s.nombre, nombres: d.series.map(function (x) { return x.nombre; }),
-    min: todos.length ? Math.min(0, Math.min.apply(null, todos)) : 0, max: todos.length ? Math.max.apply(null, todos) : 0 };
+    min: todos.length ? Math.min(0, x23Min(todos)) : 0, max: todos.length ? x23Max(todos) : 0 };
 }
 function pintarBarraInteractiva(g, el, inter) {
   var barra = el.querySelector('.cinter');
@@ -38572,7 +38583,7 @@ function dibujarBarras3DSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg)
   var m = marcoGrafico(cvs, ctx, W, H, title, cfg), fs = m.fs, C = m.C, hits = m.hits;
   var ns = series.length, n = labels.length || (series[0] ? series[0].valores.length : 0); if (!n) return;
   var todos = []; series.forEach(function (s) { s.valores.forEach(function (v) { todos.push(v); }); });
-  var E = escalaBonita(Math.min(0, Math.min.apply(null, todos)), Math.max(0, Math.max.apply(null, todos)), 4);
+  var E = escalaBonita(Math.min(0, x23Min(todos)), Math.max(0, x23Max(todos)), 4);
   if (cfg.ejeMin !== undefined && cfg.ejeMin !== '' && isFinite(cfg.ejeMin)) E.min = Number(cfg.ejeMin);
   if (cfg.ejeMax !== undefined && cfg.ejeMax !== '' && isFinite(cfg.ejeMax)) E.max = Number(cfg.ejeMax);
   ctx.font = fs + 'px sans-serif';
@@ -38632,7 +38643,7 @@ function dibujarTorta3DSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
 function dibujarRadialSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
   var m = marcoGrafico(cvs, ctx, W, H, title, cfg), fs = m.fs, C = m.C, hits = m.hits;
   var vals = ((series[0] && series[0].valores) || []).map(function (v) { return Math.max(0, v); }), n = vals.length; if (!n) return;
-  var max = cfg.ejeMax !== undefined && cfg.ejeMax !== '' && isFinite(cfg.ejeMax) ? Number(cfg.ejeMax) : Math.max.apply(null, vals) * 1.1 || 1;
+  var max = cfg.ejeMax !== undefined && cfg.ejeMax !== '' && isFinite(cfg.ejeMax) ? Number(cfg.ejeMax) : x23Max(vals) * 1.1 || 1;
   var cx = W / 2, cy = m.padT + (H - m.padT) / 2 + 2, R = Math.min(W / 2 - 10, (H - m.padT) / 2 - 6), r0 = R * 0.28;
   var anillo = (R - r0) / n, gr = Math.max(3, anillo * 0.72);
   ctx.font = (fs - 1) + 'px sans-serif';
@@ -39887,7 +39898,7 @@ function mostrarVistaCelda() {
     for (var r = b.minR; r <= b.maxR; r++) for (var cc = b.minC; cc <= b.maxC; cc++) { var v = computeValue(cellId(r, cc)); if (v !== '' && v != null) { n++; var x = parseFloat(limpiaNum(v)); if (!isNaN(x) && /\d/.test(String(v)) && !esTextoFecha(String(v))) nums.push(x); } }
     var s = nums.reduce(function (a, y) { return a + y; }, 0), f2 = function (x) { return fmtNum(Math.round(x * 100) / 100); };
     h = '<div class="vcCab"><b>' + cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC) + '</b><span>' + n + ' con datos</span><button type="button" class="vcX">✕</button></div>' +
-      '<div class="vcGrid">' + [['Suma', nums.length ? f2(s) : '—'], ['Promedio', nums.length ? f2(s / nums.length) : '—'], ['Mínimo', nums.length ? f2(Math.min.apply(null, nums)) : '—'], ['Máximo', nums.length ? f2(Math.max.apply(null, nums)) : '—'], ['Números', nums.length]].map(function (p) { return '<div><small>' + p[0] + '</small><b>' + p[1] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="vcGrid">' + [['Suma', nums.length ? f2(s) : '—'], ['Promedio', nums.length ? f2(s / nums.length) : '—'], ['Mínimo', nums.length ? f2(x23Min(nums)) : '—'], ['Máximo', nums.length ? f2(x23Max(nums)) : '—'], ['Números', nums.length]].map(function (p) { return '<div><small>' + p[0] + '</small><b>' + p[1] + '</b></div>'; }).join('') + '</div>' +
       '<div class="vcBotones"><button type="button" data-a="copiarSuma">Copiar la suma</button></div>';
     c.dataset.suma = String(Math.round(s * 100) / 100);
   } else {
@@ -39978,8 +39989,8 @@ function svgSparklineFormula(vals, op) {
   var validos = nums.filter(function (x) { return x !== null; });
   if (!validos.length) return '';
   var color = op.color || (tipo === 'bar' ? op.color1 : '') || '#2563eb', neg = op.negcolor || '#dc2626';
-  var mx = op.max !== undefined && op.max !== '' ? parseFloat(op.max) : (op.ymax !== undefined ? parseFloat(op.ymax) : Math.max.apply(null, validos));
-  var mn = op.min !== undefined && op.min !== '' ? parseFloat(op.min) : (op.ymin !== undefined ? parseFloat(op.ymin) : Math.min.apply(null, validos));
+  var mx = op.max !== undefined && op.max !== '' ? parseFloat(op.max) : (op.ymax !== undefined ? parseFloat(op.ymax) : x23Max(validos));
+  var mn = op.min !== undefined && op.min !== '' ? parseFloat(op.min) : (op.ymin !== undefined ? parseFloat(op.ymin) : x23Min(validos));
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" width="100%" height="100%">';
   if (tipo === 'bar') {
     var tope = op.max !== undefined && op.max !== '' ? parseFloat(op.max) : Math.max(validos.reduce(function (a, b) { return a + Math.max(0, b); }, 0), 1);
@@ -39993,7 +40004,7 @@ function svgSparklineFormula(vals, op) {
     var n = nums.length, bw = W / n, base0 = mn < 0 ? H * (mx / ((mx - Math.min(mn, 0)) || 1)) : H;
     if (tipo === 'column' && mn > 0 && (op.min === undefined || op.min === '')) mn = 0;
     var rango = (mx - Math.min(mn, 0)) || 1;
-    var iMax = nums.indexOf(Math.max.apply(null, validos)), iMin = nums.indexOf(Math.min.apply(null, validos));
+    var iMax = nums.indexOf(x23Max(validos)), iMin = nums.indexOf(x23Min(validos));
     nums.forEach(function (v, i) {
       if (v === null) return;
       var col = v < 0 ? neg : color;
@@ -40324,7 +40335,7 @@ function abrirEstadisticasColumna(cForzada) {
     var mn = orden[0], mx = orden[orden.length - 1], nb = Math.min(8, Math.max(1, unicos)), paso = (mx - mn) / nb || 1, bins = [];
     for (var i = 0; i < nb; i++) bins.push(0);
     nums.forEach(function (x) { bins[Math.min(nb - 1, Math.floor((x - mn) / paso))]++; });
-    var bmax = Math.max.apply(null, bins);
+    var bmax = x23Max(bins);
     extra += '<div class="ecSub">Distribución</div><div class="ecHisto">' + bins.map(function (b, k) {
       return '<div class="ecBarraV" title="' + f2(mn + k * paso) + ' – ' + f2(mn + (k + 1) * paso) + ': ' + b + '"><i style="height:' + Math.max(2, Math.round(b / bmax * 100)) + '%"></i><small>' + b + '</small></div>';
     }).join('') + '</div><div class="ecEje"><span>' + f2(mn) + '</span><span>' + f2(mx) + '</span></div>';
@@ -40757,7 +40768,7 @@ function mostrarCronograma() {
   ov.classList.add('ver');
   if (!items.length) { cuerpo.innerHTML = '<div class="crVacio">No encontré filas con fecha de inicio. Tocá ⚙ para revisar las columnas.</div>'; return; }
   var DIA = 86400000, pxDia = { dias: 44, semanas: 14, meses: 4 }[cronoEstado.zoom];
-  var min = new Date(Math.min.apply(null, items.map(function (x) { return x.ini.getTime(); }))), max = new Date(Math.max.apply(null, items.map(function (x) { return x.fin.getTime(); })));
+  var min = new Date(x23Min(items.map(function (x) { return x.ini.getTime(); }))), max = new Date(x23Max(items.map(function (x) { return x.fin.getTime(); })));
   min = new Date(min.getFullYear(), min.getMonth(), min.getDate() - 3); max = new Date(max.getFullYear(), max.getMonth(), max.getDate() + 4);
   if (cronoEstado.zoom === 'meses') { min = new Date(min.getFullYear(), min.getMonth(), 1); max = new Date(max.getFullYear(), max.getMonth() + 1, 1); }
   var dias = Math.round((max - min) / DIA), ancho = Math.max(dias * pxDia, 300), xDe = function (f) { return Math.round((new Date(f.getFullYear(), f.getMonth(), f.getDate()) - min) / DIA) * pxDia; };
@@ -43877,7 +43888,7 @@ function a11yDescribirGrafico(g, d) {
   var nums = vals.filter(function (x) { return typeof x === 'number' && !isNaN(x); });
   var extra = '';
   if (nums.length > 1) {
-    var max = Math.max.apply(null, nums), min = Math.min.apply(null, nums);
+    var max = x23Max(nums), min = x23Min(nums);
     extra = '. Mayor: ' + labs[vals.indexOf(max)] + ' (' + fmtNum(max) + '); menor: ' + labs[vals.indexOf(min)] + ' (' + fmtNum(min) + ')';
   }
   return 'Gráfico de ' + tipo + (tit ? ': ' + tit : '') + '. ' + partes.join('; ') + (vals.length > n ? '; y ' + (vals.length - n) + ' más' : '') + extra;
@@ -44566,8 +44577,8 @@ Object.assign(PASOS_CONSULTA, {
         if (p.fn === 'CONTAR') return String(l.length);
         if (!nums.length) return String(l[0]);
         if (p.fn === 'PROMEDIO') return String(r2c(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length));
-        if (p.fn === 'MAX') return String(Math.max.apply(null, nums));
-        if (p.fn === 'MIN') return String(Math.min.apply(null, nums));
+        if (p.fn === 'MAX') return String(x23Max(nums));
+        if (p.fn === 'MIN') return String(x23Min(nums));
         return String(r2c(nums.reduce(function (a, b) { return a + b; }, 0)));
       };
       return { cols: otras.map(function (k) { return cols[k]; }).concat(nuevas), filas: orden.map(function (k) { var g = grupos[k]; return g.base.concat(nuevas.map(function (cn) { return agr(g.vals[cn]); })); }) };
@@ -45380,7 +45391,7 @@ function pyAMatriz(x) {
   if (Array.isArray(x)) {
     if (!x.length) return [['']];
     if (x.some(Array.isArray)) {
-      var ancho = Math.max.apply(null, x.map(function (f) { return Array.isArray(f) ? f.length : 1; }));
+      var ancho = x23Max(x.map(function (f) { return Array.isArray(f) ? f.length : 1; }));
       return x.map(function (f) { f = Array.isArray(f) ? f : [f]; var o = []; for (var i = 0; i < ancho; i++) o.push(i < f.length ? pyAValorCelda(f[i]) : ''); return o; });
     }
     return x.map(function (v) { return [pyAValorCelda(v)]; });
@@ -45474,7 +45485,7 @@ function dibujarMapaGeoSeries(geo, cvs, ctx, W, H, tipo, title, labels, series, 
     else if (String(l == null ? '' : l).trim()) sinMapa.push(String(l));
   });
   var lista = Object.keys(tot).map(function (k) { return tot[k]; });
-  var mn = lista.length ? Math.min.apply(null, lista) : 0, mx = lista.length ? Math.max.apply(null, lista) : 1;
+  var mn = lista.length ? x23Min(lista) : 0, mx = lista.length ? x23Max(lista) : 1;
   if (cfg.ejeMin !== undefined && cfg.ejeMin !== null && isFinite(cfg.ejeMin)) mn = Number(cfg.ejeMin);
   if (cfg.ejeMax !== undefined && cfg.ejeMax !== null && isFinite(cfg.ejeMax)) mx = Number(cfg.ejeMax);
   var base = (cfg.series[0] && cfg.series[0].color) || colorSerieGrafico(cfg, 0);
@@ -47466,7 +47477,7 @@ function x10ExtrasLineas(ctx, cfg, kinds, vals, nCat, cx, pyS, colores, slot, C)
     for (var i = 0; i < nCat; i++) {
       var ys = lineas.map(function (si) { var v = vals[si][i]; return v === null || v === undefined || !isFinite(v) ? null : pyS(si)(v); }).filter(function (y) { return y !== null; });
       if (ys.length < 2) continue;
-      ctx.beginPath(); ctx.moveTo(cx(i), Math.min.apply(null, ys)); ctx.lineTo(cx(i), Math.max.apply(null, ys)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx(i), x23Min(ys)); ctx.lineTo(cx(i), x23Max(ys)); ctx.stroke();
     }
     ctx.restore();
   }
@@ -49111,7 +49122,7 @@ function x13IconoDeCelda(hoja, id) {
     var ids = condRangeToIds(reglas[i].range), k = ids.indexOf(id); if (k === -1) continue;
     var vals = ids.map(function (x) { var n = parseFloat(limpiaNum(computeValueEnHoja(hoja, x))); return isNaN(n) ? null : n; });
     var v = vals[k]; if (v === null) return '';
-    var ok = vals.filter(function (x) { return x !== null; }), mn = Math.min.apply(null, ok), mx = Math.max.apply(null, ok);
+    var ok = vals.filter(function (x) { return x !== null; }), mn = x23Min(ok), mx = x23Max(ok);
     var pct = mx === mn ? 100 : (v - mn) / (mx - mn) * 100, l = X13_ICONOS[reglas[i].iconStyle] || X13_ICONOS.semaforo;
     return pct < 33.4 ? l[0] : (pct < 66.7 ? l[1] : l[2]);
   }
@@ -49347,7 +49358,7 @@ var X13_HERRAMIENTAS = {
         return [x.p, x.v, mayores + 1, n > 1 ? Math.floor(menores / (n - 1) * 1000) / 1000 : 1];
       }));
     });
-    var alto = Math.max.apply(null, bloques.map(function (b) { return b.length; })), filas = [];
+    var alto = x23Max(bloques.map(function (b) { return b.length; })), filas = [];
     for (var r = 0; r < alto; r++) { var f = []; bloques.forEach(function (b, k) { var x = b[r] || ['', '', '', '']; f = f.concat(x); if (k < bloques.length - 1) f.push(''); }); filas.push(f); }
     return { filas: filas, negritas: [0], pct: 3 };
   } },
@@ -52119,8 +52130,8 @@ function x15Consolidar(lista, o) {
       if (o.fn === 'contar') v = ns.length;
       else if (!ns.length) { delete d[id]; return; }
       else if (o.fn === 'promedio') v = ns.reduce(function (a, b) { return a + b; }, 0) / ns.length;
-      else if (o.fn === 'max') v = Math.max.apply(null, ns);
-      else if (o.fn === 'min') v = Math.min.apply(null, ns);
+      else if (o.fn === 'max') v = x23Max(ns);
+      else if (o.fn === 'min') v = x23Min(ns);
       else if (o.fn === 'producto') v = ns.reduce(function (a, b) { return a * b; }, 1);
       else v = ns.reduce(function (a, b) { return a + b; }, 0);
       d[id] = String(Math.round(v * 1e9) / 1e9);
@@ -52221,7 +52232,7 @@ sparklineSVG = function (valores, tipo, sp) {
   var W = 70, H = 20;
   if (!valores || !valores.length) return '';
   var nums = valores.map(function (v) { var n = parseFloat(limpiaNum(v)); return isNaN(n) ? 0 : n; });
-  var max = Math.max.apply(null, nums), min = Math.min.apply(null, nums), iMax = nums.indexOf(max), iMin = nums.indexOf(min);
+  var max = x23Max(nums), min = x23Min(nums), iMax = nums.indexOf(max), iMin = nums.indexOf(min);
   var col = sp.color || '#217346', colNeg = sp.colorNeg || '#c0392b', colMarca = sp.colorMarca || '#c0392b', m = sp.marc || {};
   var esp = function (i, n) { if (m.alto && i === iMax) return sp.colorAlto || '#2563eb'; if (m.bajo && i === iMin) return sp.colorBajo || '#b45309'; if (m.primero && i === 0) return '#7c3aed'; if (m.ultimo && i === nums.length - 1) return '#7c3aed'; if (m.neg && n < 0) return colNeg; return null; };
   var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
@@ -53015,11 +53026,11 @@ function x17ArmarPivote(hDest, cfg, nombresExport, cacheId, avisos, wb) {
   var propias = ids.filter(function (c) { return c < BASE_CAMPO_RELACION; });
   var relIds = ids.filter(function (c) { return c >= BASE_CAMPO_RELACION; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).sort(function (a, b) { return a - b; });
   if (!propias.length) propias = [0];
-  var c1 = Math.min.apply(null, propias), c2 = Math.max.apply(null, propias);
+  var c1 = x23Min(propias), c2 = x23Max(propias);
   var conDistinto = medidas.some(function (m) { return m.fn === 'distinto'; });
   // ── Filas de la hoja de origen ──
   var d = sheetData[origen] || {}, maxRow = 0;
-  for (var key in x21Plano(d)) { var mk = /^([A-Z]+)(\d+)$/.exec(key); if (mk && +mk[2] - 1 > maxRow && d[key] !== '' && d[key] !== undefined) { var ck0 = colIndex(mk[1]); if (ck0 >= c1 && ck0 <= c2) maxRow = +mk[2] - 1; } }
+  for (var key of Object.keys(d)) { var mk = /^([A-Z]+)(\d+)$/.exec(key); if (mk && +mk[2] - 1 > maxRow && d[key] !== '' && d[key] !== undefined) { var ck0 = colIndex(mk[1]); if (ck0 >= c1 && ck0 <= c2) maxRow = +mk[2] - 1; } }
   if (maxRow < 1) return null;
   // ── Campos de la caché ──
   var campos = [], porId = {}, vistos = {}, sinTitulo = false, d0 = sheetData[origen] || {};
@@ -53307,7 +53318,7 @@ function x17ArmarPivote(hDest, cfg, nombresExport, cacheId, avisos, wb) {
   }).join('');
   // Ubicación: donde la matriz pinta la tabla (fila 3)
   var dd = sheetData[hDest] || {}, mR = 2, mC = Math.max(1, datos.length);
-  for (var kd in x21Plano(dd)) { var md = /^([A-Z]+)(\d+)$/.exec(kd); if (md) { var rr = +md[2] - 1, cc = colIndex(md[1]); if (rr > mR) mR = rr; if (cc > mC) mC = cc; } }
+  for (var kd of Object.keys(dd)) { var md = /^([A-Z]+)(\d+)$/.exec(kd); if (md) { var rr = +md[2] - 1, cc = colIndex(md[1]); if (rr > mR) mR = rr; if (cc > mC) mC = cc; } }
   var nColEjes = ejeCols.length;
   var loc = 'A3:' + cellId(Math.max(mR, 3 + nColEjes), mC);
   var est = X17_ESTILO[av.estilo] || 'PivotStyleLight16';
@@ -53459,7 +53470,7 @@ function x18Evaluar(comp, datos, filas) {
       if (fn === 'suma') return nums.reduce(function (a, b) { return a + b; }, 0);
       if (!nums.length) return fn === 'promedio' ? NaN : 0;
       if (fn === 'promedio') return nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
-      return fn === 'max' ? Math.max.apply(null, nums) : Math.min.apply(null, nums);
+      return fn === 'max' ? x23Max(nums) : x23Min(nums);
     },
     n: function () { return filas; },
     div: function (a, b, alt) { return b ? a / b : (alt === undefined ? NaN : alt); },
@@ -53587,14 +53598,14 @@ function abrirMedidasX18(tablaIni, editar) {
     return '<div class="lpItem"><span><b>' + escHtml(x.nombre) + '</b> <small>(' + escHtml(x.tabla) + ')</small><br><code style="font-size:11px">' + escHtml(x.formula) + '</code><br><small>Total: ' + escHtml(typeof val === 'number' ? formatearMedidaX18(val, x.formato) : val) + '</small></span><span><button type="button" data-ed="' + i + '">✏️</button><button type="button" data-bo="' + i + '">🗑</button></span></div>';
   }).join('');
   var campos = function (t) { return pivoteLeerEncabezados(t).map(function (e) { return '<button type="button" class="x18Campo" data-n="' + escHtml(e.nombre) + '">' + escHtml(e.nombre) + '</button>'; }).join(''); };
-  var html = '<div class="mcrNota">Una medida es un cálculo con nombre que podés usar en cualquier tabla dinámica de esa tabla (se calcula en cada grupo) y en una celda con <b>=MEDIDA("nombre")</b>. Ejemplos: <code>SUMA([Monto])</code>, <code>DIVIDIR([Ventas Totales]; CONTARFILAS())</code>, <code>SUMA([Monto]) - SUMA([Costo])</code>.</div>' +
+  var html = '<div class="mcrNota">Una medida es un cálculo con nombre que podés usar en cualquier tabla dinámica de esa tabla (se calcula en cada grupo) y en una celda con <b>=MEDIDA("nombre")</b>. Ejemplos: <code>SUMA([Monto])</code>, <code>DIVIDIR([Ventas Totales]; CONTARFILAS())</code>, <code>CALCULAR([Ventas Totales]; [Provincia] = "Cartago")</code>, <code>DIVIDIR([Ventas Totales]; CALCULAR([Ventas Totales]; TODOS()))</code> (% del total), <code>TOTALAÑO([Ventas Totales]; [Fecha])</code> (acumulado del año), <code>CALCULAR([Ventas Totales]; MISMOPERIODOAÑOANTERIOR([Fecha]))</code> (año anterior), <code>CALCULAR([Ventas Totales]; DESPLAZARFECHAS([Fecha]; -1; "mes"))</code>.</div>' +
     (lista || '<div class="mcrNota">Todavía no hay medidas.</div>') +
     '<div class="x11FcSec">' + (m ? 'Modificar medida' : 'Nueva medida') + '</div>' +
     '<label class="mcrF">Tabla</label><select id="x18Tab" class="mcrI">' + tablas.map(function (t) { return '<option' + (t === (m ? m.tabla : tabla) ? ' selected' : '') + '>' + escHtml(t) + '</option>'; }).join('') + '</select>' +
     '<label class="mcrF">Nombre</label><input id="x18Nom" class="mcrI" placeholder="Ej: Ventas Totales" value="' + escHtml(m ? m.nombre : '') + '">' +
     '<label class="mcrF">Fórmula</label><input id="x18For" class="mcrI" placeholder="SUMA([Monto])" value="' + escHtml(m ? m.formula : '') + '" autocapitalize="off" autocomplete="off">' +
     '<div id="x18Campos" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;"></div>' +
-    '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + ['SUMA(', 'PROMEDIO(', 'CONTAR(', 'CONTARA(', 'CONTAR.DISTINTO(', 'MAX(', 'MIN(', 'CONTARFILAS()', 'DIVIDIR('].map(function (t) { return '<button type="button" class="x18Fn">' + t + '</button>'; }).join('') + '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + ['SUMA(', 'PROMEDIO(', 'CONTAR(', 'CONTARA(', 'CONTAR.DISTINTO(', 'MAX(', 'MIN(', 'CONTARFILAS()', 'DIVIDIR(', 'SI(', 'CALCULAR(', 'TODOS()', 'TOTALAÑO(', 'TOTALMES(', 'TOTALTRIMESTRE(', 'MISMOPERIODOAÑOANTERIOR(', 'DESPLAZARFECHAS(', 'MESANTERIOR(', 'MANTENERFILTROS(', ' ; ', ' = "', '"'].map(function (t) { return '<button type="button" class="x18Fn">' + t + '</button>'; }).join('') + '</div>' +
     '<label class="mcrF">Formato</label><select id="x18Fmt" class="mcrI"><option value="">Número</option><option value="moneda"' + (m && m.formato === 'moneda' ? ' selected' : '') + '>Moneda (₡)</option><option value="pct"' + (m && m.formato === 'pct' ? ' selected' : '') + '>Porcentaje</option><option value="entero"' + (m && m.formato === 'entero' ? ' selected' : '') + '>Entero</option></select>' +
     '<div id="x18Prev" class="mcrNota"></div>';
   abrirPanel('📐 Medidas (modelo de datos)', html, [{ texto: 'Cerrar' }, { texto: m ? 'Guardar cambios' : 'Agregar medida', ok: true, accion: function () {
@@ -54222,14 +54233,121 @@ function x21Plano(o) { var r = o && x21PorProxy.get(o); return r ? r.t : o; }
 function x21Activo() { for (var h in x21Hojas) return true; return x21Pendientes.length > 0; }
 function x21Rec(h) { var o = sheetData && sheetData[h]; return o ? x21PorProxy.get(o) || null : null; }
 function x21FilaDe(k) { var m = /\d+$/.exec(k); return m ? +m[0] - 1 : -1; }
-function x21Envolver(h) {
-  var obj = sheetData[h]; if (!obj || typeof obj !== 'object' || x21PorProxy.has(obj)) return null;
-  var rec = { h: h, t: obj, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0 };
-  for (var k in obj) {
-    if (x21EsFormula(obj[k])) rec.formulas.add(k);
-    var m = /^([A-Z]+)(\d+)$/.exec(k);
-    if (m) { var c = colIndex(m[1]), r = +m[2] - 1; if (c > rec.maxCol) rec.maxCol = c; if (r > rec.maxFila) rec.maxFila = r; }
+// ── EXCEL (25) · Hojas grandes guardadas por columnas (mucha menos memoria) ──
+// Un objeto { A1: '…', B1: '…' } gasta ~70–100 bytes por celda (la clave, el texto y la
+// tabla interna). Las hojas vigiladas guardan cada columna en listas compactas: los
+// números van en un Float64Array (8 bytes), los textos repetidos se guardan una sola vez
+// y cada celda solo apunta a su texto. Por fuera se ve igual que un objeto normal: un
+// "Proxy" traduce hoja['B25'] a la columna B, fila 25.
+var X25_RX = /^([A-Z]{1,3})([1-9]\d*)$/, x25PorVista = new WeakMap();
+function X25Store() { this.cols = []; this.n = 0; this.base = {}; }
+X25Store.prototype._col = function (c, r) {
+  var col = this.cols[c];
+  if (!col) col = this.cols[c] = { cap: 0, tipos: new Int8Array(0), nums: null, vals: null, dic: new Map(), sinDic: false };
+  if (r >= col.cap) {
+    var cap = Math.max(r + 1, Math.min(col.cap * 2 || 64, r + 65536));
+    var t = new Int8Array(cap); t.set(col.tipos); col.tipos = t;
+    if (col.nums) { var n = new Float64Array(cap); n.set(col.nums); col.nums = n; }
+    if (col.vals) col.vals.length = cap;
+    col.cap = cap;
   }
+  return col;
+};
+// tipos: 0 vacía · 1 número escrito como texto ("1500.5") · 2 número de JS · 3 texto · 4 otra cosa
+X25Store.prototype.get = function (c, r) {
+  var col = this.cols[c];
+  if (!col || r >= col.cap) return undefined;
+  switch (col.tipos[r]) {
+    case 0: return undefined;
+    case 1: return String(col.nums[r]);
+    case 2: return col.nums[r];
+    default: return col.vals[r];
+  }
+};
+X25Store.prototype.has = function (c, r) { var col = this.cols[c]; return !!(col && r < col.cap && col.tipos[r] !== 0); };
+X25Store.prototype.set = function (c, r, v) {
+  if (v === undefined) return this.del(c, r);
+  var col = this._col(c, r), antes = col.tipos[r];
+  if (typeof v === 'string' && v !== '' && v.length < 22 && String(+v) === v) {
+    if (!col.nums) col.nums = new Float64Array(col.cap);
+    col.nums[r] = +v; col.tipos[r] = 1; if (col.vals) col.vals[r] = undefined;
+  } else if (typeof v === 'number') {
+    if (!col.nums) col.nums = new Float64Array(col.cap);
+    col.nums[r] = v; col.tipos[r] = 2; if (col.vals) col.vals[r] = undefined;
+  } else {
+    if (!col.vals) col.vals = new Array(col.cap);
+    if (typeof v === 'string') {
+      // Los textos repetidos (Cliente, Provincia, Cuenta…) se guardan una sola vez
+      if (!col.sinDic) { var u = col.dic.get(v); if (u === undefined) { if (col.dic.size >= 20000) { col.sinDic = true; col.dic = new Map(); } else col.dic.set(v, v); } else v = u; }
+      col.tipos[r] = 3;
+    } else col.tipos[r] = 4;
+    col.vals[r] = v;
+  }
+  if (antes === 0) this.n++;
+};
+X25Store.prototype.del = function (c, r) {
+  var col = this.cols[c];
+  if (!col || r >= col.cap || col.tipos[r] === 0) return;
+  col.tipos[r] = 0; if (col.vals) col.vals[r] = undefined;
+  this.n--;
+};
+X25Store.prototype.claves = function () {
+  var out = [], cols = this.cols, maxR = 0, letras = [];
+  for (var c = 0; c < cols.length; c++) { letras.push(cols[c] ? colLetter(c) : null); if (cols[c] && cols[c].cap > maxR) maxR = cols[c].cap; }
+  for (var r = 0; r < maxR; r++) for (var c2 = 0; c2 < cols.length; c2++) { var col = cols[c2]; if (col && r < col.cap && col.tipos[r] !== 0) out.push(letras[c2] + (r + 1)); }
+  return out.concat(Object.keys(this.base));
+};
+X25Store.prototype.aPlano = function () {
+  var o = {}, self = this;
+  this.claves().forEach(function (k) { var m = X25_RX.exec(k); o[k] = m ? self.get(colIndex(m[1]), +m[2] - 1) : self.base[k]; });
+  return o;
+};
+// La vista: se usa como si fuera el objeto de la hoja
+function x25Vista(store) {
+  var base = store.base;
+  function parte(k) { if (typeof k !== 'string') return null; var m = X25_RX.exec(k); return m ? [colIndex(m[1]), +m[2] - 1] : null; }
+  var p = new Proxy(base, {
+    get: function (t, k) { var q = parte(k); return q ? store.get(q[0], q[1]) : t[k]; },
+    set: function (t, k, v) { var q = parte(k); if (q) store.set(q[0], q[1], v); else t[k] = v; return true; },
+    has: function (t, k) { var q = parte(k); return q ? store.has(q[0], q[1]) : (k in t); },
+    deleteProperty: function (t, k) { var q = parte(k); if (q) store.del(q[0], q[1]); else delete t[k]; return true; },
+    ownKeys: function () { return store.claves(); },
+    getOwnPropertyDescriptor: function (t, k) {
+      var q = parte(k);
+      if (!q) return Object.getOwnPropertyDescriptor(t, k);
+      if (!store.has(q[0], q[1])) return undefined;
+      return { value: store.get(q[0], q[1]), writable: true, enumerable: true, configurable: true };
+    }
+  });
+  x25PorVista.set(p, store);
+  return p;
+}
+function x25DesdeObjeto(obj) {
+  var vieja = x25PorVista.get(obj);
+  if (vieja) return obj;
+  var st = new X25Store(), keys = Object.keys(obj);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i], m = X25_RX.exec(k);
+    if (m) st.set(colIndex(m[1]), +m[2] - 1, obj[k]); else st.base[k] = obj[k];
+  }
+  return x25Vista(st);
+}
+
+function x21Envolver(h) {
+  var obj0 = sheetData[h]; if (!obj0 || typeof obj0 !== 'object' || x21PorProxy.has(obj0)) return null;
+  // La hoja pasa a guardarse por columnas (EXCEL 25)
+  var obj = x25DesdeObjeto(obj0), st = x25PorVista.get(obj);
+  var rec = { h: h, t: obj, st: st, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0 };
+  st.cols.forEach(function (col, c) {
+    if (!col) return;
+    var letra = colLetter(c), ult = -1;
+    for (var r = 0; r < col.cap; r++) {
+      var tp = col.tipos[r]; if (tp === 0) continue;
+      ult = r;
+      if (tp === 3 && x21EsFormula(col.vals[r])) rec.formulas.add(letra + (r + 1));
+    }
+    if (ult >= 0) { if (c > rec.maxCol) rec.maxCol = c; if (ult > rec.maxFila) rec.maxFila = ult; }
+  });
   function anotar(k, viejo) {
     if (!rec.undo.has(k)) rec.undo.set(k, viejo);
     if (!rec.hist.has(k)) rec.hist.set(k, viejo);
@@ -54245,12 +54363,14 @@ function x21Envolver(h) {
     x21ProgramarGuardado();
   }
   rec.p = new Proxy(obj, {
-    set: function (t, k, v) { if (t[k] !== v || !(k in t)) { anotar(k, t[k]); t[k] = v; if (x21EsFormula(v)) rec.formulas.add(k); else rec.formulas.delete(k); } return true; },
-    deleteProperty: function (t, k) { if (k in t) { anotar(k, t[k]); delete t[k]; rec.formulas.delete(k); } return true; }
+    set: function (t, k, v) { if (t[k] !== v || !(k in t)) { anotar(k, t[k]); t[k] = v; if (x21EsFormula(v)) rec.formulas.add(k); else rec.formulas.delete(k); if (rec.col) x23Tocar(rec, k, v); } return true; },
+    deleteProperty: function (t, k) { if (k in t) { anotar(k, t[k]); delete t[k]; rec.formulas.delete(k); if (rec.col) x23Tocar(rec, k, undefined); } return true; }
   });
   x21PorProxy.set(rec.p, rec);
   x21Hojas[h] = rec;
   sheetData[h] = rec.p;
+  // Desde ahora la hoja se guarda en IndexedDB (localStorage solo lleva la marca)
+  x21ProgramarGuardado();
   // Lo que el cálculo incremental anotó celda por celda de esta hoja ya no hace falta
   try { if (calcInc && calcInc.libro) calcIncReiniciar(); } catch (e) {}
   return rec;
@@ -54258,21 +54378,25 @@ function x21Envolver(h) {
 // Las funciones que recorren una hoja vigilada leen directo el objeto (mucho más rápido)
 (function () {
   var oK = Object.keys, oE = Object.entries, oV = Object.values, oJ = JSON.stringify;
-  Object.keys = function (o) { if (x21KeysOverride && o === x21KeysOverride.o) return x21KeysOverride.k.slice(); return oK(x21Plano(o)); };
-  if (oE) Object.entries = function (o) { return oE(x21Plano(o)); };
-  if (oV) Object.values = function (o) { return oV(x21Plano(o)); };
+  function stDe(o) { var p = x21Plano(o); return (p && typeof p === 'object' && x25PorVista.get(p)) || null; }
+  Object.keys = function (o) {
+    if (x21KeysOverride && o === x21KeysOverride.o) return x21KeysOverride.k.slice();
+    var st = stDe(o); return st ? st.claves() : oK(x21Plano(o));
+  };
+  if (oE) Object.entries = function (o) { var st = stDe(o); if (!st) return oE(x21Plano(o)); var v = x21Plano(o); return st.claves().map(function (k) { return [k, v[k]]; }); };
+  if (oV) Object.values = function (o) { var st = stDe(o); if (!st) return oV(x21Plano(o)); var v = x21Plano(o); return st.claves().map(function (k) { return v[k]; }); };
   JSON.stringify = function (v, r, s) {
     if (v && typeof v === 'object' && x21Activo()) {
-      if (x21PorProxy.has(v)) v = x21Plano(v);
+      if (x21PorProxy.has(v) || x25PorVista.has(v)) v = x21PlanoReal(v);
       else if (!Array.isArray(v)) {
         var ks = oK(v);
         if (ks.length < 200) {
           var copia = null;
           for (var i = 0; i < ks.length; i++) {
             var x = v[ks[i]];
-            if (x && typeof x === 'object' && (x21PorProxy.has(x) || x === sheetData)) {
+            if (x && typeof x === 'object' && (x21PorProxy.has(x) || x25PorVista.has(x) || x === sheetData)) {
               copia = copia || Object.assign({}, v);
-              copia[ks[i]] = x21PorProxy.has(x) ? x21Plano(x) : x21LibroPlano(x);
+              copia[ks[i]] = x21PorProxy.has(x) ? x21PlanoReal(x) : x21LibroPlano(x);
             }
           }
           if (copia) v = copia;
@@ -54282,7 +54406,9 @@ function x21Envolver(h) {
     return oJ.call(JSON, v, r, s);
   };
 })();
-function x21LibroPlano(sd) { var o = {}; for (var h in sd) o[h] = x21Plano(sd[h]); return o; }
+function x21LibroPlano(sd) { var o = {}; for (var h in sd) o[h] = x21PlanoReal(sd[h]); return o; }
+// Un objeto común con las celdas (solo para guardar o copiar; con hojas por columnas se arma en el momento)
+function x21PlanoReal(o) { var p = x21Plano(o), st = p && typeof p === 'object' ? x25PorVista.get(p) : null; return st ? st.aPlano() : p; }
 // Revisa nombres cambiados, hojas reemplazadas o borradas, y envuelve las que crecieron
 function x21Revisar(alCambiar) {
   Object.keys(x21Hojas).forEach(function (h) {
@@ -54298,12 +54424,14 @@ function x21Revisar(alCambiar) {
   for (var h2 in sheetData) {
     var o = sheetData[h2];
     if (!o || typeof o !== 'object' || x21PorProxy.has(o)) continue;
-    if (Object.keys(o).length >= X21_UMBRAL) x21Envolver(h2);
+    var st2 = x25PorVista.get(o);
+    if ((st2 ? st2.n : Object.keys(o).length) >= X21_UMBRAL) x21Envolver(h2);
   }
 }
 function x21RevertirEn(t, mapa, rec) {
   mapa.forEach(function (v, k) {
     if (v === undefined) delete t[k]; else t[k] = v;
+    if (rec && rec.col) x23Tocar(rec, k, v);
     if (rec) { rec.calc.add(k); if (x21EsFormula(v)) rec.formulas.add(k); else rec.formulas.delete(k); var r = x21FilaDe(k); if (r >= 0) rec.sucios[Math.floor(r / X21_PEDAZO)] = 1; rec.ver++; }
   });
 }
@@ -54566,7 +54694,7 @@ function x21LimpiarSobrantes() {
 }
 // Lo que va a localStorage: las hojas chicas completas y una marca para las grandes
 function x21DatosParaLocalStorage() {
-  if (!x21Activo()) return JSON.stringify(sheetData);
+  if (!x21Activo()) { var o0 = {}; for (var h0 in sheetData) o0[h0] = sheetData[h0]; o0.__x21idb__ = []; return JSON.stringify(o0); }
   var o = {}, grandes = [];
   for (var h in sheetData) { if (x21PorProxy.has(sheetData[h]) || x21Cargando[h]) { grandes.push(h); o[h] = {}; } else o[h] = sheetData[h]; }
   o.__x21idb__ = grandes;
@@ -54577,6 +54705,29 @@ function x21RestaurarHojasGrandes() {
   var lista = sheetData && sheetData.__x21idb__;
   if (!Array.isArray(lista)) return;
   delete sheetData.__x21idb__;
+  x21CargarLista(lista);
+}
+// Red de seguridad: si la marca de localStorage se perdió (el sistema borró
+// el almacenamiento chico pero no IndexedDB), se recuperan las hojas grandes
+// que siguen guardadas aparte, en vez de abrir el libro vacío.
+function x21Rescatar() {
+  if (!window.indexedDB) return;
+  x21Tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
+    var lista = [];
+    (keys || []).forEach(function (k) {
+      var p = String(k).split('|'), n = p.pop(), h = p.join('|');
+      if (n !== 'meta' || lista.indexOf(h) !== -1) return;
+      var d = sheetData[h];
+      var vacia = !d || !Object.keys(d).length;
+      var existe = !Array.isArray(sheets) || sheets.indexOf(h) !== -1 || !sheets.length;
+      if (vacia && existe) lista.push(h);
+    });
+    if (!lista.length) return;
+    lista.forEach(function (h) { if (Array.isArray(sheets) && sheets.indexOf(h) === -1) sheets.push(h); });
+    x21CargarLista(lista);
+  }).catch(function () {});
+}
+function x21CargarLista(lista) {
   if (!lista.length) return;
   lista.forEach(function (h) { x21Cargando[h] = true; if (!sheetData[h]) sheetData[h] = {}; });
   var st = document.getElementById('saveStatus');
@@ -54590,13 +54741,15 @@ function x21RestaurarHojasGrandes() {
         if (i >= lista.length) return ok();
         var h = lista[i++], ks = porHoja[h] || [];
         x21Tx('readonly', function (s) { var res = []; ks.forEach(function (k) { var rq = s.get(k); rq.onsuccess = function () { res.push(rq.result); }; }); return { result: res }; }).then(function (res) {
-          var obj = {};
-          (res || []).forEach(function (pz) { for (var k in pz) obj[k] = pz[k]; });
-          var actual = x21Plano(sheetData[h]) || {};
-          for (var k2 in actual) obj[k2] = actual[k2]; // lo que se haya escrito mientras cargaba
-          sheetData[h] = obj;
+          // Se arma directo por columnas (sin pasar por un objeto gigante en memoria)
+          var st = new X25Store();
+          function poner(k, v) { var m = X25_RX.exec(k); if (m) st.set(colIndex(m[1]), +m[2] - 1, v); else st.base[k] = v; }
+          (res || []).forEach(function (pz) { for (var k in pz) poner(k, pz[k]); });
+          var actual = sheetData[h] || {};
+          Object.keys(actual).forEach(function (k2) { poner(k2, actual[k2]); }); // lo que se haya escrito mientras cargaba
+          sheetData[h] = x25Vista(st);
           delete x21Cargando[h];
-          var rec = Object.keys(obj).length >= X21_UMBRAL ? x21Envolver(h) : null;
+          var rec = st.n >= X21_UMBRAL ? x21Envolver(h) : null;
           if (rec) rec.todoSucio = false;
           setTimeout(sig, 0);
         }).catch(function () { delete x21Cargando[h]; setTimeout(sig, 0); });
@@ -54612,6 +54765,604 @@ function x21RestaurarHojasGrandes() {
     if (st) st.textContent = '⚠ No se pudieron abrir las hojas grandes de este equipo';
   });
 }
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (23) · Rangos gigantes al instante
+// SUMA, PROMEDIO, CONTAR, MAX, MIN, SUMAR.SI(.CONJUNTO), CONTAR.SI… sobre columnas de
+// cientos de miles de filas. Antes cada celda del rango pasaba por el motor completo
+// (caché, dependencias, historial de lectura): ~2 s y ~80 MB por millón de celdas.
+// En las hojas grandes (las vigiladas por EXCEL 21) cada columna se guarda una vez como
+// lista de valores y de números ya convertidos; al escribir una celda solo se corrige
+// esa posición. Las fórmulas dentro del rango sí pasan por el motor. La fórmula que lee
+// el rango queda "vigilando" ese rango: si cambia una celda adentro, se recalcula.
+// ════════════════════════════════════════════════════════════════
+// Math.max.apply con un millón de números rompe la pila del navegador: estos aguantan cualquier largo
+function x23Max(a) { var m = -Infinity; for (var i = 0; i < a.length; i++) { var v = +a[i]; if (v > m || v !== v) m = v !== v ? NaN : v; if (m !== m) return NaN; } return m; }
+function x23Min(a) { var m = Infinity; for (var i = 0; i < a.length; i++) { var v = +a[i]; if (v < m || v !== v) m = v !== v ? NaN : v; if (m !== m) return NaN; } return m; }
+var X23_MIN = 2000, X23_F = { formula: true }, X23_RX_NUM = /^-?\d+(?:\.\d+)?$/, x23Pendientes = {};
+function x23Num(x) {
+  if (x === '' || x === null || x === undefined) return 0;
+  if (typeof x === 'number') return x;
+  return X23_RX_NUM.test(x) ? +x : numFechaONum(x);
+}
+function x23Clase(raw) {
+  if (raw === undefined || raw === null || raw === '') return '';
+  if (typeof raw === 'string' && (raw.charAt(0) === '=' || raw.charAt(0) === '{')) return X23_F;
+  return raw;
+}
+// Lista de una columna (filas 0..maxFila) armada una sola vez
+function x23Columna(rec, c) {
+  var cols = rec.col || (rec.col = {}), col = cols[c];
+  if (col && col.vals.length > rec.maxFila) return col;
+  var t = rec.t, L = colLetter(c), n = rec.maxFila + 1, vals = new Array(n), hayF = false;
+  for (var r = 0; r < n; r++) {
+    var v = x23Clase(t[L + (r + 1)]);
+    vals[r] = v;
+    if (v === X23_F) hayF = true;
+  }
+  col = cols[c] = { vals: vals, nums: null, hayF: hayF };
+  return col;
+}
+// Los números de la columna se convierten la primera vez que una suma los pide
+function x23Nums(col) {
+  if (col.nums) return col.nums;
+  var vals = col.vals, n = vals.length, nums = new Float64Array(n);
+  for (var r = 0; r < n; r++) { var v = vals[r]; nums[r] = v === X23_F ? 0 : x23Num(v); }
+  col.nums = nums;
+  return nums;
+}
+// Lo llama la hoja vigilada cada vez que se escribe una celda
+function x23Tocar(rec, k, v) {
+  if (!rec.col) return;
+  var m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) return;
+  var c = colIndex(m[1]), r = +m[2] - 1, col = rec.col[c];
+  if (!col) return;
+  if (r >= col.vals.length) {
+    if (r - col.vals.length > 100000) { delete rec.col[c]; return; }
+    if (col.nums) { var nuevo = new Float64Array(r + 1); nuevo.set(col.nums); col.nums = nuevo; }
+    for (var q = col.vals.length; q < r; q++) col.vals[q] = '';
+  }
+  var cl = x23Clase(v);
+  col.vals[r] = cl;
+  if (cl === X23_F) col.hayF = true;
+  if (col.nums) col.nums[r] = cl === X23_F ? 0 : x23Num(cl);
+}
+function x23Partes(from, to) {
+  var mf = /^\$?([A-Za-z]+)\$?(\d+)$/.exec(from || ''), mt = /^\$?([A-Za-z]+)\$?(\d+)$/.exec(to || from || '');
+  if (!mf || !mt) return null;
+  var c1 = colIndex(mf[1].toUpperCase()), r1 = +mf[2] - 1, c2 = colIndex(mt[1].toUpperCase()), r2 = +mt[2] - 1;
+  return { r1: Math.min(r1, r2), r2: Math.max(r1, r2), c1: Math.min(c1, c2), c2: Math.max(c1, c2) };
+}
+function x23Vigilar(hoja, p) {
+  if (!calcInc || !calcInc.activo || !pilaEvaluacionFormulas.length) return;
+  var quien = pilaEvaluacionFormulas[pilaEvaluacionFormulas.length - 1];
+  var V = calcInc.x23 || (calcInc.x23 = {}), Lh = V[hoja] || (V[hoja] = {});
+  var k = p.r1 + ':' + p.c1 + ':' + p.r2 + ':' + p.c2, w = Lh[k] || (Lh[k] = { r1: p.r1, c1: p.c1, r2: p.r2, c2: p.c2, claves: {} });
+  w.claves[quien] = 1;
+}
+function x23HayDerrames(rec) {
+  if (rec.derrVer === rec.ver) return rec.derr;
+  var hay = false;
+  rec.formulas.forEach(function (k) { if (!hay) { var v = rec.t[k]; if (typeof v === 'string' && v.length > 3 && formulaArrayInfo(v)) hay = true; } });
+  rec.derrVer = rec.ver; rec.derr = hay;
+  return hay;
+}
+// El rango de una hoja grande, listo para leer (o null si no aplica)
+function x23Rango(hoja, from, to) {
+  if (opcionesLibro && opcionesLibro.precisionPantalla) return null;
+  var rec = x21Rec(hoja); if (!rec) return null;
+  var p = x23Partes(from, to); if (!p) return null;
+  var nFil = p.r2 - p.r1 + 1, nCol = p.c2 - p.c1 + 1;
+  if (nFil * nCol < X23_MIN) return null;
+  x23Vigilar(hoja, p);
+  var cols = [];
+  for (var c = p.c1; c <= p.c2; c++) cols.push(x23Columna(rec, c));
+  return { rec: rec, p: p, nFil: nFil, nCol: nCol, cols: cols, derr: x23HayDerrames(rec) };
+}
+// Valor de la celda (fila r, columna j del rango) como lo daría computeValueEnHoja
+function x23Valor(R, r, j, hoja) {
+  var col = R.cols[j], v = r < col.vals.length ? col.vals[r] : '';
+  if (v === X23_F) return computeValueEnHoja(hoja, colLetter(R.p.c1 + j) + (r + 1));
+  if (v === '' && R.derr) { var dv = x12ValorDerramado(hoja, colLetter(R.p.c1 + j) + (r + 1)); return dv === undefined ? '' : dv; }
+  return v;
+}
+// SUMAR.SI / CONTAR.SI sobre un millón de filas: el criterio se prepara una sola vez
+// (mismo resultado que matchCrit, sin volver a analizar el texto del criterio en cada celda)
+var x23Crits = new Map();
+function x23NumRapido(val) {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string' && X23_RX_NUM.test(val)) return +val;
+  return parseFloat(limpiaNum(val));
+}
+function x23CompilarCrit(critOriginal) {
+  var crit = String(critOriginal).trim(), ops = ['>=', '<=', '<>', '!=', '>', '<'];
+  for (var i = 0; i < ops.length; i++) {
+    if (crit.indexOf(ops[i]) === 0) {
+      var op = ops[i], num = parseFloat(crit.substring(op.length));
+      if (op === '<>' || op === '!=') { var dist = crit.substring(2).toLowerCase(); return function (val) { return String(val).toLowerCase() !== dist; }; }
+      if (op === '>=') return function (val) { return x23NumRapido(val) >= num; };
+      if (op === '<=') return function (val) { return x23NumRapido(val) <= num; };
+      if (op === '>') return function (val) { return x23NumRapido(val) > num; };
+      return function (val) { return x23NumRapido(val) < num; };
+    }
+  }
+  var numerico = null;
+  if (crit.charAt(0) === '=') {
+    crit = crit.substring(1).trim();
+    var ncEq = parseFloat(crit);
+    if (crit !== '' && !isNaN(ncEq)) numerico = ncEq;
+  }
+  var resto;
+  if (crit.indexOf('*') >= 0 || crit.indexOf('?') >= 0) {
+    var re = new RegExp('^' + crit.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+    resto = function (val) { return re.test(String(val)); };
+  } else {
+    var bajo = crit.toLowerCase();
+    resto = function (val) { return (typeof val === 'string' ? val : String(val)).toLowerCase() === bajo; };
+  }
+  if (numerico === null) return resto;
+  return function (val) { var nv = x23NumRapido(val); if (!isNaN(nv)) return nv === numerico; return resto(val); };
+}
+(function () {
+  matchCrit = function (val, crit) {
+    var f = x23Crits.get(crit);
+    if (!f) { if (x23Crits.size > 500) x23Crits.clear(); f = x23CompilarCrit(crit); x23Crits.set(crit, f); }
+    return f(val);
+  };
+})();
+(function () {
+  var oVals = rangeVals, oNums = rangeNums, oReales = rangeNumerosReales;
+  function preparar(a) {
+    if (!x21Activo() || parseRef3D(a)) return null;
+    var info = partirRango(a), R = x23Rango(info.hoja, info.from, info.to);
+    if (R) R.hoja = info.hoja;
+    return R;
+  }
+  rangeVals = function (a) {
+    var R = preparar(a); if (!R) return oVals.apply(this, arguments);
+    var out = new Array(R.nFil * R.nCol), i = 0;
+    if (R.nCol === 1 && !R.cols[0].hayF && !R.derr) {
+      var vs = R.cols[0].vals, n0 = vs.length;
+      for (var r0 = R.p.r1; r0 <= R.p.r2; r0++) out[i++] = r0 < n0 ? vs[r0] : '';
+      return out;
+    }
+    for (var r = R.p.r1; r <= R.p.r2; r++) for (var j = 0; j < R.nCol; j++) out[i++] = x23Valor(R, r, j, R.hoja);
+    return out;
+  };
+  rangeNums = function (a) {
+    var R = preparar(a); if (!R) return oNums.apply(this, arguments);
+    var out = new Array(R.nFil * R.nCol), i = 0;
+    for (var r = R.p.r1; r <= R.p.r2; r++) for (var j = 0; j < R.nCol; j++) {
+      var col = R.cols[j];
+      if (r >= col.vals.length) { out[i++] = R.derr ? x23Num(x23Valor(R, r, j, R.hoja)) : 0; continue; }
+      var v = col.vals[r];
+      out[i++] = v === X23_F || (v === '' && R.derr) ? numFechaONum(x23Valor(R, r, j, R.hoja)) : x23Nums(col)[r];
+    }
+    return out;
+  };
+  // PROMEDIO, CONTAR, MAX, MIN: solo las celdas con número
+  rangeNumerosReales = function (a) {
+    var R = preparar(a); if (!R) return oReales.apply(this, arguments);
+    var out = [];
+    for (var r = R.p.r1; r <= R.p.r2; r++) for (var j = 0; j < R.nCol; j++) {
+      var col = R.cols[j], v = r < col.vals.length ? col.vals[r] : '';
+      if (v === X23_F || (v === '' && R.derr)) v = x23Valor(R, r, j, R.hoja);
+      if (v === '' || v === null || v === undefined || typeof v === 'boolean') continue;
+      if (typeof v === 'number') { out.push(v); continue; }
+      if (X23_RX_NUM.test(v)) { out.push(+v); continue; }
+      var t = String(v).trim();
+      if (t !== '' && !isNaN(parseFloat(limpiaNum(t)))) out.push(numFechaONum(v));
+    }
+    return out;
+  };
+  // Al empezar cada pasada: las celdas que cambiaron dentro de un rango vigilado
+  // hacen recalcular a la fórmula que lo lee (y lo que depende de ella)
+  var oIni = calcIncIniciarPasada;
+  calcIncIniciarPasada = function () {
+    var V = calcInc && calcInc.x23;
+    if (V && calcInc.libro === sheetData) {
+      for (var h in x21Hojas) {
+        var rec = x21Hojas[h], Lh = V[h]; if (!Lh || !rec.calc || !rec.calc.size) continue;
+        var ws = Object.keys(Lh).map(function (k) { return Lh[k]; });
+        rec.calc.forEach(function (k) {
+          var m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) return;
+          var c = colIndex(m[1]), r = +m[2] - 1;
+          for (var q = 0; q < ws.length; q++) { var w = ws[q]; if (r >= w.r1 && r <= w.r2 && c >= w.c1 && c <= w.c2) for (var cl in w.claves) x23Pendientes[cl] = 1; }
+        });
+      }
+    }
+    var res = oIni.apply(this, arguments);
+    var pend = Object.keys(x23Pendientes); x23Pendientes = {};
+    if (pend.length && calcInc.activo) {
+      var cola = pend.slice(), visto = {};
+      while (cola.length) { var k2 = cola.pop(); if (visto[k2]) continue; visto[k2] = 1; delete calcInc.valores[k2]; delete calcInc.valoresCrudos[k2]; var deps = calcInc.dep[k2]; if (deps) for (var pq in deps) if (!visto[pq]) cola.push(pq); }
+    }
+    return res;
+  };
+  var oRei = calcIncReiniciar;
+  calcIncReiniciar = function () { var r = oRei.apply(this, arguments); calcInc.x23 = {}; return r; };
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (24) · Medidas tipo DAX: CALCULAR, filtros de contexto y tiempo
+// Las medidas ahora se leen con un analizador de verdad (no con reemplazos de texto) y se
+// calculan en un "contexto de filtro", como en Power Pivot: en una tabla dinámica cada
+// casilla filtra la tabla por su fila y su columna; CALCULAR cambia esos filtros.
+//   Ventas Totales      := SUMA([Monto])
+//   Ventas Cartago      := CALCULAR([Ventas Totales]; [Provincia] = "Cartago")
+//   % del total         := DIVIDIR([Ventas Totales]; CALCULAR([Ventas Totales]; TODOS()))
+//   Acumulado del año   := TOTALAÑO([Ventas Totales]; [Fecha])
+//   Año anterior        := CALCULAR([Ventas Totales]; MISMOPERIODOAÑOANTERIOR([Fecha]))
+//   Crecimiento         := DIVIDIR([Ventas Totales] - [Año anterior]; [Año anterior])
+//   Mes anterior        := CALCULAR([Ventas Totales]; DESPLAZARFECHAS([Fecha]; -1; "mes"))
+// ════════════════════════════════════════════════════════════════
+var X24_AGG = { 'SUMA': 'suma', 'SUM': 'suma', 'PROMEDIO': 'promedio', 'AVERAGE': 'promedio', 'CONTAR': 'contar', 'COUNT': 'contar', 'CONTARA': 'contara', 'COUNTA': 'contara', 'MAX': 'max', 'MIN': 'min', 'CONTAR.DISTINTO': 'distinto', 'DISTINCTCOUNT': 'distinto', 'DISTINTO': 'distinto' };
+var X24_HASTA = { 'FECHASAÑOHASTA': 'anio', 'FECHASANOHASTA': 'anio', 'DATESYTD': 'anio', 'FECHASMESHASTA': 'mes', 'DATESMTD': 'mes', 'FECHASTRIMESTREHASTA': 'trimestre', 'DATESQTD': 'trimestre' };
+var X24_TOTAL = { 'TOTALAÑO': 'anio', 'TOTALANO': 'anio', 'TOTALYTD': 'anio', 'TOTALMES': 'mes', 'TOTALMTD': 'mes', 'TOTALTRIMESTRE': 'trimestre', 'TOTALQTD': 'trimestre' };
+var X24_UNIDAD = { 'AÑO': 'anio', 'ANO': 'anio', 'AÑOS': 'anio', 'ANOS': 'anio', 'YEAR': 'anio', 'MES': 'mes', 'MESES': 'mes', 'MONTH': 'mes', 'TRIMESTRE': 'trimestre', 'QUARTER': 'trimestre', 'DIA': 'dia', 'DÍA': 'dia', 'DIAS': 'dia', 'DÍAS': 'dia', 'DAY': 'dia' };
+
+// ── Analizador ──
+function x24Tokens(s) {
+  var t = [], i = 0, n = s.length;
+  while (i < n) {
+    var ch = s.charAt(i);
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/\d/.test(ch) || (ch === '.' && /\d/.test(s.charAt(i + 1)))) {
+      var m = /^\d*(?:[.,]\d+)?(?:[eE][+-]?\d+)?/.exec(s.slice(i));
+      t.push({ t: 'num', v: parseFloat(m[0].replace(',', '.')) }); i += m[0].length; continue;
+    }
+    if (ch === '"') { var j = i + 1, txt = ''; while (j < n) { if (s.charAt(j) === '"') { if (s.charAt(j + 1) === '"') { txt += '"'; j += 2; continue; } break; } txt += s.charAt(j++); } if (j >= n) throw new Error('Falta cerrar unas comillas.'); t.push({ t: 'str', v: txt }); i = j + 1; continue; }
+    if (ch === "'") { var k = s.indexOf("'", i + 1); if (k < 0) throw new Error('Falta cerrar una comilla simple.'); t.push({ t: 'tabla', v: s.slice(i + 1, k) }); i = k + 1; continue; }
+    if (ch === '[') { var e = s.indexOf(']', i); if (e < 0) throw new Error('Falta cerrar un corchete ].'); t.push({ t: 'ref', v: s.slice(i + 1, e).trim() }); i = e + 1; continue; }
+    var dos = s.substr(i, 2);
+    if (dos === '<>' || dos === '<=' || dos === '>=' || dos === '!=' || dos === '==') { t.push({ t: 'op', v: dos === '!=' ? '<>' : (dos === '==' ? '=' : dos) }); i += 2; continue; }
+    if ('+-*/()<>=;{}'.indexOf(ch) >= 0) { t.push({ t: 'op', v: ch }); i++; continue; }
+    if (ch === ',') { t.push({ t: 'op', v: ';' }); i++; continue; }
+    var w = /^[A-Za-zÁÉÍÓÚÑÜáéíóúñü_][\wÁÉÍÓÚÑÜáéíóúñü.]*/.exec(s.slice(i));
+    if (w) { t.push({ t: 'id', v: w[0] }); i += w[0].length; continue; }
+    throw new Error('No entiendo el carácter "' + ch + '".');
+  }
+  return t;
+}
+function x24Parsear(tabla, formula, pila) {
+  var s = String(formula || '').trim().replace(/^:?=/, '').replace(/^[^\[\(]*:=/, '');
+  if (!s) throw new Error('La fórmula está vacía.');
+  var T = x24Tokens(s), p = 0, refs = [], ctx = false;
+  function ver(v) { return T[p] && T[p].t === 'op' && T[p].v === v; }
+  function tomar(v) { if (!ver(v)) throw new Error('Esperaba "' + v + '"' + (T[p] ? ' antes de "' + (T[p].v) + '"' : ' al final') + '.'); p++; }
+  function ref(c) { if (refs.indexOf(c) === -1) refs.push(c); }
+  function campo() {
+    var pre = null;
+    if (T[p] && (T[p].t === 'tabla' || T[p].t === 'id') && T[p + 1] && T[p + 1].t === 'ref') pre = T[p++].v;
+    if (!T[p] || T[p].t !== 'ref') throw new Error('Esperaba un campo entre corchetes, como [Monto].');
+    var nombre = T[p++].v, c = x18BuscarCampo(tabla, nombre, pre);
+    if (c === null) throw new Error('No encontré el campo [' + nombre + '] en "' + tabla + '".');
+    return c;
+  }
+  function expr() {
+    var a = suma();
+    if (T[p] && T[p].t === 'op' && ['=', '<>', '<', '>', '<=', '>='].indexOf(T[p].v) >= 0) { var op = T[p++].v; a = { t: 'cmp', op: op, a: a, b: suma() }; }
+    return a;
+  }
+  function suma() { var a = prod(); while (ver('+') || ver('-')) { var op = T[p++].v; a = { t: 'bin', op: op, a: a, b: prod() }; } return a; }
+  function prod() { var a = unario(); while (ver('*') || ver('/')) { var op = T[p++].v; a = { t: 'bin', op: op, a: a, b: unario() }; } return a; }
+  function unario() { if (ver('-')) { p++; return { t: 'neg', a: unario() }; } if (ver('+')) { p++; return unario(); } return primario(); }
+  function args(fn) { var L = []; if (ver(')')) { p++; return L; } L.push(fn()); while (ver(';')) { p++; L.push(fn()); } tomar(')'); return L; }
+  function literal() {
+    var tk = T[p];
+    if (tk && tk.t === 'num') { p++; return tk.v; }
+    if (tk && tk.t === 'str') { p++; return tk.v; }
+    if (ver('-') && T[p + 1] && T[p + 1].t === 'num') { p += 2; return -T[p - 1].v; }
+    if (tk && tk.t === 'id' && /^(VERDADERO|TRUE|FALSO|FALSE)$/i.test(tk.v)) { p++; return /^(VERDADERO|TRUE)$/i.test(tk.v) ? 'VERDADERO' : 'FALSO'; }
+    throw new Error('Esperaba un valor (número o texto entre comillas) para comparar.');
+  }
+  function unidad() {
+    var tk = T[p++]; if (!tk) throw new Error('Falta la unidad ("año", "mes", "trimestre" o "día").');
+    var u = X24_UNIDAD[String(tk.v).toUpperCase()];
+    if (!u) throw new Error('La unidad "' + tk.v + '" no se conoce: usá "año", "trimestre", "mes" o "día".');
+    return u;
+  }
+  // Un argumento de filtro de CALCULAR
+  function filtro() {
+    var tk = T[p];
+    if (tk && tk.t === 'id' && T[p + 1] && T[p + 1].t === 'op' && T[p + 1].v === '(') {
+      var nm = tk.v.toUpperCase();
+      if (nm === 'MANTENERFILTROS' || nm === 'KEEPFILTERS') { p += 2; var fk = filtro(); tomar(')'); fk.mantener = true; return fk; }
+      if (nm === 'TODOS' || nm === 'ALL' || nm === 'QUITARFILTROS' || nm === 'REMOVEFILTERS') { p += 2; var cs = args(campo); return { t: 'todos', cols: cs.length ? cs : null }; }
+      if (X24_HASTA[nm]) { p += 2; var cH = args(campo)[0]; return { t: 'hasta', col: cH, nivel: X24_HASTA[nm] }; }
+      if (nm === 'MISMOPERIODOAÑOANTERIOR' || nm === 'MISMOPERIODOANOANTERIOR' || nm === 'SAMEPERIODLASTYEAR') { p += 2; var cM = args(campo)[0]; return { t: 'desplazar', col: cM, n: -1, u: 'anio' }; }
+      if (nm === 'MESANTERIOR' || nm === 'PREVIOUSMONTH') { p += 2; return { t: 'desplazar', col: args(campo)[0], n: -1, u: 'mes', entero: true }; }
+      if (nm === 'AÑOANTERIOR' || nm === 'ANOANTERIOR' || nm === 'PREVIOUSYEAR') { p += 2; return { t: 'desplazar', col: args(campo)[0], n: -1, u: 'anio', entero: true }; }
+      if (nm === 'TRIMESTREANTERIOR' || nm === 'PREVIOUSQUARTER') { p += 2; return { t: 'desplazar', col: args(campo)[0], n: -1, u: 'trimestre', entero: true }; }
+      if (nm === 'DESPLAZARFECHAS' || nm === 'DATEADD') {
+        p += 2; var cD = campo(); tomar(';'); var nD = literal(); tomar(';'); var uD = unidad(); tomar(')');
+        if (typeof nD !== 'number') throw new Error('DESPLAZARFECHAS: el segundo dato es cuántos períodos (un número, ej. -1).');
+        return { t: 'desplazar', col: cD, n: nD, u: uD };
+      }
+    }
+    // [Campo] operador valor
+    var c = campo();
+    if (!(T[p] && T[p].t === 'op' && ['=', '<>', '<', '>', '<=', '>='].indexOf(T[p].v) >= 0)) throw new Error('En CALCULAR, después del campo va una comparación, como [Provincia] = "Cartago".');
+    var op = T[p++].v, val;
+    if (ver('{')) { p++; val = [literal()]; while (ver(';')) { p++; val.push(literal()); } tomar('}'); if (op !== '=' && op !== '<>') throw new Error('Una lista { } solo se compara con = o <>.'); }
+    else val = literal();
+    return { t: 'cmp', col: c, op: op, val: val };
+  }
+  function primario() {
+    var tk = T[p];
+    if (!tk) throw new Error('La fórmula termina antes de tiempo.');
+    if (tk.t === 'num') { p++; return { t: 'num', v: tk.v }; }
+    if (tk.t === 'str') throw new Error('Los textos entre comillas solo van dentro de una comparación de CALCULAR.');
+    if (ver('(')) { p++; var e = expr(); tomar(')'); return e; }
+    if (tk.t === 'ref') {
+      p++;
+      var m = x18BuscarMedida(tabla, tk.v);
+      if (!m) {
+        if (x18BuscarCampo(tabla, tk.v) !== null) throw new Error('[' + tk.v + '] es un campo: usalo dentro de una función, como SUMA([' + tk.v + ']).');
+        throw new Error('No existe la medida [' + tk.v + '] en "' + tabla + '".');
+      }
+      if (pila.indexOf(m) !== -1) throw new Error('La medida [' + tk.v + '] se usa a sí misma.');
+      var sub = x24Parsear(tabla, m.formula, pila.concat([m]));
+      sub.refs.forEach(ref); if (sub.ctx) ctx = true;
+      return { t: 'med', ast: sub.ast, nombre: m.nombre };
+    }
+    if (tk.t === 'id') {
+      var nm = tk.v.toUpperCase();
+      if (!(T[p + 1] && T[p + 1].t === 'op' && T[p + 1].v === '(')) throw new Error('"' + tk.v + '" no se entiende aquí (¿le faltan los paréntesis?).');
+      p += 2;
+      if (X24_AGG[nm]) { var c = campo(); tomar(')'); ref(c); return { t: 'agg', fn: X24_AGG[nm], col: c }; }
+      if (nm === 'CONTARFILAS' || nm === 'COUNTROWS') { while (!ver(')') && T[p]) p++; tomar(')'); ref(-1); return { t: 'n' }; }
+      if (nm === 'DIVIDIR' || nm === 'DIVIDE') { var a = args(expr); if (a.length < 2 || a.length > 3) throw new Error('DIVIDIR lleva 2 o 3 datos: DIVIDIR(numerador; denominador; [si es cero]).'); return { t: 'div', a: a[0], b: a[1], c: a[2] }; }
+      if (nm === 'SI' || nm === 'IF') { var s2 = args(expr); if (s2.length < 2 || s2.length > 3) throw new Error('SI lleva 2 o 3 datos: SI(condición; si sí; [si no]).'); return { t: 'si', c: s2[0], a: s2[1], b: s2[2] }; }
+      if (nm === 'ABS' || nm === 'REDONDEAR' || nm === 'ROUND') { var r2 = args(expr); return { t: 'mat', f: nm === 'ABS' ? 'abs' : 'red', a: r2[0], b: r2[1] }; }
+      if (nm === 'CALCULAR' || nm === 'CALCULATE') {
+        ctx = true;
+        var e2 = expr(), fs = [];
+        while (ver(';')) { p++; fs.push(filtro()); }
+        tomar(')');
+        return { t: 'calc', e: e2, f: fs };
+      }
+      if (X24_TOTAL[nm]) { ctx = true; var e3 = expr(); tomar(';'); var cT = campo(); tomar(')'); return { t: 'calc', e: e3, f: [{ t: 'hasta', col: cT, nivel: X24_TOTAL[nm] }] }; }
+      throw new Error('La función ' + tk.v + ' no existe en las medidas. Se pueden usar: SUMA, PROMEDIO, CONTAR, CONTARA, MAX, MIN, CONTAR.DISTINTO, CONTARFILAS, DIVIDIR, SI, CALCULAR, TODOS, TOTALAÑO, TOTALMES, TOTALTRIMESTRE, MISMOPERIODOAÑOANTERIOR, DESPLAZARFECHAS.');
+    }
+    throw new Error('No entiendo "' + tk.v + '" en esa posición.');
+  }
+  var ast = expr();
+  if (p < T.length) throw new Error('Sobra algo al final de la fórmula: "' + T[p].v + '".');
+  return { ast: ast, refs: refs, ctx: ctx };
+}
+
+// ── Tabla del modelo: filas, valores e índices para filtrar rápido ──
+function x24Tabla(hoja, av) {
+  var d = x21Plano(sheetData[hoja]) || {}, propias = pivoteLeerEncabezadosPropios(hoja).map(function (e) { return e.col; });
+  var rec = x21Rec(hoja), maxRow = rec ? rec.maxFila : 0;
+  if (!rec) for (var k in d) { var m = /^[A-Z]+(\d+)$/.exec(k); if (m && +m[1] - 1 > maxRow) maxRow = +m[1] - 1; }
+  var letras = propias.map(function (c) { return colLetter(c); }), filas = [];
+  for (var r = 1; r <= maxRow; r++) {
+    for (var j = 0; j < letras.length; j++) { var x = d[letras[j] + (r + 1)]; if (x !== undefined && x !== '') { filas.push(r); break; } }
+  }
+  var T = { hoja: hoja, av: av || {}, filas: filas, cols: {}, ind: {}, fechas: {} };
+  T.val = function (col, r) {
+    var a = T.cols[col];
+    if (!a) { a = T.cols[col] = {}; }
+    var v = a[r];
+    if (v === undefined) { v = valorCampoPivote(hoja, r, col); a[r] = v === undefined || v === null ? '' : v; v = a[r]; }
+    return v;
+  };
+  T.clave = function (col, agrup, r) {
+    var v = T.val(col, r);
+    if (agrup === 'x15num') { var gn = x15GrupoNumPivote(v, T.av.agrupNum); if (gn) return gn.k; agrup = null; }
+    var gf = grupoFechaPivote(v, agrup);
+    if (gf) return gf.k;
+    return String(v === '' || v === null || v === undefined ? '(vacío)' : v);
+  };
+  T.indice = function (col, agrup) {
+    var k = col + '|' + (agrup || ''), I = T.ind[k];
+    if (I) return I;
+    I = T.ind[k] = new Map();
+    filas.forEach(function (r) { var kk = T.clave(col, agrup, r), L = I.get(kk); if (!L) I.set(kk, L = []); L.push(r); });
+    return I;
+  };
+  T.fecha = function (col, r) {
+    var F = T.fechas[col] || (T.fechas[col] = {});
+    if (F[r] !== undefined) return F[r];
+    var v = T.val(col, r), t = parsearFechaFlexible(v);
+    if (t === null && typeof v === 'number' && v > 20000 && v < 80000) t = new Date(Date.UTC(1899, 11, 30) + v * 86400000).getTime();
+    if (t === null && typeof v === 'string' && /^\d{4,5}(\.\d+)?$/.test(v) && +v > 20000 && +v < 80000) t = new Date(Date.UTC(1899, 11, 30) + (+v) * 86400000).getTime();
+    if (t !== null) { var dt = new Date(t); t = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime(); }
+    return (F[r] = t);
+  };
+  return T;
+}
+// Período (inicio y fin, en ms) que representa la clave de un grupo de fechas
+function x24PeriodoDeClave(k) {
+  var m;
+  if ((m = /^(\d{4})$/.exec(k))) return [new Date(+m[1], 0, 1).getTime(), new Date(+m[1], 11, 31).getTime()];
+  if ((m = /^(\d{4})-T([1-4])$/.exec(k))) return [new Date(+m[1], (m[2] - 1) * 3, 1).getTime(), new Date(+m[1], m[2] * 3, 0).getTime()];
+  if ((m = /^(\d{4})-(\d{2})$/.exec(k))) return [new Date(+m[1], m[2] - 1, 1).getTime(), new Date(+m[1], +m[2], 0).getTime()];
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k))) { var t = new Date(+m[1], m[2] - 1, +m[3]).getTime(); return [t, t]; }
+  return null;
+}
+function x24Mover(t, n, u) {
+  var d = new Date(t);
+  if (u === 'dia') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
+  var meses = u === 'anio' ? 12 * n : (u === 'trimestre' ? 3 * n : n);
+  var y = d.getFullYear(), mo = d.getMonth() + meses, dia = d.getDate();
+  var ultimo = new Date(y, mo + 1, 0).getDate();
+  return new Date(y, mo, Math.min(dia, ultimo)).getTime();
+}
+function x24EsFinDeMes(t) { var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getDate() === 1; }
+
+// ── Contexto de filtro ──
+// filtros: [{ col, agrup, k }] (igual a la clave de un grupo) · { col, prueba(v, r) } · { col, rango: [ini, fin] }
+function X24Ctx(T, filtros) { this.T = T; this.filtros = filtros; this._filas = null; this._agg = {}; }
+X24Ctx.prototype.filas = function () {
+  if (this._filas) return this._filas;
+  var T = this.T, fs = this.filtros, base = null, resto = [];
+  fs.forEach(function (f) {
+    if (f.k !== undefined) {
+      var L = T.indice(f.col, f.agrup).get(f.k) || [];
+      if (!base || L.length < base.length) { if (base) resto.push(base.f); base = { L: L, f: f }; } else resto.push(f);
+    } else resto.push(f);
+  });
+  var cand = base ? base.L : T.filas, out = [];
+  for (var i = 0; i < cand.length; i++) {
+    var r = cand[i], ok = true;
+    for (var j = 0; j < resto.length && ok; j++) {
+      var f = resto[j];
+      if (f.k !== undefined) ok = T.clave(f.col, f.agrup, r) === f.k;
+      else if (f.rango) { var t = T.fecha(f.col, r); ok = t !== null && t >= f.rango[0] && t <= f.rango[1]; }
+      else ok = f.prueba(T.val(f.col, r), r);
+    }
+    if (ok) out.push(r);
+  }
+  return (this._filas = out);
+};
+X24Ctx.prototype.n = function () { return this.filas().length; };
+X24Ctx.prototype.agg = function (fn, col) {
+  var key = fn + '|' + col;
+  if (this._agg[key] !== undefined) return this._agg[key];
+  var T = this.T, arr = [];
+  this.filas().forEach(function (r) { var v = T.val(col, r); if (v !== '' && v !== null && v !== undefined) arr.push(v); });
+  return (this._agg[key] = x24Agregar(fn, arr));
+};
+// Inicio y fin del período de fechas que ve este contexto (para TOTALAÑO, año anterior…)
+X24Ctx.prototype.periodo = function (col) {
+  for (var i = this.filtros.length - 1; i >= 0; i--) {
+    var f = this.filtros[i];
+    if (f.col !== col) continue;
+    if (f.rango) return f.rango.slice();
+    if (f.k !== undefined && f.agrup && f.agrup !== 'x15num') { var pr = x24PeriodoDeClave(f.k); if (pr) return pr; }
+  }
+  var T = this.T, ini = Infinity, fin = -Infinity;
+  this.filas().forEach(function (r) { var t = T.fecha(col, r); if (t !== null) { if (t < ini) ini = t; if (t > fin) fin = t; } });
+  return ini === Infinity ? null : [ini, fin];
+};
+X24Ctx.prototype.con = function (mods) {
+  var self = this, fs = this.filtros.slice();
+  function sin(col) { fs = fs.filter(function (f) { return f.col !== col; }); }
+  // Los filtros de fecha se calculan con el contexto de ANTES de este CALCULAR (como en DAX)
+  var nuevos = [];
+  mods.forEach(function (m) {
+    if (m.t === 'todos') { if (!m.cols) fs = []; else m.cols.forEach(sin); return; }
+    if (m.t === 'cmp') { nuevos.push({ col: m.col, prueba: x24Prueba(m.op, m.val), mantener: !!m.mantener }); return; }
+    var pr = self.periodo(m.col);
+    if (!pr) { nuevos.push({ col: m.col, rango: [1, 0] }); return; }
+    if (m.t === 'hasta') {
+      var d = new Date(pr[1]), ini = m.nivel === 'anio' ? new Date(d.getFullYear(), 0, 1) : (m.nivel === 'trimestre' ? new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1) : new Date(d.getFullYear(), d.getMonth(), 1));
+      nuevos.push({ col: m.col, rango: [ini.getTime(), pr[1]] });
+    } else if (m.t === 'desplazar') {
+      var a = pr[0], b = pr[1];
+      if (m.entero) { // el período completo anterior (mes, trimestre o año entero)
+        var dA = new Date(x24Mover(a, m.n, m.u));
+        if (m.u === 'anio') { a = new Date(dA.getFullYear(), 0, 1).getTime(); b = new Date(dA.getFullYear(), 11, 31).getTime(); }
+        else if (m.u === 'trimestre') { var q = Math.floor(dA.getMonth() / 3) * 3; a = new Date(dA.getFullYear(), q, 1).getTime(); b = new Date(dA.getFullYear(), q + 3, 0).getTime(); }
+        else { a = new Date(dA.getFullYear(), dA.getMonth(), 1).getTime(); b = new Date(dA.getFullYear(), dA.getMonth() + 1, 0).getTime(); }
+      } else {
+        var finMes = x24EsFinDeMes(b) && m.u !== 'dia';
+        a = x24Mover(a, m.n, m.u); b = x24Mover(b, m.n, m.u);
+        if (finMes) { var db = new Date(b); b = new Date(db.getFullYear(), db.getMonth() + 1, 0).getTime(); }
+      }
+      nuevos.push({ col: m.col, rango: [a, b] });
+    }
+  });
+  // Un filtro nuevo reemplaza los de su mismo campo (MANTENERFILTROS los deja y se suma)
+  nuevos.forEach(function (f) { if (!f.mantener) sin(f.col); });
+  return new X24Ctx(this.T, fs.concat(nuevos));
+};
+function x24Prueba(op, val) {
+  function cmp1(v, w) {
+    var nv = x18NumMedida(v), nw = typeof w === 'number' ? w : x18NumMedida(w);
+    var fv = parsearFechaFlexible(v), fw = typeof w === 'string' ? parsearFechaFlexible(w) : null;
+    if (fv !== null && fw !== null) { nv = fv; nw = fw; }
+    if (nv !== null && nw !== null && (typeof w === 'number' || fw !== null || /^-?[\d.,\s]+$/.test(String(w)))) return nv < nw ? -1 : (nv > nw ? 1 : 0);
+    var a = String(v == null ? '' : v).trim().toLowerCase(), b = String(w).trim().toLowerCase();
+    return a < b ? -1 : (a > b ? 1 : 0);
+  }
+  if (Array.isArray(val)) return function (v) { var hay = val.some(function (w) { return cmp1(v, w) === 0; }); return op === '=' ? hay : !hay; };
+  return function (v) {
+    var c = cmp1(v, val);
+    switch (op) { case '=': return c === 0; case '<>': return c !== 0; case '<': return c < 0; case '>': return c > 0; case '<=': return c <= 0; default: return c >= 0; }
+  };
+}
+function x24Agregar(fn, arr) {
+  if (fn === 'contara') return arr.length;
+  if (fn === 'distinto') { var u = {}; arr.forEach(function (x) { u[String(x).trim().toLowerCase()] = 1; }); return Object.keys(u).length; }
+  var nums = []; arr.forEach(function (x) { var n = x18NumMedida(x); if (n !== null) nums.push(n); });
+  if (fn === 'contar') return nums.length;
+  if (fn === 'suma') { var s = 0; for (var i = 0; i < nums.length; i++) s += nums[i]; return s; }
+  if (!nums.length) return fn === 'promedio' ? NaN : 0;
+  if (fn === 'promedio') { var t = 0; for (var j = 0; j < nums.length; j++) t += nums[j]; return t / nums.length; }
+  return fn === 'max' ? x23Max(nums) : x23Min(nums);
+}
+// Contexto rápido de una casilla de tabla dinámica: ya tiene juntados los valores de su grupo.
+// Si la medida usa CALCULAR, se pasa al contexto de filtros de esa casilla.
+function X24Grupo(datos, filas, armarCtx) { this.datos = datos; this.nf = filas; this.armarCtx = armarCtx; this._c = null; }
+X24Grupo.prototype.agg = function (fn, col) { return x24Agregar(fn, this.datos(col) || []); };
+X24Grupo.prototype.n = function () { return this.nf; };
+X24Grupo.prototype.con = function (mods) { if (!this._c) this._c = this.armarCtx(); return this._c.con(mods); };
+X24Grupo.prototype.periodo = function (col) { if (!this._c) this._c = this.armarCtx(); return this._c.periodo(col); };
+function x24Eval(n, C) {
+  switch (n.t) {
+    case 'num': return n.v;
+    case 'agg': return C.agg(n.fn, n.col);
+    case 'n': return C.n();
+    case 'med': return x24Eval(n.ast, C);
+    case 'neg': return -x24Eval(n.a, C);
+    case 'bin': var a = x24Eval(n.a, C), b = x24Eval(n.b, C); return n.op === '+' ? a + b : (n.op === '-' ? a - b : (n.op === '*' ? a * b : a / b));
+    case 'cmp': var x = x24Eval(n.a, C), y = x24Eval(n.b, C); switch (n.op) { case '=': return x === y ? 1 : 0; case '<>': return x !== y ? 1 : 0; case '<': return x < y ? 1 : 0; case '>': return x > y ? 1 : 0; case '<=': return x <= y ? 1 : 0; default: return x >= y ? 1 : 0; }
+    case 'div': var nu = x24Eval(n.a, C), de = x24Eval(n.b, C); return de ? nu / de : (n.c ? x24Eval(n.c, C) : NaN);
+    case 'si': var cv = x24Eval(n.c, C); return cv && cv === cv ? x24Eval(n.a, C) : (n.b ? x24Eval(n.b, C) : NaN);
+    case 'mat': var v = x24Eval(n.a, C); if (n.f === 'abs') return Math.abs(v); var dd = n.b ? x24Eval(n.b, C) : 0, f = Math.pow(10, dd); return Math.round(v * f) / f;
+    case 'calc': return x24Eval(n.e, C.con(n.f));
+  }
+  return NaN;
+}
+
+// ── Reemplazo de las funciones de medidas de EXCEL 18 ──
+x18Compilar = function (tabla, formula) {
+  try {
+    var r = x24Parsear(tabla, formula, []);
+    return { refs: r.refs, ast: r.ast, ctx: r.ctx, f: null, usa: [] };
+  } catch (e) { return { error: e.message }; }
+};
+x18Evaluar = function (comp, datos, filas, armarCtx) {
+  var x;
+  try { x = x24Eval(comp.ast, new X24Grupo(datos, filas, armarCtx || function () { throw new Error('sin contexto'); })); } catch (e) { x = NaN; }
+  return x;
+};
+x18MedidaEnCelda = function (tabla, nombre, pares) {
+  var m = x18BuscarMedida(tabla, nombre);
+  if (!m) {
+    var otras = x18Medidas().filter(function (x) { return x && String(x.nombre).trim().toLowerCase() === String(nombre).trim().toLowerCase(); });
+    if (otras.length === 1) m = otras[0]; else return '#N/A';
+  }
+  tabla = m.tabla;
+  if (sheets.indexOf(tabla) === -1) return '#REF!';
+  var comp = x18Compilar(tabla, m.formula); if (comp.error) return '#VALOR!';
+  var filtros = [];
+  for (var i = 0; i + 1 < pares.length; i += 2) {
+    var c = x18BuscarCampo(tabla, pares[i]); if (c === null) return '#N/A';
+    var buscado = String(pares[i + 1]).trim().toLowerCase();
+    filtros.push({ col: c, prueba: (function (b) { return function (v) { return String(v).trim().toLowerCase() === b; }; })(buscado) });
+  }
+  indicesRelacionPivote = {};
+  var cache = cacheCalculo, T;
+  if (cache) { var cc = cache['\u0000x24'] || (cache['\u0000x24'] = {}); T = cc[tabla] || (cc[tabla] = x24Tabla(tabla)); }
+  else T = x24Tabla(tabla);
+  var x; try { x = x24Eval(comp.ast, new X24Ctx(T, filtros)); } catch (e) { x = NaN; }
+  return x18Resultado(x);
+};
+// Lo que no se puede pasar a Excel como campo calculado
+(function () {
+  var o = x18MedidaAExcel;
+  x18MedidaAExcel = function (tabla, formula, nombreDe, pila) {
+    var f = String(formula || '');
+    if (/\b(CALCULAR|CALCULATE|TODOS|ALL|QUITARFILTROS|REMOVEFILTERS|TOTAL\w*|FECHAS\w*|DATES\w*|MISMOPERIODO\w*|SAMEPERIOD\w*|DESPLAZARFECHAS|DATEADD|\w*ANTERIOR|PREVIOUS\w*|SI|IF|ABS|REDONDEAR|ROUND)\s*\(/i.test(f)) return null;
+    var c = x18Compilar(tabla, f); if (c.error || c.ctx) return null;
+    return o.apply(this, arguments);
+  };
+})();
 
 // ══════════════════════════════════════════════
 // NUMBERS (3) · 2) Bloquear objetos
@@ -55240,7 +55991,7 @@ var HERRAMIENTAS_AD = {
     var lim = [];
     if (o.colsClases) o.colsClases.forEach(function (c) { lim = lim.concat(c.nums); });
     if (!lim.length) {
-      var mn = Math.min.apply(null, a), mx = Math.max.apply(null, a), k = Math.max(1, Math.ceil(Math.log2(a.length) + 1)), paso = (mx - mn) / k || 1;
+      var mn = x23Min(a), mx = x23Max(a), k = Math.max(1, Math.ceil(Math.log2(a.length) + 1)), paso = (mx - mn) / k || 1;
       for (var i = 1; i <= k; i++) lim.push(+(mn + paso * i).toPrecision(12));
       lim[lim.length - 1] = mx;
     }
