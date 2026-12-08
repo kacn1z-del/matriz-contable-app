@@ -50916,9 +50916,11 @@ function cargarEstadoDesdeObjeto(obj) {
   logoPdfDataUrl = obj.logoPdfDataUrl || null;
   pdfEncabezadoTexto = obj.pdfEncabezadoTexto || '';
   pdfPiePaginaTexto = obj.pdfPiePaginaTexto || '';
-  activeSheet = sheets[0];
+  // (si llega un cambio de otra persona, uno se queda en la hoja y el zoom donde estaba)
+  var conserva = typeof cargaConservaVista !== 'undefined' ? cargaConservaVista : null;
+  activeSheet = conserva && sheets.indexOf(conserva.hoja) !== -1 ? conserva.hoja : sheets[0];
   buildTable();
-  zoomLevel = 100; // abrir siempre al 100%
+  zoomLevel = conserva ? conserva.zoom : 100; // abrir siempre al 100%
   applyZoom();
   applyingRemote = false;
 }
@@ -50993,14 +50995,10 @@ document.getElementById('crearMatrizBtn').addEventListener('click', function () 
     document.getElementById('matricesOverlay').classList.remove('show');
     setSyncStatus('online', currentUser.email + ' · ' + nombre);
     escucharCursoresRemotos();
+    nubeSync.firmaPrincipal = nubeFirmaPrincipal(payload);
     matrizListenerUnsub = firestoreDB.collection('matrices').doc(doc.id).onSnapshot(function (docSnap) {
       if (!docSnap.exists || docSnap.metadata.hasPendingWrites) return;
-      var data = docSnap.data();
-      if (!data || data.updatedAt === ultimoUpdatedAtEnviado) return;
-      resolverAdjuntos(data, doc.id).then(function (dd) {
-        cargarEstadoDesdeObjeto(dd);
-        setSyncStatus('online', '🔄 ' + currentUser.email + ' · ' + nombre + ' (actualizado por otro usuario)');
-      });
+      nubeAplicarPrincipal(docSnap.data(), doc.id, nombre);
     });
   });
 });
@@ -51012,6 +51010,7 @@ function abrirMatriz(id, name) {
   celdasPendientesSync = {};
   firestoreDB.collection('matrices').doc(id).get().then(function (doc) {
     if (!doc.exists) { alert('Esa matriz ya no existe.'); return; }
+    if (typeof nubeFirmaPrincipal === 'function') nubeSync.firmaPrincipal = nubeFirmaPrincipal(doc.data());
     return resolverAdjuntos(doc.data(), id).then(function (datos) { return { doc: doc, datos: datos }; });
   }).then(function (r) {
     if (!r) return;
@@ -51023,12 +51022,7 @@ function abrirMatriz(id, name) {
     escucharCursoresRemotos();
     matrizListenerUnsub = firestoreDB.collection('matrices').doc(id).onSnapshot(function (docSnap) {
       if (!docSnap.exists || docSnap.metadata.hasPendingWrites) return;
-      var data = docSnap.data();
-      if (!data || data.updatedAt === ultimoUpdatedAtEnviado) return;
-      resolverAdjuntos(data, id).then(function (dd) {
-        cargarEstadoDesdeObjeto(dd);
-        setSyncStatus('online', '🔄 ' + currentUser.email + ' · ' + name + ' (actualizado por otro usuario)');
-      });
+      nubeAplicarPrincipal(docSnap.data(), id, name);
     });
   });
 }
@@ -51086,6 +51080,8 @@ document.getElementById('shareConfirmBtn').addEventListener('click', function ()
 // hacerlo celda por celda ahí sería mucho más riesgoso de implementar
 // bien, así que esas sí pueden chocar si dos personas las hacen en el
 // mismo instante exacto (poco común en la práctica).
+// (EXCEL 26: ya no. Ahora todo —también pegar, rellenar, ordenar o deshacer— se
+// manda celda por celda comparando con la copia de la nube; ver "EDICIÓN EN VIVO".)
 var celdasPendientesSync = {};
 var matrizCursoresUnsub = null;
 var ultimaCeldaPresenciaEnviada = null;
@@ -51406,6 +51402,7 @@ function nubeEmpezar(matrizId, v2) {
   if (nube.id === matrizId) { nube.v2 = nube.v2 || !!v2; return; }
   if (nube.listener) { try { nube.listener(); } catch (e) {} }
   nube.id = matrizId; nube.v2 = !!v2; nube.partes = {}; nube.cache = {}; nube.hashHoja = {}; nube.miMarca = {};
+  if (typeof nubeSync !== 'undefined') { nubeSync.enVuelo = {}; nubeSync.recVisto = {}; nubeSync.huellaFmt = {}; nubeSync.principalPendiente = null; nubeSync.esperaMs = 0; clearTimeout(nubeSync.reintento); }
   nube.hashPrincipal = ''; nube.listener = null; nube.migrando = false; nube.pendiente = false; nube.cargado = false;
 }
 // Trae todos los pedazos de una matriz separada por hojas
@@ -51712,6 +51709,351 @@ function borrarPartesRespaldo(matrizId, data) {
     });
   };
 })();
+
+// ══════════════════════════════════════════════
+// EDICIÓN EN VIVO, CELDA POR CELDA (EXCEL 26)
+// Antes, pegar, rellenar, ordenar, deshacer o insertar filas reescribían la hoja
+// entera en la nube (set), así que borraban lo que otra persona había cambiado
+// en esa hoja mientras tanto; y una hoja que llegaba de otra persona se rearmaba
+// entera desde la copia de la nube. Ahora:
+//  • Al guardar se compara cada hoja con lo que tiene la nube (nube.cache) y se
+//    manda solo lo distinto, campo por campo (datos.A1, formatos.A1), a su pedazo.
+//    Firestore junta los campos de varias personas sin que se pisen.
+//  • Al recibir se compara, celda por celda, lo que había antes en la nube, lo que
+//    hay ahora y lo que tengo yo: si yo no la toqué, se pone lo nuevo; si la toqué
+//    y todavía no llegó, queda lo mío (y se avisa si eran distintos).
+//  • Lo que no se pudo mandar se vuelve a intentar, también al volver la señal.
+//  • Un cambio del documento principal (notas, anchos, roles…) ya no rearma las
+//    hojas ni lo manda a uno a la primera hoja, y espera si uno está escribiendo.
+// ══════════════════════════════════════════════
+var NUBE_REHACER_SI = 0.6;   // si cambia más de esta parte de una hoja grande, se reescribe entera
+var nubeSync = { seq: 0, remotos: {}, enVuelo: {}, reintento: null, esperaMs: 0, recVisto: {}, huellaFmt: {}, firmaPrincipal: null, principalPendiente: null, cadena: Promise.resolve(), avisos: [] };
+function nubeVacio(v) { return v === undefined || v === null || v === ''; }
+function nubeClaveOk(k) { return /^[A-Za-z0-9_]+$/.test(k); }
+// Cómo queda un valor o un formato en la nube (los adjuntos grandes van aparte, con una referencia)
+var nubeAdjNuevos = {};
+function nubeValor(v) {
+  if (nubeVacio(v)) return undefined;
+  if (esAdjuntoGrande(v)) { var id = hashAdjunto(v), n = Math.ceil(v.length / ADJ_PEDAZO); cacheAdjuntos[id] = v; nubeAdjNuevos[id] = n; return 'mcradj:' + id + ':' + n; }
+  return v;
+}
+function nubeFormatoTexto(f) {
+  if (!f || typeof f !== 'object') return undefined;
+  return JSON.stringify(f, function (k, v) { return esAdjuntoGrande(v) ? nubeValor(v) : v; });
+}
+function nubeIdsHoja(h) {
+  return Object.keys(nube.cache).filter(function (id) { return nube.cache[id].hoja === h; })
+    .sort(function (a, b) { return (nube.cache[a].parte || 0) - (nube.cache[b].parte || 0); });
+}
+// Dónde está una clave en la nube (el último pedazo que la tenga manda, como en armarHojaDesdeCache)
+function nubeBuscar(ids, campo, k) {
+  var r = null;
+  for (var i = 0; i < ids.length; i++) { var c = nube.cache[ids[i]][campo]; if (c && Object.prototype.hasOwnProperty.call(c, k)) r = { id: ids[i], v: c[k] }; }
+  return r;
+}
+// Lo que hay que mandar de una hoja: [{ campo, k, v (como en la nube; undefined = borrar), id }]
+function nubeDiferenciasHoja(h) {
+  var out = [], ids = nubeIdsHoja(h), d = sheetData[h] || {}, f = sheetFormats[h] || {};
+  var rec = typeof x21Rec === 'function' ? x21Rec(h) : null, enVuelo = nubeSync.enVuelo;
+  function poner(campo, k, local, nubeV, id) {
+    var kv = h + '|' + campo + '|' + k, cv = enVuelo[kv];
+    if (local === nubeV) { if (cv && cv.fallo) delete enVuelo[kv]; return; }
+    if (cv !== undefined && !cv.fallo && cv.v === local) return;    // ya va en camino
+    out.push({ campo: campo, k: k, v: campo === 'formatos' && local !== undefined ? JSON.parse(local) : local, id: id, comparar: local });
+  }
+  // Datos: en hojas grandes solo lo anotado desde la última vez; en las demás, todo
+  if (rec && rec.nubeSucias && nubeSync.recVisto[h] === rec) {
+    rec.nubeSucias.forEach(function (k) { var b = nubeBuscar(ids, 'datos', k); poner('datos', k, nubeValor(d[k]), b ? b.v : undefined, b ? b.id : null); });
+  } else {
+    var nubeD = {}; ids.forEach(function (id) { var c = nube.cache[id].datos || {}; for (var k in c) nubeD[k] = { v: c[k], id: id }; });
+    Object.keys(d).forEach(function (k) { var b = nubeD[k]; poner('datos', k, nubeValor(d[k]), b ? b.v : undefined, b ? b.id : null); });
+    Object.keys(nubeD).forEach(function (k) { if (nubeVacio(d[k])) poner('datos', k, undefined, nubeD[k].v, nubeD[k].id); });
+  }
+  // Formatos: si no cambiaron desde la última vez, ni se revisan
+  var huellaF = null;
+  try { var tf = JSON.stringify(f); huellaF = hashTexto(tf) + '.' + tf.length; } catch (e) {}
+  if (huellaF === null || nubeSync.huellaFmt[h] !== huellaF) {
+    var nubeF = {}; ids.forEach(function (id) { var c = nube.cache[id].formatos || {}; for (var k in c) nubeF[k] = { v: JSON.stringify(c[k]), id: id }; });
+    Object.keys(f).forEach(function (k) { if (!f[k]) return; var b = nubeF[k]; poner('formatos', k, nubeFormatoTexto(f[k]), b ? b.v : undefined, b ? b.id : null); });
+    Object.keys(nubeF).forEach(function (k) { if (!f[k]) poner('formatos', k, undefined, nubeF[k].v, nubeF[k].id); });
+  }
+  return { cambios: out, ids: ids, huellaF: huellaF, rec: rec };
+}
+// Pedazo con lugar para claves nuevas (o null: hay que abrir uno)
+function nubeTamParte(id) { var c = nube.cache[id]; if (c.__tam === undefined) Object.defineProperty(c, '__tam', { value: bytesNube(JSON.stringify(c)), writable: true, enumerable: false }); return c.__tam; }
+function nubeGuardarHojasDiff(matrizId) {
+  var marca = Date.now(), autor = (currentUser && currentUser.email) || '', ref = refHojasNube(matrizId);
+  var porDoc = {}, nuevos = {}, enteras = [], trabajos = [], hojasVistas = {};
+  nubeAdjNuevos = {};
+  sheets.forEach(function (h) {
+    hojasVistas[h] = 1;
+    var r = nubeDiferenciasHoja(h), cambios = r.cambios;
+    var total = 0; r.ids.forEach(function (id) { total += Object.keys(nube.cache[id].datos || {}).length; });
+    // Una hoja nueva, casi toda distinta o con nombres de celda raros: se escribe entera, como antes
+    var rara = cambios.some(function (c) { return !nubeClaveOk(c.k); });
+    if (cambios.length && (rara || (cambios.length > 2000 && cambios.length > NUBE_REHACER_SI * Math.max(total, 1)))) { enteras.push(h); return; }
+    var ultimo = r.ids.length ? r.ids[r.ids.length - 1] : null, parteNueva = null;
+    cambios.forEach(function (c) {
+      var id = c.id;
+      if (!id) {
+        // Clave nueva: al último pedazo de la hoja si tiene campo; si no, a uno nuevo
+        var t = bytesNube(c.k) + bytesNube(JSON.stringify(c.v)) + 12;
+        if (ultimo && nubeTamParte(ultimo) + t < NUBE_MAX_PARTE) { id = ultimo; nube.cache[id].__tam += t; }
+        else {
+          if (!parteNueva) { var n = r.ids.length ? (nube.cache[ultimo].parte || 0) + 1 : 0; parteNueva = { id: idDocHoja(h, n), p: { hoja: h, parte: n, datos: {}, formatos: {}, marca: marca, autor: autor } }; nuevos[parteNueva.id] = parteNueva; }
+          parteNueva.p[c.campo][c.k] = c.v; nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k] = { v: c.comparar, id: parteNueva.id };
+          return;
+        }
+      }
+      var u = porDoc[id] || (porDoc[id] = { h: h, campos: { marca: marca, autor: autor }, lista: [] });
+      u.campos[c.campo + '.' + c.k] = c.v === undefined ? firebase.firestore.FieldValue.delete() : c.v;
+      u.lista.push(c);
+      nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k] = { v: c.comparar, id: id };
+    });
+    if (r.rec && r.rec.nubeSucias) { r.rec.nubeSucias.clear(); nubeSync.recVisto[h] = r.rec; }
+    if (r.huellaF !== null) nubeSync.huellaFmt[h] = r.huellaF;
+  });
+  var adj = Object.keys(nubeAdjNuevos).length ? subirAdjuntos(matrizId, nubeAdjNuevos) : Promise.resolve();
+  function soltar(lista, h) { lista.forEach(function (c) { delete nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k]; }); }
+  function alFallar(lista, h, err) {
+    // Quedan marcadas como fallidas: si mientras tanto llega lo de la nube, no pisa lo mío
+    lista.forEach(function (c) {
+      var e = nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k]; if (e) e.fallo = true;
+      // Si la copia de la nube ya lo tenía (por mi escritura pendiente), se quita: así se vuelve a mandar
+      Object.keys(nube.cache).forEach(function (id) { var cc = nube.cache[id]; if (cc.hoja === h && cc[c.campo] && Object.prototype.hasOwnProperty.call(cc[c.campo], c.k) && JSON.stringify(cc[c.campo][c.k]) === JSON.stringify(c.v)) delete cc[c.campo][c.k]; });
+    });
+    // Para que se vuelva a comparar y a mandar
+    delete nubeSync.huellaFmt[h]; delete nubeSync.recVisto[h];
+    throw err;
+  }
+  Object.keys(porDoc).forEach(function (id) {
+    var u = porDoc[id];
+    nube.miMarca[id] = marca;
+    // (la copia de la nube se pone al día con el oyente, que también ve mis escrituras pendientes)
+    trabajos.push(adj.then(function () { return ref.doc(id).update(u.campos); }).then(function () { soltar(u.lista, u.h); }, function (err) { alFallar(u.lista, u.h, err); }));
+  });
+  Object.keys(nuevos).forEach(function (id) {
+    var x = nuevos[id], lista = [];
+    ['datos', 'formatos'].forEach(function (campo) { Object.keys(x.p[campo]).forEach(function (k) { lista.push({ campo: campo, k: k }); }); });
+    nube.miMarca[id] = marca;
+    // Pedazo nuevo: se anota ya (así el próximo guardado no abre otro con el mismo nombre) y se
+    // escribe "mezclando", por si otra persona abrió el mismo pedazo al mismo tiempo
+    if (!nube.cache[id]) indexarParteNube(id, JSON.parse(JSON.stringify(x.p)));
+    trabajos.push(adj.then(function () { return ref.doc(id).set(x.p, { merge: true }); }).then(function () { soltar(lista, x.p.hoja); }, function (err) { alFallar(lista, x.p.hoja, err); }));
+  });
+  // Hojas que se escriben enteras (nuevas o casi todas distintas) y hojas que ya no existen
+  var datosE = {}, formatosE = {};
+  enteras.forEach(function (h) {
+    var sep = separarAdjuntos({ d: sheetData[h] || {}, f: sheetFormats[h] || {} });
+    datosE[h] = sep.liviano.d; formatosE[h] = sep.liviano.f;
+    Object.keys(sep.adjuntos).forEach(function (id) { nubeAdjNuevos[id] = sep.adjuntos[id]; });
+    delete nubeSync.recVisto[h];
+  });
+  var borrar = Object.keys(nube.partes).filter(function (id) { return !hojasVistas[nube.partes[id].hoja]; });
+  if (enteras.length || borrar.length) trabajos.push(subirAdjuntos(matrizId, nubeAdjNuevos).then(function () { return nubeEscribirEnteras(matrizId, enteras, datosE, formatosE, borrar, marca, autor); }));
+  return Promise.all(trabajos);
+}
+function nubeEscribirEnteras(matrizId, hojas, datos, formatos, borrar, marca, autor) {
+  var ref = refHojasNube(matrizId), trabajos = [];
+  hojas.forEach(function (h) {
+    var viejos = nubeIdsHoja(h), nuevos = {};
+    partirHojaNube(h, datos[h], formatos[h]).forEach(function (p) {
+      var id = idDocHoja(h, p.parte);
+      p.marca = marca; p.autor = autor; nube.miMarca[id] = marca;
+      indexarParteNube(id, p); nuevos[id] = 1;
+      trabajos.push(ref.doc(id).set(p));
+    });
+    viejos.forEach(function (id) { if (!nuevos[id]) { delete nube.cache[id]; delete nube.partes[id]; trabajos.push(ref.doc(id).delete()); } });
+    nube.hashHoja[h] = huellaHoja(datos[h], formatos[h]);
+  });
+  borrar.forEach(function (id) { delete nube.cache[id]; delete nube.partes[id]; trabajos.push(ref.doc(id).delete()); });
+  return Promise.all(trabajos);
+}
+// Volver a intentar lo que no se pudo mandar (cada vez con más espera, hasta 1 minuto)
+function nubeReintentarLuego() {
+  clearTimeout(nubeSync.reintento);
+  nubeSync.esperaMs = Math.min(60000, nubeSync.esperaMs ? nubeSync.esperaMs * 2 : 2000);
+  nubeSync.reintento = setTimeout(function () { nubeSync.reintento = null; if (typeof guardarMatrizEnNube === 'function') guardarMatrizEnNube(); }, nubeSync.esperaMs);
+}
+window.addEventListener('online', function () {
+  // Al volver la señal se manda lo que quedó pendiente (y se trae lo de los demás)
+  setTimeout(function () { if (currentUser && currentMatrizId) { nubeSync.esperaMs = 0; guardarMatrizEnNube(); } }, 800);
+});
+guardarMatrizEnNubeV2 = function () {
+  if (!currentUser || !currentMatrizId || applyingRemote) return;
+  if (!navigator.onLine) { setSyncStatus('error', 'Sin conexión — se guardó solo en este dispositivo (se manda al volver la señal)'); return; }
+  if (nube.migrando) { nube.pendiente = true; return; }
+  setSyncStatus('syncing', 'Guardando...');
+  var idGuardar = currentMatrizId;
+  celdasPendientesSync = {};
+  var ps = [];
+  try { ps.push(nubeGuardarHojasDiff(idGuardar)); } catch (eD) { ps.push(Promise.reject(eD)); }
+  // El documento principal (sin las hojas), solo si cambió
+  var estado = estadoActualComoObjeto();
+  delete estado.sheetData; delete estado.sheetFormats;
+  ps.push(prepararParaNube(estado, idGuardar).catch(function () { return { liviano: JSON.parse(JSON.stringify(estado)) }; }).then(function (r) {
+    var liv = r.liviano;
+    principalNube(liv);
+    var texto = JSON.stringify(liv), huellaP = hashTexto(texto) + '.' + texto.length;
+    if (huellaP === nube.hashPrincipal) {
+      // La fecha de "Mis matrices" se actualiza de vez en cuando, no en cada celda
+      if (Date.now() - nube.ultimoPrincipal > 180000) { nube.ultimoPrincipal = Date.now(); var m = Date.now(); ultimoUpdatedAtEnviado = m; return firestoreDB.collection('matrices').doc(idGuardar).update({ updatedAt: m }); }
+      return;
+    }
+    nube.hashPrincipal = huellaP; nube.ultimoPrincipal = Date.now();
+    liv.updatedAt = Date.now(); ultimoUpdatedAtEnviado = liv.updatedAt;
+    nubeSync.firmaPrincipal = nubeFirmaPrincipal(liv);
+    return firestoreDB.collection('matrices').doc(idGuardar).update(liv).catch(function (e) { nube.hashPrincipal = ''; throw e; });
+  }));
+  Promise.all(ps).then(function () {
+    nubeSync.esperaMs = 0;
+    setSyncStatus('online', currentUser.email + ' · ' + currentMatrizName);
+  }).catch(function (err) {
+    setSyncStatus('error', mensajeErrorNube(err) + (err && err.code === 'permission-denied' ? '' : ' (se vuelve a intentar)'));
+    if (!(err && err.code === 'permission-denied')) nubeReintentarLuego();
+  });
+};
+// ── Recibir ──
+function nubeEditandoCelda() {
+  var el = document.activeElement;
+  if (!el) return null;
+  if (el.id === 'formulaInput') return { id: (document.getElementById('cellRef') || {}).textContent || '', barra: true };
+  if (el.dataset && el.dataset.id && el.dataset.editado === '1') return { id: el.dataset.id };
+  return null;
+}
+escucharHojasNube = function (matrizId) {
+  if (nube.listener || !refHojasNube(matrizId).onSnapshot) return;
+  nube.listener = refHojasNube(matrizId).onSnapshot(function (snap) {
+    if (nube.id !== matrizId) return;
+    var cambios = [];
+    // (también los pedazos con escrituras mías pendientes: si no, un cambio de otra persona
+    // que llega en ese momento se perdería, porque Firestore no vuelve a avisar)
+    (snap.docChanges ? snap.docChanges() : []).forEach(function (ch) {
+      var id = ch.doc.id, viejo = nube.cache[id] || null, nuevo = ch.type === 'removed' ? null : (ch.doc.data() || {});
+      var h = (nuevo || viejo || {}).hoja; if (h === undefined) return;
+      var autor = nuevo && nuevo.autor;
+      ['datos', 'formatos'].forEach(function (campo) {
+        var a = (viejo && viejo[campo]) || {}, b = (nuevo && nuevo[campo]) || {}, vistos = {};
+        Object.keys(a).concat(Object.keys(b)).forEach(function (k) {
+          if (vistos[k]) return; vistos[k] = 1;
+          var va = a[k], vb = b[k];
+          if (campo === 'formatos') { va = va === undefined ? undefined : JSON.stringify(va); vb = vb === undefined ? undefined : JSON.stringify(vb); }
+          if (va !== vb) cambios.push({ h: h, campo: campo, k: k, antes: va, despues: vb, id: id, autor: autor });
+        });
+      });
+      if (nuevo) indexarParteNube(id, nuevo); else { delete nube.cache[id]; delete nube.partes[id]; }
+    });
+    if (!cambios.length) return;
+    // Si la clave desapareció de este pedazo pero está en otro, vale la del otro
+    cambios.forEach(function (c) {
+      if (c.despues === undefined) { var b = nubeBuscar(nubeIdsHoja(c.h), c.campo, c.k); if (b) c.despues = c.campo === 'formatos' ? JSON.stringify(b.v) : b.v; }
+    });
+    nubeSync.cadena = nubeSync.cadena.then(function () { return nubeAplicarRemotos(cambios); }).catch(function (e) { console.warn('Nube:', e); });
+  }, function () {});
+};
+// Trae los adjuntos que falten de los valores que llegaron
+function nubeTraerAdjuntos(cambios) {
+  var tmp = {}, hay = false;
+  cambios.forEach(function (c, i) { if (typeof c.despues === 'string' && c.despues.indexOf('mcradj:') !== -1) { tmp[i] = c.campo === 'formatos' ? JSON.parse(c.despues) : c.despues; hay = true; } });
+  if (!hay || !nube.id) return Promise.resolve({});
+  return resolverAdjuntos(tmp, nube.id);
+}
+function nubeAplicarRemotos(cambios) {
+  return nubeTraerAdjuntos(cambios).then(function (pegados) {
+    nubeSync.seq++;
+    var tocadas = {}, chocan = [], editando = nubeEditandoCelda(), quien = {};
+    applyingRemote = true;
+    try {
+      cambios.forEach(function (c, i) {
+        if (sheets.indexOf(c.h) === -1) return;            // hoja que todavía no tengo: llega con el documento principal
+        var cont = c.campo === 'datos' ? (sheetData[c.h] || (sheetData[c.h] = {})) : (sheetFormats[c.h] || (sheetFormats[c.h] = {}));
+        var local = c.campo === 'datos' ? nubeValor(cont[c.k]) : nubeFormatoTexto(cont[c.k]);
+        if (local === c.despues) return;                    // ya lo tengo igual
+        var vuelo = nubeSync.enVuelo[c.h + '|' + c.campo + '|' + c.k];
+        if (local !== c.antes || vuelo) {
+          // La toqué yo y todavía no llegó (o va en camino): queda lo mío, que se manda después
+          if (c.campo === 'datos' && c.autor && c.autor !== (currentUser && currentUser.email)) chocan.push(c);
+          delete nubeSync.huellaFmt[c.h];
+          return;
+        }
+        var nuevo = Object.prototype.hasOwnProperty.call(pegados, i) ? pegados[i] : (c.campo === 'formatos' && c.despues !== undefined ? JSON.parse(c.despues) : c.despues);
+        if (c.campo === 'datos' && typeof nuevo === 'string' && /^mcradj:/.test(nuevo)) { var mA = /^mcradj:([a-z0-9]+):\d+$/.exec(nuevo); if (mA && cacheAdjuntos[mA[1]] !== undefined) nuevo = cacheAdjuntos[mA[1]]; }
+        if (nuevo === undefined) delete cont[c.k]; else cont[c.k] = nuevo;
+        tocadas[c.h] = 1;
+        nubeSync.remotos[c.h + '|' + c.campo + '|' + c.k] = { seq: nubeSync.seq + 1, v: c.despues };
+        if (c.autor) quien[c.autor] = (quien[c.autor] || 0) + 1;
+        if (c.campo === 'formatos') delete nubeSync.huellaFmt[c.h];
+        if (editando && c.campo === 'datos' && c.h === activeSheet && editando.id === c.k && c.autor !== (currentUser && currentUser.email)) chocan.push({ h: c.h, k: c.k, autor: c.autor, editando: true, despues: c.despues });
+      });
+    } finally { applyingRemote = false; }
+    // Lo que llegó de otros no se vuelve a mandar
+    Object.keys(tocadas).forEach(function (h) { var rec = typeof x21Rec === 'function' ? x21Rec(h) : null; if (rec && rec.nubeSucias && nubeSync.recVisto[h] === rec) cambios.forEach(function (c) { if (c.h === h && c.campo === 'datos' && nubeValor(sheetData[h][c.k]) === c.despues) rec.nubeSucias.delete(c.k); }); });
+    if (Object.keys(tocadas).length) {
+      try { if (typeof x12LimpiarSpillMemo === 'function') x12LimpiarSpillMemo(); } catch (e) {}
+      try { if (tocadas[activeSheet]) renderAllCells(); } catch (e) {}
+      var nombres = Object.keys(quien).map(function (e) { var n = String(e).split('@')[0]; return n.charAt(0).toUpperCase() + n.slice(1); });
+      try { setSyncStatus('online', '🔄 ' + (nombres.length ? nombres.join(', ') + ' cambió ' : 'Llegaron cambios en ') + Object.keys(tocadas).join(', ')); } catch (e) {}
+    }
+    if (chocan.length) nubeAvisarChoques(chocan);
+  });
+}
+// Aviso cuando otra persona cambió una celda que yo también cambié (o estoy editando)
+function nubeAvisarChoques(lista) {
+  var c = lista[0], quien = String(c.autor || 'Otra persona').split('@')[0];
+  quien = quien.charAt(0).toUpperCase() + quien.slice(1);
+  var txt = c.editando
+    ? '✏️ ' + quien + ' cambió ' + c.k + ' mientras la editabas' + (c.despues !== undefined ? ' (puso «' + String(c.despues).slice(0, 40) + '»)' : ' (la borró)') + '. Si confirmás, queda lo tuyo.'
+    : '⚠️ ' + quien + ' también cambió ' + c.k + (lista.length > 1 ? ' y ' + (lista.length - 1) + ' celda(s) más' : '') + ' de ' + c.h + ': quedó tu valor.';
+  nubeSync.avisos.push({ t: Date.now(), txt: txt, lista: lista });
+  if (nubeSync.avisos.length > 30) nubeSync.avisos.shift();
+  // Aviso flotante abajo, que se va solo (o al tocarlo)
+  try {
+    var caja = document.getElementById('nubeAvisoChoque');
+    if (!caja) {
+      caja = document.createElement('div'); caja.id = 'nubeAvisoChoque'; caja.setAttribute('role', 'status');
+      caja.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,92vw);background:#1f2937;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;z-index:100000;cursor:pointer;line-height:1.35';
+      caja.addEventListener('click', function () { caja.style.display = 'none'; });
+      document.body.appendChild(caja);
+    }
+    caja.textContent = txt; caja.style.display = 'block';
+    clearTimeout(nubeSync.avisoTimer);
+    nubeSync.avisoTimer = setTimeout(function () { caja.style.display = 'none'; }, 9000);
+  } catch (e) {}
+}
+aplicarHojaRemota = function (hoja) { /* reemplazada: ahora se aplica celda por celda (nubeAplicarRemotos) */ };
+// ── Documento principal ──
+function nubeFirmaPrincipal(data) {
+  var o = {}; Object.keys(data || {}).forEach(function (k) { if (k !== 'updatedAt' && k !== 'sheetData' && k !== 'sheetFormats') o[k] = data[k]; });
+  try { return JSON.stringify(o); } catch (e) { return String(Math.random()); }
+}
+var cargaConservaVista = null;
+function nubeAplicarPrincipal(data, matrizId, nombre) {
+  if (!data || data.updatedAt === ultimoUpdatedAtEnviado || currentMatrizId !== matrizId) return;
+  var firma = nubeFirmaPrincipal(data);
+  if (firma === nubeSync.firmaPrincipal) return;              // solo cambió la fecha
+  if (nubeEditandoCelda()) { nubeSync.principalPendiente = { data: data, id: matrizId, nombre: nombre }; return; }
+  nubeSync.principalPendiente = null;
+  nubeSync.firmaPrincipal = firma;
+  var copia = JSON.parse(JSON.stringify(data));
+  resolverAdjuntos(copia, matrizId).then(function (dd) {
+    if (currentMatrizId !== matrizId) return;
+    // Las hojas que ya tengo se quedan como están (van al día celda por celda); las nuevas salen de la nube
+    var sd = {}, sf = {};
+    (dd.sheets || []).forEach(function (h) {
+      if (sheetData[h]) { sd[h] = sheetData[h]; sf[h] = sheetFormats[h] || {}; }
+      else { var r = armarHojaDesdeCache(h); pegarAdjuntos(r.datos); pegarAdjuntos(r.formatos); sd[h] = r.datos; sf[h] = r.formatos; }
+    });
+    dd.sheetData = sd; dd.sheetFormats = sf;
+    var vista = { hoja: activeSheet, zoom: zoomLevel, scroll: null };
+    try { var w = document.getElementById('sheetTable'); w = w && w.parentElement; if (w) vista.scroll = [w, w.scrollTop, w.scrollLeft]; } catch (e) {}
+    cargaConservaVista = vista;
+    try { cargarEstadoDesdeObjeto(dd); } finally { cargaConservaVista = null; }
+    try { if (vista.scroll) { vista.scroll[0].scrollTop = vista.scroll[1]; vista.scroll[0].scrollLeft = vista.scroll[2]; } } catch (e) {}
+    setSyncStatus('online', '🔄 ' + currentUser.email + ' · ' + (nombre || currentMatrizName) + ' (actualizado por otro usuario)');
+  });
+}
+// Lo que llegó mientras uno escribía se aplica al terminar
+setInterval(function () { var p = nubeSync.principalPendiente; if (p && !nubeEditandoCelda()) { nubeSync.principalPendiente = null; nubeAplicarPrincipal(p.data, p.id, p.nombre); } }, 700);
 
 // Guardado del formato viejo (todo el libro en un documento). Queda para quien
 // solo puede comentar o leer, y como respaldo si la migración no se puede hacer.
@@ -70423,7 +70765,7 @@ function x21Envolver(h) {
   var obj0 = sheetData[h]; if (!obj0 || typeof obj0 !== 'object' || x21PorProxy.has(obj0)) return null;
   // La hoja pasa a guardarse por columnas (EXCEL 25)
   var obj = x25DesdeObjeto(obj0), st = x25PorVista.get(obj);
-  var rec = { h: h, t: obj, st: st, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0 };
+  var rec = { h: h, t: obj, st: st, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0, nubeSucias: new Set() };
   st.cols.forEach(function (col, c) {
     if (!col) return;
     var letra = colLetter(c), ult = -1;
@@ -70435,6 +70777,7 @@ function x21Envolver(h) {
     if (ult >= 0) { if (c > rec.maxCol) rec.maxCol = c; if (ult > rec.maxFila) rec.maxFila = ult; }
   });
   function anotar(k, viejo) {
+    rec.nubeSucias.add(k);
     if (!rec.undo.has(k)) rec.undo.set(k, viejo);
     if (!rec.hist.has(k)) rec.hist.set(k, viejo);
     rec.calc.add(k);
@@ -70518,7 +70861,7 @@ function x21RevertirEn(t, mapa, rec) {
   mapa.forEach(function (v, k) {
     if (v === undefined) delete t[k]; else t[k] = v;
     if (rec && rec.col) x23Tocar(rec, k, v);
-    if (rec) { rec.calc.add(k); x21MarcarFormula(rec, k, v); var r = x21FilaDe(k); if (r >= 0) rec.sucios[Math.floor(r / X21_PEDAZO)] = 1; rec.ver++; }
+    if (rec) { rec.calc.add(k); rec.nubeSucias.add(k); x21MarcarFormula(rec, k, v); var r = x21FilaDe(k); if (r >= 0) rec.sucios[Math.floor(r / X21_PEDAZO)] = 1; rec.ver++; }
   });
 }
 // Pasa lo anotado desde la última foto a la entrada de deshacer que está abierta
@@ -70653,6 +70996,66 @@ function x21Aplicar(est, e) {
     ccSaltarProximo = true; buildTable(); autoSave(); ccSaltarProximo = false;
     document.getElementById('btnUndo').disabled = false;
     if (!redoStack.length) document.getElementById('btnRedo').disabled = true;
+  };
+})();
+// Deshacer / rehacer con otras personas en el libro: lo que llegó de otros después del
+// punto al que se vuelve no se deshace (en Excel 365, deshacer solo revierte lo propio)
+var nubeSnapSeq = [], nubeRedoSeq = [];
+(function () {
+  var oS = snapshot, oU = undo, oR = redo;
+  function conservar(desde) {
+    var out = [];
+    if (typeof nubeSync === 'undefined' || !currentMatrizId) return out;
+    Object.keys(nubeSync.remotos).forEach(function (clave) {
+      var r = nubeSync.remotos[clave]; if (r.seq <= desde) return;
+      var p1 = clave.indexOf('|'), p2 = clave.lastIndexOf('|'), h = clave.slice(0, p1), campo = clave.slice(p1 + 1, p2), k = clave.slice(p2 + 1);
+      var cont = campo === 'datos' ? sheetData[h] : sheetFormats[h]; if (!cont) return;
+      var actual = campo === 'datos' ? nubeValor(cont[k]) : nubeFormatoTexto(cont[k]);
+      if (actual === r.v) out.push({ h: h, campo: campo, k: k, v: cont[k] });   // sigue como lo dejó la otra persona
+    });
+    return out;
+  }
+  function reponer(lista) {
+    if (!lista.length) return;
+    applyingRemote = true;
+    try {
+      lista.forEach(function (x) {
+        var cont = x.campo === 'datos' ? (sheetData[x.h] || (sheetData[x.h] = {})) : (sheetFormats[x.h] || (sheetFormats[x.h] = {}));
+        if (x.v === undefined) delete cont[x.k]; else cont[x.k] = x.v;
+      });
+    } finally { applyingRemote = false; }
+    try { renderAllCells(); } catch (e) {}
+  }
+  function podar() {
+    // Lo que llegó antes del punto más viejo al que se puede volver ya no hace falta
+    var min = Math.min(nubeSnapSeq.length ? nubeSnapSeq[0] : Infinity, nubeRedoSeq.length ? nubeRedoSeq[0] : Infinity);
+    if (min === Infinity) min = typeof nubeSync !== 'undefined' ? nubeSync.seq : 0;
+    if (typeof nubeSync !== 'undefined') Object.keys(nubeSync.remotos).forEach(function (k) { if (nubeSync.remotos[k].seq <= min) delete nubeSync.remotos[k]; });
+  }
+  snapshot = function () {
+    var r = oS.apply(this, arguments);
+    nubeSnapSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
+    while (nubeSnapSeq.length > undoStack.length) nubeSnapSeq.shift();
+    nubeRedoSeq.length = redoStack.length;
+    podar();
+    return r;
+  };
+  undo = function () {
+    if (!undoStack.length) return oU.apply(this, arguments);
+    var desde = nubeSnapSeq.length >= undoStack.length ? nubeSnapSeq.pop() : 0, quedan = conservar(desde);
+    var r = oU.apply(this, arguments);
+    nubeRedoSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
+    reponer(quedan);
+    return r;
+  };
+  redo = function () {
+    if (!redoStack.length) return oR.apply(this, arguments);
+    var desde = nubeRedoSeq.length >= redoStack.length ? nubeRedoSeq.pop() : 0, quedan = conservar(desde);
+    var r = oR.apply(this, arguments);
+    nubeSnapSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
+    while (nubeSnapSeq.length > undoStack.length) nubeSnapSeq.shift();
+    reponer(quedan);
+    return r;
   };
 })();
 // Historial: las hojas vigiladas no se copian; sus cambios salen de lo anotado
