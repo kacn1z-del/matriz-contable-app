@@ -12802,16 +12802,34 @@ function vbaAtributoXml(etiqueta, nombre, valor) {
 // base64 de un .xlsx → { base64, avisos, nModulos } del .xlsm, o null si el libro no tiene VBA
 var VBA_MARCA_EVENTOS_INI = "' ==== Matriz Contable CR: eventos de controles (inicio) ====", VBA_MARCA_EVENTOS_FIN = "' ==== Matriz Contable CR: eventos de controles (fin) ====";
 function vbaExportarXlsm(base64Xlsx, nombresExport, extra) {
+  if (!window.XLSX || !XLSX.CFB) return null;
+  var zip = XLSX.CFB.read(base64Xlsx, { type: 'base64' });
+  var r = vbaXlsmEnZip(zip, nombresExport, extra);
+  if (!r) return null;
+  r.base64 = XLSX.CFB.write(zip, { type: 'base64', fileType: 'zip' });
+  return r;
+}
+// Convierte en .xlsm un zip ya abierto (el que arma la exportación): agrega el proyecto VBA
+// y los nombres de código. De cada hoja solo se toca el encabezado (no se reescribe el XML
+// entero). Los cambios se aplican al final, todos juntos; si algo falla, el zip queda igual.
+function vbaXlsmEnZip(zip, nombresExport, extra) {
   var v = vbaDatos(), extraMods = (extra && extra.modulos) || [];
   if (!v && extraMods.length) v = { proyecto: 'VBAProject', modulos: [], codigos: {} };
-  if (!v || !window.XLSX || !XLSX.CFB) return null;
-  var zip = XLSX.CFB.read(base64Xlsx, { type: 'base64' });
-  var dec = new TextDecoder('utf-8'), enc = new TextEncoder();
+  if (!v || !window.XLSX || !XLSX.CFB || !zip) return null;
+  var dec = new TextDecoder('utf-8'), enc = new TextEncoder(), cambios = [];
   var pos = function (ruta) { for (var i = 0; i < zip.FullPaths.length; i++) { var fp = zip.FullPaths[i].replace(/^Root Entry\//, '').replace(/^\//, ''); if (fp === ruta) return i; } return -1; };
-  var leer = function (ruta) { var i = pos(ruta); if (i < 0) return null; var c = zip.FileIndex[i].content; return dec.decode(c instanceof Uint8Array ? c : new Uint8Array(c)); };
-  var escribir = function (ruta, contenido) {
-    var b = typeof contenido === 'string' ? enc.encode(contenido) : contenido, i = pos(ruta);
-    if (i >= 0) { zip.FileIndex[i].content = b; zip.FileIndex[i].size = b.length; } else XLSX.CFB.utils.cfb_add(zip, ruta, b);
+  var bytesDe = function (ruta) { var i = pos(ruta); if (i < 0) return null; var c = zip.FileIndex[i].content; return c instanceof Uint8Array ? c : new Uint8Array(c); };
+  var leer = function (ruta) { var b = bytesDe(ruta); return b ? dec.decode(b) : null; };
+  var escribir = function (ruta, contenido) { cambios.push([ruta, typeof contenido === 'string' ? enc.encode(contenido) : contenido]); };
+  // Encabezado de una hoja: lo que va antes de <sheetData> (ahí está <sheetPr>)
+  var cabeza = function (b) {
+    var lim = Math.min(b.length, 4194304), pat = [60, 115, 104, 101, 101, 116, 68, 97, 116, 97]; // "<sheetData"
+    for (var i = 0; i < lim; i++) {
+      if (b[i] !== 60) continue;
+      var k = 1; while (k < pat.length && b[i + k] === pat[k]) k++;
+      if (k === pat.length) return i;
+    }
+    return -1;
   };
   var desesc = function (t) { return t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
   var wbXml = leer('xl/workbook.xml'), rels = leer('xl/_rels/workbook.xml.rels'), tipos = leer('[Content_Types].xml');
@@ -12846,10 +12864,14 @@ function vbaExportarXlsm(base64Xlsx, nombresExport, extra) {
   escribir('xl/workbook.xml', wbXml);
   hojasXml.forEach(function (h) {
     var m = plan.modulos.filter(function (x) { return x.tipo === 'hoja' && x.hojaApp === h.app; })[0];
-    var xml = leer(h.ruta); if (!m || !xml) return;
+    var b = bytesDe(h.ruta); if (!m || !b) return;
+    var corte = cabeza(b), xml = dec.decode(corte >= 0 ? b.subarray(0, corte) : b);
     if (/<sheetPr\b[^>]*>/.test(xml)) xml = xml.replace(/<sheetPr\b[^>]*>/, function (t) { return vbaAtributoXml(t, 'codeName', m.nombre); });
     else xml = xml.replace(/<worksheet\b[^>]*>/, function (t) { return t + '<sheetPr codeName="' + m.nombre + '"/>'; });
-    escribir(h.ruta, xml);
+    if (corte < 0) { escribir(h.ruta, xml); return; }
+    var nuevaCab = enc.encode(xml), todo = new Uint8Array(nuevaCab.length + b.length - corte);
+    todo.set(nuevaCab, 0); todo.set(b.subarray(corte), nuevaCab.length);
+    escribir(h.ruta, todo);
   });
   // Tipo de libro con macros + la parte del proyecto VBA
   tipos = tipos.replace('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml', 'application/vnd.ms-excel.sheet.macroEnabled.main+xml');
@@ -12858,7 +12880,11 @@ function vbaExportarXlsm(base64Xlsx, nombresExport, extra) {
   if (rels.indexOf('relationships/vbaProject') === -1) rels = rels.replace('</Relationships>', '<Relationship Id="rIdVbaProyecto1" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>');
   escribir('xl/_rels/workbook.xml.rels', rels);
   escribir('xl/vbaProject.bin', bin);
-  return { base64: XLSX.CFB.write(zip, { type: 'base64', fileType: 'zip' }), avisos: plan.avisos, nModulos: plan.modulos.filter(function (m) { return m.tipo === 'modulo' || m.tipo === 'clase' || m.codigo.trim(); }).length };
+  cambios.forEach(function (c) {
+    var i = pos(c[0]);
+    if (i >= 0) { zip.FileIndex[i].content = c[1]; zip.FileIndex[i].size = c[1].length; } else XLSX.CFB.utils.cfb_add(zip, c[0], c[1]);
+  });
+  return { avisos: plan.avisos, nModulos: plan.modulos.filter(function (m) { return m.tipo === 'modulo' || m.tipo === 'clase' || m.codigo.trim(); }).length };
 }
 
 // ── puente/06-formas.js ──
@@ -46650,7 +46676,7 @@ function rgExportarConProgreso() {
 }
 
 function xlsxBase64ConImagenes(wb, hojas) { return rgCorrerSync(xlsxBase64ConImagenesGen(wb, hojas)); }
-function* xlsxBase64ConImagenesGen(wb, hojas) {
+function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
   // En bytes y comprimido (como lo guarda Excel): mucho más rápido que pasar por texto
   // binario, y el archivo queda a la mitad o menos. Escribir y comprimir lo puede hacer
   // un proceso en segundo plano (rgExportarAsync).
@@ -46750,6 +46776,7 @@ function* xlsxBase64ConImagenesGen(wb, hojas) {
   if (x17PivExport && x17PivExport.length) x17EscribirPivotes(leer, escribir, x17PivExport);
   if (x18ExtrasExport) x18EscribirExtras(leer, escribir, x18ExtrasExport);
   if (pqPlanExport) { try { pqEscribirExport(leer, escribir, pqPlanExport); } catch (ePqE) { console.warn('Power Query al exportar', ePqE); } }
+  if (antesDeCerrar) antesDeCerrar(cfb);
   return yield { op: 'zip', cfb: cfb };
 }
 document.getElementById('btnExcelExport').addEventListener('click', function () {
@@ -46906,6 +46933,7 @@ function* exportarExcelGen() {
   if (nombresX.length) { wb.Workbook = wb.Workbook || {}; wb.Workbook.Names = nombresX; }
   if (opcionesLibro && opcionesLibro.fecha1904) { wb.Workbook = wb.Workbook || {}; wb.Workbook.WBProps = Object.assign(wb.Workbook.WBProps || {}, { date1904: true }); }
   var wbout = null, conImagenes = 0, nNativos = 0, nCond = 0, nControlesX = 0;
+  var vbaXlsm = null, vbaFallo = '', vbaEnZipHecho = false;
   dxfsExportar = [];
   try {
     var porHoja = {};
@@ -46934,23 +46962,28 @@ function* exportarExcelGen() {
     if (rgPlazo) yield { op: 'ceder', etapa: 'post' };
     pqPlanExport = null;
     try { pqPlanExport = pqPrepararExport(wb, nombresExport); } catch (ePqX) { pqPlanExport = null; console.warn('Power Query para Excel:', ePqX); }
+    // Con código VBA: el .xlsm se arma sobre el mismo zip, antes de comprimirlo
+    var extraVbaZ = planCtlExport ? { modulos: planCtlExport.modulo ? [planCtlExport.modulo] : [], eventos: planCtlExport.eventos, msforms: planCtlExport.usaActiveX } : null;
+    var alCerrarZip = typeof vbaXlsmEnZip !== 'function' ? null : function (cfbZ) {
+      vbaEnZipHecho = true;
+      try { vbaXlsm = vbaXlsmEnZip(cfbZ, nombresExport, extraVbaZ); } catch (eVbaZ) { vbaXlsm = null; vbaFallo = eVbaZ && eVbaZ.message || String(eVbaZ); }
+    };
     if (imgHojas.length && XLSX.CFB) {
-      wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas);
+      wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas, alCerrarZip);
       imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
     }
-  } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; }
+  } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; vbaXlsm = null; vbaFallo = ''; vbaEnZipHecho = false; }
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
   var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
   if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
   x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null; estilosNombradosExport = null;
   if (!wbout) wbout = rgBase64(yield { op: 'write', wb: wb });
-  // Con código VBA: .xlsm con las macros adentro
-  var vbaXlsm = null, vbaFallo = '';
+  // Con código VBA: .xlsm con las macros adentro (si no se armó ya sobre el zip)
   var extraVba = planCtlExport ? { modulos: planCtlExport.modulo ? [planCtlExport.modulo] : [], eventos: planCtlExport.eventos, msforms: planCtlExport.usaActiveX } : null;
   if (planCtlExport && planCtlExport.avisos.length) avisosPiv = avisosPiv.concat(planCtlExport.avisos);
   planCtlExport = null;
-  if (typeof vbaExportarXlsm === 'function') { try { vbaXlsm = vbaExportarXlsm(wbout, nombresExport, extraVba); } catch (eVbaX) { vbaXlsm = null; vbaFallo = eVbaX && eVbaX.message || String(eVbaX); } }
-  if (vbaXlsm) { wbout = vbaXlsm.base64; avisosPiv = avisosPiv.concat(vbaXlsm.avisos || []); }
+  if (!vbaEnZipHecho && typeof vbaExportarXlsm === 'function') { try { vbaXlsm = vbaExportarXlsm(wbout, nombresExport, extraVba); } catch (eVbaX) { vbaXlsm = null; vbaFallo = eVbaX && eVbaX.message || String(eVbaX); } if (vbaXlsm) wbout = vbaXlsm.base64; }
+  if (vbaXlsm) avisosPiv = avisosPiv.concat(vbaXlsm.avisos || []);
   guardarArchivoNativo(vbaXlsm ? 'MatrizContableCR.xlsm' : 'MatrizContableCR.xlsx', wbout, vbaXlsm ? 'application/vnd.ms-excel.sheet.macroEnabled.12' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   document.getElementById('saveStatus').textContent = 'Excel exportado (' + sheets.length + ' hojas' + (nNativos ? ', ' + nNativos + ' gráficos nativos' : '') + (nControlesX ? ', ' + nControlesX + ' control' + (nControlesX === 1 ? ' nativo' : 'es nativos') + '' : '') + (conImagenes ? ', ' + conImagenes + ' gráficos/formas como imagen' : '') + (nCond ? ', ' + nCond + ' reglas de formato' : '') + (nPiv ? ', ' + nPiv + ' tablas dinámicas' : '') + (nSpark ? ', ' + nSpark + ' minigráficos' : '') + (nSeg ? ', ' + nSeg + ' segmentaciones' : '') + ')';
   if (vbaXlsm) document.getElementById('saveStatus').textContent += ' · .xlsm con ' + vbaXlsm.nModulos + ' módulo' + (vbaXlsm.nModulos === 1 ? '' : 's') + ' VBA';
