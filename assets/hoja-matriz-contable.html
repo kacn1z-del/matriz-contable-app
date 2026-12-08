@@ -23308,11 +23308,15 @@ function buildTable() {
     btnAutofiltro.textContent = af ? '✖ Quitar Autofiltro' : '🔽 Autofiltro';
     btnAutofiltro.style.background = af ? '#dc2626' : '';
   }
-  var ultimaConDatos = 0;
-  for (var kd in (sheetData[activeSheet] || {})) { var md = /^[A-Z]+(\d+)$/.exec(kd); if (md) { var nd = parseInt(md[1], 10); if (nd > ultimaConDatos) ultimaConDatos = nd; } }
+  var ultimaConDatos = 0, ultimaColDatos = -1;
+  // Hojas grandes (por columnas): la última fila y columna salen del almacén, sin recorrer cada celda
+  var stBT = typeof rgAlmacen === 'function' ? rgAlmacen(sheetData[activeSheet]) : null;
+  if (stBT) { var exBT = rgExtensionTodo(stBT); ultimaConDatos = exBT.r + 1; ultimaColDatos = exBT.c; }
+  else {
+    for (var kd in (sheetData[activeSheet] || {})) { var md = /^[A-Z]+(\d+)$/.exec(kd); if (md) { var nd = parseInt(md[1], 10); if (nd > ultimaConDatos) ultimaConDatos = nd; } }
+    for (var kc in (sheetData[activeSheet] || {})) { var mcol = /^([A-Z]+)\d+$/.exec(kc); if (mcol) { var ncl = colIndex(mcol[1]); if (ncl > ultimaColDatos) ultimaColDatos = ncl; } }
+  }
   if (ROWS < ultimaConDatos + 20) ROWS = Math.min(MAX_FILAS_HOJA, ultimaConDatos + 20);
-  var ultimaColDatos = -1;
-  for (var kc in (sheetData[activeSheet] || {})) { var mcol = /^([A-Z]+)\d+$/.exec(kc); if (mcol) { var ncl = colIndex(mcol[1]); if (ncl > ultimaColDatos) ultimaColDatos = ncl; } }
   if (COLS < ultimaColDatos + 4) COLS = Math.min(MAX_COLUMNAS, ultimaColDatos + 4);
   // La hoja ya arranca ancha (A…EA), como Excel: no depende de que el teléfono avise
   // el desplazamiento para ir agregando columnas. Solo se dibujan las que se ven.
@@ -45969,6 +45973,16 @@ function rgExtension(st) {
   }
   return { r: maxR, c: maxC };
 }
+// Como rgExtension, pero cuenta toda celda anotada (aunque esté vacía) y da -1 si no hay ninguna
+function rgExtensionTodo(st) {
+  var maxR = -1, maxC = -1;
+  for (var c = 0; c < st.cols.length; c++) {
+    var col = st.cols[c]; if (!col) continue;
+    for (var r = col.cap - 1; r >= 0; r--) if (col.tipos[r] !== 0) { if (r > maxR) maxR = r; if (c > maxC) maxC = c; break; }
+  }
+  for (var k in st.base) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (m) { var rr = +m[2] - 1, cc = colIndex(m[1]); if (rr > maxR) maxR = rr; if (cc > maxC) maxC = cc; } }
+  return { r: maxR, c: maxC };
+}
 // Bytes → base64 por pedazos (btoa sobre todo el texto de una vez se queda sin memoria)
 function rgBase64(datos) {
   var u8 = datos instanceof Uint8Array ? datos : new Uint8Array(datos);
@@ -46031,6 +46045,21 @@ function rgAltosFilas(anchos, maxRow) {
   for (var i = 0; i <= maxRow; i++) if (!out[i]) out[i] = {};
   return out;
 }
+// Al importar, varios lectores (celdas, estilos, gráficos, tablas dinámicas, Power Query,
+// macros) abren el mismo archivo: se descomprime una sola vez y todos usan ese resultado.
+// Devuelve la función que lo apaga.
+function rgCompartirZip(entrada) {
+  if (!window.XLSX || !XLSX.CFB || XLSX.CFB.__rgOrig || typeof entrada !== 'string') return function () {};
+  var orig = XLSX.CFB.read, guardado = null;
+  XLSX.CFB.__rgOrig = orig;
+  XLSX.CFB.read = function (datos) {
+    if (datos === entrada) { if (!guardado) guardado = orig.apply(this, arguments); return guardado; }
+    return orig.apply(this, arguments);
+  };
+  var deshacer = function () { if (XLSX.CFB.read !== orig) { XLSX.CFB.read = orig; } delete XLSX.CFB.__rgOrig; guardado = null; };
+  deshacer.fijar = function (z) { if (!guardado && z) guardado = z; };
+  return deshacer;
+}
 // ── Quién maneja la exportación pausable ──
 var rgPlazo = 0;
 function rgDebeCeder() { return rgPlazo > 0 && performance.now() > rgPlazo; }
@@ -46052,7 +46081,7 @@ function rgCorrerSync(g) {
 // Si no se puede crear (sin internet, el sistema no lo permite…), se trabaja aquí mismo.
 var rgW = null, rgWPromesa = null, rgWSeq = 0, rgWPend = {};
 function rgCodigoTrabajador() {
-  var LIBRO = null;
+  var LIBRO = null, LECT = null;
   self.onmessage = function (e) {
     var m = e.data;
     try {
@@ -46066,6 +46095,51 @@ function rgCodigoTrabajador() {
         self.postMessage({ id: m.id, ok: true, v: u8 }, [u8.buffer]); return;
       }
       if (m.op === 'zip') { self.postMessage({ id: m.id, ok: true, v: rgBase64(XLSX.CFB.write(m.cfb, { type: 'array', fileType: 'zip', compression: true })) }); return; }
+      // Importar: se lee el libro aquí y se devuelve el esqueleto; las celdas van por tandas
+      if (m.op === 'leer') {
+        // Hojas grandes: lector propio (celdas en arreglos compactos); si algo falla, SheetJS completo
+        var res = null, aviso = null;
+        // La página recibe una copia del zip ya descomprimido (así no lo descomprime ella)
+        var mandarZip = !m.zip ? null : function (z) {
+          var copia = {}; for (var kz in z) copia[kz] = z[kz];
+          copia.FileIndex = z.FileIndex.map(function (f) { var o = {}; for (var kf in f) o[kf] = f[kf]; if (o.content && !(o.content instanceof Uint8Array)) o.content = new Uint8Array(o.content); return o; });
+          self.postMessage({ id: m.id, parcial: true, v: copia });
+        };
+        if (typeof rgLectorRapido === 'function' && m.umbral != null) { try { res = rgLectorRapido(XLSX, m.bin, m.umbral, mandarZip); mandarZip = null; } catch (eR) { res = null; aviso = String(eR && eR.message || eR); } }
+        if (!res) res = { wb: XLSX.read(m.bin, { type: 'binary', cellNF: true, cellStyles: true }), compactas: {} };
+        var wbL = res.wb, esq = {}, total = 0;
+        LECT = { colas: [], iH: 0, iC: 0 };
+        for (var kw in wbL) if (kw !== 'Sheets' && kw !== 'Strings' && kw !== 'Styles' && kw !== 'Themes') esq[kw] = wbL[kw];
+        esq.Sheets = {};
+        Object.keys(wbL.Sheets || {}).forEach(function (n) {
+          var ws = wbL.Sheets[n], base = {}, claves = [], comp = res.compactas[n];
+          if (comp) {
+            // Van tal cual las celdas con comentarios o vínculos; las demás, en los arreglos
+            for (var kq in ws) base[kq] = ws[kq];
+            esq.Sheets[n] = base;
+            comp.forEach(function (lt) { LECT.colas.push({ n: n, lote: lt, esLote: true }); total += lt.n; });
+            return;
+          }
+          for (var kc in ws) { if (kc.charAt(0) === '!') base[kc] = ws[kc]; else claves.push(kc); }
+          esq.Sheets[n] = base; LECT.colas.push({ n: n, ws: ws, claves: claves }); total += claves.length;
+        });
+        self.postMessage({ id: m.id, ok: true, v: { wb: esq, total: total, aviso: aviso, rapidas: Object.keys(res.compactas) } }); return;
+      }
+      if (m.op === 'leerLote') {
+        var L = LECT;
+        while (L && L.iH < L.colas.length && (L.colas[L.iH].esLote ? L.colas[L.iH].hecho : L.iC >= L.colas[L.iH].claves.length)) { L.iH++; L.iC = 0; }
+        if (!L || L.iH >= L.colas.length) { LECT = null; self.postMessage({ id: m.id, ok: true, v: null }); return; }
+        var q = L.colas[L.iH];
+        if (q.esLote) {
+          var lt = q.lote; q.hecho = true; q.lote = null;
+          self.postMessage({ id: m.id, ok: true, v: { hoja: q.n, lote: lt, n: lt.n } }, [lt.r.buffer, lt.c.buffer, lt.t.buffer, lt.num.buffer, lt.zi.buffer]);
+          return;
+        }
+        var fin = Math.min(q.claves.length, L.iC + m.lote), cs = {};
+        for (var j = L.iC; j < fin; j++) cs[q.claves[j]] = q.ws[q.claves[j]];
+        var nL = fin - L.iC; L.iC = fin;
+        self.postMessage({ id: m.id, ok: true, v: { hoja: q.n, celdas: cs, n: nL } }); return;
+      }
       self.postMessage({ id: m.id, ok: false, error: 'operación desconocida' });
     } catch (err) { self.postMessage({ id: m.id, ok: false, error: String(err && err.message || err) }); }
   };
@@ -46081,10 +46155,14 @@ function rgTrabajador() {
     var src = rgFuenteXlsx();
     if (!src || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof fetch === 'undefined') { mal(new Error('sin trabajador')); return; }
     fetch(src).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (txt) {
-      var codigo = txt + '\n;var rgBase64 = ' + rgBase64.toString() + ';\n(' + rgCodigoTrabajador.toString() + ')();\n';
+      var codigo = txt + '\n;var rgBase64 = ' + rgBase64.toString() + ';\nvar rgLectorRapido = ' + rgLectorRapido.toString() + ';\n(' + rgCodigoTrabajador.toString() + ')();\n';
       var url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' }));
       var w = new Worker(url);
-      w.onmessage = function (e) { var d = e.data, pz = rgWPend[d.id]; if (!pz) return; delete rgWPend[d.id]; if (d.ok) pz.ok(d.v); else pz.mal(new Error(d.error)); };
+      w.onmessage = function (e) {
+        var d = e.data, pz = rgWPend[d.id]; if (!pz) return;
+        if (d.parcial) { try { if (pz.parcial) pz.parcial(d.v); } catch (eP) { console.warn(eP); } return; }
+        delete rgWPend[d.id]; if (d.ok) pz.ok(d.v); else pz.mal(new Error(d.error));
+      };
       w.onerror = function (ev) { for (var k in rgWPend) { rgWPend[k].mal(new Error('falló el trabajador')); delete rgWPend[k]; } };
       rgW = w;
       var listo = false;
@@ -46095,11 +46173,364 @@ function rgTrabajador() {
   rgWPromesa.catch(function () { rgW = null; });
   return rgWPromesa;
 }
-function rgPedir(m, transferir) {
+function rgPedir(m, transferir, alParcial) {
   return new Promise(function (ok, mal) {
-    var id = ++rgWSeq; rgWPend[id] = { ok: ok, mal: mal }; m.id = id;
+    var id = ++rgWSeq; rgWPend[id] = { ok: ok, mal: mal, parcial: alParcial }; m.id = id;
     try { rgW.postMessage(m, transferir || []); } catch (e) { delete rgWPend[id]; mal(e); }
   });
+}
+// Lector rápido de celdas para hojas grandes de .xlsx (se copia tal cual a la página).
+// Reproduce lo que hace SheetJS 0.18.5 (parse_ws_xml_data) con cellNF/cellStyles para
+// t, v, f, z y w; las hojas con algo fuera de lo común se dejan a SheetJS.
+function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
+  var IMPL = { 5: '"$"#,##0_);\\("$"#,##0\\)', 6: '"$"#,##0_);[Red]\\("$"#,##0\\)', 7: '"$"#,##0.00_);\\("$"#,##0.00\\)', 8: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)', 23: 'General', 24: 'General', 25: 'General', 26: 'General', 27: 'm/d/yy', 28: 'm/d/yy', 29: 'm/d/yy', 30: 'm/d/yy', 31: 'm/d/yy', 32: 'h:mm:ss', 33: 'h:mm:ss', 34: 'h:mm:ss', 35: 'h:mm:ss', 36: 'm/d/yy', 41: '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)', 42: '_("$"* #,##0_);_("$"* \\(#,##0\\);_("$"* "-"_);_(@_)', 43: '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)', 44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 50: 'm/d/yy', 51: 'm/d/yy', 52: 'm/d/yy', 53: 'm/d/yy', 54: 'm/d/yy', 55: 'm/d/yy', 56: 'm/d/yy', 57: 'm/d/yy', 58: 'm/d/yy', 59: '0', 60: '0.00', 61: '#,##0', 62: '#,##0.00', 63: '"$"#,##0_);\\("$"#,##0\\)', 64: '"$"#,##0_);[Red]\\("$"#,##0\\)', 65: '"$"#,##0.00_);\\("$"#,##0.00\\)', 66: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)', 67: '0%', 68: '0.00%', 69: '# ?/?', 70: '# ??/??', 71: 'm/d/yy', 72: 'm/d/yy', 73: 'd-mmm-yy', 74: 'd-mmm', 75: 'mmm-yy', 76: 'h:mm', 77: 'h:mm:ss', 78: 'm/d/yy h:mm', 79: 'mm:ss', 80: '[h]:mm:ss', 81: 'mmss.0' };
+  var RBErr = { '#NULL!': 0, '#DIV/0!': 7, '#VALUE!': 15, '#REF!': 23, '#NAME?': 29, '#NUM!': 36, '#N/A': 42, '#GETTING_DATA': 43, '#WTF?': 255 };
+  var ENC = { '&quot;': '"', '&apos;': "'", '&gt;': '>', '&lt;': '<', '&amp;': '&' };
+  var RX_ENC = /&(?:quot|apos|gt|lt|amp|#x?([\da-fA-F]+));/ig, RX_COD = /_x([\da-fA-F]{4})_/ig;
+  function unesc(s) {
+    if (s.indexOf('&') === -1 && s.indexOf('_x') === -1) return s;
+    return s.replace(RX_ENC, function ($$, $1) { return ENC[$$] || String.fromCharCode(parseInt($1, $$.indexOf('x') > -1 ? 16 : 10)) || $$; }).replace(RX_COD, function (m, c) { return String.fromCharCode(parseInt(c, 16)); });
+  }
+  var CREF = /(^|[^._A-Z0-9])([$]?)([A-Z]{1,2}|[A-W][A-Z]{2}|X[A-E][A-Z]|XF[A-D])([$]?)(10[0-3]\d{4}|104[0-7]\d{3}|1048[0-4]\d{2}|10485[0-6]\d|104857[0-6]|[1-9]\d{0,5})(?![_.\(A-Za-z0-9])/g;
+  function decCol(s) { s = s.replace(/^\$([A-Z])/, '$1'); var c = 0; for (var i = 0; i < s.length; ++i) c = 26 * c + s.charCodeAt(i) - 64; return c - 1; }
+  function encCol(col) { if (col < 0) throw new Error('invalid column ' + col); var s = ''; for (++col; col; col = Math.floor((col - 1) / 26)) s = String.fromCharCode(((col - 1) % 26) + 65) + s; return s; }
+  function decCelda(ref) { var c = 0, i = 0, cc; for (; i < ref.length; ++i) { cc = ref.charCodeAt(i); if (cc >= 48 && cc <= 57) break; if (cc !== 36) c = 26 * c + cc - 64; } var r = 0; for (; i < ref.length; ++i) { cc = ref.charCodeAt(i); if (cc !== 36) r = 10 * r + cc - 48; } return { r: r - 1, c: c - 1 }; }
+  function desplazar(f, base, ref) {
+    var s = decCelda(base), d = decCelda(ref), dr = d.r - s.r, dc = d.c - s.c;
+    return f.replace(CREF, function ($0, $1, $2, $3, $4, $5) {
+      return $1 + ($2 == '$' ? $2 + $3 : encCol(decCol($3) + dc)) + ($4 == '$' ? $4 + $5 : '' + (parseInt($5, 10) - 1 + dr + 1));
+    });
+  }
+  var SIT = /<(?:\w+:)?t[^>]*>([^<]*)<\/(?:\w+:)?t>/g, SIR = /<(?:\w+:)?r>/, SIRPH = /<(?:\w+:)?rPh.*?>([\s\S]*?)<\/(?:\w+:)?rPh>/g;
+  var TAGRX = /<[\/\?]?[a-zA-Z0-9:_-]+(?:\s+[^"\s?>\/]+\s*=\s*(?:"[^"]*"|'[^']*'|[^'">\s=]+))*\s*[\/\?]?>/mg, ISRX = /<(?:\w+:)?is>([\S\s]*?)<\/(?:\w+:)?is>/;
+  function parseSi(x) {
+    if (!x) return { t: '' };
+    if (/^\s*<(?:\w+:)?t[^>]*>/.test(x)) return { t: unesc(x.slice(x.indexOf('>') + 1).split(/<\/(?:\w+:)?t>/)[0] || '') };
+    if (SIR.test(x)) return { t: unesc((x.replace(SIRPH, '').match(SIT) || []).join('').replace(TAGRX, '')) };
+    return {};
+  }
+  function desplazarRC(f, dr, dc) {
+    return f.replace(CREF, function ($0, $1, $2, $3, $4, $5) {
+      return $1 + ($2 == '$' ? $2 + $3 : encCol(decCol($3) + dc)) + ($4 == '$' ? $4 + $5 : '' + (parseInt($5, 10) - 1 + dr + 1));
+    });
+  }
+  function xlfn(f) { return f.indexOf('_xlfn.') === -1 ? f : f.replace(/_xlfn\./g, ''); }
+  function attr(tag, nombre) {
+    var i = tag.indexOf(' ' + nombre + '=');
+    if (i === -1) { i = tag.indexOf('\n' + nombre + '='); if (i === -1) { i = tag.indexOf('\t' + nombre + '='); if (i === -1) { i = tag.indexOf('\r' + nombre + '='); if (i === -1) return undefined; } } }
+    i += nombre.length + 2; var q = tag.charAt(i); if (q !== '"' && q !== "'") return undefined;
+    var j = tag.indexOf(q, i + 1); return j === -1 ? undefined : tag.slice(i + 1, j);
+  }
+  function buscar(u8, pat, desde, hacia) {
+    var p0 = pat.charCodeAt(0), n = pat.length;
+    if (hacia < 0) { for (var i = u8.length - n; i >= 0; i--) { if (u8[i] !== p0) continue; var k = 1; while (k < n && u8[i + k] === pat.charCodeAt(k)) k++; if (k === n) return i; } return -1; }
+    for (var j = desde; j <= u8.length - n; j++) { j = u8.indexOf(p0, j); if (j === -1) return -1; var m = 1; while (m < n && u8[j + m] === pat.charCodeAt(m)) m++; if (m === n) return j; }
+    return -1;
+  }
+  function aU8(c) { return c instanceof Uint8Array ? c : new Uint8Array(c); }
+
+  var CFB = XLSX.CFB, orig = CFB.read, zip = orig(bin, { type: 'binary' }), td = new TextDecoder('utf-8');
+  if (alAbrir) alAbrir(zip);
+  var grandes = [];
+  for (var i = 0; i < zip.FullPaths.length; i++) {
+    var ruta = zip.FullPaths[i].replace(/^Root Entry[\/]/, ''), fi = zip.FileIndex[i];
+    if (!fi || fi.type !== 2 || !/^\/?xl\/worksheets\/[^\/]+\.xml$/i.test(ruta) || !fi.content || fi.content.length < umbral) continue;
+    var u8 = aU8(fi.content), a = buscar(u8, '<sheetData', 0, 1);
+    if (a === -1) continue;
+    var a2 = u8.indexOf(62, a); if (a2 === -1 || u8[a2 - 1] === 47) continue;
+    var b = buscar(u8, '</sheetData>', 0, -1); if (b === -1 || b < a2) continue;
+    var interior = td.decode(u8.subarray(a2 + 1, b)), cab = interior.slice(0, 20000);
+    // Lo poco común queda para SheetJS
+    if (interior.indexOf('t="array"') !== -1 || interior.indexOf('t="d"') !== -1 || interior.indexOf("t='") !== -1 || interior.indexOf('<![CDATA[') !== -1 || /<\w+:(row|c|v|f)\b/.test(cab)) continue;
+    var nuevo = new Uint8Array(a2 + 1 + (u8.length - b));
+    nuevo.set(u8.subarray(0, a2 + 1), 0); nuevo.set(u8.subarray(b), a2 + 1);
+    fi.content = nuevo; fi.size = nuevo.length;
+    var dm = buscar(u8, '<dimension', 0, 1);
+    grandes.push({ ruta: ruta.replace(/^\//, ''), datos: interior, sinDim: dm === -1 || dm > a });
+  }
+  // SheetJS lee todo lo demás (estilos, nombres, combinaciones, comentarios…) con las hojas grandes vacías
+  CFB.read = function () { return zip; };
+  var wb;
+  try { wb = XLSX.read(bin, { type: 'binary', cellNF: true, cellStyles: true }); } finally { CFB.read = orig; }
+  if (!grandes.length) return { wb: wb, compactas: {} };
+  // Qué hoja es cada archivo
+  var rutaHoja = {};
+  try {
+    var rels = {}, relTxt = '', wbTxt = '';
+    for (var q = 0; q < zip.FullPaths.length; q++) {
+      var rq = zip.FullPaths[q].replace(/^Root Entry[\/]/, '').replace(/^\//, '');
+      if (/^xl\/_rels\/workbook\.xml\.rels$/i.test(rq)) relTxt = td.decode(aU8(zip.FileIndex[q].content));
+      if (/^xl\/workbook\.xml$/i.test(rq)) wbTxt = td.decode(aU8(zip.FileIndex[q].content));
+    }
+    relTxt.replace(/<Relationship\b[^>]*>/g, function (t) { var id = attr(t, 'Id'), tg = attr(t, 'Target'); if (id && tg) rels[id] = tg.replace(/^\/?xl\//, '').replace(/^\//, ''); return t; });
+    wbTxt.replace(/<sheet\b[^>]*>/g, function (t) { var nm = attr(t, 'name'), id = attr(t, 'r:id'); if (nm && id && rels[id]) rutaHoja[('xl/' + rels[id]).toLowerCase()] = unesc(nm); return t; });
+  } catch (eR) {}
+  var tabla = XLSX.SSF.get_table(), xf = wb.Styles && Array.isArray(wb.Styles.CellXf) ? wb.Styles.CellXf : null, sst = wb.Strings || [];
+  var esFechaId = {}, compactas = {};
+  grandes.forEach(function (g) {
+    var nombre = rutaHoja[g.ruta.toLowerCase()];
+    var ws = nombre != null && wb.Sheets[nombre];
+    if (!ws) throw new Error('hoja no ubicada ' + g.ruta);
+    var extra = Object.keys(ws).filter(function (k) { return k.charAt(0) !== '!'; }), buscados = {};
+    extra.forEach(function (k) { buscados[k] = 1; });
+    var r = leerHoja(g.datos, buscados);
+    g.datos = null;
+    // Celdas que SheetJS creó por comentarios o vínculos: se juntan con las leídas
+    extra.forEach(function (ref) {
+      var idx = r.pos[ref], st = ws[ref];
+      if (idx === undefined) { r.agregar(ref, st); return; }
+      var cel = r.objeto(idx); for (var k in st) if (k !== 't' && k !== 'v' && !(k in cel)) cel[k] = st[k];
+      ws[ref] = cel;
+    });
+    r.pos = null;
+    if (r.filas.length) ws['!rows'] = r.filas;
+    // Sin <dimension>: el rango sale de las celdas (y de las celdas de comentarios que ya puso SheetJS)
+    if (g.sinDim && ws['!ref']) { var prev = XLSX.utils.decode_range(ws['!ref']); if (prev.s.r < r.guess.s.r) r.guess.s.r = prev.s.r; if (prev.s.c < r.guess.s.c) r.guess.s.c = prev.s.c; if (prev.e.r > r.guess.e.r) r.guess.e.r = prev.e.r; if (prev.e.c > r.guess.e.c) r.guess.e.c = prev.e.c; delete ws['!ref']; }
+    if (!ws['!ref'] && r.guess.e.c >= r.guess.s.c && r.guess.e.r >= r.guess.s.r) { var g1 = encCol(r.guess.s.c) + (r.guess.s.r + 1), g2 = encCol(r.guess.e.c) + (r.guess.e.r + 1); ws['!ref'] = g1 == g2 ? g1 : g1 + ':' + g2; }
+    compactas[nombre] = r.lotes;
+  });
+  return { wb: wb, compactas: compactas };
+
+  function leerHoja(S, buscados) {
+    var hayBuscados = false; for (var kb in buscados) { hayBuscados = true; break; }
+    var LOTE = 100000, lotes = [], lote = null, pos = {}, sharedf = [], filas = [];
+    var guess = { s: { r: 2000000, c: 2000000 }, e: { r: 0, c: 0 } };
+    var ztab = [], zidx = {}, porFmt = [];
+    function nuevoLote() {
+      lote = { n: 0, r: new Int32Array(LOTE), c: new Int32Array(LOTE), t: new Uint8Array(LOTE), num: new Float64Array(LOTE), str: [], f: [], zi: new Int32Array(LOTE), w: {}, ztab: ztab };
+      lotes.push(lote);
+    }
+    function infoFmt(fmtid) {
+      var z = tabla[fmtid], o = { z: z, zi: -1, cargado: false, ef: -1 };
+      if (z !== undefined) { var zi = zidx[z]; if (zi === undefined) { zi = zidx[z] = ztab.length; ztab.push(z); } o.zi = zi; }
+      return o;
+    }
+    function esEsp(ch) { return ch === 32 || ch === 9 || ch === 10 || ch === 13; }
+    function filaTag(tag, tagr) {
+      var ht = attr(tag, 'ht'), hid = attr(tag, 'hidden'), lvl = attr(tag, 'outlineLevel'), o = {}, w = false;
+      if (ht) { w = true; o.hpt = parseFloat(ht); o.hpx = o.hpt * 96 / 96; }
+      if (hid == '1') { w = true; o.hidden = true; }
+      if (lvl != null) { w = true; o.level = +lvl; }
+      if (w) filas[tagr - 1] = o;
+    }
+    // Próxima aparición de cada etiqueta (se avanza siempre hacia adelante: el recorrido es lineal)
+    var L = S.length, sigV = -1, sigF = -1;
+    function proxima(pat, desde) {
+      var x = S.indexOf(pat, desde);
+      while (x !== -1) { var ch = S.charCodeAt(x + pat.length); if (ch === 62 || esEsp(ch) || ch === 47) return x; x = S.indexOf(pat, x + pat.length); }
+      return L;
+    }
+    var i = 0, tagr = 0;
+    while (i < L) {
+      var a = S.indexOf('<row', i); if (a === -1) break;
+      var ch = S.charCodeAt(a + 4); if (ch !== 62 && ch !== 47 && !esEsp(ch)) { i = a + 4; continue; }
+      var b = S.indexOf('>', a); if (b === -1) break;
+      var autocierre = S.charCodeAt(b - 1) === 47, rtag = S.slice(a, autocierre ? b - 1 : b);
+      var rv = attr(rtag, 'r'); tagr = rv != null ? parseInt(rv, 10) : tagr + 1;
+      if (rtag.length > 4 + (rv != null ? rv.length + 5 : 0) + 15 || rtag.indexOf('ht=') !== -1 || rtag.indexOf('hidden') !== -1 || rtag.indexOf('outlineLevel') !== -1) filaTag(rtag, tagr);
+      if (autocierre) { i = b + 1; continue; }
+      if (guess.s.r > tagr - 1) guess.s.r = tagr - 1;
+      if (guess.e.r < tagr - 1) guess.e.r = tagr - 1;
+      var fin = S.indexOf('</row>', b); if (fin === -1) fin = L;
+      var tagc = -1, j = b + 1;
+      while (j < fin) {
+        var c0 = S.indexOf('<c', j); if (c0 === -1 || c0 >= fin) break;
+        var ch2 = S.charCodeAt(c0 + 2); if (ch2 !== 62 && ch2 !== 47 && !esEsp(ch2)) { j = c0 + 2; continue; }
+        var c1 = S.indexOf('>', c0); if (c1 === -1) c1 = L;
+        var auto = S.charCodeAt(c1 - 1) === 47;
+        // Atributos r, s y t sin recortar textos
+        var k = c0 + 2, rS = -1, rE = -1, sS = -1, sE = -1, tS = -1, tE = -1;
+        while (k < c1) {
+          ch = S.charCodeAt(k);
+          if (esEsp(ch) || ch === 47) { k++; continue; }
+          var ns = k; while (k < c1) { ch = S.charCodeAt(k); if (ch === 61 || esEsp(ch)) break; k++; }
+          var nl = k - ns, n0 = S.charCodeAt(ns);
+          while (k < c1) { ch = S.charCodeAt(k); if (ch === 34 || ch === 39) break; k++; }
+          if (k >= c1) break;
+          var vs = k + 1, ve = S.indexOf(ch === 34 ? '"' : "'", vs); if (ve === -1 || ve > c1) break;
+          k = ve + 1;
+          if (nl === 1) { if (n0 === 114) { rS = vs; rE = ve; } else if (n0 === 115) { sS = vs; sE = ve; } else if (n0 === 116) { tS = vs; tE = ve; } }
+        }
+        var rr = 0, cc = 0;
+        if (rS !== -1) {
+          for (var m = rS; m < rE; m++) { var q2 = S.charCodeAt(m); if (q2 >= 48 && q2 <= 57) rr = 10 * rr + q2 - 48; else if (q2 >= 65 && q2 <= 90) cc = 26 * cc + q2 - 64; }
+          cc--; rr--; tagc = cc;
+        } else { ++tagc; cc = tagc; rr = tagr - 1; }
+        var cend = c1, v = undefined, vtiene = false, f = undefined, fTiene = false;
+        if (!auto) {
+          cend = S.indexOf('</c>', c1); if (cend === -1 || cend > fin) cend = fin;
+          if (sigV < c1) sigV = proxima('<v', c1);
+          if (sigV < cend) { var ve2 = S.indexOf('>', sigV), vf = S.indexOf('</v>', ve2); if (vf !== -1 && vf <= cend && vf > ve2 + 1) { v = unesc(S.slice(ve2 + 1, vf)); vtiene = true; } }
+          if (sigF < c1) sigF = proxima('<f', c1);
+          if (sigF < cend) {
+            var fe = S.indexOf('>', sigF), fcierra = S.indexOf('</f>', fe);
+            if (S.charCodeAt(fe - 1) !== 47 && fcierra !== -1 && fcierra <= cend && fcierra > fe + 1) {
+              var ftxt = unesc(S.slice(fe + 1, fcierra));
+              f = xlfn(ftxt.indexOf('\r\n') === -1 ? ftxt : ftxt.replace(/\r\n/g, '\n')); fTiene = true;
+              var ftag = S.slice(sigF, fe + 1);
+              if (ftag.indexOf('t="shared"') > -1) sharedf[parseInt(attr(ftag, 'si'), 10)] = [xlfn(ftxt), rr, cc];
+            } else if (S.charCodeAt(fe - 1) === 47) {
+              var si = attr(S.slice(sigF, fe + 1), 'si'), sh = sharedf[si];
+              if (sh) { f = desplazarRC(sh[0], rr - sh[1], cc - sh[2]); fTiene = true; }
+            }
+          }
+        }
+        // Tipo y valor (igual que SheetJS)
+        var tl = tE - tS, t0 = tS === -1 ? 0 : S.charCodeAt(tS), tipo;
+        if (tS === -1 && !vtiene) { if (fTiene && f) { v = 0; tipo = 1; } else tipo = 0; }
+        else if (tS === -1 || (tl === 1 && t0 === 110)) tipo = 1;
+        else if (tl === 1 && t0 === 115) tipo = 2;
+        else if (tl === 1 && t0 === 98) tipo = 3;
+        else if (tl === 1 && t0 === 101) tipo = 4;
+        else if (tl === 3 && S.slice(tS, tE) === 'str') tipo = 5;
+        else if (tl === 9 && S.slice(tS, tE) === 'inlineStr') tipo = 6;
+        else throw new Error('tipo de celda ' + S.slice(tS, tE));
+        var num = NaN, str = undefined, w = undefined;
+        switch (tipo) {
+          case 0: break;
+          case 1: if (v == '' || v == null) tipo = 0; else v = num = parseFloat(v); break;
+          case 2: if (!vtiene) tipo = 0; else str = sst[parseInt(v, 10)].t; break;
+          case 3: num = (v === '1' || v === 'true' || v === 'TRUE') ? 1 : 0; break;
+          case 4: str = v; break;
+          case 5: tipo = 2; str = vtiene ? v : ''; break;
+          case 6: tipo = 2; var mi = S.slice(c1 + 1, cend).match(ISRX), sis; if (mi != null && (sis = parseSi(mi[1]))) str = sis.t; else str = ''; break;
+        }
+        if (tipo === 0 && typeof v === 'number') num = v;
+        var fmtid = 0;
+        if (xf && sS !== -1) { var sv = 0, okS = true; for (var m2 = sS; m2 < sE; m2++) { var q3 = S.charCodeAt(m2); if (q3 < 48 || q3 > 57) { okS = false; break; } sv = 10 * sv + q3 - 48; } var cf = xf[okS && sE > sS ? sv : S.slice(sS, sE)]; if (cf != null && cf.numFmtId != null) fmtid = cf.numFmtId; }
+        var inf = porFmt[fmtid];
+        if (inf === undefined || (inf.z === undefined && tabla[fmtid] !== undefined)) inf = porFmt[fmtid] = infoFmt(fmtid);
+        var zi = inf.zi;
+        if (tipo !== 0) {
+          if (!inf.cargado) { if (tabla[fmtid] == null) XLSX.SSF.load(IMPL[fmtid] || 'General', fmtid); inf.cargado = true; }
+          if (tipo === 1) {
+            var ef = inf.ef;
+            if (ef === -1) { var zz = tabla[fmtid]; ef = inf.ef = !!(zz && XLSX.SSF.is_date(zz)) ? (/[dy]/i.test(String(zz).replace(/"[^"]*"|\[[^\]]*\]/g, '')) ? 1 : 2) : 0; }
+            if (ef === 2 || (ef === 1 && !(isFinite(num) && num >= 1))) { try { w = XLSX.SSF.format(fmtid, num, {}); } catch (eW) {} }
+          }
+        }
+        if (guess.s.c > cc) guess.s.c = cc;
+        if (guess.e.c < cc) guess.e.c = cc;
+        if (!lote || lote.n === LOTE) nuevoLote();
+        var kk = lote.n++;
+        lote.r[kk] = rr; lote.c[kk] = cc; lote.t[kk] = tipo; lote.num[kk] = num; lote.zi[kk] = zi;
+        if (str !== undefined) lote.str[kk] = str;
+        if (fTiene) lote.f[kk] = f;
+        if (w !== undefined) lote.w[kk] = w;
+        if (hayBuscados) { var refB = rS !== -1 ? S.slice(rS, rE) : encCol(cc) + (rr + 1); if (buscados[refB]) pos[refB] = (lotes.length - 1) * LOTE + kk; }
+        j = auto ? c1 + 1 : cend + 1;
+      }
+      i = fin + 6;
+    }
+    var res = { lotes: lotes, pos: pos, filas: filas, guess: guess };
+    res.objeto = function (idx) {
+      var lt = lotes[Math.floor(idx / LOTE)], k = idx % LOTE, t = ['z', 'n', 's', 'b', 'e'][lt.t[k]], o = { t: t };
+      if (t === 'n') o.v = lt.num[k]; else if (t === 'b') o.v = !!lt.num[k]; else if (t === 's') o.v = lt.str[k]; else if (t === 'e') { o.v = RBErr[lt.str[k]]; o.w = lt.str[k]; } else if (!isNaN(lt.num[k])) o.v = lt.num[k];
+      if (lt.f[k] !== undefined) o.f = lt.f[k];
+      if (lt.zi[k] >= 0) o.z = ztab[lt.zi[k]];
+      if (lt.w[k] !== undefined) o.w = lt.w[k];
+      return o;
+    };
+    res.agregar = function (ref, st) {
+      var dc = decCelda(ref); if (!lote || lote.n === LOTE) nuevoLote();
+      var kk = lote.n++; lote.r[kk] = dc.r; lote.c[kk] = dc.c; lote.t[kk] = 0; lote.num[kk] = NaN; lote.zi[kk] = st.z !== undefined ? infoFmtZ(st.z) : -1;
+    };
+    function infoFmtZ(z) { var zi = zidx[z]; if (zi === undefined) { zi = zidx[z] = ztab.length; ztab.push(z); } return zi; }
+    return res;
+  }
+}
+// ── Importar libros grandes ──
+// Las celdas se leen en el trabajador mientras la página lee estilos, gráficos, tablas
+// dinámicas, Power Query y macros. Después las celdas llegan por tandas (barra real).
+var RG_LOTE_LEER = 50000;
+// Hojas de al menos este tamaño (XML sin comprimir) usan el lector propio en el trabajador
+var RG_UMBRAL_RAPIDO = 262144;
+function rgLeerEnTrabajador(bin, alAvance, alZip) {
+  return rgTrabajador().then(function () { return rgPedir({ op: 'leer', bin: bin, umbral: RG_UMBRAL_RAPIDO, zip: !!alZip }, null, alZip); }).then(function (meta) {
+    var wb = meta.wb, recibidas = 0;
+    if (meta.aviso) console.warn('Lector rápido no usado:', meta.aviso);
+    function lote() {
+      return rgPedir({ op: 'leerLote', lote: RG_LOTE_LEER }).then(function (r) {
+        if (!r) return wb;
+        var hj = wb.Sheets[r.hoja];
+        if (r.lote) (hj['!rgLotes'] || (hj['!rgLotes'] = [])).push(r.lote);
+        else { var cs = r.celdas; for (var k in cs) hj[k] = cs[k]; }
+        recibidas += r.n;
+        try { alAvance(meta.total ? recibidas / meta.total : 1); } catch (e) {}
+        return lote();
+      });
+    }
+    return lote();
+  });
+}
+// ¿El libro usa fechas del sistema 1904 (Mac)? Se mira en xl/workbook.xml
+function rgEs1904(bin) {
+  try {
+    var z = XLSX.CFB.read(bin, { type: 'binary' });
+    for (var i = 0; i < z.FullPaths.length; i++) {
+      if (!/(^|\/)xl\/workbook\.xml$/i.test(z.FullPaths[i])) continue;
+      var c = z.FileIndex[i].content;
+      var t = new TextDecoder('utf-8').decode(c instanceof Uint8Array ? c : new Uint8Array(c));
+      var m = /<workbookPr\b[^>]*>/.exec(t);
+      return !!(m && /\bdate1904\s*=\s*"(1|true)"/i.test(m[0]));
+    }
+  } catch (e) {}
+  return false;
+}
+// Prepara todo lo que se puede antes de armar las hojas; alTerminar(pre) con pre.wb y
+// pre.hechos (resultado de cada lector). Si el trabajador falla, pre.wb queda vacío y la
+// importación lee las celdas aquí mismo, como siempre.
+function rgPrepararImportacion(bin, alTerminar) {
+  var pre = { wb: null, hechos: {} }, deshacerZip = rgCompartirZip(bin), es1904 = false;
+  pre.deshacerZip = deshacerZip;
+  var lectoresListos = false, fracCeldas = 0, celdasListas = false;
+  function aviso() {
+    if (!lectoresListos) return;
+    if (celdasListas) return;
+    if (fracCeldas > 0) rgProgreso(null, 'Recibiendo las celdas… ' + Math.round(fracCeldas * 100) + ' %', 0.5 + 0.3 * fracCeldas);
+    else rgProgreso(null, 'Leyendo las celdas (en segundo plano)…', null);
+  }
+  // Los lectores de la página empiezan cuando llega el zip descomprimido del trabajador
+  // (o enseguida, si el trabajador no está)
+  var lectoresIniciados = false;
+  function iniciarLectores() { if (lectoresIniciados) return; lectoresIniciados = true; setTimeout(function () { es1904 = rgEs1904(bin); siguiente(); }, 0); }
+  var pWb = rgLeerEnTrabajador(bin, function (f) { fracCeldas = f; aviso(); }, function (z) { if (deshacerZip.fijar) deshacerZip.fijar(z); iniciarLectores(); }).then(function (wb) { celdasListas = true; iniciarLectores(); return wb; }, function (err) {
+    console.warn('Leer en segundo plano no disponible, se lee aquí:', err && err.message); celdasListas = true; iniciarLectores(); return null;
+  });
+  rgProgreso(null, 'Abriendo el archivo…', 0.3);
+  var lectores = [
+    ['vba', 'Revisando macros…', function () { return typeof vbaLeerDeBinario === 'function' ? vbaLeerDeBinario(bin) : null; }],
+    ['estilos', 'Leyendo estilos…', function () { return leerEstilosXlsx(bin); }],
+    ['extras', 'Leyendo gráficos, formas y comentarios…', function () { return leerExtrasXlsx(bin); }],
+    ['mc', 'Leyendo datos de la app…', function () { return mcLeerExtraExcel(bin); }],
+    ['piv', 'Leyendo tablas dinámicas…', function () { return xlLeerPivotes(bin); }],
+    ['pq', 'Leyendo Power Query…', function () { return xlLeerPowerQuery(bin); }]
+  ];
+  var i = 0;
+  function correrLector(nombre, fn) {
+    var antes = x15Import1904; x15Import1904 = es1904 || antes;
+    try { pre.hechos[nombre] = { v: fn() }; } catch (e) { pre.hechos[nombre] = { err: e }; } finally { x15Import1904 = antes; }
+  }
+  function siguiente() {
+    if (i < lectores.length) {
+      var L = lectores[i++];
+      rgProgreso(null, L[1], 0.3 + 0.2 * (i / lectores.length));
+      setTimeout(function () {
+        correrLector(L[0], L[2]);
+        // Estilos de .xls viejos: solo si el .xlsx no dio ninguno (igual que siempre)
+        if (L[0] === 'estilos') { var est = pre.hechos.estilos; if (est.err || !Object.keys(est.v || {}).length) correrLector('estilosXls', function () { return leerEstilosXls(bin); }); }
+        siguiente();
+      }, 0);
+      return;
+    }
+    lectoresListos = true; aviso();
+    pWb.then(function (wb) {
+      pre.wb = wb;
+      rgProgreso(null, 'Armando las hojas…', 0.85);
+      // Se deja pintar el aviso antes de armar
+      setTimeout(function () { requestAnimationFrame(function () { setTimeout(function () { alTerminar(pre); }, 0); }); }, 20);
+    });
+  }
 }
 // Manda el libro al trabajador por tandas de celdas (copiarlo entero de una vez congela la
 // pantalla varios segundos en libros grandes) y le pide escribirlo
@@ -46548,6 +46979,13 @@ function formulaDesdeExcel(f) {
     } catch (e) {}
   }
   f = String(f).replace(/_xlfn\.|_xlws\./gi, '');
+  // Camino rápido (comillas cerradas): igual que el recorrido de abajo, pero de una pasada
+  if (f.indexOf('"') === -1 || (f.split('"').length - 1) % 2 === 0) {
+    return f.replace(/"[^"]*"|[A-Za-z_][A-Za-z0-9_.]*(?=\()/g, function (t) {
+      if (t.charAt(0) === '"') return t;
+      return mapaFuncionesEnEs[t.toUpperCase()] || t;
+    });
+  }
   var out = '', i = 0, n = f.length;
   while (i < n) {
     var ch = f.charAt(i);
@@ -49588,31 +50026,47 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
   reader.onerror = function () { rgCerrarProgreso(); };
   reader.onload = function (ev) {
     if (avisoImp && !ev.__rgListo) {
+      var binG = ev.target.result;
+      // Libros .xlsx/.xlsm grandes (zip): celdas en segundo plano y lectores al mismo tiempo
+      if (typeof binG === 'string' && binG.slice(0, 2) === 'PK' && !/\.xla[m]?$/i.test(file.name) && typeof Worker !== 'undefined') {
+        rgPrepararImportacion(binG, function (pre) {
+          try { reader.onload({ target: ev.target, __rgListo: true, __pre: pre }); }
+          finally { try { pre.deshacerZip(); } catch (eZ) {} rgCerrarProgreso(); }
+        });
+        return;
+      }
       // Se deja pintar el aviso antes del trabajo pesado
       rgProgreso(null, 'Armando las hojas… (con archivos muy grandes puede tardar un minuto)', 0.35);
       var evDiferido = { target: ev.target, __rgListo: true };
       setTimeout(function () { requestAnimationFrame(function () { try { reader.onload(evDiferido); } finally { rgCerrarProgreso(); } }); }, 30);
       return;
     }
+    var deshacerZip = rgCompartirZip(ev.target.result);
+    // Lo que ya se leyó mientras tanto (rgPrepararImportacion); si no, se lee ahora como siempre
+    var PRE = ev.__pre || null;
+    function preLeido(nombre, fn) {
+      if (PRE && Object.prototype.hasOwnProperty.call(PRE.hechos, nombre)) { var h = PRE.hechos[nombre]; if (h.err) throw h.err; return h.v; }
+      return fn();
+    }
     try {
       var vbaImp = null;
-      if (typeof vbaLeerDeBinario === 'function') { try { vbaImp = vbaLeerDeBinario(ev.target.result); } catch (eVba) { vbaImp = null; } }
+      if (typeof vbaLeerDeBinario === 'function') { try { vbaImp = preLeido('vba', function () { return vbaLeerDeBinario(ev.target.result); }); } catch (eVba) { vbaImp = null; } }
       if (/\.xla[m]?$/i.test(file.name)) {
         if (vbaImp) { if (vbaInstalarComplemento(vbaImp, file.name)) vbaAbrir('complementos'); }
         else alert('Ese complemento no tiene código VBA.');
         document.getElementById('excelFileInput').value = ''; return;
       }
-      var wb = XLSX.read(ev.target.result, { type: 'binary', cellNF: true, cellStyles: true });
+      var wb = (PRE && PRE.wb) || XLSX.read(ev.target.result, { type: 'binary', cellNF: true, cellStyles: true });
       try { if (wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904) { x15Import1904 = true; setTimeout(function () { x15Import1904 = false; }, 0); } } catch (e1904) {}
       var MAX_FILAS = MAX_FILAS_HOJA, MAX_COLS = MAX_COLUMNAS;
       var estilosXlsx = {};
-      try { estilosXlsx = leerEstilosXlsx(ev.target.result); } catch (eEst) { estilosXlsx = {}; }
-      if (!Object.keys(estilosXlsx || {}).length) { try { estilosXlsx = leerEstilosXls(ev.target.result); } catch (eXls) { estilosXlsx = {}; } }
+      try { estilosXlsx = preLeido('estilos', function () { return leerEstilosXlsx(ev.target.result); }); } catch (eEst) { estilosXlsx = {}; }
+      if (!Object.keys(estilosXlsx || {}).length) { try { estilosXlsx = preLeido('estilosXls', function () { return leerEstilosXls(ev.target.result); }); } catch (eXls) { estilosXlsx = {}; } }
       var extrasXlsx = {};
-      try { extrasXlsx = leerExtrasXlsx(ev.target.result); } catch (eExt) { extrasXlsx = {}; }
-      var infoMc = null; try { infoMc = mcLeerExtraExcel(ev.target.result); } catch (eMc) { infoMc = null; }
-      var pivXlsx = []; try { pivXlsx = xlLeerPivotes(ev.target.result); } catch (ePv) { pivXlsx = []; }
-      var pqXlsx = null; try { pqXlsx = xlLeerPowerQuery(ev.target.result); } catch (ePq) { pqXlsx = null; console.warn('Power Query:', ePq); }
+      try { extrasXlsx = preLeido('extras', function () { return leerExtrasXlsx(ev.target.result); }); } catch (eExt) { extrasXlsx = {}; }
+      var infoMc = null; try { infoMc = preLeido('mc', function () { return mcLeerExtraExcel(ev.target.result); }); } catch (eMc) { infoMc = null; }
+      var pivXlsx = []; try { pivXlsx = preLeido('piv', function () { return xlLeerPivotes(ev.target.result); }); } catch (ePv) { pivXlsx = []; }
+      var pqXlsx = null; try { pqXlsx = preLeido('pq', function () { return xlLeerPowerQuery(ev.target.result); }); } catch (ePq) { pqXlsx = null; console.warn('Power Query:', ePq); }
       try { if (extrasXlsx._tema && /<a:theme\b/.test(extrasXlsx._tema) && extrasXlsx._tema.length < 400000) opcionesLibro.temaExcel = extrasXlsx._tema; } catch (eTm2) {}
       // Libro sin nada (recién abierto): las hojas vacías se quitan al traer el Excel
       var hojasVaciasPrevias = sheets.filter(function (h) { return !Object.keys(sheetData[h] || {}).length && !Object.keys(sheetFormats[h] || {}).length && !(sheetGraficos[h] || []).length; });
@@ -49633,22 +50087,34 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       creadas.forEach(function (it) {
         var wsX = it.ws, d = sheetData[it.nombre], fm = sheetFormats[it.nombre];
         sheetMerges[it.nombre] = [];
-        Object.keys(wsX).forEach(function (ref) {
-          if (ref.charAt(0) === '!') return;
-          var cel = wsX[ref];
-          var pos = XLSX.utils.decode_cell(ref);
+        // Hojas grandes: las celdas van directo al almacén por columnas (sin armar antes un
+        // objeto con millones de nombres de celda para después convertirlo)
+        // Celdas leídas en el trabajador con el lector propio: llegan en arreglos compactos
+        var lotesRg = wsX['!rgLotes'] || null;
+        if (lotesRg) delete wsX['!rgLotes'];
+        var clavesWs = Object.keys(wsX), nCeldasWs = clavesWs.length;
+        if (lotesRg) { nCeldasWs = clavesWs.filter(function (k) { return k.charAt(0) === '!'; }).length; lotesRg.forEach(function (lt) { nCeldasWs += lt.n; }); }
+        var stImp = nCeldasWs >= X21_UMBRAL && typeof X25Store === 'function' ? new X25Store() : null;
+        var zSinFormato = {};
+        // Hojas renombradas al importar: las expresiones se arman una vez por hoja
+        var renomRx = Object.keys(renombradas).map(function (viejo) {
+          var esc = viejo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return [new RegExp("'" + esc + "'!", 'g'), "'" + renombradas[viejo] + "'!", new RegExp('(^|[^A-Za-z0-9_\'])' + esc + '!', 'g'), '$1' + renombradas[viejo] + '!'];
+        });
+        var fechaPorZ = {};
+        function celdaImp(cel, pos) {
           if (pos.r >= MAX_FILAS || pos.c >= MAX_COLS) { recortadas++; return; }
           var valor = null;
           if (cel.f) {
             var fx = formulaDesdeExcel(cel.f);
-            Object.keys(renombradas).forEach(function (viejo) {
-              var esc = viejo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-              fx = fx.replace(new RegExp("'" + esc + "'!", 'g'), "'" + renombradas[viejo] + "'!").replace(new RegExp('(^|[^A-Za-z0-9_\'])' + esc + '!', 'g'), '$1' + renombradas[viejo] + '!');
-            });
+            for (var iRn = 0; iRn < renomRx.length; iRn++) { var rn = renomRx[iRn]; rn[0].lastIndex = 0; rn[2].lastIndex = 0; fx = fx.replace(rn[0], rn[1]).replace(rn[2], rn[3]); }
             valor = '=' + fx;
           } else if (cel.t === 'n') {
-            var esFechaZ = cel.z && XLSX.SSF && XLSX.SSF.is_date && XLSX.SSF.is_date(cel.z);
-            if (esFechaZ && typeof cel.v === 'number' && isFinite(cel.v) && cel.v >= 1 && /[dy]/i.test(String(cel.z).replace(/"[^"]*"|\[[^\]]*\]/g, ''))) valor = textoDeSerialFecha(cel.v);
+            // ¿El formato es de fecha? (1 = fecha con día o año, 2 = otra fecha u hora)
+            var fz = cel.z ? fechaPorZ[cel.z] : 0;
+            if (fz === undefined) fz = fechaPorZ[cel.z] = (XLSX.SSF && XLSX.SSF.is_date && XLSX.SSF.is_date(cel.z)) ? (/[dy]/i.test(String(cel.z).replace(/"[^"]*"|\[[^\]]*\]/g, '')) ? 1 : 2) : 0;
+            var esFechaZ = !!fz;
+            if (fz === 1 && typeof cel.v === 'number' && isFinite(cel.v) && cel.v >= 1) valor = textoDeSerialFecha(cel.v);
             else valor = (esFechaZ && cel.w) ? String(cel.w) : String(typeof cel.v === 'number' && isFinite(cel.v) ? Number(cel.v.toPrecision(15)) : cel.v);
           } else if (cel.t === 'b') {
             valor = cel.v ? 'VERDADERO' : 'FALSO';
@@ -49659,15 +50125,41 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           }
           if (valor === null || valor === '') return;
           var id = cellId(pos.r, pos.c);
-          d[id] = valor;
+          if (stImp) stImp.set(pos.c, pos.r, valor); else d[id] = valor;
           if (cel.t === 's' && /^\s*-?\d+([.,]\d+)?\s*$/.test(valor)) { fm[id] = fm[id] || {}; fm[id].esTexto = true; }
           if (pos.r > maxFilaUsada) maxFilaUsada = pos.r;
           if (pos.c > maxColUsada) maxColUsada = pos.c;
-          if (cel.t === 'n' && cel.z) {
+          if (cel.t === 'n' && cel.z && !zSinFormato[cel.z]) {
             var nf = formatoDesdeExcelZ(cel.z);
-            if (nf) fm[id] = { numFormat: nf };
+            if (nf) fm[id] = { numFormat: nf }; else zSinFormato[cel.z] = 1;
           }
-        });
+        }
+        if (lotesRg) {
+          var TIPOS_RG = ['z', 'n', 's', 'b', 'e'], celRg = {}, posRg = { r: 0, c: 0 };
+          lotesRg.forEach(function (lt) {
+            for (var kR = 0; kR < lt.n; kR++) {
+              var tR = TIPOS_RG[lt.t[kR]], nR = lt.num[kR];
+              celRg.t = tR;
+              celRg.v = tR === 'n' ? nR : tR === 'b' ? !!nR : tR === 's' ? lt.str[kR] : (tR === 'z' && !isNaN(nR)) ? nR : undefined;
+              celRg.w = tR === 'e' ? lt.str[kR] : lt.w[kR];
+              celRg.f = lt.f[kR];
+              celRg.z = lt.zi[kR] >= 0 ? lt.ztab[lt.zi[kR]] : undefined;
+              posRg.r = lt.r[kR]; posRg.c = lt.c[kR];
+              celdaImp(celRg, posRg);
+            }
+          });
+        } else {
+          clavesWs.forEach(function (ref) {
+            if (ref.charAt(0) === '!') return;
+            celdaImp(wsX[ref], XLSX.utils.decode_cell(ref));
+          });
+        }
+        if (stImp) {
+          for (var kPrev in d) { var mPrev = X25_RX.exec(kPrev); if (mPrev) stImp.set(colIndex(mPrev[1]), +mPrev[2] - 1, d[kPrev]); else stImp.base[kPrev] = d[kPrev]; }
+          d = sheetData[it.nombre] = x25Vista(stImp);
+          // Se registra ya como hoja grande: así el guardado automático no la convierte entera a texto
+          try { if (typeof x21Envolver === 'function') { var recImp = x21Envolver(it.nombre); if (recImp) d = recImp.p; } } catch (eEnv) { console.warn('Hoja grande', eEnv); }
+        }
         // colores, negrita, alineación y bordes (también en celdas pintadas sin contenido)
         var estH = estilosXlsx[it.orig] || {};
         Object.keys(estH).forEach(function (ref) {
@@ -49765,10 +50257,10 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
         setTimeout(function () { aviso('Del Excel no se pudo traer: ' + om.slice(0, 6).join('; ') + (om.length > 6 ? ' y ' + (om.length - 6) + ' más' : '') + '.'); }, 400);
       }
       document.getElementById('saveStatus').textContent = resumen;
-      if (recortadas) alert('Se importaron ' + creadas.length + ' hojas. ' + recortadas + ' celdas quedaron fuera porque pasan de ' + MAX_FILAS + ' filas o ' + MAX_COLS + ' columnas (A–Z).');
+      if (recortadas) alert('Se importaron ' + creadas.length + ' hojas. ' + recortadas + ' celdas quedaron fuera porque pasan de ' + MAX_FILAS + ' filas o ' + MAX_COLS + ' columnas (A–' + colLetter(MAX_COLS - 1) + ').');
     } catch (err) {
       alert('No se pudo leer el archivo. Verificá que sea un .xlsx válido.');
-    }
+    } finally { deshacerZip(); }
     document.getElementById('excelFileInput').value = '';
   };
   reader.readAsBinaryString(file);
@@ -68271,8 +68763,10 @@ function x16FondoArmarCola() {
     var d = sheetData[h] || {}, ids = [];
     for (var k in d) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=') ids.push(k); }
     // De arriba hacia abajo: los saldos acumulados se calculan en orden, sin cadenas hondas
-    ids.sort(function (a, b) { var A = x7PosDeId(a), B = x7PosDeId(b); return (A.r - B.r) || (A.c - B.c); });
-    ids.forEach(function (id) { cola.push([h, id]); });
+    // (la posición de cada celda se saca una sola vez, no en cada comparación)
+    var conPos = ids.map(function (id) { var p = x7PosDeId(id); return [p.r, p.c, id]; });
+    conPos.sort(function (A, B) { return (A[0] - B[0]) || (A[1] - B[1]); });
+    conPos.forEach(function (x) { cola.push([h, x[2]]); });
   });
   return cola;
 }
@@ -69983,6 +70477,21 @@ function x21Aplicar(est, e) {
     try { localStorage.setItem('mcr_historial_v6', JSON.stringify(historialCambios)); } catch (err) {}
   };
 })();
+// Si una fórmula derrama o no depende de su forma, no del número de fila: =ROUND(A2*0.13,2)
+// y =ROUND(A9999*0.13,2) dan lo mismo. Se recuerda el "no derrama" por forma (las que tienen
+// A1#, que dependen del tamaño de otro derrame, se revisan siempre).
+(function () {
+  var oI = formulaArrayInfo, noDerrama = new Map();
+  var RX_FILAS = /(^|[^A-Za-z0-9_.$])(\$?[A-Za-z]{1,3}\$?)\d+(?![\d(A-Za-z_.])/g;
+  formulaArrayInfo = function (crudo) {
+    if (typeof crudo !== 'string' || crudo.charAt(0) !== '=' || crudo.indexOf('#') !== -1 || crudo.length > 400) return oI.apply(this, arguments);
+    var clave = crudo.replace(RX_FILAS, '$1$21');
+    if (noDerrama.has(clave)) return null;
+    var r = oI.apply(this, arguments);
+    if (!r) { if (noDerrama.size > 20000) noDerrama.clear(); noDerrama.set(clave, 1); }
+    return r;
+  };
+})();
 // Lo que antes recorría la hoja entera en cada edición
 (function () {
   var oSp = calcularSpills;
@@ -70005,7 +70514,8 @@ function x21Aplicar(est, e) {
   x16FondoArmarCola = function () {
     if (!x21Activo()) return oCola.apply(this, arguments);
     var real = sheetData, f = {};
-    for (var h in real) { var rec = x21PorProxy.get(real[h]); if (rec) { var o = {}; rec.formulas.forEach(function (id) { o[id] = rec.t[id]; }); f[h] = o; } else f[h] = real[h]; }
+    // (las fórmulas ya están anotadas: no hace falta leer cada una de la hoja)
+    for (var h in real) { var rec = x21PorProxy.get(real[h]); if (rec) { var o = {}; rec.formulas.forEach(function (id) { o[id] = '='; }); f[h] = o; } else f[h] = real[h]; }
     sheetData = f;
     try { return oCola.apply(this, arguments); } finally { sheetData = real; }
   };
