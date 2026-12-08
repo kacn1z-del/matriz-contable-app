@@ -46,6 +46,10 @@ async function refrescar(server) {
 }
 
 async function abrirVarias(usuarios) {
+  // Las reglas del repositorio (firestore.rules), tal cual
+  const reglas = fs.readFileSync(path.resolve(__dirname, '../../firestore.rules'), 'utf8');
+  const rr = await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROYECTO}:securityRules`, { method: 'PUT', body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content: reglas }] } }) });
+  if (!rr.ok) throw new Error('El emulador no aceptó las reglas: ' + await rr.text());
   await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROYECTO}/databases/(default)/documents`, { method: 'DELETE' });
   await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROYECTO}/accounts`, { method: 'DELETE' });
   const b = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
