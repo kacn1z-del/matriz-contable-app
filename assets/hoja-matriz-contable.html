@@ -45747,7 +45747,7 @@ function recolectarImagenesExcel(nombresExport) {
   return res;
 }
 // Escribe el libro y le inserta los dibujos. hojas = [{indice (1 = primera hoja), imagenes}].
-var planCtlExport = null;
+var planCtlExport = null, pqPlanExport = null;
 function xlsxBase64ConImagenes(wb, hojas) {
   var bin = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
   var cfb = XLSX.CFB.read(bin, { type: 'binary' });
@@ -45844,6 +45844,7 @@ function xlsxBase64ConImagenes(wb, hojas) {
   }
   if (x17PivExport && x17PivExport.length) x17EscribirPivotes(leer, escribir, x17PivExport);
   if (x18ExtrasExport) x18EscribirExtras(leer, escribir, x18ExtrasExport);
+  if (pqPlanExport) { try { pqEscribirExport(leer, escribir, pqPlanExport); } catch (ePqE) { console.warn('Power Query al exportar', ePqE); } }
   return XLSX.CFB.write(cfb, { type: 'base64', fileType: 'zip' });
 }
 document.getElementById('btnExcelExport').addEventListener('click', function () {
@@ -46004,6 +46005,8 @@ function exportarExcelInterno() {
     try { x17PivExport = x17PivotesParaExportar(nombresExport, ordenExport, wb); } catch (eP) { x17PivExport = null; }
     x18ExtrasExport = null;
     try { x18ExtrasExport = x18PrepararExport(wb, nombresExport, ordenExport); } catch (eX) { x18ExtrasExport = null; }
+    pqPlanExport = null;
+    try { pqPlanExport = pqPrepararExport(wb, nombresExport); } catch (ePqX) { pqPlanExport = null; console.warn('Power Query para Excel:', ePqX); }
     if (imgHojas.length && XLSX.CFB) {
       wbout = xlsxBase64ConImagenes(wb, imgHojas);
       imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
@@ -46762,6 +46765,1167 @@ function agregarDxfsAEstilos(xmlEstilos, dxfs) {
   var cand = ['<tableStyles', '<colors', '<extLst', '</styleSheet>'];
   for (var i = 0; i < cand.length; i++) { var ix = xmlEstilos.indexOf(cand[i]); if (ix !== -1) return xmlEstilos.slice(0, ix) + '<dxfs count="' + dxfs.length + '">' + bloque + '</dxfs>' + xmlEstilos.slice(ix); }
   return xmlEstilos;
+}
+// ════════════════════════════════════════════════════════════════
+// Importar tablas dinámicas de Excel como tablas dinámicas de la matriz
+// (no como valores sueltos): se lee la caché (pivotCacheDefinition: de dónde
+// salen los datos y qué campos hay) y la definición (pivotTableDefinition:
+// qué campo va en filas, columnas, valores y filtros), y se arma la misma
+// configuración que guarda el asistente. Así la tabla se actualiza sola
+// cuando cambian los datos, igual que en Excel.
+// ════════════════════════════════════════════════════════════════
+var XLP_FN = { sum: 'suma', average: 'promedio', count: 'contar', max: 'max', min: 'min', product: 'producto', countNums: 'contnum', stdDev: 'desvest', stdDevp: 'desvestp', 'var': 'var', varp: 'varp' };
+var XLP_MOSTRAR = { percentOfTotal: 'pct_total', percentOfRow: 'pct_fila', percentOfCol: 'pct_col', runTotal: 'acum', difference: 'dif', percentDiff: 'pct_dif', index: 'indice', percent: 'pct_de',
+  percentOfParentRow: 'pct_padre', rankDescending: 'rank_desc', rankAscending: 'rank_asc' };
+function xlLeerPivotes(binario) {
+  if (!window.XLSX || !XLSX.CFB || typeof DOMParser === 'undefined') return [];
+  var cfb; try { cfb = XLSX.CFB.read(binario, { type: 'binary' }); } catch (e) { return []; }
+  var mapa = {};
+  cfb.FullPaths.forEach(function (fp, i) { var k = String(fp).replace(/^\//, ''); mapa[k.toLowerCase()] = i; var k2 = k.replace(/^[^\/]*\//, ''); if (mapa[k2.toLowerCase()] === undefined) mapa[k2.toLowerCase()] = i; });
+  function texto(ruta) {
+    var i = mapa[String(ruta).replace(/^\//, '').toLowerCase()]; if (i === undefined) return '';
+    var c = cfb.FileIndex[i].content; if (!c) return '';
+    return new TextDecoder('utf-8').decode(c instanceof Uint8Array ? c : new Uint8Array(c));
+  }
+  function xml(ruta) { var t = texto(ruta); if (!t) return null; try { return new DOMParser().parseFromString(t, 'application/xml'); } catch (e) { return null; } }
+  function resolver(base, destino) {
+    if (/^\//.test(destino)) return destino.slice(1);
+    var partes = base.split('/'); partes.pop();
+    destino.split('/').forEach(function (p) { if (p === '..') partes.pop(); else if (p !== '.') partes.push(p); });
+    return partes.join('/');
+  }
+  function rels(ruta) {
+    var r = ruta.replace(/([^\/]+)$/, '_rels/$1.rels'), d = xml(r), out = {};
+    if (!d) return out;
+    Array.prototype.forEach.call(d.getElementsByTagName('Relationship'), function (e) { out[e.getAttribute('Id')] = { tipo: e.getAttribute('Type') || '', destino: resolver(ruta, e.getAttribute('Target') || '') }; });
+    return out;
+  }
+  function hijos(el, nombre) { return el ? Array.prototype.filter.call(el.childNodes, function (n) { return n.nodeType === 1 && (n.localName || n.nodeName) === nombre; }) : []; }
+  function uno(el, nombre) { return el ? (el.getElementsByTagName(nombre)[0] || null) : null; }
+  var wb = xml('xl/workbook.xml'); if (!wb) return [];
+  var relWb = rels('xl/workbook.xml'), hojas = [], tablas = {}, nombres = {};
+  Array.prototype.forEach.call(wb.getElementsByTagName('sheet'), function (s) {
+    var rid = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    var r = relWb[rid]; if (r) hojas.push({ nombre: s.getAttribute('name'), ruta: r.destino });
+  });
+  Array.prototype.forEach.call(wb.getElementsByTagName('definedName'), function (n) { if (!n.getAttribute('localSheetId')) nombres[String(n.getAttribute('name')).toLowerCase()] = n.textContent; });
+  // Tablas de Excel (una tabla dinámica puede salir de "Tabla1")
+  hojas.forEach(function (h) {
+    var rh = rels(h.ruta);
+    Object.keys(rh).forEach(function (id) {
+      if (!/\/table$/.test(rh[id].tipo)) return;
+      var t = xml(rh[id].destino), te = t && uno(t, 'table'); if (!te) return;
+      var reg = { hoja: h.nombre, ref: te.getAttribute('ref') };
+      tablas[String(te.getAttribute('name') || '').toLowerCase()] = reg; tablas[String(te.getAttribute('displayName') || '').toLowerCase()] = reg;
+    });
+  });
+  function valorItem(e) {
+    var tag = e.localName || e.nodeName, v = e.getAttribute('v');
+    if (tag === 'm') return '';
+    if (tag === 'd') { var t = Date.parse(String(v).replace(/Z?$/, 'Z')); if (isNaN(t)) return String(v); return textoDeSerialFecha((t - Date.UTC(1899, 11, 30)) / 86400000); }
+    if (tag === 'b') return v === '1' || v === 'true' ? 'VERDADERO' : 'FALSO';
+    return String(v == null ? '' : v);
+  }
+  var lista = [];
+  hojas.forEach(function (h) {
+    var rh = rels(h.ruta);
+    Object.keys(rh).forEach(function (id) {
+      if (!/\/pivotTable$/.test(rh[id].tipo)) return;
+      try {
+        var rutaT = rh[id].destino, dt = xml(rutaT), pt = dt && uno(dt, 'pivotTableDefinition'); if (!pt) return;
+        var rT = rels(rutaT), rutaC = null;
+        Object.keys(rT).forEach(function (k) { if (/\/pivotCacheDefinition$/.test(rT[k].tipo)) rutaC = rT[k].destino; });
+        var dc = rutaC && xml(rutaC), pc = dc && uno(dc, 'pivotCacheDefinition'); if (!pc) return;
+        var p = { hoja: h.nombre, nombre: pt.getAttribute('name') || 'Tabla dinámica', avisos: [] };
+        // Origen
+        var cs = uno(pc, 'cacheSource'), ws = uno(cs, 'worksheetSource');
+        if (!cs || (cs.getAttribute('type') && cs.getAttribute('type') !== 'worksheet') || !ws) { p.sinOrigen = cs && cs.getAttribute('type') === 'external' ? 'viene de una conexión externa o del modelo de datos' : 'no tiene un rango de hoja como origen'; lista.push(p); return; }
+        if (ws.getAttribute('ref')) p.origen = { hoja: ws.getAttribute('sheet') || h.nombre, ref: ws.getAttribute('ref') };
+        else if (ws.getAttribute('name')) {
+          var nm = String(ws.getAttribute('name')).toLowerCase(), tb = tablas[nm];
+          if (tb) p.origen = { hoja: tb.hoja, ref: tb.ref };
+          else if (nombres[nm]) { var mm = /^(?:'((?:[^']|'')+)'|([^!]+))!\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)$/.exec(nombres[nm].trim()); if (mm) p.origen = { hoja: (mm[1] || mm[2]).replace(/''/g, "'"), ref: mm[3] + mm[4] + ':' + mm[5] + mm[6] }; }
+        }
+        if (!p.origen) { p.sinOrigen = 'no se encontró el rango de origen'; lista.push(p); return; }
+        // Campos de la caché
+        p.campos = hijos(uno(pc, 'cacheFields'), 'cacheField').map(function (cf) {
+          var si = uno(cf, 'sharedItems'), fg = uno(cf, 'fieldGroup'), c = { nombre: cf.getAttribute('name') || '', bd: cf.getAttribute('databaseField') !== '0', formula: cf.getAttribute('formula') || '' };
+          c.items = si ? Array.prototype.filter.call(si.childNodes, function (n) { return n.nodeType === 1; }).map(valorItem) : [];
+          if (fg) {
+            var rp = uno(fg, 'rangePr'), gi = uno(fg, 'groupItems');
+            c.grupo = { base: fg.getAttribute('base') === null ? null : +fg.getAttribute('base'), por: rp && rp.getAttribute('groupBy'), desde: rp && rp.getAttribute('startNum'), hasta: rp && rp.getAttribute('endNum'), paso: rp && rp.getAttribute('groupInterval') };
+            if (gi) c.itemsGrupo = Array.prototype.filter.call(gi.childNodes, function (n) { return n.nodeType === 1; }).map(valorItem);
+          }
+          return c;
+        });
+        // Definición
+        p.campoPiv = hijos(uno(pt, 'pivotFields'), 'pivotField').map(function (pf) {
+          var its = hijos(uno(pf, 'items'), 'item'), ocultos = [], orden = [];
+          its.forEach(function (it) { if (it.getAttribute('t')) return; var x = +it.getAttribute('x'); orden.push(x); if (it.getAttribute('h') === '1') ocultos.push(x); });
+          return { eje: pf.getAttribute('axis') || '', sinSubtotal: pf.getAttribute('defaultSubtotal') === '0', orden: pf.getAttribute('sortType') || '', autoOrden: !!uno(pf, 'autoSortScope'), ocultos: ocultos, compacto: pf.getAttribute('compact') !== '0', esquema: pf.getAttribute('outline') !== '0' };
+        });
+        var xs = function (tag) { return hijos(uno(pt, tag), 'field').map(function (f) { return +f.getAttribute('x'); }); };
+        p.filas = xs('rowFields'); p.cols = xs('colFields');
+        p.paginas = hijos(uno(pt, 'pageFields'), 'pageField').map(function (f) { return { fld: +f.getAttribute('fld'), item: f.getAttribute('item') === null ? null : +f.getAttribute('item') }; });
+        p.datos = hijos(uno(pt, 'dataFields'), 'dataField').map(function (f) {
+          var x14 = f.getElementsByTagNameNS ? f.getElementsByTagNameNS('*', 'dataField')[0] : null;
+          return { fld: +f.getAttribute('fld'), fn: f.getAttribute('subtotal') || 'sum', mostrar: f.getAttribute('showDataAs') || (x14 && x14.getAttribute('pivotShowAs')) || '', base: f.getAttribute('baseField'), baseItem: f.getAttribute('baseItem'), nombre: f.getAttribute('name') || '' };
+        });
+        var loc = uno(pt, 'location');
+        p.ubicacion = loc ? loc.getAttribute('ref') : '';
+        p.filasPagina = p.paginas.length ? p.paginas.length + 1 : 0;
+        p.totalGeneral = pt.getAttribute('rowGrandTotals') !== '0' || pt.getAttribute('colGrandTotals') !== '0';
+        p.compacto = pt.getAttribute('compact') !== '0'; p.esquema = pt.getAttribute('outline') === '1';
+        p.etiquetaFilas = pt.getAttribute('rowHeaderCaption') || '';
+        p.vacias = pt.getAttribute('showMissing') === '1' && pt.getAttribute('missingCaption') !== null ? pt.getAttribute('missingCaption') : null;
+        // Filtros de valor (10 mejores, mayor que…) y de etiqueta (contiene, empieza…)
+        p.filtrosPiv = hijos(uno(pt, 'filters'), 'filter').map(function (fl) {
+          var t10 = fl.getElementsByTagNameNS ? fl.getElementsByTagNameNS('*', 'top10')[0] : null;
+          var cfs = fl.getElementsByTagNameNS ? [].slice.call(fl.getElementsByTagNameNS('*', 'customFilter')) : [];
+          return { fld: +fl.getAttribute('fld'), tipo: fl.getAttribute('type') || '', medida: +(fl.getAttribute('iMeasureFld') || 0), texto: fl.getAttribute('stringValue1'), texto2: fl.getAttribute('stringValue2'),
+            top: t10 ? t10.getAttribute('top') !== '0' : null, n: t10 ? +t10.getAttribute('val') : null, vals: cfs.map(function (c) { return c.getAttribute('val'); }) };
+        });
+        p.errores = pt.getAttribute('showError') === '1' && pt.getAttribute('errorCaption') !== null ? pt.getAttribute('errorCaption') : null;
+        var est = uno(pt, 'pivotTableStyleInfo');
+        p.estilo = est ? est.getAttribute('name') : ''; p.bandas = !!(est && est.getAttribute('showRowStripes') === '1');
+        lista.push(p);
+      } catch (e) { console.warn('Tabla dinámica de Excel:', e); }
+    });
+  });
+  return lista;
+}
+// Rango "A1:D20" → { r1, c1, r2, c2 } (base 0)
+function xlpRango(ref) {
+  var m = /^\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/i.exec(String(ref || '').trim()); if (!m) return null;
+  var a = { r: +m[2] - 1, c: colIndex(m[1]) }, b = m[3] ? { r: +m[4] - 1, c: colIndex(m[3]) } : a;
+  return { r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
+}
+// Arma en la matriz las tablas dinámicas leídas. renombradas: nombre en Excel → nombre en la app.
+function xlAplicarPivotes(lista, renombradas) {
+  var hechas = 0, avisos = [], usadasDestino = {}, nAux = 0;
+  var hojaApp = function (n) { return renombradas && renombradas[n] ? renombradas[n] : n; };
+  var porHoja = {};
+  lista.forEach(function (p) { porHoja[p.hoja] = (porHoja[p.hoja] || 0) + 1; });
+  lista.forEach(function (p) {
+    var etiqueta = '«' + p.nombre + '» (' + p.hoja + ')';
+    if (p.sinOrigen) { avisos.push('la tabla dinámica ' + etiqueta + ' ' + p.sinOrigen + ': queda con sus valores'); return; }
+    var hO = hojaApp(p.origen.hoja), rg = xlpRango(p.origen.ref), hD = hojaApp(p.hoja);
+    if (sheets.indexOf(hO) === -1 || !rg || sheets.indexOf(hD) === -1) { avisos.push('la tabla dinámica ' + etiqueta + ': no se encontró su hoja de origen'); return; }
+    // ¿Se puede leer la hoja de origen tal cual? (encabezados en la fila 1 y nada debajo del rango)
+    var dO = sheetData[hO] || {}, directo = rg.r1 === 0;
+    if (directo) for (var k in dO) { var mk = /^([A-Z]+)(\d+)$/.exec(k); if (mk && +mk[2] - 1 > rg.r2 && dO[k] !== '' && dO[k] != null) { var ck = colIndex(mk[1]); if (ck >= rg.c1 && ck <= rg.c2) { directo = false; break; } } }
+    var origen = hO, desp = rg.c1;
+    if (!directo) {
+      if ((rg.r2 - rg.r1 + 1) * (rg.c2 - rg.c1 + 1) > 60000) { avisos.push('la tabla dinámica ' + etiqueta + ': el origen es muy grande para enlazarlo, queda con sus valores'); return; }
+      // Hoja oculta con fórmulas que leen el rango de origen, con los encabezados en la fila 1
+      origen = crearHojaDestino('Din_' + String(p.nombre).replace(/[^\wÁÉÍÓÚÑáéíóúñ]/g, '').slice(0, 20) + (++nAux > 1 ? nAux : ''));
+      var refH = "'" + hO.replace(/'/g, "''") + "'!", dA = sheetData[origen];
+      for (var r = rg.r1; r <= rg.r2; r++) for (var c = rg.c1; c <= rg.c2; c++) dA[cellId(r - rg.r1, c - rg.c1)] = '=' + refH + cellId(r, c);
+      colWidths[origen] = colWidths[origen] || {}; colWidths[origen].oculta = true;
+      desp = 0;
+    }
+    var campos = p.campos, nBD = 0; campos.forEach(function (c) { if (c.bd) nBD++; });
+    var colDe = function (i) { return i < nBD ? desp + i : null; };
+    // Campo de un eje → { col, nivel de fecha o rango numérico }
+    function resolverEje(i) {
+      var c = campos[i]; if (!c) return null;
+      var g = c.grupo, nivel = null, num = null, base = i;
+      if (g && g.por) nivel = { years: 'anio', quarters: 'trimestre', months: 'mes', days: 'dia' }[g.por] || 'otro';
+      else if (g && g.paso) num = { desde: +g.desde, hasta: +g.hasta, paso: +g.paso };
+      if (!c.bd && g && g.base !== null) base = g.base;
+      var col = colDe(base); if (col === null) return null;
+      return { col: col, nivel: nivel, num: num, idx: i };
+    }
+    var orden = { anio: 1, trimestre: 2, mes: 3, dia: 4 };
+    function ejes(lista0) {
+      var out = [];
+      lista0.forEach(function (i) {
+        if (i === -2) return;
+        var e = resolverEje(i); if (!e) return;
+        var prev = out.filter(function (o) { return o.col === e.col; })[0];
+        if (prev) { if ((orden[e.nivel] || 0) > (orden[prev.nivel] || 0)) prev.nivel = e.nivel; return; }
+        out.push(e);
+      });
+      return out;
+    }
+    var filas = ejes(p.filas), cols = ejes(p.cols);
+    // Valores (los campos calculados se pasan al "campo calculado" de la matriz)
+    var vals = [], calc = null;
+    p.datos.forEach(function (d) {
+      var c = campos[d.fld]; if (!c) return;
+      if (c.formula) {
+        if (calc) { avisos.push(etiqueta + ': solo se trae un campo calculado (' + c.nombre + ' no)'); return; }
+        var nombresC = campos.filter(function (x) { return x.bd; }).map(function (x) { return x.nombre; }).sort(function (a, b) { return b.length - a.length; });
+        var f = String(c.formula).replace(/'((?:[^']|'')+)'/g, function (_, n) { return '\u0001' + n.replace(/''/g, "'") + '\u0002'; });
+        nombresC.forEach(function (n) { var esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); f = f.replace(new RegExp('(^|[^\\w\u0001À-ɏ])(' + esc + ')(?=$|[^\\w\u0002À-ɏ])', 'g'), '$1\u0001$2\u0002'); });
+        calc = { nombre: c.nombre, formula: f.replace(/\u0001/g, '[').replace(/\u0002/g, ']').replace(/^=/, '') };
+        return;
+      }
+      var col = colDe(d.fld); if (col === null) return;
+      vals.push({ col: col, fn: XLP_FN[d.fn] || 'suma', mostrar: d.mostrar, base: d.base, baseItem: d.baseItem, fld: d.fld });
+    });
+    if (!vals.length && calc) { var c0 = filas[0] ? filas[0].col : desp; vals.push({ col: c0, fn: 'contar' }); }
+    if (!filas.length || !vals.length) { avisos.push('la tabla dinámica ' + etiqueta + ': sin campos de filas o de valores, queda con sus valores'); return; }
+    if (filas.length > 3) avisos.push(etiqueta + ': la matriz usa hasta 3 campos de filas (se dejan los 3 primeros)');
+    if (cols.length > 1) avisos.push(etiqueta + ': la matriz usa un campo de columnas (se deja ' + campos[cols[0].idx].nombre + ')');
+    if (vals.length > 3) avisos.push(etiqueta + ': la matriz usa hasta 3 valores (se dejan los 3 primeros)');
+    var av = {};
+    if (filas[1]) av.filas2 = filas[1].col;
+    if (filas[2]) av.filas3 = filas[2].col;
+    if (filas[0].nivel && filas[0].nivel !== 'dia' && filas[0].nivel !== 'otro') av.agrupFilas = filas[0].nivel;
+    else if (filas[0].num && isFinite(filas[0].num.desde) && filas[0].num.paso > 0) av.agrupNum = filas[0].num;
+    if (cols[0] && cols[0].nivel && cols[0].nivel !== 'dia' && cols[0].nivel !== 'otro') av.agrupCols = cols[0].nivel;
+    if (vals.length > 1) av.valores = vals.slice(1, 3).map(function (v) { return { col: v.col, fn: v.fn }; });
+    if (calc) av.calc = calc;
+    var m0 = vals[0].mostrar && XLP_MOSTRAR[vals[0].mostrar];
+    if (m0) { av.mostrar = m0; if (m0 === 'pct_de') { var cB = campos[+vals[0].base]; if (cB) av.mostrarBase = (cB.items || [])[+vals[0].baseItem] || ''; } }
+    // Orden del campo principal de filas
+    var pf0 = p.campoPiv[filas[0].idx] || {};
+    if (pf0.autoOrden) av.orden = pf0.orden === 'descending' ? 'mayor' : 'menor';
+    else if (pf0.orden === 'ascending') av.orden = 'az';
+    else if (pf0.orden === 'descending') av.orden = 'za';
+    // Filtro: un campo de página con un elemento elegido, o un campo con elementos ocultos
+    var filtro = null;
+    p.paginas.forEach(function (pg) {
+      if (filtro) return;
+      var c = campos[pg.fld], col = colDe(pg.fld); if (!c || col === null || c.grupo) return;
+      var pfp = p.campoPiv[pg.fld] || {}, ex = [];
+      if (pg.item !== null) { var elegido = pfp.orden.length ? pfp.orden[pg.item] : pg.item; c.items.forEach(function (v, i) { if (i !== elegido) ex.push(v === '' ? '(vacío)' : v); }); }
+      else pfp.ocultos.forEach(function (i) { var v = c.items[i]; if (v !== undefined) ex.push(v === '' ? '(vacío)' : v); });
+      if (ex.length) filtro = { col: col, excluir: ex };
+    });
+    if (!filtro) p.campoPiv.forEach(function (pfx, i) {
+      if (filtro || !pfx.ocultos.length) return;
+      var c = campos[i], col = colDe(i); if (!c || col === null || c.grupo) return;
+      filtro = { col: col, excluir: pfx.ocultos.map(function (j) { var v = c.items[j]; return v === '' || v === undefined ? '(vacío)' : v; }) };
+    });
+    if (filtro) av.filtro = filtro;
+    var otrosOcultos = p.campoPiv.filter(function (pfx, i) { return pfx.ocultos.length && (!filtro || colDe(i) !== filtro.col); }).length;
+    if (otrosOcultos) avisos.push(etiqueta + ': la matriz filtra un solo campo; los demás filtros no se traen');
+    if (filas.some(function (f) { return (p.campoPiv[f.idx] || {}).sinSubtotal; })) av.subtotales = false;
+    if (!p.totalGeneral) av.totalGeneral = false;
+    if (!p.compacto) av.diseno = p.esquema ? 'esquema' : 'tabular';
+    var estApp = null; Object.keys(X17_ESTILO).forEach(function (k) { if (X17_ESTILO[k] === p.estilo) estApp = k; });
+    if (estApp) av.estilo = estApp;
+    if (p.bandas) av.bandas = true;
+    if (p.vacias !== null) av.vacias = p.vacias;
+    if (p.errores !== null) av.errores = p.errores;
+    (p.filtrosPiv || []).forEach(function (fl) {
+      if (!filas.length || fl.fld !== p.filas.filter(function (x) { return x !== -2; })[0]) { avisos.push(etiqueta + ': el filtro "' + fl.tipo + '" de un campo que no es la primera fila no se trae'); return; }
+      var num = function (x) { var n = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? 0 : n; };
+      var v1 = fl.texto !== null ? fl.texto : fl.vals[0], v2 = fl.texto2 !== null ? fl.texto2 : fl.vals[1];
+      var VAL = { valueGreaterThan: 'mayor', valueGreaterThanOrEqual: 'mayorIgual', valueLessThan: 'menor', valueLessThanOrEqual: 'menorIgual', valueEqual: 'igual', valueBetween: 'entre' };
+      var ETQ = { captionContains: 'contiene', captionNotContains: 'no_contiene', captionBeginsWith: 'empieza', captionEndsWith: 'termina', captionEqual: 'igual', captionNotEqual: 'distinto' };
+      if (fl.tipo === 'count' || fl.tipo === 'percent') { if (fl.medida) avisos.push(etiqueta + ': el filtro de los ' + fl.n + ' mejores se aplica sobre el primer valor'); av.filtroVal = { op: fl.top === false ? 'bottom' : 'top', n: fl.n || 10, pct: fl.tipo === 'percent' }; }
+      else if (VAL[fl.tipo]) { if (fl.medida) avisos.push(etiqueta + ': el filtro de valor se aplica sobre el primer valor'); av.filtroVal = { op: VAL[fl.tipo], n: num(v1), n2: num(v2) }; }
+      else if (ETQ[fl.tipo]) av.filtroEtq = { op: ETQ[fl.tipo], txt: String(v1 == null ? '' : v1).replace(/^\*|\*$/g, '') };
+      else avisos.push(etiqueta + ': el filtro "' + fl.tipo + '" no tiene equivalente en la app');
+    });
+    // Hoja destino: la misma si la tabla dinámica es lo único que tiene; si no, una hoja nueva
+    var destino = hD, ub = xlpRango(p.ubicacion);
+    var solo = porHoja[p.hoja] === 1 && ub && !usadasDestino[hD];
+    if (solo) {
+      var top = Math.max(0, ub.r1 - p.filasPagina - 1), dD = sheetData[hD] || {};
+      for (var kk in dD) { var md = /^([A-Z]+)(\d+)$/.exec(kk); if (!md || dD[kk] === '' || dD[kk] == null) continue; var rr = +md[2] - 1, cc = colIndex(md[1]); if (rr < top || rr > ub.r2 || cc < ub.c1 || cc > ub.c2) { if (rr < ub.r1 && cc === 0 && /^(📐 TABLA DINÁMICA|Valores mostrados como:)/.test(String(dD[kk]))) continue; solo = false; break; } }
+    }
+    if (!solo) destino = crearHojaDestino(String(p.nombre).slice(0, 28) || 'Tabla Dinámica');
+    usadasDestino[destino] = 1;
+    var etF = p.etiquetaFilas && !/^(Etiquetas de fila|Row Labels)$/i.test(p.etiquetaFilas) ? p.etiquetaFilas : (campos[filas[0].idx] ? (campos[filas[0].idx].grupo && !campos[filas[0].idx].bd ? campos[campos[filas[0].idx].grupo.base].nombre : campos[filas[0].idx].nombre) : 'Campo');
+    sheetPivoteConfig[destino] = { origen: origen, colFilas: filas[0].col, colColumnas: cols[0] ? cols[0].col : null, colValores: vals[0].col, funcion: vals[0].fn, etiquetaFilas: etF, av: av };
+    try {
+      x13RegenerarPivote(destino);
+      sheetPivoteConfig[destino].niveles = pivoteNivelesPendientes;
+      hechas++;
+      if (!solo) avisos.push('la tabla dinámica ' + etiqueta + ' quedó en la hoja «' + destino + '» (la hoja original tiene más cosas)');
+    } catch (e) {
+      console.warn('Tabla dinámica de Excel:', e);
+      sheetPivoteConfig[destino] = null;
+      avisos.push('la tabla dinámica ' + etiqueta + ' no se pudo armar: queda con sus valores');
+    }
+  });
+  return { hechas: hechas, avisos: avisos };
+}
+// ════════════ Power Query de Excel: leer las consultas M, traducirlas a pasos de la app y volver a escribirlas ════════════
+// Excel guarda las consultas en customXml/itemN.xml (<DataMashup>, base64 de un binario MS-QDEFF):
+// versión, paquete OPC (zip con Formulas/Section1.m), permisos, metadatos y firmas de permisos.
+var PQ_NS = 'http://schemas.microsoft.com/DataMashup';
+function pqBase64ABytes(s) { var b = atob(String(s).replace(/\s+/g, '')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function pqBytesABase64(u) { var s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function pqTextoDeBytes(c) {
+  var u = c instanceof Uint8Array ? c : Uint8Array.from(c);
+  if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(u.subarray(2));
+  if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(u.subarray(2));
+  if (u.length > 1 && u[1] === 0 && u[0] === 0x3C) return new TextDecoder('utf-16le').decode(u);
+  return new TextDecoder('utf-8').decode(u).replace(/^﻿/, '');
+}
+function pqLeerU32(u, o) { return (u[o] | (u[o + 1] << 8) | (u[o + 2] << 16) | (u[o + 3] << 24)) >>> 0; }
+function pqU32(n) { return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]); }
+function pqUnir(partes) { var n = 0; partes.forEach(function (p) { n += p.length; }); var u = new Uint8Array(n), o = 0; partes.forEach(function (p) { u.set(p, o); o += p.length; }); return u; }
+// Binario MS-QDEFF → { version, paquete (bytes del zip), permisos (texto), metadatos (texto), m (Section1.m) }
+function pqLeerMashup(bytes) {
+  var o = 0, version = pqLeerU32(bytes, o); o += 4;
+  var nPaq = pqLeerU32(bytes, o); o += 4; var paquete = bytes.subarray(o, o + nPaq); o += nPaq;
+  var nPerm = pqLeerU32(bytes, o); o += 4; var permisos = bytes.subarray(o, o + nPerm); o += nPerm;
+  var nMeta = pqLeerU32(bytes, o); o += 4; var meta = bytes.subarray(o, o + nMeta);
+  var zip = XLSX.CFB.read(paquete, { type: 'buffer' }), m = '';
+  for (var i = 0; i < zip.FullPaths.length; i++) if (/Formulas\/Section1\.m$/i.test(zip.FullPaths[i]) && zip.FileIndex[i].content) { m = pqTextoDeBytes(zip.FileIndex[i].content); break; }
+  var metaXml = '';
+  try { if (meta.length > 8) { var nx = pqLeerU32(meta, 4); metaXml = pqTextoDeBytes(meta.subarray(8, 8 + nx)); } } catch (e) {}
+  return { version: version, m: m, permisos: pqTextoDeBytes(permisos), metadatos: metaXml };
+}
+// ── Léxico y parser de M (lo necesario para leer las consultas que arma el editor de Power Query) ──
+var PQ_PALABRAS = { let: 1, 'in': 1, each: 1, 'if': 1, then: 1, 'else': 1, and: 1, or: 1, not: 1, type: 1, 'true': 1, 'false': 1, 'null': 1, 'try': 1, otherwise: 1, error: 1, as: 1, is: 1, meta: 1, section: 1, shared: 1 };
+function pqLexico(src) {
+  var ts = [], i = 0, n = src.length;
+  function cad(j) { // cadena "..." desde src[j] === '"'; devuelve [valor, fin]
+    var v = '', k = j + 1;
+    while (k < n) {
+      var ch = src[k];
+      if (ch === '"') { if (src[k + 1] === '"') { v += '"'; k += 2; continue; } return [v, k + 1]; }
+      if (ch === '#' && src[k + 1] === '(') {
+        var f = src.indexOf(')', k); if (f === -1) break;
+        var cods = src.slice(k + 2, f).split(','), ok = true, t = '';
+        cods.forEach(function (c) { c = c.trim(); if (c === 'cr') t += '\r'; else if (c === 'lf') t += '\n'; else if (c === 'tab') t += '\t'; else if (c === '#') t += '#'; else if (/^[0-9A-Fa-f]{4}$/.test(c)) t += String.fromCharCode(parseInt(c, 16)); else if (/^[0-9A-Fa-f]{8}$/.test(c)) t += String.fromCodePoint(parseInt(c, 16)); else ok = false; });
+        if (ok) { v += t; k = f + 1; continue; }
+      }
+      v += ch; k++;
+    }
+    throw new Error('Cadena sin cerrar');
+  }
+  while (i < n) {
+    var c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (c === '/' && src[i + 1] === '*') { var f2 = src.indexOf('*/', i + 2); i = f2 === -1 ? n : f2 + 2; continue; }
+    var ini = i;
+    if (c === '"') { var r = cad(i); ts.push({ t: 'str', v: r[0], s: ini, e: r[1] }); i = r[1]; continue; }
+    if (c === '#' && src[i + 1] === '"') { var r2 = cad(i + 1); ts.push({ t: 'id', v: r2[0], q: 1, s: ini, e: r2[1] }); i = r2[1]; continue; }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] || ''))) {
+      var mN = /^(0[xX][0-9a-fA-F]+|(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)/.exec(src.slice(i));
+      ts.push({ t: 'num', v: Number(mN[1]), s: ini, e: i + mN[1].length }); i += mN[1].length; continue;
+    }
+    if (/[A-Za-z_À-￿#]/.test(c)) {
+      var mI = /^#?[A-Za-z_À-￿][A-Za-z0-9_À-￿]*(?:\.[A-Za-z_À-￿][A-Za-z0-9_À-￿]*)*/.exec(src.slice(i));
+      if (!mI) throw new Error('Carácter inesperado ' + c);
+      ts.push({ t: 'id', v: mI[0], s: ini, e: i + mI[0].length }); i += mI[0].length; continue;
+    }
+    if (c === '[') { // acceso a campo [Columna] o [#"Columna"] (un registro lleva "=")
+      var mQ = /^\[\s*#"((?:[^"]|"")*)"\s*\]/.exec(src.slice(i, i + 600));
+      if (mQ) { ts.push({ t: 'campo', v: mQ[1].replace(/""/g, '"'), s: ini, e: i + mQ[0].length }); i += mQ[0].length; continue; }
+      var mF = /^\[([^\[\]=",#{}()]*)\]/.exec(src.slice(i, i + 600));
+      if (mF && mF[1].trim()) { ts.push({ t: 'campo', v: mF[1].trim(), s: ini, e: i + mF[0].length }); i += mF[0].length; continue; }
+    }
+    var dos = src.substr(i, 2);
+    if (dos === '..' && src[i + 2] === '.') { ts.push({ t: 'op', v: '...', s: ini, e: i + 3 }); i += 3; continue; }
+    if (['<>', '<=', '>=', '=>', '??', '..'].indexOf(dos) !== -1) { ts.push({ t: 'op', v: dos, s: ini, e: i + 2 }); i += 2; continue; }
+    if ('(){}[],;=<>+-*/&?@!'.indexOf(c) !== -1) { ts.push({ t: 'op', v: c, s: ini, e: i + 1 }); i++; continue; }
+    throw new Error('Carácter inesperado "' + c + '"');
+  }
+  return ts;
+}
+function pqParser(src, ts) {
+  var p = 0;
+  function ver(k) { return ts[p + (k || 0)]; }
+  function es(v, k) { var t = ver(k); return t && (t.t === 'op' || (t.t === 'id' && !t.q)) && t.v === v; }
+  function tomar(v) { if (!es(v)) throw new Error('Se esperaba "' + v + '" y vino "' + (ver() ? ver().v : 'fin') + '"'); return ts[p++]; }
+  function nodo(o, ini) { o.ini = ts[ini] ? ts[ini].s : src.length; o.fin = ts[p - 1] ? ts[p - 1].e : src.length; return o; }
+  function expr() {
+    var ini = p;
+    if (es('let')) {
+      p++; var b = [];
+      while (!es('in')) {
+        var nt = ts[p++]; if (!nt || nt.t !== 'id') throw new Error('Nombre de paso inválido');
+        tomar('='); var e = expr(); b.push({ n: nt.v, e: e });
+        if (es(',')) p++; else if (!es('in')) throw new Error('Se esperaba "," o "in"');
+      }
+      p++; return nodo({ k: 'let', b: b, e: expr() }, ini);
+    }
+    if (es('each')) { p++; return nodo({ k: 'each', e: expr() }, ini); }
+    if (es('if')) { p++; var c = expr(); tomar('then'); var a = expr(); tomar('else'); return nodo({ k: 'if', c: c, a: a, b: expr() }, ini); }
+    if (es('try')) { p++; var x = expr(), y = null; if (es('otherwise')) { p++; y = expr(); } return nodo({ k: 'try', e: x, o: y }, ini); }
+    if (es('error')) { p++; return nodo({ k: 'error', e: expr() }, ini); }
+    if (es('(') && esFuncion()) {
+      p++; var ps = [];
+      while (!es(')')) { if (es('optional')) p++; var pn = ts[p++]; ps.push(pn.v); if (es('as')) { p++; tipo(); } if (es(',')) p++; }
+      p++; if (es('as')) { p++; tipo(); } tomar('=>');
+      return nodo({ k: 'fn', p: ps, e: expr() }, ini);
+    }
+    return binaria(0);
+  }
+  function esFuncion() { // (a, b) => …
+    var d = 0;
+    for (var k = p; k < ts.length; k++) {
+      var t = ts[k];
+      if (t.t === 'op' && (t.v === '(' || t.v === '[' || t.v === '{')) d++;
+      else if (t.t === 'op' && (t.v === ')' || t.v === ']' || t.v === '}')) { d--; if (d === 0) { var sg = ts[k + 1]; if (sg && sg.v === 'as' && !sg.q) { var s2 = ts[k + 3]; return !!(s2 && s2.v === '=>'); } return !!(sg && sg.t === 'op' && sg.v === '=>'); } }
+    }
+    return false;
+  }
+  var PREC = { '??': 1, or: 2, and: 3, '=': 4, '<>': 4, '<': 4, '>': 4, '<=': 4, '>=': 4, as: 5, is: 5, '+': 6, '-': 6, '&': 6, '*': 7, '/': 7, meta: 8 };
+  function binaria(min) {
+    var ini = p, izq = unaria();
+    for (;;) {
+      var t = ver(); if (!t || (t.t !== 'op' && !(t.t === 'id' && !t.q))) break;
+      var pr = PREC[t.v]; if (!pr || pr <= min) break;
+      p++;
+      if (t.v === 'as' || t.v === 'is') { var ty = tipo(); izq = nodo({ k: 'bin', op: t.v, a: izq, b: ty }, ini); continue; }
+      izq = nodo({ k: 'bin', op: t.v, a: izq, b: binaria(pr) }, ini);
+    }
+    return izq;
+  }
+  function unaria() {
+    var ini = p;
+    if (es('not')) { p++; return nodo({ k: 'un', op: 'not', e: unaria() }, ini); }
+    if (es('-') || es('+')) { var o = ts[p++].v; return nodo({ k: 'un', op: o, e: unaria() }, ini); }
+    return postfijo(primaria());
+  }
+  function tipo() {
+    var ini = p;
+    if (es('nullable')) { p++; var t = tipo(); return nodo({ k: 'type', v: 'nullable ' + t.v }, ini); }
+    if (es('table') || es('record') || es('list') || es('function')) {
+      var nom = ts[p++].v;
+      if (es('[') || es('{') || es('(')) saltarBloque(); else if (ver() && ver().t === 'campo') p++;
+      if (nom === 'function' && es('as')) { p++; tipo(); }
+      return nodo({ k: 'type', v: nom }, ini);
+    }
+    if (es('[') || es('{')) { saltarBloque(); return nodo({ k: 'type', v: 'record' }, ini); }
+    var t2 = ts[p++]; if (!t2 || t2.t !== 'id') throw new Error('Tipo inválido');
+    return nodo({ k: 'type', v: t2.v }, ini);
+  }
+  function saltarBloque() { var d = 0; do { var t = ts[p++]; if (!t) throw new Error('Bloque sin cerrar'); if (t.t === 'op' && /^[\[\{\(]$/.test(t.v)) d++; else if (t.t === 'op' && /^[\]\}\)]$/.test(t.v)) d--; } while (d > 0); }
+  function primaria() {
+    var ini = p, t = ts[p];
+    if (!t) throw new Error('Fin inesperado');
+    if (t.t === 'str') { p++; return nodo({ k: 'str', v: t.v }, ini); }
+    if (t.t === 'num') { p++; return nodo({ k: 'num', v: t.v }, ini); }
+    if (t.t === 'campo') { p++; return nodo({ k: 'campo', obj: null, n: t.v }, ini); }
+    if (t.t === 'id') {
+      if (!t.q && (t.v === 'true' || t.v === 'false')) { p++; return nodo({ k: 'bool', v: t.v === 'true' }, ini); }
+      if (!t.q && t.v === 'null') { p++; return nodo({ k: 'null' }, ini); }
+      if (!t.q && t.v === 'type') { p++; return tipo(); }
+      if (!t.q && PQ_PALABRAS[t.v]) throw new Error('Palabra inesperada "' + t.v + '"');
+      p++; return nodo({ k: 'id', v: t.v }, ini);
+    }
+    if (t.v === '@') { p++; var t3 = ts[p++]; return nodo({ k: 'id', v: t3.v }, ini); }
+    if (t.v === '(') { p++; var e = expr(); tomar(')'); return nodo({ k: 'par', e: e }, ini); }
+    if (t.v === '{') {
+      p++; var items = [];
+      while (!es('}')) { var it = expr(); if (es('..')) { p++; it = { k: 'rango', a: it, b: expr() }; } items.push(it); if (es(',')) p++; else if (!es('}')) throw new Error('Se esperaba "," o "}"'); }
+      p++; return nodo({ k: 'lista', items: items }, ini);
+    }
+    if (t.v === '[') {
+      p++; var campos = {}, orden = [];
+      while (!es(']')) {
+        var partes = [];
+        while (ver() && !es('=')) { partes.push(ts[p].v); p++; }
+        tomar('='); var nom = partes.join(' '); campos[nom] = expr(); orden.push(nom);
+        if (es(',')) p++; else if (!es(']')) throw new Error('Se esperaba "," o "]"');
+      }
+      p++; return nodo({ k: 'reg', f: campos, orden: orden }, ini);
+    }
+    if (t.v === '...') { p++; return nodo({ k: 'id', v: '...' }, ini); }
+    throw new Error('Símbolo inesperado "' + t.v + '"');
+  }
+  function postfijo(e) {
+    var ini = p;
+    for (;;) {
+      var t = ver(); if (!t) break;
+      if (t.t === 'op' && t.v === '(') {
+        p++; var args = [];
+        while (!es(')')) { args.push(expr()); if (es(',')) p++; else if (!es(')')) throw new Error('Se esperaba "," o ")"'); }
+        p++; e = { k: 'call', f: e, args: args, ini: e.ini, fin: ts[p - 1].e }; continue;
+      }
+      if (t.t === 'op' && t.v === '{') { p++; var k = expr(); tomar('}'); if (es('?')) p++; e = { k: 'item', obj: e, key: k, ini: e.ini, fin: ts[p - 1].e }; continue; }
+      if (t.t === 'campo') { p++; if (es('?')) p++; e = { k: 'campo', obj: e, n: t.v, ini: e.ini, fin: ts[p - 1].e }; continue; }
+      if (t.t === 'op' && t.v === '[') { saltarBloque(); if (es('?')) p++; e = { k: 'proyeccion', obj: e, ini: e.ini, fin: ts[p - 1].e }; continue; }
+      break;
+    }
+    return e;
+  }
+  return { expr: expr, fin: function () { return p >= ts.length; }, ver: ver, es: es, tomar: tomar, pos: function () { return p; }, set: function (x) { p = x; } };
+}
+// Section1.m → [{ nombre, m (texto de la expresión), ast | error }]
+function pqLeerSeccion(src) {
+  var ts = pqLexico(src), P = pqParser(src, ts), salida = [];
+  if (P.es('section')) { P.tomar('section'); var nt = P.ver(); if (nt && nt.t === 'id') P.set(P.pos() + 1); P.tomar(';'); }
+  while (!P.fin()) {
+    if (P.es('shared')) P.tomar('shared');
+    var t = P.ver(); if (!t || t.t !== 'id') throw new Error('Se esperaba el nombre de una consulta');
+    P.set(P.pos() + 1); P.tomar('=');
+    var ini = P.pos(), q = { nombre: t.v };
+    // Cada consulta se lee por separado: si una no se entiende, las demás igual se leen
+    var d = 0, fin = ini;
+    for (; fin < ts.length; fin++) { var x = ts[fin]; if (x.t === 'op' && /^[\[\{\(]$/.test(x.v)) d++; else if (x.t === 'op' && /^[\]\}\)]$/.test(x.v)) d--; else if (d === 0 && x.t === 'op' && x.v === ';') break; }
+    q.m = ts[ini] ? src.slice(ts[ini].s, ts[fin - 1].e) : '';
+    try { var P2 = pqParser(src, ts.slice(ini, fin)); q.ast = P2.expr(); if (!P2.fin()) throw new Error('Texto de más después de la expresión'); }
+    catch (e) { q.error = e.message; }
+    salida.push(q);
+    P.set(fin + 1);
+  }
+  return salida;
+}
+// ── Lectura del .xlsx: consultas, dónde se cargan, tablas y nombres definidos ──
+function xlLeerPowerQuery(binario) {
+  var zip = XLSX.CFB.read(binario, { type: typeof binario === 'string' ? 'binary' : 'buffer' }), mapa = {};
+  zip.FullPaths.forEach(function (fp, i) { var r = fp.replace(/^Root Entry\//, '').replace(/^\//, ''); mapa[r] = i; mapa[r.replace(/^[^\/]*\//, '')] = mapa[r.replace(/^[^\/]*\//, '')] === undefined ? i : mapa[r.replace(/^[^\/]*\//, '')]; });
+  var bytes = function (ruta) { var i = mapa[ruta]; if (i === undefined) return null; var c = zip.FileIndex[i].content; return c && c.length ? (c instanceof Uint8Array ? c : Uint8Array.from(c)) : null; };
+  var texto = function (ruta) { var b = bytes(ruta); return b ? pqTextoDeBytes(b) : ''; };
+  var mashup = null;
+  Object.keys(mapa).forEach(function (r) {
+    if (mashup || !/^customXml\/[^\/]+\.xml$/i.test(r) || /itemProps/i.test(r)) return;
+    var x = texto(r); if (x.indexOf(PQ_NS) === -1) return;
+    var m = /<DataMashup\b[^>]*>([\s\S]*?)<\/DataMashup>/.exec(x); if (!m) return;
+    try { mashup = pqLeerMashup(pqBase64ABytes(m[1])); } catch (e) { console.warn('Power Query: no se pudo leer el DataMashup', e); }
+  });
+  var desatar = function (s) { return String(s).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); };
+  var relsDe = function (ruta) {
+    var dir = ruta.replace(/[^\/]*$/, ''), x = texto(dir + '_rels/' + ruta.slice(dir.length) + '.rels'), r = {};
+    (x.match(/<Relationship\b[^>]*>/g) || []).forEach(function (t) {
+      var id = /\bId="([^"]+)"/.exec(t), tg = /\bTarget="([^"]+)"/.exec(t); if (!id || !tg) return;
+      var dest = tg[1].charAt(0) === '/' ? tg[1].slice(1) : dir + tg[1], partes = [];
+      dest.split('/').forEach(function (s) { if (s === '..') partes.pop(); else if (s !== '.') partes.push(s); });
+      r[id[1]] = partes.join('/');
+    });
+    return r;
+  };
+  // Conexiones: id → nombre de la consulta (Location=...)
+  var conexiones = {}, conx = texto('xl/connections.xml');
+  (conx.match(/<connection\b[\s\S]*?(?:<\/connection>|\/>)/g) || []).forEach(function (c) {
+    var id = /\bid="(\d+)"/.exec(c), cad = /\bconnection="([^"]*)"/.exec(c); if (!id || !cad) return;
+    var s = desatar(cad[1]); if (!/Microsoft\.Mashup\.OleDb/i.test(s)) return;
+    var loc = /Location=(?:"((?:[^"]|"")*)"|([^;]*))/i.exec(s); if (!loc) return;
+    conexiones[id[1]] = (loc[1] !== undefined ? loc[1].replace(/""/g, '"') : loc[2]).trim();
+  });
+  // Hojas, tablas (con la consulta que las llena) y nombres definidos
+  var libro = texto('xl/workbook.xml'), rWb = relsDe('xl/workbook.xml'), tablas = {}, cargas = {}, nombres = {}, hojas = [];
+  (libro.match(/<sheet\b[^>]*>/g) || []).forEach(function (s) {
+    var nom = /\bname="([^"]*)"/.exec(s), rid = /\br:id="([^"]+)"/.exec(s); if (!nom) return;
+    nom = desatar(nom[1]); hojas.push(nom);
+    var ruta = rid && rWb[rid[1]]; if (!ruta) return;
+    var xh = texto(ruta), rH = relsDe(ruta);
+    (xh.match(/<tablePart\b[^>]*>/g) || []).forEach(function (tp) {
+      var id = /\br:id="([^"]+)"/.exec(tp); if (!id || !rH[id[1]]) return;
+      var rt = rH[id[1]], xt = texto(rt), cab = /<table\b[^>]*>/.exec(xt); if (!cab) return;
+      var dn = /\bdisplayName="([^"]*)"/.exec(cab[0]) || /\bname="([^"]*)"/.exec(cab[0]), ref = /\bref="([^"]+)"/.exec(cab[0]);
+      if (!dn || !ref) return;
+      var info = { hoja: nom, ref: ref[1].replace(/\$/g, ''), nombre: desatar(dn[1]), sinEncabezado: /\bheaderRowCount="0"/.test(cab[0]), cols: (xt.match(/<tableColumn\b[^>]*>/g) || []).map(function (tc) { var n = /\bname="([^"]*)"/.exec(tc); return n ? desatar(n[1]) : ''; }) };
+      tablas[info.nombre.toLowerCase()] = info;
+      if (/\btableType="queryTable"/.test(cab[0])) {
+        var rT = relsDe(rt);
+        Object.keys(rT).forEach(function (k) {
+          var xq = texto(rT[k]), cid = /<queryTable\b[^>]*\bconnectionId="(\d+)"/.exec(xq);
+          if (cid && conexiones[cid[1]]) cargas[conexiones[cid[1]]] = info;
+        });
+      }
+    });
+  });
+  (libro.match(/<definedName\b[^>]*>[\s\S]*?<\/definedName>/g) || []).forEach(function (d) {
+    if (/\blocalSheetId=/.test(d)) return;
+    var nom = /\bname="([^"]*)"/.exec(d); if (!nom || /^_xlnm\./i.test(nom[1])) return;
+    var ref = desatar(d.replace(/^<[^>]*>/, '').replace(/<\/definedName>$/, '')).trim();
+    var mm = /^(?:'((?:[^']|'')+)'|([^!]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(ref); if (!mm) return;
+    nombres[desatar(nom[1]).toLowerCase()] = { hoja: (mm[1] || mm[2]).replace(/''/g, "'"), ref: mm[3] + mm[4] + (mm[5] ? ':' + mm[5] + mm[6] : '') };
+  });
+  // Modelo de datos (Power Pivot): relaciones entre tablas. Las medidas DAX van en xl/model/item.data (binario de VertiPaq) y no se leen.
+  var origenModelo = {}, relaciones = [], tablasModelo = [];
+  (conx.match(/<connection\b[\s\S]*?(?:<\/connection>|\/>)/g) || []).forEach(function (c) {
+    var nom = /\bname="([^"]*)"/.exec(c), src = /rangePr\b[^>]*\bsourceName="([^"]*)"/.exec(c), loc = /Location=([^;&"]*)/.exec(c);
+    if (nom) origenModelo[desatar(nom[1])] = src ? { tabla: desatar(src[1]) } : loc ? { consulta: loc[1] } : {};
+  });
+  (libro.match(/<x15:modelTable\b[^>]*>/g) || []).forEach(function (t) {
+    var id = /\bid="([^"]*)"/.exec(t), nom = /\bname="([^"]*)"/.exec(t), con = /\bconnection="([^"]*)"/.exec(t);
+    tablasModelo.push({ id: id ? desatar(id[1]) : '', nombre: nom ? desatar(nom[1]) : '', origen: con ? origenModelo[desatar(con[1])] || {} : {} });
+  });
+  (libro.match(/<x15:modelRelationship\b[^>]*>/g) || []).forEach(function (r) {
+    var at = function (n) { var m = new RegExp('\\b' + n + '="([^"]*)"').exec(r); return m ? desatar(m[1]) : ''; };
+    relaciones.push({ deTabla: at('fromTable'), deCol: at('fromColumn'), aTabla: at('toTable'), aCol: at('toColumn') });
+  });
+  var hayModelo = !!(bytes('xl/model/item.data') || tablasModelo.length);
+  if ((!mashup || !mashup.m) && !relaciones.length && !hayModelo) return null;
+  var extra = { relaciones: relaciones, tablasModelo: tablasModelo, hayModelo: hayModelo };
+  if (!mashup || !mashup.m) return Object.assign({ m: '', consultas: [], tablas: tablas, nombres: nombres, cargas: cargas, metaCarga: {}, hojas: hojas }, extra);
+  var consultas = [];
+  try { consultas = pqLeerSeccion(mashup.m); } catch (e) { return Object.assign({ error: e.message, m: mashup.m, consultas: [], tablas: tablas, nombres: nombres, cargas: cargas, metaCarga: {} }, extra); }
+  // Las que Excel marca como cargadas en hoja, aunque la tabla no se encontrara
+  var metaCarga = {};
+  (mashup.metadatos.match(/<Item>[\s\S]*?<\/Item>/g) || []).forEach(function (it) {
+    var ruta = /<ItemPath>Section1\/([^<\/]+)<\/ItemPath>/.exec(it); if (!ruta) return;
+    var nom = desatar(decodeURIComponent(ruta[1]));
+    metaCarga[nom] = { hoja: /Entry Type="FillEnabled" Value="l1"/.test(it), modelo: /Entry Type="FillToDataModelEnabled" Value="l1"/.test(it) };
+  });
+  return Object.assign({ m: mashup.m, consultas: consultas, tablas: tablas, nombres: nombres, cargas: cargas, metaCarga: metaCarga, hojas: hojas }, extra);
+}
+// ── Traducción de M a los pasos de la app ──
+function pqNoSe(motivo) { var e = new Error(motivo); e.pqNoSe = true; throw e; }
+function pqLiteral(e) { // valor M simple → JS (lanza si no es simple)
+  if (!e) pqNoSe('falta un valor');
+  if (e.k === 'par') return pqLiteral(e.e);
+  if (e.k === 'str' || e.k === 'num' || e.k === 'bool') return e.v;
+  if (e.k === 'null') return null;
+  if (e.k === 'un' && e.op === '-' && e.e.k === 'num') return -e.e.v;
+  if (e.k === 'lista') return e.items.map(pqLiteral);
+  if (e.k === 'id' && /\.Type$/.test(e.v)) return { tipo: e.v };
+  if (e.k === 'id' && /^Order\.(Ascending|Descending)$/.test(e.v)) return e.v === 'Order.Descending' ? 1 : 0;
+  if (e.k === 'id' && /^(JoinKind|Replacer|QuoteStyle|Comparer|ExtraValues|MissingField|Occurrence|RoundingMode)\./.test(e.v)) return e.v;
+  if (e.k === 'type') return { tipo: e.v };
+  pqNoSe('valor que no es fijo');
+}
+function pqListaTextos(e) { var v = pqLiteral(e); if (typeof v === 'string') return [v]; if (!Array.isArray(v) || v.some(function (x) { return typeof x !== 'string'; })) pqNoSe('lista de columnas inválida'); return v; }
+function pqNombreFn(e) { return e && e.k === 'id' ? e.v : e && e.k === 'par' ? pqNombreFn(e.e) : ''; }
+var PQ_TIPOS = { 'number': 'numero', 'Number.Type': 'numero', 'Currency.Type': 'numero', 'Decimal.Type': 'numero', 'Percentage.Type': 'numero', 'Double.Type': 'numero', 'Single.Type': 'numero',
+  'text': 'texto', 'Text.Type': 'texto', 'Int64.Type': 'entero', 'Int32.Type': 'entero', 'Int16.Type': 'entero', 'Int8.Type': 'entero', 'Byte.Type': 'entero', 'date': 'fecha', 'Date.Type': 'fecha' };
+var PQ_TEXTO = { 'Text.Upper': 'mayus', 'Text.Lower': 'minus', 'Text.Proper': 'nompropio', 'Text.Trim': 'recortar', 'Text.Clean': 'recortar' };
+var PQ_AGREGADO = { 'List.Sum': 'SUMA', 'List.Average': 'PROMEDIO', 'List.Max': 'MAX', 'List.Min': 'MIN', 'List.Count': 'CONTARA', 'List.NonNullCount': 'CONTARA' };
+var PQ_NOM_AGREGADO = { SUMA: 'Suma', PROMEDIO: 'Promedio', CONTAR: 'Cuenta', CONTARA: 'Cuenta', MAX: 'Máx.', MIN: 'Mín.' };
+// Condición de Table.SelectRows → lista de filtros de la app (todos se cumplen a la vez)
+var PQ_ENVOLTURAS = { 'Number.From': 1, 'Text.From': 1, 'Text.Lower': 1, 'Text.Trim': 1, 'Text.Upper': 1, Txt: 1 };
+function pqColDe(e) { // nombre de columna si e es [c] o [c] envuelta en conversiones; si no, null
+  if (!e) return null;
+  if (e.k === 'par') return pqColDe(e.e);
+  if (e.k === 'campo' && !e.obj) return e.n;
+  if (e.k === 'call' && PQ_ENVOLTURAS[pqNombreFn(e.f)] && e.args.length === 1) return pqColDe(e.args[0]);
+  if (e.k === 'if' && e.c.k === 'bin' && e.c.op === '=' && e.c.b.k === 'null' && (e.a.k === 'str' || e.a.k === 'null')) { var c = pqColDe(e.c.a); return c && c === pqColDe(e.b) ? c : null; }
+  return null;
+}
+function pqCondicion(e) {
+  if (e.k === 'par') return pqCondicion(e.e);
+  if (e.k === 'try' && e.o && e.o.k === 'bool' && e.o.v === false) return pqCondicion(e.e);
+  if (e.k === 'bin' && e.op === 'and') return pqCondicion(e.a).concat(pqCondicion(e.b));
+  var txt = '';
+  if (e.k === 'un' && e.op === 'not') {
+    var x = e.e.k === 'par' ? e.e.e : e.e;
+    if (x.k === 'call' && /^(List\.IsEmpty)$/.test(pqNombreFn(x.f)) && x.args[0] && x.args[0].k === 'call' && pqNombreFn(x.args[0].f) === 'List.RemoveMatchingItems' && x.args[0].args[0] && x.args[0].args[0].k === 'call' && pqNombreFn(x.args[0].args[0].f) === 'Record.FieldValues') return [{ op: 'quitarVacias' }];
+    if (x.k === 'call' && pqNombreFn(x.f) === 'Text.Contains' && pqColDe(x.args[0])) return [{ op: 'filtrar', col: pqColDe(x.args[0]), opFiltro: 'nocontiene', valor: String(pqLiteral(x.args[1])) }];
+    pqNoSe('condición con "not" que no se reconoce');
+  }
+  if (e.k === 'call' && /^Text\.(Contains|StartsWith)$/.test(pqNombreFn(e.f)) && pqColDe(e.args[0]))
+    return [{ op: 'filtrar', col: pqColDe(e.args[0]), opFiltro: pqNombreFn(e.f) === 'Text.Contains' ? 'contiene' : 'empieza', valor: String(pqLiteral(e.args[1])) }];
+  if (e.k === 'bin' && ['=', '<>', '<', '>', '<=', '>='].indexOf(e.op) !== -1) {
+    var a = e.a.k === 'par' ? e.a.e : e.a, b = e.b.k === 'par' ? e.b.e : e.b, op = e.op;
+    if (!pqColDe(a) && pqColDe(b)) { var t = a; a = b; b = t; op = { '<': '>', '>': '<', '<=': '>=', '>=': '<=' }[op] || op; }
+    var col = pqColDe(a); if (!col) pqNoSe('condición que no compara una columna con un valor');
+    var v = pqLiteral(b);
+    if (v === null || v === '') { if (op === '=') return [{ op: 'filtrar', col: col, opFiltro: 'vacio', valor: '' }]; if (op === '<>') return [{ op: 'filtrar', col: col, opFiltro: 'novacio', valor: '' }]; pqNoSe('comparación con vacío'); }
+    if (typeof v === 'boolean') v = v ? 'VERDADERO' : 'FALSO';
+    if (typeof v !== 'string' && typeof v !== 'number') pqNoSe('valor de filtro no soportado');
+    return [{ op: 'filtrar', col: col, opFiltro: op, valor: String(v) }];
+  }
+  pqNoSe('condición de filtro que la app no tiene');
+}
+// Expresión de Table.AddColumn (each …) → fórmula de la app con [Columna]
+var PQ_FN_FORMULA = { 'Text.Upper': 'MAYUSC', 'Text.Lower': 'MINUSC', 'Text.Proper': 'NOMPROPIO', 'Text.Trim': 'ESPACIOS', 'Text.Length': 'LARGO', 'Text.Start': 'IZQUIERDA', 'Text.End': 'DERECHA',
+  'Number.Abs': 'ABS', 'Number.Round': 'REDONDEAR', 'Number.RoundUp': 'REDONDEAR.MAS', 'Number.RoundDown': 'REDONDEAR.MENOS', 'Number.Sqrt': 'RAIZ', 'Number.Power': 'POTENCIA', 'Number.Mod': 'RESIDUO',
+  'Date.Year': 'AÑO', 'Date.Month': 'MES', 'Date.Day': 'DIA', 'Text.Replace': 'SUSTITUIR', 'Text.Repeat': 'REPETIR' };
+function pqFormula(e) {
+  switch (e.k) {
+    case 'par': return e.e.k === 'call' || e.e.k === 'if' || e.e.k === 'par' || e.e.k === 'campo' ? pqFormula(e.e) : '(' + pqFormula(e.e) + ')'; // (SI(…)) no lo evalúa la app
+    case 'campo': if (e.obj) pqNoSe('acceso a campo de otro registro'); if (/[\[\]]/.test(e.n)) pqNoSe('columna con corchetes'); return '[' + e.n + ']';
+    case 'num': return String(e.v);
+    case 'error': if (e.e && e.e.k === 'str' && e.e.v.indexOf('Fórmula de la app sin equivalente en M: ') === 0) return e.e.v.slice(40).replace(/^=/, ''); break;
+    case 'str': return '"' + e.v.replace(/"/g, '""') + '"';
+    case 'bool': return e.v ? 'VERDADERO' : 'FALSO';
+    case 'null': return '""';
+    case 'un': return e.op === 'not' ? 'NO(' + pqFormula(e.e) + ')' : e.op + pqFormula(e.e);
+    case 'if': return 'SI(' + pqFormula(e.c) + ', ' + pqFormula(e.a) + ', ' + pqFormula(e.b) + ')';
+    case 'bin':
+      if (e.op === 'and' || e.op === 'or') return (e.op === 'and' ? 'Y(' : 'O(') + pqFormula(e.a) + ', ' + pqFormula(e.b) + ')';
+      if (['+', '-', '*', '/', '&', '=', '<>', '<', '>', '<=', '>='].indexOf(e.op) !== -1) return pqFormula(e.a) + e.op + pqFormula(e.b);
+      pqNoSe('operador ' + e.op + ' en columna personalizada');
+      break;
+    case 'call': {
+      var f = pqNombreFn(e.f), a = e.args;
+      if (f === 'Text.From' || f === 'Number.From' || f === 'Number.ToText') return '(' + pqFormula(a[0]) + (f === 'Number.From' ? ')*1' : '&"")');
+      if (f === 'Text.Middle' || f === 'Text.Range') return 'EXTRAE(' + pqFormula(a[0]) + ', ' + pqFormula(a[1]) + '+1, ' + (a[2] ? pqFormula(a[2]) : '9999') + ')';
+      if (f === 'Text.Contains') return 'ESNUMERO(ENCONTRAR(' + pqFormula(a[1]) + ', ' + pqFormula(a[0]) + '))';
+      if (f === 'Text.Combine' && a[0] && a[0].k === 'lista') return a[0].items.map(pqFormula).join(a[1] ? '&' + pqFormula(a[1]) + '&' : '&');
+      if (PQ_FN_FORMULA[f]) return PQ_FN_FORMULA[f] + '(' + a.map(pqFormula).join(', ') + ')';
+      pqNoSe('la función ' + f + ' en columna personalizada');
+    }
+  }
+  pqNoSe('expresión de columna personalizada que la app no tiene');
+}
+// Traduce todas las consultas. ctx: { info (de xlLeerPowerQuery), hojaReal(nombre en Excel) → nombre en la app }
+function pqTraducirTodas(info, hojaReal) {
+  var porNombre = {}, estados = {}, enCurso = {}, salida = [], usadas = {};
+  info.consultas.forEach(function (q) { porNombre[q.nombre] = q; });
+  var hojaApp = function (h) { return hojaReal ? hojaReal(h) : h; };
+  var refHoja = function (h, ref) { var n = hojaApp(h); if (!ref) return n; return (/[\s'!]/.test(n) ? "'" + n.replace(/'/g, "''") + "'" : n) + '!' + ref; }; // la hoja sola va sin comillas (así la lee leerTablaConsulta)
+  var destinos = {};
+  var destinoDe = function (nom) { // hoja donde queda (o quedará) el resultado de la consulta
+    if (destinos[nom]) return destinos[nom];
+    var c = info.cargas[nom], q = porNombre[nom], marca = q && /\/\/ Matriz Contable: se carga en la hoja "((?:[^"]|"")*)"/.exec(q.m || '');
+    if (c) { var r = xlpRango(c.ref); if (r.r1 === 0 && r.c1 === 0) return (destinos[nom] = hojaApp(c.hoja)); }
+    else if (marca) return (destinos[nom] = hojaApp(marca[1].replace(/""/g, '"')));
+    var base = ('Consulta ' + nom).slice(0, 31), n = base, k = 2;
+    while ((sheets.indexOf(n) !== -1 && !usadas[n]) || (usadas[n] && usadas[n] !== nom)) n = base.slice(0, 27) + ' (' + (k++) + ')';
+    usadas[n] = nom; return (destinos[nom] = n);
+  };
+  var libroRef = function (nom) { // Excel.CurrentWorkbook(){[Name="X"]}[Content]
+    var t = info.tablas[String(nom).toLowerCase()];
+    if (t) return { origen: refHoja(t.hoja, t.ref), pasos: [], sinEncabezados: t.sinEncabezado };
+    var d = info.nombres[String(nom).toLowerCase()];
+    if (d) return { origen: refHoja(d.hoja, d.ref.indexOf(':') === -1 ? d.ref + ':' + d.ref : d.ref), pasos: [], sinEncabezados: true };
+    pqNoSe('no se encontró la tabla o el nombre "' + nom + '" en el libro');
+  };
+  var esLibroActual = function (e) { return e && e.k === 'call' && pqNombreFn(e.f) === 'Excel.CurrentWorkbook' && !e.args.length; };
+  var nombreNav = function (key) { // {[Name="X"]}
+    if (key && key.k === 'reg' && key.f.Name) return pqLiteral(key.f.Name);
+    pqNoSe('navegación que no es por nombre');
+  };
+  function estadoConsulta(nom) {
+    if (estados[nom]) { if (estados[nom].error) pqNoSe('usa la consulta "' + nom + '", que no se pudo traducir'); return estados[nom]; }
+    var q = porNombre[nom]; if (!q) pqNoSe('consulta "' + nom + '" no encontrada');
+    if (enCurso[nom]) pqNoSe('referencia circular');
+    if (q.error) { estados[nom] = { error: 'M que la app no pudo leer (' + q.error + ')' }; pqNoSe('usa la consulta "' + nom + '", que no se pudo leer'); }
+    enCurso[nom] = 1;
+    try { estados[nom] = tabla(q.ast, {}, nom); }
+    catch (e) { estados[nom] = { error: e.message }; throw e; }
+    finally { delete enCurso[nom]; }
+    return estados[nom];
+  }
+  // ¿Dónde vive esa tabla en una hoja? (para combinar y anexar, que leen otra hoja)
+  function ubicacion(e, ambito) {
+    if (e.k === 'par') return ubicacion(e.e, ambito);
+    if (e.k === 'id' && ambito[e.v]) { var st = ambito[e.v]; if (st.pasos && !st.pasos.length && !st.sinEncabezados && !st.junta) return st.origen; if (st.desde) return ubicacion({ k: 'id', v: st.desde }, {}); pqNoSe('combinar con un paso intermedio de la misma consulta'); }
+    if (e.k === 'id' && porNombre[e.v]) { estadoConsulta(e.v); dependencias[e.v] = 1; return refHoja(destinoDe(e.v)); }
+    var st2 = tabla(e, ambito); if (!st2.pasos.length && !st2.sinEncabezados) return st2.origen;
+    pqNoSe('combinar con una tabla calculada');
+  }
+  var dependencias = {};
+  function nuevo(st, pasos) { if (st.junta) pqNoSe('combinación sin expandir'); if (st.libro) pqNoSe('libro sin navegar'); if (st.sinEncabezados) pqNoSe('rango sin encabezados promovidos'); return { origen: st.origen, pasos: st.pasos.concat(pasos) }; }
+  function columnasDe(st) {
+    try { return ejecutarConsulta({ origen: st.origen, pasos: st.pasos }).cols; }
+    catch (e) { pqNoSe('no se pudieron leer las columnas (' + (e.message || e) + ')'); }
+  }
+  function tabla(e, ambito, nomConsulta) {
+    if (e.k === 'par') return tabla(e.e, ambito);
+    if (e.k === 'let') {
+      var amb = Object.assign({}, ambito);
+      e.b.forEach(function (b) {
+        if (b.e.k === 'fn') { amb[b.n] = { funcion: true }; return; }
+        try { amb[b.n] = tabla(b.e, amb); }
+        catch (err) { if (err.pqNoSe && !/^Paso "/.test(err.message)) err.message = 'Paso "' + b.n + '": ' + err.message; throw err; }
+      });
+      return tabla(e.e, amb);
+    }
+    if (e.k === 'id') {
+      if (ambito[e.v]) return ambito[e.v];
+      if (porNombre[e.v]) { var s0 = estadoConsulta(e.v); return { origen: s0.origen, pasos: s0.pasos.slice(), desde: e.v }; }
+      pqNoSe('"' + e.v + '" no se reconoce');
+    }
+    if (esLibroActual(e)) return { libro: true };
+    if (e.k === 'campo' && e.obj && e.n === 'Content' && e.obj.k === 'item') {
+      var base = e.obj.obj, esLibro = esLibroActual(base) || (base.k === 'id' && ambito[base.v] && ambito[base.v].libro);
+      if (esLibro) return libroRef(nombreNav(e.obj.key));
+      pqNoSe('los datos vienen de fuera del libro (' + (pqNombreFn(base.f || base) || 'otro libro, archivo o base de datos') + '); la app solo lee tablas y rangos de este mismo libro');
+    }
+    if (e.k !== 'call') pqNoSe('expresión que la app no tiene');
+    var f = pqNombreFn(e.f), a = e.args;
+    if (!/^Table\./.test(f)) {
+      if (/^(Csv|Excel\.Workbook|File|Web|Sql|Odbc|OleDb|OData|SharePoint|Folder|Json|Xml|Access|Oracle|PostgreSQL|MySQL|Salesforce|Pdf|Lines|AnalysisServices|Exchange|ActiveDirectory)\b/.test(f)) pqNoSe('los datos vienen de fuera del libro (' + f + '); la app solo lee tablas y rangos de este mismo libro');
+      pqNoSe('la función ' + (f || '?') + ' no tiene equivalente en la app');
+    }
+    if (f === 'Table.Combine') {
+      var lista = a[0] && a[0].k === 'lista' ? a[0].items : pqNoSe('Table.Combine sin lista');
+      var st = tabla(lista[0], ambito);
+      return nuevo(st, lista.slice(1).map(function (x) { return { op: 'anexar', otra: ubicacion(x, ambito) }; }));
+    }
+    var prev = tabla(a[0], ambito);
+    switch (f) {
+      case 'Table.PromoteHeaders':
+        if (!prev.sinEncabezados) pqNoSe('promover encabezados dos veces (la app ya toma la primera fila como encabezados)');
+        return { origen: prev.origen, pasos: prev.pasos };
+      case 'Table.TransformColumnTypes': {
+        var pares = pqLiteral(a[1]); if (!Array.isArray(pares[0])) pares = [pares];
+        return nuevo(prev, pares.map(function (p) { var t = PQ_TIPOS[p[1] && p[1].tipo] || (p[1] && /^nullable (.+)$/.test(p[1].tipo) && PQ_TIPOS[p[1].tipo.replace(/^nullable /, '')]); return t ? { op: 'tipo', col: p[0], tipoDato: t } : null; }).filter(Boolean));
+      }
+      case 'Table.SelectRows': {
+        var cond = a[1] && a[1].k === 'each' ? a[1].e : (a[1] && a[1].k === 'fn' && a[1].p.length === 1 ? pqNoSe('filtro con función con nombre') : pqNoSe('filtro que no es "each"'));
+        return nuevo(prev, pqCondicion(cond));
+      }
+      case 'Table.RemoveColumns': return nuevo(prev, [{ op: 'quitarCols', cols: pqListaTextos(a[1]) }]);
+      case 'Table.SelectColumns': case 'Table.ReorderColumns': return nuevo(prev, [{ op: 'conservar', cols: pqListaTextos(a[1]) }]);
+      case 'Table.RenameColumns': {
+        var rn = pqLiteral(a[1]); if (!Array.isArray(rn[0])) rn = [rn];
+        return nuevo(prev, rn.map(function (p) { return { op: 'renombrar', col: p[0], nuevo: p[1] }; }));
+      }
+      case 'Table.Sort': {
+        var cl = pqLiteral(a[1]); if (!Array.isArray(cl)) cl = [cl];
+        if (cl.length === 2 && typeof cl[0] === 'string' && typeof cl[1] === 'number') cl = [cl];
+        var ps = cl.map(function (c) { return Array.isArray(c) ? { op: 'ordenar', col: c[0], desc: c[1] === 1 } : { op: 'ordenar', col: c, desc: false }; });
+        return nuevo(prev, ps.reverse()); // orden estable: la clave principal va de último
+      }
+      case 'Table.Distinct': return nuevo(prev, [{ op: 'quitarDuplicados', cols: a[1] ? pqListaTextos(a[1]) : [] }]);
+      case 'Table.FirstN': { var nn = pqLiteral(a[1]); if (typeof nn !== 'number') pqNoSe('conservar filas con condición'); return nuevo(prev, [{ op: 'primeras', n: nn }]); }
+      case 'Table.ReplaceValue': {
+        var viejo = pqLiteral(a[1]), nv = pqLiteral(a[2]), cols = pqListaTextos(a[4]);
+        if ((viejo !== null && typeof viejo === 'object') || (nv !== null && typeof nv === 'object')) pqNoSe('reemplazo calculado');
+        return nuevo(prev, cols.map(function (c) { return { op: 'reemplazar', col: c, buscar: viejo === null ? '' : String(viejo), por: nv === null ? '' : String(nv) }; }));
+      }
+      case 'Table.TransformColumns': {
+        var lst = a[1].k === 'lista' ? a[1].items : pqNoSe('transformación sin lista');
+        if (lst.length && lst[0].k !== 'lista') lst = [a[1]];
+        return nuevo(prev, lst.map(function (it) {
+          if (it.k !== 'lista' || it.items.length < 2) pqNoSe('transformación inválida');
+          var fn = it.items[1], nomF = pqNombreFn(fn);
+          var cuerpo = fn.k === 'each' ? fn.e : null;
+          if (cuerpo && cuerpo.k === 'if' && cuerpo.c.k === 'bin' && cuerpo.c.op === '=' && cuerpo.c.a.k === 'id' && cuerpo.c.a.v === '_' && cuerpo.c.b.k === 'null' && cuerpo.a.k === 'null') cuerpo = cuerpo.b; // if _ = null then null else …
+          var esGuion = function (x) { return x && (x.k === 'id' && x.v === '_' || (x.k === 'call' && pqNombreFn(x.f) === 'Text.From' && x.args[0] && x.args[0].k === 'id' && x.args[0].v === '_')); };
+          if (!nomF && cuerpo && cuerpo.k === 'call' && cuerpo.args.length === 1 && esGuion(cuerpo.args[0])) nomF = pqNombreFn(cuerpo.f);
+          var llama = function (x, nom) { return x && x.k === 'call' && pqNombreFn(x.f) === nom ? x.args : null; };
+          var aL = llama(cuerpo, 'Text.Combine'), aS = aL && llama(aL[0], 'List.Select'), aP = aS && llama(aS[0], 'Text.Split');
+          if (!nomF && aP && llama(aP[0], 'Text.Trim')) nomF = 'Text.Trim'; // recortar y quitar espacios dobles (lo escribe la app)
+          if (!PQ_TEXTO[nomF]) pqNoSe('transformación ' + (nomF || 'calculada') + ' que la app no tiene');
+          return { op: 'formatoTexto', col: pqLiteral(it.items[0]), modo: PQ_TEXTO[nomF] };
+        }));
+      }
+      case 'Table.SplitColumn': {
+        var col = pqLiteral(a[1]), sp = a[2];
+        if (!sp || sp.k !== 'call' || pqNombreFn(sp.f) !== 'Splitter.SplitTextByDelimiter') pqNoSe('dividir columna que no es por delimitador');
+        var sep = pqLiteral(sp.args[0]), pasos = [{ op: 'dividir', col: col, sep: sep === '\t' ? '\\t' : sep }];
+        var nombresN = a[3] ? pqLiteral(a[3]) : null;
+        if (Array.isArray(nombresN)) nombresN.forEach(function (n, i) { if (n !== col + '.' + (i + 1)) pasos.push({ op: 'renombrar', col: col + '.' + (i + 1), nuevo: n }); });
+        return nuevo(prev, pasos);
+      }
+      case 'Table.AddColumn': {
+        var nom = pqLiteral(a[1]);
+        if (!a[2] || a[2].k !== 'each') pqNoSe('columna personalizada que no es "each"');
+        return nuevo(prev, [{ op: 'agregarCol', nuevo: nom, formula: '=' + pqFormula(a[2].e) }]);
+      }
+      case 'Table.DuplicateColumn': return nuevo(prev, [{ op: 'agregarCol', nuevo: pqLiteral(a[2]), formula: '=[' + pqLiteral(a[1]) + ']' }]);
+      case 'Table.Unpivot': case 'Table.UnpivotOtherColumns': {
+        var cs = pqListaTextos(a[1]), at = pqLiteral(a[2]), va = pqLiteral(a[3]);
+        if (f === 'Table.UnpivotOtherColumns') { var todas = columnasDe(prev), fijas = cs.map(function (c) { return c.toLowerCase(); }); cs = todas.filter(function (c) { return fijas.indexOf(c.toLowerCase()) === -1; }); }
+        var pu = [{ op: 'despivotar', cols: cs }];
+        if (at !== 'Atributo') pu.push({ op: 'renombrar', col: 'Atributo', nuevo: at });
+        if (va !== 'Valor') pu.push({ op: 'renombrar', col: 'Valor', nuevo: va });
+        return nuevo(prev, pu);
+      }
+      case 'Table.Group': {
+        var claves = pqListaTextos(a[1]), ag = a[2].k === 'lista' ? a[2].items : [];
+        if (ag.length && ag[0].k !== 'lista') ag = [a[2]];
+        if (ag.length !== 1) pqNoSe('agrupar con ' + ag.length + ' cálculos (la app hace uno por paso)');
+        var it = ag[0].items, nomA = pqLiteral(it[0]), fx = it[1] && it[1].k === 'each' ? it[1].e : pqNoSe('agregado que no es "each"');
+        var fnA = pqNombreFn(fx.f), colA;
+        var sel = fnA === 'List.Count' && fx.args[0] && fx.args[0].k === 'call' && pqNombreFn(fx.args[0].f) === 'List.Select' ? fx.args[0] : null;
+        if (sel && sel.args[0] && sel.args[0].k === 'campo' && !sel.args[0].obj) { colA = sel.args[0].n; fnA = sel.args[1] && sel.args[1].k === 'each' && sel.args[1].e.k === 'bin' && sel.args[1].e.op === 'is' ? 'CONTAR' : 'CONTARA'; }
+        else if (fnA === 'Table.RowCount') { colA = claves[0]; fnA = 'CONTARA'; }
+        else if (PQ_AGREGADO[fnA] && fx.args[0] && fx.args[0].k === 'campo' && !fx.args[0].obj) { colA = fx.args[0].n; fnA = PQ_AGREGADO[fnA]; }
+        else pqNoSe('agregado ' + (fnA || 'calculado') + ' que la app no tiene');
+        var pg = [{ op: 'agrupar', cols: claves, col: colA, fn: fnA }], auto = PQ_NOM_AGREGADO[fnA] + ' de ' + colA;
+        if (nomA !== auto) pg.push({ op: 'renombrar', col: auto, nuevo: nomA });
+        return nuevo(prev, pg);
+      }
+      case 'Table.NestedJoin': case 'Table.Join': {
+        if (f === 'Table.Join') pqNoSe('Table.Join (la app combina como Table.NestedJoin)');
+        var kA = pqListaTextos(a[1]), kB = pqListaTextos(a[3]), tipoJ = a[5] ? pqLiteral(a[5]) : 'JoinKind.LeftOuter';
+        if (kA.length !== 1 || kB.length !== 1) pqNoSe('combinar por varias columnas');
+        if (tipoJ !== 'JoinKind.LeftOuter') pqNoSe('combinación ' + String(tipoJ).replace('JoinKind.', '') + ' (la app hace la externa izquierda)');
+        var r0 = nuevo(prev, []); r0.junta = { col: kA[0], otra: ubicacion(a[2], ambito), colOtra: kB[0], nuevo: pqLiteral(a[4]) };
+        return r0;
+      }
+      case 'Table.ExpandTableColumn': {
+        var j = prev.junta; if (!j || pqLiteral(a[1]) !== j.nuevo) pqNoSe('expandir una columna que no viene de combinar');
+        var traer = pqListaTextos(a[2]), nuevos = a[3] ? pqListaTextos(a[3]) : traer;
+        var base2 = { origen: prev.origen, pasos: prev.pasos }, cols0 = columnasDe(base2);
+        var pj = [{ op: 'combinar', col: j.col, otra: j.otra, colOtra: j.colOtra, traer: traer }];
+        traer.forEach(function (n, i) { var auto = cols0.indexOf(n) === -1 ? n : n + ' (2)'; if (nuevos[i] && nuevos[i] !== auto) pj.push({ op: 'renombrar', col: auto, nuevo: nuevos[i] }); });
+        return { origen: prev.origen, pasos: prev.pasos.concat(pj) };
+      }
+    }
+    pqNoSe('el paso ' + f + ' no tiene equivalente en la app');
+  }
+  info.consultas.forEach(function (q) {
+    var r = { nombre: q.nombre, m: q.m };
+    if (q.error) { r.error = 'la app no pudo leer el M (' + q.error + ')'; salida.push(r); return; }
+    try { var st = estadoConsulta(q.nombre); r.origen = st.origen; r.pasos = st.pasos; }
+    catch (e) { r.error = e.pqNoSe ? e.message : 'error al traducir (' + (e.message || e) + ')'; }
+    salida.push(r);
+  });
+  // Destino y si se carga en hoja
+  salida.forEach(function (r) {
+    var mc = info.metaCarga[r.nombre] || {}, marca = /\/\/ Matriz Contable: se carga en la hoja "((?:[^"]|"")*)"/.exec(r.m || '');
+    r.cargada = !!info.cargas[r.nombre] || !!mc.hoja || !!dependencias[r.nombre] || !!marca;
+    if (!r.error) r.destino = destinoDe(r.nombre);
+    if (r.m) r.m = pqConMarca(r.m, '');
+  });
+  return salida;
+}
+// Aplica lo leído al libro: las consultas traducidas quedan como consultas de la app; las demás se guardan con su M
+function xlAplicarPowerQuery(info, renombradas) {
+  var res = { traducidas: 0, soloM: 0, relaciones: 0, avisos: [], avisosModelo: [] };
+  if (!info) return res;
+  try { pqAplicarRelaciones(info, renombradas, res); } catch (eR) { console.warn('Relaciones del modelo de datos', eR); }
+  if (!info.consultas.length && !info.error) return res;
+  if (info.error && !info.consultas.length) { opcionesLibro.consultasExcel = [{ nombre: 'Section1', m: info.m, motivo: 'la app no pudo leer el M (' + info.error + ')' }]; res.soloM = 1; res.avisos.push('no se pudo leer el código M'); return res; }
+  var hojaReal = function (h) { return (renombradas && renombradas[h]) || h; };
+  var lista = pqTraducirTodas(info, hojaReal), qs = consultasLibro(), excel = [];
+  // Las que otras usan van primero (así "Actualizar todo" llena antes las hojas que se leen)
+  var orden = [], vistos = {};
+  var visitar = function (r) {
+    if (vistos[r.nombre]) return; vistos[r.nombre] = 1;
+    (r.pasos || []).forEach(function (p) { if (p.otra) lista.forEach(function (o) { if (o.destino && p.otra.replace(/^'|'$/g, '').replace(/''/g, "'") === o.destino) visitar(o); }); });
+    orden.push(r);
+  };
+  lista.forEach(visitar);
+  orden.forEach(function (r) {
+    if (r.error) { excel.push({ nombre: r.nombre, m: r.m, motivo: r.error }); res.soloM++; return; }
+    var q = { nombre: r.nombre, origen: r.origen, destino: r.destino, pasos: r.pasos, m: r.m, deExcel: true };
+    if (!r.cargada) q.soloConexion = true;
+    q.firmaM = JSON.stringify([q.origen, q.pasos]);
+    var i = qs.map(function (x) { return x.nombre; }).indexOf(q.nombre);
+    if (i !== -1) qs[i] = q; else qs.push(q);
+    res.traducidas++;
+  });
+  if (excel.length) opcionesLibro.consultasExcel = (opcionesLibro.consultasExcel || []).filter(function (x) { return !excel.some(function (y) { return y.nombre === x.nombre; }); }).concat(excel);
+  if (res.soloM) res.avisos.push(res.soloM + ' consulta(s) quedaron solo con su código M (' + excel.slice(0, 3).map(function (x) { return x.nombre + ': ' + x.motivo; }).join('; ') + (excel.length > 3 ? '…' : '') + ')');
+  return res;
+}
+// Relaciones del modelo de datos de Excel → opcionesLibro.relaciones ({ hojaA, colA, hojaB, colB }, tablas en A1)
+function pqAplicarRelaciones(info, renombradas, res) {
+  if (info.hayModelo && !info.relaciones.length && info.tablasModelo.length) res.avisosModelo.push('el libro trae modelo de datos sin relaciones; las medidas DAX del modelo no se pueden leer');
+  if (!info.relaciones.length) return;
+  var hojaApp = function (h) { return (renombradas && renombradas[h]) || h; };
+  var porId = {}; info.tablasModelo.forEach(function (t) { porId[t.id.toLowerCase()] = t; porId[t.nombre.toLowerCase()] = t; });
+  var tablaDe = function (nom) {
+    var tm = porId[String(nom).toLowerCase()], real = tm && tm.origen && tm.origen.tabla ? tm.origen.tabla : nom;
+    var t = info.tablas[String(real).toLowerCase()];
+    if (!t) { if (tm && tm.origen && tm.origen.consulta) throw new Error('la tabla ' + nom + ' solo vive en el modelo (viene de la consulta ' + tm.origen.consulta + ')'); throw new Error('no se encontró la tabla ' + nom + ' en las hojas'); }
+    var r = xlpRango(t.ref);
+    if (r.r1 !== 0 || r.c1 !== 0) throw new Error('la tabla ' + t.nombre + ' no empieza en A1 de su hoja (la app relaciona hojas con la tabla en A1)');
+    return { hoja: hojaApp(t.hoja), t: t, r: r };
+  };
+  var colDe = function (x, nom) {
+    var i = x.t.cols.map(function (c) { return c.toLowerCase(); }).indexOf(String(nom).toLowerCase());
+    if (i === -1) throw new Error('no existe la columna ' + nom + ' en ' + x.t.nombre);
+    return x.r.c1 + i;
+  };
+  var rels = (opcionesLibro.relaciones || []).filter(Boolean), malas = [];
+  info.relaciones.forEach(function (rl) {
+    try {
+      var a = tablaDe(rl.deTabla), b = tablaDe(rl.aTabla);
+      var r = { hojaA: a.hoja, colA: colDe(a, rl.deCol), hojaB: b.hoja, colB: colDe(b, rl.aCol) };
+      if (r.hojaA === r.hojaB) throw new Error('las dos tablas están en la misma hoja');
+      if (rels.some(function (x) { return x.hojaA === r.hojaA && x.hojaB === r.hojaB; })) throw new Error('ya hay una relación entre ' + r.hojaA + ' y ' + r.hojaB + ' (la app admite una por par de hojas)');
+      rels.push(r); res.relaciones++;
+    } catch (e) { malas.push(rl.deTabla + '[' + rl.deCol + '] → ' + rl.aTabla + '[' + rl.aCol + ']: ' + e.message); }
+  });
+  opcionesLibro.relaciones = rels; if (typeof indicesRelacionPivote !== 'undefined') indicesRelacionPivote = {};
+  if (malas.length) res.avisosModelo.push('relaciones que no se pudieron traer: ' + malas.join('; '));
+  if (info.hayModelo) res.avisosModelo.push('las medidas DAX del modelo de datos no se pueden leer (Excel las guarda en un binario cerrado); se trajeron ' + res.relaciones + ' relación(es)');
+}
+// ── De pasos de la app a M (al exportar) ──
+function pqMTexto(s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""').replace(/\r?\n/g, '#(lf)').replace(/\t/g, '#(tab)') + '"'; }
+function pqMId(n) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) && !PQ_PALABRAS[n] ? n : '#' + pqMTexto(n); }
+function pqMCampo(n) { return /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) ? '[' + n + ']' : '[#' + pqMTexto(n) + ']'; }
+function pqMLista(l) { return '{' + l.map(pqMTexto).join(', ') + '}'; }
+// Fórmula de la app ([Col], operadores y funciones comunes) → expresión M. null si no se puede.
+function pqFormulaAM(formula) {
+  var s = String(formula || '').trim().replace(/^=/, ''), i = 0;
+  var FN = { MAYUSC: 'Text.Upper', MINUSC: 'Text.Lower', NOMPROPIO: 'Text.Proper', ESPACIOS: 'Text.Trim', LARGO: 'Text.Length', IZQUIERDA: 'Text.Start', DERECHA: 'Text.End', ABS: 'Number.Abs', REDONDEAR: 'Number.Round', RAIZ: 'Number.Sqrt', POTENCIA: 'Number.Power', 'AÑO': 'Date.Year', MES: 'Date.Month', DIA: 'Date.Day',
+    UPPER: 'Text.Upper', LOWER: 'Text.Lower', PROPER: 'Text.Proper', TRIM: 'Text.Trim', LEN: 'Text.Length', LEFT: 'Text.Start', RIGHT: 'Text.End', ROUND: 'Number.Round', SQRT: 'Number.Sqrt', POWER: 'Number.Power', YEAR: 'Date.Year', MONTH: 'Date.Month', DAY: 'Date.Day' };
+  function esp() { while (s[i] === ' ') i++; }
+  function args() { var l = []; esp(); if (s[i] === ')') { i++; return l; } for (;;) { l.push(comp()); esp(); if (s[i] === ',' || s[i] === ';') { i++; continue; } if (s[i] === ')') { i++; return l; } throw 0; } }
+  function prim() {
+    esp(); var c = s[i];
+    if (c === '[') { var f = s.indexOf(']', i); if (f === -1) throw 0; var n = s.slice(i + 1, f); i = f + 1; return pqMCampo(n); }
+    if (c === '"') { var v = ''; i++; while (i < s.length) { if (s[i] === '"') { if (s[i + 1] === '"') { v += '"'; i += 2; continue; } i++; return pqMTexto(v); } v += s[i++]; } throw 0; }
+    if (c === '(') { i++; var e = comp(); esp(); if (s[i] !== ')') throw 0; i++; return '(' + e + ')'; }
+    if (c === '-') { i++; return '-' + prim(); }
+    var mN = /^\d+(?:[.,]\d+)?/.exec(s.slice(i)); if (mN) { i += mN[0].length; return mN[0].replace(',', '.'); }
+    var mF = /^([A-ZÁÉÍÓÚÑa-záéíóúñ][A-ZÁÉÍÓÚÑa-záéíóúñ0-9.]*)\s*\(/.exec(s.slice(i));
+    if (mF) {
+      i += mF[0].length; var nom = mF[1].toUpperCase(), a = args();
+      if (FN[nom]) return FN[nom] + '(' + a.join(', ') + ')';
+      if ((nom === 'SI' || nom === 'IF') && a.length >= 2) return '(if ' + a[0] + ' then ' + a[1] + ' else ' + (a[2] || 'false') + ')';
+      if (nom === 'Y' || nom === 'AND') return '(' + a.join(' and ') + ')';
+      if (nom === 'O' || nom === 'OR') return '(' + a.join(' or ') + ')';
+      if (nom === 'NO' || nom === 'NOT') return '(not ' + a[0] + ')';
+      if (nom === 'CONCATENAR' || nom === 'CONCAT') return '(' + a.map(function (x) { return 'Text.From(' + x + ')'; }).join(' & ') + ')';
+      if (nom === 'EXTRAE' || nom === 'MID') return 'Text.Middle(' + a[0] + ', ' + a[1] + ' - 1, ' + a[2] + ')';
+      throw 0;
+    }
+    var mB = /^(VERDADERO|FALSO|TRUE|FALSE)\b/i.exec(s.slice(i)); if (mB) { i += mB[0].length; return /^(VERDADERO|TRUE)$/i.test(mB[1]) ? 'true' : 'false'; }
+    throw 0;
+  }
+  function pot() { var a = prim(); esp(); while (s[i] === '^') { i++; a = 'Number.Power(' + a + ', ' + prim() + ')'; esp(); } return a; }
+  function mul() { var a = pot(); esp(); while (s[i] === '*' || s[i] === '/') { var o = s[i++]; a = a + ' ' + o + ' ' + pot(); esp(); } return a; }
+  function sum() { var a = mul(); esp(); while (s[i] === '+' || s[i] === '-') { var o = s[i++]; a = a + ' ' + o + ' ' + mul(); esp(); } return a; }
+  function cat() { var a = sum(); esp(); while (s[i] === '&') { i++; a = 'Text.From(' + a + ') & Text.From(' + sum() + ')'; esp(); } return a; }
+  function comp() { var a = cat(); esp(); var m = /^(<>|<=|>=|=|<|>)/.exec(s.slice(i)); if (m) { i += m[0].length; a = a + ' ' + m[0] + ' ' + cat(); } return a; }
+  try { var r = comp(); esp(); if (i < s.length) return null; return r; } catch (e) { return null; }
+}
+// Una consulta de la app → expresión M (let … in …). fuentes(origen) → expresión M de la tabla de origen.
+var PQ_MARCA = '// Matriz Contable: se carga en la hoja ';
+function pqConMarca(m, hoja) { // la hoja donde la app carga el resultado viaja como comentario dentro del let
+  var sin = String(m).replace(/\n?[ \t]*\/\/ Matriz Contable: se carga en la hoja "(?:[^"]|"")*"[^\n]*/g, '');
+  if (!hoja || !/^\s*let\b/.test(sin)) return sin;
+  return sin.replace(/^(\s*let\b)/, '$1\n    ' + PQ_MARCA + pqMTexto(hoja));
+}
+function pqConsultaAM(q, fuente, otraDe) {
+  var lineas = [], usados = {}, ultimo;
+  var nom = function (base) { var n = base, k = 2; while (usados[n]) n = base + ' ' + (k++); usados[n] = 1; return n; };
+  var agregar = function (base, expr) { var n = nom(base); lineas.push('    ' + pqMId(n) + ' = ' + expr); ultimo = pqMId(n); };
+  var f0 = fuente(q.origen);
+  if (f0.consulta) { agregar('Origen', pqMId(f0.consulta)); }
+  else { agregar('Origen', 'Excel.CurrentWorkbook(){[Name=' + pqMTexto(f0.nombre) + ']}[Content]'); agregar('Encabezados promovidos', 'Table.PromoteHeaders(' + ultimo + ', [PromoteAllScalars=true])'); }
+  var txt = '(v) => if v = null then "" else Text.Lower(Text.From(v))', hayTxt = false;
+  var pasosQ = q.pasos || [];
+  pasosQ.forEach(function (p, ip) {
+    var prev = ultimo, c = function (n) { return pqMTexto(n); };
+    if (p.op === 'ordenar' && ip > 0 && pasosQ[ip - 1].op === 'ordenar') return; // ya va en el Table.Sort de la racha
+    switch (p.op) {
+      case 'conservar': agregar('Otras columnas quitadas', 'Table.SelectColumns(' + prev + ', ' + pqMLista(p.cols || []) + ')'); break;
+      case 'quitarCols': agregar('Columnas quitadas', 'Table.RemoveColumns(' + prev + ', ' + pqMLista(p.cols || []) + ')'); break;
+      case 'renombrar': agregar('Columnas con nombre cambiado', 'Table.RenameColumns(' + prev + ', {{' + c(p.col) + ', ' + c(String(p.nuevo || '').trim()) + '}})'); break;
+      case 'filtrar': {
+        var col = pqMCampo(p.col), v = String(p.valor == null ? '' : p.valor), n = numConsulta(v), op = p.opFiltro || '=', cond;
+        if (op === 'vacio') cond = '(if ' + col + ' = null then "" else Text.Trim(Text.From(' + col + '))) = ""';
+        else if (op === 'novacio') cond = '(if ' + col + ' = null then "" else Text.Trim(Text.From(' + col + '))) <> ""';
+        else if (op === 'contiene' || op === 'nocontiene' || op === 'empieza') { hayTxt = true; cond = (op === 'nocontiene' ? 'not ' : '') + (op === 'empieza' ? 'Text.StartsWith' : 'Text.Contains') + '(Txt(' + col + '), ' + pqMTexto(v.toLowerCase()) + ')'; }
+        else if (!isNaN(n)) cond = '(try Number.From(' + col + ') ' + op + ' ' + n + ' otherwise false)';
+        else { hayTxt = true; cond = 'Txt(' + col + ') ' + op + ' ' + pqMTexto(v.toLowerCase()); }
+        agregar('Filas filtradas', 'Table.SelectRows(' + prev + ', each ' + cond + ')'); break;
+      }
+      case 'ordenar': { // varios ordenar seguidos = un Table.Sort con varias claves (el último es la clave principal)
+        var racha = []; for (var k2 = ip; k2 < pasosQ.length && pasosQ[k2].op === 'ordenar'; k2++) racha.unshift(pasosQ[k2]);
+        var vistasO = {}; racha = racha.filter(function (x) { var kk = String(x.col).toLowerCase(); if (vistasO[kk]) return false; vistasO[kk] = 1; return true; });
+        agregar('Filas ordenadas', 'Table.Sort(' + prev + ', {' + racha.map(function (x) { return '{' + c(x.col) + ', Order.' + (x.desc ? 'Descending' : 'Ascending') + '}'; }).join(', ') + '})'); break;
+      }
+      case 'quitarDuplicados': agregar('Duplicados quitados', 'Table.Distinct(' + prev + (p.cols && p.cols.length ? ', ' + pqMLista(p.cols) : '') + ')'); break;
+      case 'quitarVacias': agregar('Filas en blanco quitadas', 'Table.SelectRows(' + prev + ', each not List.IsEmpty(List.RemoveMatchingItems(Record.FieldValues(_), {"", null})))'); break;
+      case 'primeras': agregar('Primeras filas conservadas', 'Table.FirstN(' + prev + ', ' + (parseInt(p.n, 10) || 0) + ')'); break;
+      case 'reemplazar':
+        if (String(p.buscar || '') === '') agregar('Valor reemplazado', 'Table.ReplaceValue(' + prev + ', null, ' + pqMTexto(p.por) + ', Replacer.ReplaceValue, {' + c(p.col) + '})');
+        else agregar('Valor reemplazado', 'Table.ReplaceValue(' + prev + ', ' + pqMTexto(p.buscar) + ', ' + pqMTexto(p.por) + ', Replacer.ReplaceText, {' + c(p.col) + '})');
+        break;
+      case 'formatoTexto': {
+        var fx = { mayus: 'Text.Upper(Text.From(_))', minus: 'Text.Lower(Text.From(_))', nompropio: 'Text.Proper(Text.From(_))' }[p.modo] || 'Text.Combine(List.Select(Text.Split(Text.Trim(Text.From(_)), " "), each _ <> ""), " ")';
+        agregar('Texto transformado', 'Table.TransformColumns(' + prev + ', {{' + c(p.col) + ', each if _ = null then null else ' + fx + ', type text}})'); break;
+      }
+      case 'tipo': agregar('Tipo cambiado', 'Table.TransformColumnTypes(' + prev + ', {{' + c(p.col) + ', ' + ({ numero: 'type number', entero: 'Int64.Type', fecha: 'type date' }[p.tipoDato] || 'type text') + '}})'); break;
+      case 'dividir': {
+        var sep = p.sep === '\\t' ? '\t' : String(p.sep == null || p.sep === '' ? ',' : p.sep), nombres = null;
+        try { var tt = ejecutarConsulta(q, ip + 1), i0 = -1; tt.cols.forEach(function (x, k) { if (i0 === -1 && x === p.col + '.1') i0 = k; }); if (i0 !== -1) { nombres = []; for (var k = i0; k < tt.cols.length && tt.cols[k].indexOf(p.col + '.') === 0; k++) nombres.push(tt.cols[k]); } } catch (e) {}
+        agregar('Dividir columna por delimitador', 'Table.SplitColumn(' + prev + ', ' + c(p.col) + ', Splitter.SplitTextByDelimiter(' + pqMTexto(sep) + ', QuoteStyle.Csv)' + (nombres ? ', ' + pqMLista(nombres) : '') + ')');
+        agregar('Espacios recortados', 'Table.TransformColumns(' + ultimo + ', {' + (nombres || []).map(function (x) { return '{' + c(x) + ', each if _ = null then null else Text.Trim(_), type text}'; }).join(', ') + '})');
+        break;
+      }
+      case 'agregarCol': {
+        var mx = pqFormulaAM(p.formula);
+        agregar('Personalizada agregada', 'Table.AddColumn(' + prev + ', ' + c(String(p.nuevo || '').trim() || 'Personalizada') + ', each ' + (mx || 'error ' + pqMTexto('Fórmula de la app sin equivalente en M: ' + p.formula)) + ')'); break;
+      }
+      case 'despivotar': agregar('Columnas de anulación de dinamización', 'Table.Unpivot(' + prev + ', ' + pqMLista(p.cols || []) + ', "Atributo", "Valor")'); break;
+      case 'agrupar': {
+        var fn = String(p.fn || 'SUMA').toUpperCase(), cm = pqMCampo(p.col);
+        var ag = { SUMA: 'List.Sum(' + cm + ')', PROMEDIO: 'List.Average(' + cm + ')', MAX: 'List.Max(' + cm + ')', MIN: 'List.Min(' + cm + ')', CONTAR: 'List.Count(List.Select(' + cm + ', each _ is number))', CONTARA: 'List.Count(List.Select(' + cm + ', each _ <> null and _ <> ""))' }[fn] || 'List.Sum(' + cm + ')';
+        agregar('Filas agrupadas', 'Table.Group(' + prev + ', ' + pqMLista(p.cols || []) + ', {{' + c((PQ_NOM_AGREGADO[fn] || fn) + ' de ' + p.col) + ', each ' + ag + '}})'); break;
+      }
+      case 'combinar': {
+        var otra = otraDe(p.otra), traer = p.traer && p.traer.length ? p.traer : null, titulos = null;
+        try { var tq = ejecutarConsulta(q, ip + 1), tp = ejecutarConsulta(q, ip); titulos = tq.cols.slice(tp.cols.length); if (!traer) { var to = leerTablaConsulta(p.otra); traer = to.cols.filter(function (x) { return x.toLowerCase() !== String(p.colOtra).toLowerCase(); }); } } catch (e) {}
+        if (!traer) traer = []; if (!titulos || titulos.length !== traer.length) titulos = traer;
+        agregar('Consultas combinadas', 'Table.NestedJoin(' + prev + ', {' + c(p.col) + '}, ' + otra + ', {' + c(p.colOtra || p.col) + '}, "__Combinada", JoinKind.LeftOuter)');
+        agregar('Se expandió Combinada', 'Table.ExpandTableColumn(' + ultimo + ', "__Combinada", ' + pqMLista(traer) + ', ' + pqMLista(titulos) + ')'); break;
+      }
+      case 'anexar': agregar('Consulta anexada', 'Table.Combine({' + prev + ', ' + otraDe(p.otra) + '})'); break;
+    }
+  });
+  if (hayTxt) lineas.unshift('    Txt = ' + txt);
+  return 'let\n' + lineas.join(',\n') + '\nin\n    ' + ultimo;
+}
+// Arma el binario DataMashup con las consultas { nombre, m, cargada }
+// Firma de los permisos (la misma que trae el libro de muestra de Microsoft para estos permisos por defecto)
+var PQ_FIRMA_PERMISOS = '2gAAAAEAAADQjJ3fARXREYx6AMBPwpfrAQAAAGzqklKu/IFGiUNMRxj1uv4AAAAAAgAAAAAAA2YAAMAAAAAQAAAAzYAGquRQdYsiO62bBPxpLAAAAAAEgAAAoAAAABAAAAAH77imTZzfyeX4HwJDXFDyUAAAAINOCBVNd1x6LV0DhClLYQzeP3MPG4tE7M9wX5WUPdM4e5x1SKWd9UaIWBGPqgOmFq0RPBzCCQ/7FcHhOLFti8On3TKftqMUVtUEfjWzEr4TFAAAAOdTA+PyhkM5yxoICVnYKWjxVAyb';
+function pqArmarMashup(consultas) {
+  var enc = new TextEncoder(), BOM = new Uint8Array([0xEF, 0xBB, 0xBF]);
+  var seccion = 'section Section1;\n\n' + consultas.map(function (q) { return 'shared ' + pqMId(q.nombre) + ' = ' + q.m + ';'; }).join('\n\n') + '\n';
+  var z = XLSX.CFB.utils.cfb_new();
+  var agregar = function (ruta, txt, bom) { var fi = XLSX.CFB.utils.cfb_add(z, ruta, bom ? pqUnir([BOM, enc.encode(txt)]) : enc.encode(txt)); if (fi) fi.mt = new Date(); };
+  agregar('[Content_Types].xml', '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="text/xml" /><Default Extension="m" ContentType="application/x-ms-m" /></Types>', true);
+  agregar('Config/Package.xml', '<?xml version="1.0" encoding="utf-8"?><Package xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><Version>2.99.202.0</Version><MinVersion>2.21.0.0</MinVersion><Culture>es-CR</Culture></Package>', true);
+  agregar('Formulas/Section1.m', seccion, false);
+  try { XLSX.CFB.utils.cfb_del(z, '\u0001Sh33tJ5'); } catch (e) {}
+  var paquete = XLSX.CFB.write(z, { type: 'array', fileType: 'zip' });
+  paquete = paquete instanceof Uint8Array ? paquete : new Uint8Array(paquete);
+  var permisos = pqUnir([BOM, enc.encode('<?xml version="1.0" encoding="utf-8"?><PermissionList xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><CanEvaluateFuturePackages>false</CanEvaluateFuturePackages><FirewallEnabled>true</FirewallEnabled></PermissionList>')]);
+  var ahora = new Date().toISOString().replace(/Z$/, '0000Z');
+  var items = '<Item><ItemLocation><ItemType>AllFormulas</ItemType><ItemPath /></ItemLocation><StableEntries /></Item>' + consultas.map(function (q) {
+    return '<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>Section1/' + escXml(encodeURIComponent(q.nombre)) + '</ItemPath></ItemLocation><StableEntries>' +
+      '<Entry Type="IsPrivate" Value="l0" /><Entry Type="FillEnabled" Value="l0" /><Entry Type="FillObjectType" Value="sConnectionOnly" /><Entry Type="FillToDataModelEnabled" Value="l0" />' +
+      '<Entry Type="ResultType" Value="sTable" /><Entry Type="BufferNextRefresh" Value="l1" /><Entry Type="NameUpdatedAfterFill" Value="l0" /><Entry Type="FillErrorCode" Value="sUnknown" />' +
+      '<Entry Type="FillLastUpdated" Value="d' + ahora + '" /><Entry Type="FillStatus" Value="sComplete" /></StableEntries></Item>';
+  }).join('');
+  var metaXml = pqUnir([BOM, enc.encode('<?xml version="1.0" encoding="utf-8"?><LocalPackageMetadataFile xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><Items>' + items + '</Items></LocalPackageMetadataFile>')]);
+  var meta = pqUnir([pqU32(0), pqU32(metaXml.length), metaXml, pqU32(0)]);
+  var firma = pqBase64ABytes(PQ_FIRMA_PERMISOS);
+  return pqUnir([pqU32(0), pqU32(paquete.length), paquete, pqU32(permisos.length), permisos, pqU32(meta.length), meta, firma]);
+}
+// Antes de XLSX.write: nombres definidos para los orígenes y el M de cada consulta
+function pqPrepararExport(wb, nombresExport) {
+  var qs = consultasLibro(), crudas = opcionesLibro.consultasExcel || [];
+  if (!qs.length && !crudas.length) return null;
+  var plan = { consultas: [], avisos: [] }, nombresUsados = {}, porOrigen = {};
+  wb.Workbook = wb.Workbook || {}; wb.Workbook.Names = wb.Workbook.Names || [];
+  wb.Workbook.Names.forEach(function (n) { nombresUsados[String(n.Name).toLowerCase()] = 1; });
+  var sinComillas = function (h) { return h.replace(/^'|'$/g, '').replace(/''/g, "'"); };
+  var consultaDeHoja = function (h) { var x = qs.filter(function (q) { return q.destino === h; })[0]; return x ? x.nombre : null; };
+  var nombreDef = function (origen) {
+    if (porOrigen[origen]) return porOrigen[origen];
+    var t = String(origen || '').trim(), m = t.match(/^(?:'((?:[^']|'')+)'|([^!]+))!(.+)$/), hoja = m ? (m[1] ? m[1].replace(/''/g, "'") : m[2]) : t, rango = m ? m[3].replace(/\$/g, '').toUpperCase() : '';
+    if (sheets.indexOf(hoja) === -1) throw new Error('No existe la hoja "' + hoja + '"');
+    if (!rango) { var tb = leerTablaConsulta(hoja); rango = 'A1:' + cellId(tb.filas.length, Math.max(0, tb.cols.length - 1)); }
+    var p = rango.split(':'), abs = function (r) { var mm = /^([A-Z]+)(\d+)$/.exec(r); return '$' + mm[1] + '$' + mm[2]; };
+    var hx = nombresExport[hoja] || hoja, base = ('Origen_' + hoja).replace(/[^A-Za-z0-9_À-ɏ]/g, '_').slice(0, 200), n = base, k = 2;
+    while (nombresUsados[n.toLowerCase()]) n = base + '_' + (k++);
+    nombresUsados[n.toLowerCase()] = 1;
+    wb.Workbook.Names.push({ Name: n, Ref: "'" + hx.replace(/'/g, "''") + "'!" + abs(p[0]) + ':' + abs(p[1] || p[0]) });
+    return (porOrigen[origen] = n);
+  };
+  var fuente = function (origen) {
+    var t = sinComillas(String(origen || '').trim()), cq = sheets.indexOf(t) !== -1 ? consultaDeHoja(t) : null;
+    if (cq) return { consulta: cq };
+    return { nombre: nombreDef(origen) };
+  };
+  var otraDe = function (origen) {
+    var t = sinComillas(String(origen || '').trim()), cq = sheets.indexOf(t) !== -1 ? consultaDeHoja(t) : null;
+    if (cq) return pqMId(cq);
+    return 'Table.PromoteHeaders(Excel.CurrentWorkbook(){[Name=' + pqMTexto(nombreDef(origen)) + ']}[Content], [PromoteAllScalars=true])';
+  };
+  qs.forEach(function (q) {
+    try {
+      var m = q.m && q.firmaM === JSON.stringify([q.origen, q.pasos]) && !/Excel\.CurrentWorkbook/.test(q.m) ? q.m : pqConsultaAM(q, fuente, otraDe);
+      plan.consultas.push({ nombre: q.nombre, m: pqConMarca(m, q.soloConexion ? '' : (nombresExport[q.destino] || q.destino)) });
+    }
+    catch (e) { plan.avisos.push(q.nombre + ': ' + e.message); }
+  });
+  crudas.forEach(function (q) { if (!plan.consultas.some(function (x) { return x.nombre === q.nombre; })) plan.consultas.push({ nombre: q.nombre, m: q.m }); });
+  return plan.consultas.length ? plan : null;
+}
+// Después de XLSX.write: la parte customXml con el DataMashup y una conexión por consulta
+function pqEscribirExport(leer, escribir, plan) {
+  if (!plan || !plan.consultas.length) return;
+  var b64 = pqBytesABase64(pqArmarMashup(plan.consultas));
+  var xml = '<?xml version="1.0" encoding="utf-16"?><DataMashup xmlns="' + PQ_NS + '">' + b64 + '</DataMashup>', u16 = new Uint8Array(2 + xml.length * 2);
+  u16[0] = 0xFF; u16[1] = 0xFE; for (var i = 0; i < xml.length; i++) { var c = xml.charCodeAt(i); u16[2 + i * 2] = c & 255; u16[3 + i * 2] = c >> 8; }
+  escribir('customXml/itemPq1.xml', u16);
+  escribir('customXml/itemPropsPq1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<ds:datastoreItem ds:itemID="{3B6E1C2A-5D84-4F0B-9E7A-1C2D3E4F5A6B}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="' + PQ_NS + '"/></ds:schemaRefs></ds:datastoreItem>');
+  escribir('customXml/_rels/itemPq1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemPropsPq1.xml"/></Relationships>');
+  var rels = leer('xl/_rels/workbook.xml.rels') || '', tipos = leer('[Content_Types].xml') || '', extra = '';
+  if (rels.indexOf('itemPq1.xml') === -1) rels = rels.replace('</Relationships>', '<Relationship Id="rIdPq1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/itemPq1.xml"/></Relationships>');
+  extra += '<Override PartName="/customXml/itemPropsPq1.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/>';
+  if (!/Extension="xml"/i.test(tipos)) extra += '<Override PartName="/customXml/itemPq1.xml" ContentType="application/xml"/>';
+  if (!leer('xl/connections.xml')) {
+    var con = plan.consultas.map(function (q, k) {
+      var loc = /[;"=]/.test(q.nombre) ? '&quot;' + escXml(q.nombre.replace(/"/g, '""')) + '&quot;' : escXml(q.nombre);
+      return '<connection id="' + (k + 1) + '" keepAlive="1" name="' + escXml('Consulta - ' + q.nombre) + '" description="' + escXml("Conexión a la consulta '" + q.nombre + "' del libro.") + '" type="5" refreshedVersion="8" background="1"><dbPr connection="Provider=Microsoft.Mashup.OleDb.1;Data Source=$Workbook$;Location=' + loc + ';Extended Properties=&quot;&quot;" command="' + escXml('SELECT * FROM [' + q.nombre.replace(/\]/g, ']]') + ']') + '"/></connection>';
+    }).join('');
+    escribir('xl/connections.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<connections xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + con + '</connections>');
+    rels = rels.replace('</Relationships>', '<Relationship Id="rIdPqCon" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/connections" Target="connections.xml"/></Relationships>');
+    extra += '<Override PartName="/xl/connections.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.connections+xml"/>';
+  }
+  escribir('xl/_rels/workbook.xml.rels', rels);
+  escribir('[Content_Types].xml', tipos.replace('</Types>', extra + '</Types>'));
 }
 function leerExtrasXlsx(binario) {
   if (!window.XLSX || !XLSX.CFB) return {};
@@ -47939,6 +49103,8 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       var extrasXlsx = {};
       try { extrasXlsx = leerExtrasXlsx(ev.target.result); } catch (eExt) { extrasXlsx = {}; }
       var infoMc = null; try { infoMc = mcLeerExtraExcel(ev.target.result); } catch (eMc) { infoMc = null; }
+      var pivXlsx = []; try { pivXlsx = xlLeerPivotes(ev.target.result); } catch (ePv) { pivXlsx = []; }
+      var pqXlsx = null; try { pqXlsx = xlLeerPowerQuery(ev.target.result); } catch (ePq) { pqXlsx = null; console.warn('Power Query:', ePq); }
       try { if (extrasXlsx._tema && /<a:theme\b/.test(extrasXlsx._tema) && extrasXlsx._tema.length < 400000) opcionesLibro.temaExcel = extrasXlsx._tema; } catch (eTm2) {}
       // Libro sin nada (recién abierto): las hojas vacías se quitan al traer el Excel
       var hojasVaciasPrevias = sheets.filter(function (h) { return !Object.keys(sheetData[h] || {}).length && !Object.keys(sheetFormats[h] || {}).length && !(sheetGraficos[h] || []).length; });
@@ -48064,6 +49230,10 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
         });
       }
       if (infoMc) { try { mcRestaurarDeExcel(infoMc, creadas, ocultasImport); } catch (eMc2) { console.error('Controles de la app:', eMc2); } }
+      var pivImp = { hechas: 0, avisos: [] };
+      if (pivXlsx.length) { try { pivImp = xlAplicarPivotes(pivXlsx, renombradas); } catch (ePv2) { console.error('Tablas dinámicas de Excel:', ePv2); } }
+      var pqImp = { traducidas: 0, soloM: 0, relaciones: 0, avisos: [], avisosModelo: [] };
+      if (pqXlsx) { try { pqImp = xlAplicarPowerQuery(pqXlsx, renombradas); } catch (ePq2) { console.error('Power Query de Excel:', ePq2); } }
       if (maxFilaUsada + 1 > ROWS) ROWS = maxFilaUsada + 1;
       if (maxColUsada + 1 > COLS) COLS = maxColUsada + 1;
       activeSheet = (creadas[0] || vbaHojasVacias[0] || hojasGrafico[0]).nombre;
@@ -48076,7 +49246,12 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       var nHojasImp = creadas.length + hojasGrafico.length, plural = function (n, s, p) { return n + ' ' + (n === 1 ? s : p); };
       var resumen = 'Excel importado: ' + plural(nHojasImp, 'hoja', 'hojas') + (nGraficosImp ? ', ' + plural(nGraficosImp, 'gráfico', 'gráficos') : '') +
         (cuentaObj.formas + cuentaObj.imagenes ? ', ' + plural(cuentaObj.formas + cuentaObj.imagenes, 'forma o imagen', 'formas e imágenes') : '') +
-        (cuentaObj.controles ? ', ' + plural(cuentaObj.controles, 'control', 'controles') : '') + (cuentaObj.objetos ? ', ' + plural(cuentaObj.objetos, 'objeto incrustado', 'objetos incrustados') : '') + (vbaResumen ? ', ' + vbaResumen : '');
+        (cuentaObj.controles ? ', ' + plural(cuentaObj.controles, 'control', 'controles') : '') + (cuentaObj.objetos ? ', ' + plural(cuentaObj.objetos, 'objeto incrustado', 'objetos incrustados') : '') + (pivImp.hechas ? ', ' + plural(pivImp.hechas, 'tabla dinámica', 'tablas dinámicas') : '') + (vbaResumen ? ', ' + vbaResumen : '');
+      if (pqImp.traducidas + pqImp.soloM) resumen += ', ' + plural(pqImp.traducidas + pqImp.soloM, 'consulta de Power Query', 'consultas de Power Query');
+      if (pqImp.relaciones) resumen += ', ' + plural(pqImp.relaciones, 'relación del modelo de datos', 'relaciones del modelo de datos');
+      if (pqImp.avisos.length) setTimeout(function () { aviso('Power Query: ' + pqImp.avisos.join('; ') + '. Las podés ver en 🧩 Consultas.'); }, 1400);
+      if (pqImp.avisosModelo && pqImp.avisosModelo.length) setTimeout(function () { aviso('Modelo de datos: ' + pqImp.avisosModelo.join('; ') + '. Las relaciones están en 🔗 Relaciones.'); }, 2200);
+      if (pivImp.avisos.length) setTimeout(function () { aviso('Tablas dinámicas: ' + pivImp.avisos.slice(0, 5).join('; ') + (pivImp.avisos.length > 5 ? ' y ' + (pivImp.avisos.length - 5) + ' más' : '') + '.'); }, 900);
       if (cuentaObj.omitidos.length) {
         var vistosOm = {}, om = cuentaObj.omitidos.filter(function (x) { if (vistosOm[x]) return false; vistosOm[x] = 1; return true; });
         setTimeout(function () { aviso('Del Excel no se pudo traer: ' + om.slice(0, 6).join('; ') + (om.length > 6 ? ' y ' + (om.length - 6) + ' más' : '') + '.'); }, 400);
@@ -73046,7 +74221,7 @@ function cargarConsultaEnHoja(q) {
 function actualizarTodasLasConsultas(silencioso) {
   var errores = [], hechas = 0;
   snapshot();
-  consultasLibro().forEach(function (q) { try { cargarConsultaEnHoja(q); hechas++; } catch (e) { errores.push(q.nombre + ': ' + e.message); } });
+  consultasLibro().forEach(function (q) { if (q.soloConexion) return; try { cargarConsultaEnHoja(q); hechas++; } catch (e) { errores.push(q.nombre + ': ' + e.message); } });
   buildTable(); renderAllCells(); autoSave();
   document.getElementById('saveStatus').textContent = '🔄 ' + hechas + ' consulta(s) actualizada(s)' + (errores.length ? ' · ' + errores.length + ' con error' : '');
   if (errores.length && !silencioso) alert('No se pudieron actualizar:\n\n' + errores.join('\n'));
@@ -73088,9 +74263,11 @@ function abrirListaConsultas() {
   var qs = consultasLibro();
   var html = '<div class="mcrNota">Una consulta toma una tabla, le aplica pasos (quitar columnas, filtrar, despivotar, combinar…) y deja el resultado en una hoja. Cuando cambien los datos, tocá <b>🔄 Actualizar todo</b> y se repiten todos los pasos.</div>' +
     (qs.length ? qs.map(function (q, i) {
-      return '<div class="lpItem"><span><b>' + esc(q.nombre) + '</b><br><small>' + esc(q.origen) + ' → ' + esc(q.destino) + ' · ' + (q.pasos || []).length + ' paso(s)' + (q.filas !== undefined ? ' · ' + q.filas + ' filas' : '') + '</small></span>' +
-        '<button type="button" data-editar="' + i + '" title="Editar">✏️</button><button type="button" data-borrar="' + i + '" title="Borrar">🗑</button></div>';
+      return '<div class="lpItem"><span><b>' + esc(q.nombre) + '</b><br><small>' + esc(q.origen) + ' → ' + esc(q.destino) + ' · ' + (q.pasos || []).length + ' paso(s)' + (q.filas !== undefined ? ' · ' + q.filas + ' filas' : '') + (q.deExcel ? ' · de Excel' : '') + (q.soloConexion ? ' · solo conexión (no se carga con 🔄)' : '') + '</small></span>' +
+        (q.m ? '<button type="button" data-verm="' + i + '" title="Ver el código M original de Excel">M</button>' : '') + '<button type="button" data-editar="' + i + '" title="Editar">✏️</button><button type="button" data-borrar="' + i + '" title="Borrar">🗑</button></div>';
     }).join('') : '<div class="mcrNota">Todavía no hay consultas.</div>') +
+    ((opcionesLibro.consultasExcel || []).length ? '<div class="mcrNota"><b>Consultas de Excel que la app no puede ejecutar</b> (se guardan con su código M y vuelven a Excel al exportar):</div>' +
+      opcionesLibro.consultasExcel.map(function (q, i) { return '<div class="lpItem"><span><b>' + esc(q.nombre) + '</b><br><small>' + esc(q.motivo || '') + '</small></span><button type="button" data-vermx="' + i + '" title="Ver el código M">M</button><button type="button" data-borrarx="' + i + '" title="Borrar">🗑</button></div>'; }).join('') : '') +
     '<button type="button" class="egAccion" id="pqNueva">➕ Nueva consulta desde la selección</button>' +
     (qs.length ? '<button type="button" class="egAccion" id="pqActualizar">🔄 Actualizar todo</button>' : '');
   abrirPanel('🧩 Consultas (Power Query)', html, [{ texto: 'Cerrar', ok: true }]);
@@ -73104,6 +74281,12 @@ function abrirListaConsultas() {
     return false;
   });
   var ba = document.getElementById('pqActualizar'); if (ba) ba.addEventListener('click', function () { actualizarTodasLasConsultas(); abrirListaConsultas(); });
+  var verM = function (nombre, m) { abrirPanel('🧩 Código M: ' + nombre, '<pre style="white-space:pre-wrap;max-height:60vh;overflow:auto;font-size:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px">' + esc(m) + '</pre>', [{ texto: 'Volver', accion: function () { abrirListaConsultas(); return false; } }]); };
+  document.querySelectorAll('.lpItem [data-verm]').forEach(function (b) { b.addEventListener('click', function () { var q = qs[parseInt(b.dataset.verm, 10)]; verM(q.nombre, q.m); }); });
+  document.querySelectorAll('.lpItem [data-vermx]').forEach(function (b) { b.addEventListener('click', function () { var q = opcionesLibro.consultasExcel[parseInt(b.dataset.vermx, 10)]; verM(q.nombre, q.m); }); });
+  document.querySelectorAll('.lpItem [data-borrarx]').forEach(function (b) { b.addEventListener('click', function () {
+    confirmarPro('¿Borrar esta consulta de Excel? Ya no se va a exportar.').then(function (ok) { if (!ok) return; opcionesLibro.consultasExcel.splice(parseInt(b.dataset.borrarx, 10), 1); autoSave(); abrirListaConsultas(); });
+  }); });
   document.querySelectorAll('.lpItem [data-editar]').forEach(function (b) { b.addEventListener('click', function () { var q = qs[parseInt(b.dataset.editar, 10)]; consultaEditando = JSON.parse(JSON.stringify(q)); consultaEditando.indice = parseInt(b.dataset.editar, 10); abrirEditorConsulta(); }); });
   document.querySelectorAll('.lpItem [data-borrar]').forEach(function (b) { b.addEventListener('click', function () {
     confirmarPro('¿Borrar esta consulta? La hoja con el resultado se queda como está.').then((__ok) => {
