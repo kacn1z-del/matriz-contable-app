@@ -1,0 +1,27 @@
+// Corre todas las pruebas con dos personas, una tras otra.
+//   node todas.js        → con el simulador de Firestore (sin emulador)
+//   node todas.js real   → con los emuladores oficiales (usar "npm run vivo")
+const { spawnSync, execSync } = require('child_process');
+const fs = require('fs');
+const real = process.argv[2] === 'real';
+const env = Object.assign({}, process.env, real ? { REAL: '1' } : {});
+const lista = ['p1.js', 'p2.js', 'p3.js'].concat(real ? ['p4-roles.js'] : []);
+// La versión que está hoy en main, para ver que también funciona con las reglas
+if (real) {
+  try {
+    fs.writeFileSync(__dirname + '/produccion.html', execSync('git show origin/main:assets/hoja-matriz-contable.html', { cwd: __dirname, maxBuffer: 1 << 28 }));
+    lista.push('p5-produccion.js');
+  } catch (e) { console.log('(sin origin/main: me salto la prueba de la versión de producción)'); }
+}
+let malas = 0;
+for (const p of lista) {
+  console.log('\n== ' + p);
+  const e = p === 'p5-produccion.js' ? Object.assign({}, env, { HTML: __dirname + '/produccion.html' }) : env;
+  const r = spawnSync(process.execPath, [__dirname + '/' + p], { env: e, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const salida = (r.stdout || '') + (r.stderr || '');
+  process.stdout.write(salida.split('\n').filter(l => !/GrpcConnection|PERMISSION_DENIED:|^\s*$/.test(l)).join('\n') + '\n');
+  const m = salida.match(/FALLOS (\d+)/);
+  if (!m || +m[1] > 0 || r.status !== 0) malas++;
+}
+console.log('\n' + (malas ? malas + ' archivo(s) con fallas' : 'Todo bien: ' + lista.length + ' archivos'));
+process.exit(malas ? 1 : 0);

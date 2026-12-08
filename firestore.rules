@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Matrices compartidas ──────────────────────────────────────
+    // Dueño: todo. Editor: cambia el contenido, pero no quién tiene acceso.
+    // Comentarista: solo los comentarios. Lector: solo ver.
+    // Alguien que está en sharedWith sin rol anotado cuenta como editor
+    // (igual que en la app).
+
+    function correo() { return request.auth.token.email; }
+    function esDueno(m) { return request.auth != null && m.ownerId == request.auth.uid; }
+    function esMiembro(m) {
+      return request.auth != null
+        && (m.ownerId == request.auth.uid
+            || correo() in m.get('sharedWith', [])
+            || correo().lower() in m.get('sharedWith', []));
+    }
+    function rolDe(m) {
+      return m.get('roles', {}).get(correo().lower(), m.get('roles', {}).get(correo(), 'editor'));
+    }
+    function puedeEditar(m) {
+      return esDueno(m) || (esMiembro(m) && !(rolDe(m) in ['lector', 'comentarista']));
+    }
+    function matriz(id) { return get(/databases/$(database)/documents/matrices/$(id)).data; }
+    function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /matrices/{id} {
+      allow read: if esMiembro(resource.data);
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if esDueno(resource.data);
+      allow update: if esDueno(resource.data)
+        || (puedeEditar(resource.data)
+            && !cambia().hasAny(['ownerId', 'ownerEmail', 'sharedWith', 'roles']))
+        || (esMiembro(resource.data) && rolDe(resource.data) == 'comentarista'
+            && cambia().hasOnly(['sheetNotes', 'updatedAt']));
+
+      // Pedazos de las hojas, adjuntos, respaldos e historial
+      match /{sub}/{doc} {
+        allow read: if sub in ['hojas', 'adjuntos', 'backups', 'backupPartes', 'historial']
+          && esMiembro(matriz(id));
+        allow write: if sub in ['hojas', 'adjuntos', 'backups', 'backupPartes', 'historial']
+          && puedeEditar(matriz(id));
+      }
+
+      // Cursores y actividad: cada quien escribe solo lo suyo
+      match /cursores/{uid} {
+        allow read: if esMiembro(matriz(id));
+        allow write: if request.auth != null && request.auth.uid == uid && esMiembro(matriz(id));
+      }
+      match /actividad/{uid} {
+        allow read: if esMiembro(matriz(id));
+        allow write: if request.auth != null && request.auth.uid == uid && esMiembro(matriz(id));
+      }
+    }
+  }
+}
