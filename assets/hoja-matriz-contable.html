@@ -45941,9 +45941,290 @@ function recolectarImagenesExcel(nombresExport) {
 }
 // Escribe el libro y le inserta los dibujos. hojas = [{indice (1 = primera hoja), imagenes}].
 var planCtlExport = null, pqPlanExport = null;
-function xlsxBase64ConImagenes(wb, hojas) {
-  var bin = XLSX.write(wb, { bookType: 'xlsx', type: 'binary' });
-  var cfb = XLSX.CFB.read(bin, { type: 'binary' });
+// ════════════════════════════════════════════════════════════════
+// Libros grandes: exportar con progreso, leer directo del almacén por columnas
+// ════════════════════════════════════════════════════════════════
+var RG_UMBRAL_PROGRESO = 50000, RG_BYTES_AVISO = 1048576, rgExportando = false, nombresSinExportarX = null;
+// El almacén por columnas (EXCEL 25) de una hoja, si lo tiene
+function rgAlmacen(d) {
+  if (!d || typeof d !== 'object') return null;
+  try {
+    var rec = typeof x21PorProxy !== 'undefined' ? x21PorProxy.get(d) : null;
+    if (rec) return rec.st || (typeof x25PorVista !== 'undefined' ? x25PorVista.get(rec.t) : null) || null;
+    return typeof x25PorVista !== 'undefined' ? x25PorVista.get(d) || null : null;
+  } catch (e) { return null; }
+}
+// Última fila y columna con algo escrito (0 = primera), sin recorrer celda por celda por nombre
+function rgExtension(st) {
+  var maxR = 0, maxC = 0;
+  for (var c = 0; c < st.cols.length; c++) {
+    var col = st.cols[c]; if (!col) continue;
+    for (var r = col.cap - 1; r >= 0; r--) {
+      if (col.tipos[r] === 0) continue;
+      var v = st.get(c, r);
+      if (v === undefined || v === null || v === '') continue;
+      if (r > maxR) maxR = r; if (c > maxC) maxC = c;
+      break;
+    }
+  }
+  return { r: maxR, c: maxC };
+}
+// Bytes → base64 por pedazos (btoa sobre todo el texto de una vez se queda sin memoria)
+function rgBase64(datos) {
+  var u8 = datos instanceof Uint8Array ? datos : new Uint8Array(datos);
+  var partes = [], PED = 0x8000 * 3;
+  for (var i = 0; i < u8.length; i += PED) {
+    var s = '', fin = Math.min(u8.length, i + PED);
+    for (var j = i; j < fin; j += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(j, Math.min(fin, j + 0x8000)));
+    partes.push(btoa(s));
+  }
+  return partes.join('');
+}
+function rgCeldasDelLibro() {
+  var n = 0;
+  sheets.forEach(function (h) {
+    var d = sheetData[h]; if (!d) return;
+    var st = rgAlmacen(d);
+    n += st ? st.n : Object.keys(d).length;
+  });
+  return n;
+}
+function rgNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function rgBloquearTeclas(e) { if (document.getElementById('rgProgreso') && document.getElementById('rgProgreso').classList.contains('show')) { e.preventDefault(); e.stopPropagation(); } }
+// Ventanita de progreso: título, texto y barra (frac de 0 a 1; null = sin porcentaje)
+function rgProgreso(titulo, texto, frac) {
+  var o = document.getElementById('rgProgreso');
+  if (!o) {
+    if (!document.getElementById('rgProgresoCss')) {
+      var css = document.createElement('style'); css.id = 'rgProgresoCss';
+      css.textContent = '#rgProgreso{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.45);}' +
+        '#rgProgreso.show{display:flex;}#rgProgreso .rgCaja{background:#fff;color:#1f2937;border-radius:14px;padding:20px 22px;width:min(380px,88vw);box-shadow:0 12px 40px rgba(0,0,0,.25);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}' +
+        '#rgProgreso .rgTit{font-weight:700;font-size:16px;margin-bottom:6px;}#rgProgreso .rgTxt{color:#4b5563;margin-bottom:12px;min-height:20px;}' +
+        '#rgProgreso .rgBarra{height:8px;border-radius:6px;background:#e5e7eb;overflow:hidden;position:relative;}#rgProgreso .rgBarra i{display:block;height:100%;width:0;background:#1e7a46;border-radius:6px;transition:width .15s;}' +
+        '#rgProgreso .rgBarra.ind i{width:35%;position:absolute;animation:rgInd 1.2s ease-in-out infinite;}@keyframes rgInd{0%{left:-35%}100%{left:100%}}' +
+        'body.dark #rgProgreso .rgCaja,body.dark-mode #rgProgreso .rgCaja{background:#1f2937;color:#f3f4f6;}body.dark #rgProgreso .rgTxt,body.dark-mode #rgProgreso .rgTxt{color:#d1d5db;}';
+      document.head.appendChild(css);
+    }
+    o = document.createElement('div'); o.id = 'rgProgreso';
+    o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-live', 'polite');
+    o.innerHTML = '<div class="rgCaja"><div class="rgTit"></div><div class="rgTxt"></div><div class="rgBarra"><i></i></div></div>';
+    document.body.appendChild(o);
+    document.addEventListener('keydown', rgBloquearTeclas, true);
+  }
+  if (titulo !== null && titulo !== undefined) { o.querySelector('.rgTit').textContent = titulo; if (typeof pedirRepasoIconos === 'function') pedirRepasoIconos(); }
+  if (texto !== null && texto !== undefined) o.querySelector('.rgTxt').textContent = texto;
+  var barra = o.querySelector('.rgBarra');
+  if (frac === null || frac === undefined) barra.classList.add('ind');
+  else { barra.classList.remove('ind'); barra.firstChild.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; }
+  o.classList.add('show');
+}
+function rgCerrarProgreso() { var o = document.getElementById('rgProgreso'); if (o) o.classList.remove('show'); }
+// Altos de fila para Excel ({ r12: 30 } → [ …, { hpx: 30 }, … ]); null si ninguna tiene alto propio
+function rgAltosFilas(anchos, maxRow) {
+  var out = [], hay = false;
+  Object.keys(anchos || {}).forEach(function (k) {
+    if (k.charAt(0) !== 'r') return;
+    var r = +k.slice(1), px = parseFloat(anchos[k]);
+    if (r >= 0 && r <= maxRow && r === Math.floor(r) && px > 0) { out[r] = { hpx: px }; hay = true; }
+  });
+  if (!hay) return null;
+  for (var i = 0; i <= maxRow; i++) if (!out[i]) out[i] = {};
+  return out;
+}
+// ── Quién maneja la exportación pausable ──
+var rgPlazo = 0;
+function rgDebeCeder() { return rgPlazo > 0 && performance.now() > rgPlazo; }
+// Lo que pide la exportación, hecho aquí mismo
+function rgHacerAqui(p) {
+  if (p.op === 'write') return new Uint8Array(XLSX.write(p.wb, { bookType: 'xlsx', type: 'array', compression: true }));
+  if (p.op === 'zip') return rgBase64(XLSX.CFB.write(p.cfb, { type: 'array', fileType: 'zip', compression: true }));
+  return undefined;
+}
+function rgCorrerSync(g) {
+  var antes = rgPlazo; rgPlazo = 0;
+  try {
+    var r = g.next();
+    while (!r.done) r = g.next(rgHacerAqui(r.value || {}));
+    return r.value;
+  } finally { rgPlazo = antes; }
+}
+// Proceso en segundo plano (Web Worker) con la misma librería de Excel que usa la página.
+// Si no se puede crear (sin internet, el sistema no lo permite…), se trabaja aquí mismo.
+var rgW = null, rgWPromesa = null, rgWSeq = 0, rgWPend = {};
+function rgCodigoTrabajador() {
+  var LIBRO = null;
+  self.onmessage = function (e) {
+    var m = e.data;
+    try {
+      if (m.op === 'ping') { self.postMessage({ id: m.id, ok: true, v: typeof XLSX }); return; }
+      // El libro llega por partes: primero el esqueleto, después las celdas por tandas
+      if (m.op === 'inicio') { LIBRO = m.wb; self.postMessage({ id: m.id, ok: true }); return; }
+      if (m.op === 'celdas') { var hj = LIBRO.Sheets[m.hoja], cs = m.celdas; for (var k in cs) hj[k] = cs[k]; self.postMessage({ id: m.id, ok: true }); return; }
+      if (m.op === 'write') {
+        var libro = m.wb || LIBRO; LIBRO = null;
+        var u8 = new Uint8Array(XLSX.write(libro, { bookType: 'xlsx', type: 'array', compression: true }));
+        self.postMessage({ id: m.id, ok: true, v: u8 }, [u8.buffer]); return;
+      }
+      if (m.op === 'zip') { self.postMessage({ id: m.id, ok: true, v: rgBase64(XLSX.CFB.write(m.cfb, { type: 'array', fileType: 'zip', compression: true })) }); return; }
+      self.postMessage({ id: m.id, ok: false, error: 'operación desconocida' });
+    } catch (err) { self.postMessage({ id: m.id, ok: false, error: String(err && err.message || err) }); }
+  };
+}
+function rgFuenteXlsx() {
+  var ss = document.querySelectorAll('script[src]');
+  for (var i = ss.length - 1; i >= 0; i--) if (/xlsx/i.test(ss[i].src)) return ss[i].src;
+  return null;
+}
+function rgTrabajador() {
+  if (rgWPromesa) return rgWPromesa;
+  rgWPromesa = new Promise(function (ok, mal) {
+    var src = rgFuenteXlsx();
+    if (!src || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof fetch === 'undefined') { mal(new Error('sin trabajador')); return; }
+    fetch(src).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (txt) {
+      var codigo = txt + '\n;var rgBase64 = ' + rgBase64.toString() + ';\n(' + rgCodigoTrabajador.toString() + ')();\n';
+      var url = URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' }));
+      var w = new Worker(url);
+      w.onmessage = function (e) { var d = e.data, pz = rgWPend[d.id]; if (!pz) return; delete rgWPend[d.id]; if (d.ok) pz.ok(d.v); else pz.mal(new Error(d.error)); };
+      w.onerror = function (ev) { for (var k in rgWPend) { rgWPend[k].mal(new Error('falló el trabajador')); delete rgWPend[k]; } };
+      rgW = w;
+      var listo = false;
+      setTimeout(function () { if (!listo) mal(new Error('el trabajador no respondió')); }, 8000);
+      rgPedir({ op: 'ping' }).then(function (v) { listo = true; if (v === 'object') ok(w); else mal(new Error('sin XLSX en el trabajador')); }, mal);
+    }).catch(mal);
+  });
+  rgWPromesa.catch(function () { rgW = null; });
+  return rgWPromesa;
+}
+function rgPedir(m, transferir) {
+  return new Promise(function (ok, mal) {
+    var id = ++rgWSeq; rgWPend[id] = { ok: ok, mal: mal }; m.id = id;
+    try { rgW.postMessage(m, transferir || []); } catch (e) { delete rgWPend[id]; mal(e); }
+  });
+}
+// Manda el libro al trabajador por tandas de celdas (copiarlo entero de una vez congela la
+// pantalla varios segundos en libros grandes) y le pide escribirlo
+var RG_LOTE_CELDAS = 40000;
+function rgEscribirEnTrabajador(wb, alAvance) {
+  var esqueleto = {}, colas = [], total = 0;
+  Object.keys(wb).forEach(function (k) { if (k !== 'Sheets') esqueleto[k] = wb[k]; });
+  esqueleto.Sheets = {};
+  (wb.SheetNames || Object.keys(wb.Sheets || {})).forEach(function (n) {
+    var ws = wb.Sheets[n] || {}, base = {}, claves = [];
+    for (var k in ws) { if (k.charAt(0) === '!') base[k] = ws[k]; else claves.push(k); }
+    esqueleto.Sheets[n] = base; colas.push({ n: n, ws: ws, claves: claves }); total += claves.length;
+  });
+  var enviados = 0;
+  return rgPedir({ op: 'inicio', wb: esqueleto }).then(function () {
+    var iH = 0, iC = 0;
+    function lote() {
+      while (iH < colas.length && iC >= colas[iH].claves.length) { iH++; iC = 0; }
+      if (iH >= colas.length) return rgPedir({ op: 'write' });
+      var q = colas[iH], fin = Math.min(q.claves.length, iC + RG_LOTE_CELDAS), cs = {};
+      for (var j = iC; j < fin; j++) cs[q.claves[j]] = q.ws[q.claves[j]];
+      enviados += fin - iC; iC = fin;
+      try { alAvance({ etapa: 'enviar', frac: total ? enviados / total : 1 }); } catch (e) {}
+      return rgPedir({ op: 'celdas', hoja: q.n, celdas: cs }).then(lote);
+    }
+    return lote();
+  });
+}
+// Exportación con pausas: alAvance({etapa, frac, …}); fin(error, resultado)
+function rgCorrerAsync(g, alAvance, fin) {
+  var usarTrabajador = true;
+  function seguir(v, errAqui) {
+    var r;
+    rgPlazo = performance.now() + 60;
+    try { r = errAqui ? g.throw(errAqui) : g.next(v); } catch (e) { rgPlazo = 0; fin(e); return; }
+    rgPlazo = 0;
+    if (r.done) { fin(null, r.value); return; }
+    var p = r.value || {};
+    if (p.op === 'ceder') { try { alAvance(p); } catch (e1) {} setTimeout(function () { seguir(); }, 0); return; }
+    if (p.op === 'write' || p.op === 'zip') {
+      try { alAvance({ etapa: p.op }); } catch (e2) {}
+      var aqui = function () {
+        // Se deja pintar el aviso antes del trabajo pesado
+        setTimeout(function () { var res; try { res = rgHacerAqui(p); } catch (e3) { seguir(undefined, e3); return; } seguir(res); }, 30);
+      };
+      if (!usarTrabajador) { aqui(); return; }
+      rgTrabajador().then(function () {
+        // Se deja pintar el aviso antes de preparar el envío
+        return new Promise(function (r) { setTimeout(r, 20); });
+      }).then(function () {
+        if (p.op === 'write') return rgEscribirEnTrabajador(p.wb, alAvance);
+        return rgPedir({ op: 'zip', cfb: { FileIndex: p.cfb.FileIndex, FullPaths: p.cfb.FullPaths } });
+      }).then(function (res) { seguir(res); }, function (err) {
+        console.warn('Exportar en segundo plano no disponible, se hace aquí:', err && err.message);
+        usarTrabajador = false; aqui();
+      });
+      return;
+    }
+    setTimeout(function () { seguir(); }, 0);
+  }
+  seguir();
+}
+// Exportar un libro grande: primero se calculan las fórmulas por tandas (la pantalla
+// sigue viva y se ve el avance), después se arma el archivo con esos valores ya listos
+function rgExportarConProgreso() {
+  if (rgExportando) return;
+  rgExportando = true;
+  var lista = [];
+  sheets.forEach(function (h) {
+    var d = sheetData[h]; if (!d) return;
+    var rec = typeof x21PorProxy !== 'undefined' ? x21PorProxy.get(d) : null;
+    if (rec && rec.formulas) rec.formulas.forEach(function (k) { lista.push([h, k]); });
+    else Object.keys(d).forEach(function (k) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=' && v.length > 1) lista.push([h, k]); });
+  });
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (eB) {}
+  rgProgreso('📤 Exportando a Excel', lista.length ? 'Calculando fórmulas…' : 'Armando el archivo de Excel…', 0);
+  iniciarCacheCalculo();
+  var i = 0, terminado = false;
+  function cerrar() { if (terminado) return; terminado = true; terminarCacheCalculo(); rgExportando = false; rgCerrarProgreso(); }
+  function falla(eE) { console.error('Exportar', eE); try { document.getElementById('saveStatus').textContent = '⚠️ No se pudo exportar: ' + (eE && eE.message || eE); } catch (eS) {} }
+  function armar() {
+    rgProgreso(null, 'Armando las celdas…', 0.5);
+    // Con la conversión de compatibilidad pedida se usa el camino de siempre (cambia celdas y las devuelve)
+    if (typeof x7Compat !== 'undefined' && x7Compat && x7Compat.convertir) {
+      setTimeout(function () { try { exportarExcelInterno(); } catch (eE) { falla(eE); } finally { cerrar(); } }, 30);
+      return;
+    }
+    var hojaAntes = activeSheet;
+    rgCorrerAsync(exportarExcelGen(), function (p) {
+      if (p.etapa === 'celdas') rgProgreso(null, 'Armando las celdas… ' + (p.nHojas > 1 ? 'hoja ' + (p.nHoja + 1) + ' de ' + p.nHojas + ', ' : '') + Math.round(p.frac * 100) + ' %', 0.5 + 0.25 * ((p.nHoja + p.frac) / Math.max(1, p.nHojas)));
+      else if (p.etapa === 'write') rgProgreso(null, 'Escribiendo el archivo de Excel…', 0.76);
+      else if (p.etapa === 'post') rgProgreso(null, 'Preparando el archivo…', 0.75);
+      else if (p.etapa === 'enviar') rgProgreso(null, p.frac < 1 ? 'Preparando el archivo… ' + Math.round(p.frac * 100) + ' %' : 'Escribiendo el archivo de Excel (en segundo plano)…', 0.76 + 0.12 * p.frac);
+      else if (p.etapa === 'zip') rgProgreso(null, 'Comprimiendo…', 0.93);
+    }, function (err) {
+      activeSheet = hojaAntes;
+      if (err) falla(err);
+      cerrar();
+    });
+  }
+  function paso() {
+    try {
+      var t0 = performance.now();
+      while (i < lista.length && performance.now() - t0 < 80) {
+        try { computeValueEnHoja(lista[i][0], lista[i][1]); } catch (eC) {}
+        i++;
+      }
+    } catch (eP) { i = lista.length; }
+    if (i < lista.length) {
+      rgProgreso(null, 'Calculando fórmulas… ' + rgNum(i) + ' de ' + rgNum(lista.length), 0.5 * i / lista.length);
+      setTimeout(paso, 0);
+      return;
+    }
+    armar();
+  }
+  setTimeout(function () { try { paso(); } catch (e) { cerrar(); } }, 30);
+}
+
+function xlsxBase64ConImagenes(wb, hojas) { return rgCorrerSync(xlsxBase64ConImagenesGen(wb, hojas)); }
+function* xlsxBase64ConImagenesGen(wb, hojas) {
+  // En bytes y comprimido (como lo guarda Excel): mucho más rápido que pasar por texto
+  // binario, y el archivo queda a la mitad o menos. Escribir y comprimir lo puede hacer
+  // un proceso en segundo plano (rgExportarAsync).
+  var bin = yield { op: 'write', wb: wb };
+  var cfb = XLSX.CFB.read(bin instanceof Uint8Array ? bin : new Uint8Array(bin), { type: 'array' });
   function pos(ruta) {
     for (var i = 0; i < cfb.FullPaths.length; i++) { var fp = cfb.FullPaths[i]; if (fp === ruta || fp === 'Root Entry/' + ruta || fp === '/' + ruta) return i; }
     return -1;
@@ -46038,10 +46319,11 @@ function xlsxBase64ConImagenes(wb, hojas) {
   if (x17PivExport && x17PivExport.length) x17EscribirPivotes(leer, escribir, x17PivExport);
   if (x18ExtrasExport) x18EscribirExtras(leer, escribir, x18ExtrasExport);
   if (pqPlanExport) { try { pqEscribirExport(leer, escribir, pqPlanExport); } catch (ePqE) { console.warn('Power Query al exportar', ePqE); } }
-  return XLSX.CFB.write(cfb, { type: 'base64', fileType: 'zip' });
+  return yield { op: 'zip', cfb: cfb };
 }
 document.getElementById('btnExcelExport').addEventListener('click', function () {
   function correr() {
+    if (cacheCalculo === null && rgCeldasDelLibro() >= RG_UMBRAL_PROGRESO) { rgExportarConProgreso(); return; }
     var duenoCacheExport = cacheCalculo === null;
     if (duenoCacheExport) iniciarCacheCalculo();
     try { exportarExcelInterno(); } finally { if (duenoCacheExport) terminarCacheCalculo(); }
@@ -46050,22 +46332,32 @@ document.getElementById('btnExcelExport').addEventListener('click', function () 
   if (typeof vbaHayEventoLibro === 'function' && vbaHayEventoLibro('Workbook_BeforeSave')) vbaAntesDeGuardar(true).then(function (cancelar) { if (cancelar) document.getElementById('saveStatus').textContent = '📤 Exportación cancelada por la macro (Workbook_BeforeSave)'; else seguir(); });
   else seguir();
 });
-function exportarExcelInterno() {
+// Sincrónico (como siempre). La versión con pausas y proceso en segundo plano es rgExportarAsync.
+function exportarExcelInterno() { return rgCorrerSync(exportarExcelGen()); }
+// Se escribe como generador: en libros grandes se pausa entre tandas de filas (yield 'ceder')
+// y pide escribir/comprimir el archivo (yield 'write' / 'zip') a quien lo maneja.
+function* exportarExcelGen() {
   if (!window.XLSX) { alert('No se pudo cargar el generador de Excel. Revisá tu conexión a internet.'); return; }
   var wb = x10PropsAlWorkbook(XLSX.utils.book_new());
   var originalSheet = activeSheet;
   var huboDatos = false;
   var usedNames = {};
   var ordenExport = [], nombresExport = {};
-  hilosExcelExport = {}; estilosNombradosExport = {};
-  sheets.forEach(function (sheetName) {
+  hilosExcelExport = {}; estilosNombradosExport = {}; nombresSinExportarX = null;
+  for (var iHojaX = 0; iHojaX < sheets.length; iHojaX++) {
+    var sheetName = sheets[iHojaX];
     var data = sheetData[sheetName] || {};
-    if (!Object.keys(data).length && !(sheetGraficos[sheetName] || []).length && !Object.keys(sheetNotes[sheetName] || {}).length) return;
+    var stVacio = rgAlmacen(data), hojaSinDatos = stVacio ? (!stVacio.n && !Object.keys(stVacio.base).length) : !Object.keys(data).length;
+    if (hojaSinDatos && !(sheetGraficos[sheetName] || []).length && !Object.keys(sheetNotes[sheetName] || {}).length) continue;
     huboDatos = true;
     var maxRow = 0, maxCol = 0;
     var formatosHoja = sheetFormats[sheetName] || {};
     var notasHoja = sheetNotes[sheetName] || {};
-    var idsHoja = Object.keys(data).concat(Object.keys(formatosHoja), Object.keys(notasHoja));
+    // Hojas grandes (guardadas por columnas): se leen directo del almacén, sin armar
+    // una lista con el nombre de cada celda
+    var stX = rgAlmacen(data);
+    var idsHoja = stX ? Object.keys(formatosHoja).concat(Object.keys(notasHoja), Object.keys(stX.base)) : Object.keys(data).concat(Object.keys(formatosHoja), Object.keys(notasHoja));
+    if (stX) { var extX = rgExtension(stX); if (extX.r > maxRow) maxRow = extX.r; if (extX.c > maxCol) maxCol = extX.c; }
     idsHoja.forEach(function (key) {
       var m = key.match(/^([A-Z]+)(\d+)$/); if (!m) return;
       if (!(data[key] !== undefined && data[key] !== '') && !estiloCeldaExcel(formatosHoja[key]) && !notasHoja[key]) return;
@@ -46079,9 +46371,15 @@ function exportarExcelInterno() {
     // celdas combinadas tal como están en la hoja.
     var ws = {};
     for (var r = 0; r <= maxRow; r++) {
+      if ((r & 127) === 0 && rgDebeCeder()) {
+        // Pausa: la hoja activa vuelve a la de siempre mientras la pantalla respira
+        activeSheet = originalSheet;
+        yield { op: 'ceder', etapa: 'celdas', hoja: sheetName, frac: r / (maxRow + 1), nHoja: iHojaX, nHojas: sheets.length };
+        activeSheet = sheetName;
+      }
       for (var c = 0; c <= maxCol; c++) {
         var idCelda = cellId(r, c);
-        var crudo = data[idCelda];
+        var crudo = stX ? stX.get(c, r) : data[idCelda];
         var fmtCelda = formatosHoja[idCelda];
         var estiloCelda = estiloCeldaExcel(fmtCelda);
         var refExcel = XLSX.utils.encode_cell({ r: r, c: c });
@@ -46096,8 +46394,13 @@ function exportarExcelInterno() {
           var mostrado = computeValue(idCelda);
           var numCache = textoANumeroExcel(mostrado);
           // Los nombres que viajan como nombres definidos de Excel se dejan como nombre (=E3*TasaIVA)
-          var todosNombres = rangosNombrados, sinExportar = {};
-          Object.keys(todosNombres || {}).forEach(function (k) { if (!nombreExportableExcel(k)) sinExportar[k] = todosNombres[k]; });
+          var todosNombres = rangosNombrados;
+          if (nombresSinExportarX === null || nombresSinExportarX.de !== todosNombres) {
+            var sinExp0 = {};
+            Object.keys(todosNombres || {}).forEach(function (k) { if (!nombreExportableExcel(k)) sinExp0[k] = todosNombres[k]; });
+            nombresSinExportarX = { de: todosNombres, v: sinExp0 };
+          }
+          var sinExportar = nombresSinExportarX.v;
           var fxSinNombres;
           rangosNombrados = sinExportar;
           try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; }
@@ -46137,12 +46440,10 @@ function exportarExcelInterno() {
       else colsExcel.push({ wch: 11 });
     }
     if (hayAnchos) ws['!cols'] = colsExcel;
-    var filasExcel = [], hayAltos = false;
-    for (var rhx = 0; rhx <= maxRow; rhx++) {
-      var hpxv = parseFloat(anchosHoja['r' + rhx]);
-      if (hpxv > 0) { filasExcel[rhx] = { hpx: hpxv }; hayAltos = true; } else filasExcel[rhx] = {};
-    }
-    if (hayAltos) ws['!rows'] = filasExcel;
+    // Altos de fila: solo se miran las filas que tienen alto propio (recorrer un millón de
+    // filas una por una aquí tardaba varios segundos)
+    var filasExcel = rgAltosFilas(anchosHoja, maxRow);
+    if (filasExcel) ws['!rows'] = filasExcel;
     var afX = sheetAutoFiltro[sheetName];
     if (afX && afX.colFin >= afX.colIni) ws['!autofilter'] = { ref: cellId(afX.fila, afX.colIni) + ':' + cellId(Math.max(afX.fila, maxRow), afX.colFin) };
     var combinadas = sheetMerges[sheetName] || [];
@@ -46158,8 +46459,9 @@ function exportarExcelInterno() {
     XLSX.utils.book_append_sheet(wb, ws, uniqueName);
     ordenExport.push(sheetName);
     nombresExport[sheetName] = uniqueName;
-  });
+  }
   activeSheet = originalSheet;
+  if (rgPlazo) yield { op: 'ceder', etapa: 'post' };
   if (!huboDatos) { alert('No hay datos para exportar en ninguna hoja.'); return; }
   if (ordenExport.some(function (n) { return hojaOculta(n); })) wb.Workbook = { Sheets: ordenExport.map(function (n) { return hojaOculta(n) ? { Hidden: (colWidths[n] && colWidths[n].muyOculta) ? 2 : 1 } : {}; }) };
   // Rangos con nombre → nombres definidos de Excel
@@ -46198,10 +46500,11 @@ function exportarExcelInterno() {
     try { x17PivExport = x17PivotesParaExportar(nombresExport, ordenExport, wb); } catch (eP) { x17PivExport = null; }
     x18ExtrasExport = null;
     try { x18ExtrasExport = x18PrepararExport(wb, nombresExport, ordenExport); } catch (eX) { x18ExtrasExport = null; }
+    if (rgPlazo) yield { op: 'ceder', etapa: 'post' };
     pqPlanExport = null;
     try { pqPlanExport = pqPrepararExport(wb, nombresExport); } catch (ePqX) { pqPlanExport = null; console.warn('Power Query para Excel:', ePqX); }
     if (imgHojas.length && XLSX.CFB) {
-      wbout = xlsxBase64ConImagenes(wb, imgHojas);
+      wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas);
       imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
     }
   } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; }
@@ -46209,7 +46512,7 @@ function exportarExcelInterno() {
   var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
   if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
   x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null; estilosNombradosExport = null;
-  if (!wbout) wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+  if (!wbout) wbout = rgBase64(yield { op: 'write', wb: wb });
   // Con código VBA: .xlsm con las macros adentro
   var vbaXlsm = null, vbaFallo = '';
   var extraVba = planCtlExport ? { modulos: planCtlExport.modulo ? [planCtlExport.modulo] : [], eventos: planCtlExport.eventos, msforms: planCtlExport.usaActiveX } : null;
@@ -49278,7 +49581,19 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
   if (!file) return;
   if (!window.XLSX) { alert('No se pudo cargar el lector de Excel. Revisá tu conexión a internet.'); return; }
   var reader = new FileReader();
+  // Archivos grandes: aviso mientras se abre (la lectura no se puede partir, pero se ve que trabaja)
+  var avisoImp = file.size >= RG_BYTES_AVISO;
+  if (avisoImp) rgProgreso('📥 Abriendo ' + file.name, 'Leyendo el archivo (' + (file.size / 1048576).toFixed(1).replace('.', ',') + ' MB)…', null);
+  reader.onprogress = function (pe) { if (avisoImp && pe.lengthComputable) rgProgreso(null, 'Leyendo el archivo…', pe.loaded / pe.total * 0.3); };
+  reader.onerror = function () { rgCerrarProgreso(); };
   reader.onload = function (ev) {
+    if (avisoImp && !ev.__rgListo) {
+      // Se deja pintar el aviso antes del trabajo pesado
+      rgProgreso(null, 'Armando las hojas… (con archivos muy grandes puede tardar un minuto)', 0.35);
+      var evDiferido = { target: ev.target, __rgListo: true };
+      setTimeout(function () { requestAnimationFrame(function () { try { reader.onload(evDiferido); } finally { rgCerrarProgreso(); } }); }, 30);
+      return;
+    }
     try {
       var vbaImp = null;
       if (typeof vbaLeerDeBinario === 'function') { try { vbaImp = vbaLeerDeBinario(ev.target.result); } catch (eVba) { vbaImp = null; } }
@@ -54190,7 +54505,8 @@ function pedirRepasoIconos() { if (!colaIconos) { colaIconos = true; requestAnim
   new MutationObserver(function (lista) {
     for (var i = 0; i < lista.length; i++) {
       var t = lista[i].target, el = t.nodeType === 1 ? t : t.parentElement;
-      if (el && el.closest && !el.closest('#sheetTable')) { pedirRepasoIconos(); return; }
+      // (el aviso de progreso cambia su texto muy seguido: no hace falta revisar la página por eso)
+      if (el && el.closest && !el.closest('#sheetTable') && !el.closest('#rgProgreso .rgTxt') && !el.closest('#rgProgreso .rgBarra')) { pedirRepasoIconos(); return; }
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   pedirRepasoIconos();
