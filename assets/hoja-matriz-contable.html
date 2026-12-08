@@ -1481,7 +1481,18 @@
   #excelHomeHead h3 { margin: 0; flex: 1; font-size: 30px; font-weight: 800; color: #fff; }
   #excelHomeClose { background: none; border: none; color: #fff; font-size: 22px; padding: 6px 8px; }
   #excelHomeBody { flex: 1; overflow-y: auto; padding: 6px 16px 30px; }
-  .ehAcciones { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 8px 0 18px; }
+  .ehAcciones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 8px 0 18px; }
+  @media (max-width: 560px) { .ehAcciones { grid-template-columns: 1fr 1fr; } }
+  .fcCaja { border: 1px solid #d9e7cf; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fbfdf8; }
+  .fcCaja > b { display: block; margin-bottom: 4px; }
+  .fcCaja.fcOk { border-color: #9fd18a; background: #f1faea; }
+  .fcCodigo { font-family: monospace; font-size: 13px; background: #fff; border: 1px dashed #9fd18a; border-radius: 6px; padding: 8px; margin: 6px 0; word-break: break-all; user-select: all; }
+  .fcTog { display: flex; gap: 6px; margin: 4px 0 8px; }
+  .fcTog button { flex: 1; padding: 9px 6px; border-radius: 8px; border: 1px solid #cfe3bf; background: #fff; color: #1d5c08; font-weight: 600; font-size: 13px; }
+  .fcTog button.on { background: #2b7a0b; border-color: #2b7a0b; color: #fff; }
+  .fcAviso { background: #fff7e6; border: 1px solid #f5c26b; color: #7a4b00; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin-bottom: 8px; }
+  .egAccion.fcPeligro { border-color: #f1b4b4; background: #fdf0f0; color: #a11a1a; }
+  #mcrPanelBody .mcrFila:has(#fcProv) { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   .ehAccion { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); border-radius: 14px; color: #fff; padding: 14px 6px; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .ehAccion span { font-size: 24px; line-height: 1; }
   .ehAccion:active { transform: scale(.97); }
@@ -3726,6 +3737,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
       <button id="feClose">✕</button>
     </div>
     <div id="feBody">
+      <button type="button" id="feBtnConfig" style="width:100%;margin:0 0 10px;padding:9px;border-radius:8px;border:1px solid #cfe3bf;background:#f4fbec;color:#1d5c08;font-weight:600;">⚙️ Llave criptográfica y datos de Hacienda</button>
       <div class="feRow3">
         <div class="feField"><label>N° Consecutivo</label><input id="fe-num" value="001-001-00000001" /></div>
         <div class="feField"><label>Fecha</label><input id="fe-fecha" type="date" /></div>
@@ -26064,6 +26076,7 @@ function renderizarDropdownCabys(inputEl, resultados, mensajeError) {
 // clientes que usaran el mismo dispositivo). Ahora firmar-factura.js se la
 // pide al Worker de Cloudflare, que la guarda en KV por uid — cada cliente
 // tiene su propio contador, sin importar desde qué celular factura.
+document.getElementById('feBtnConfig').addEventListener('click', function () { abrirConfigFactura(); });
 document.getElementById('feBtnHacienda').addEventListener('click', async function () {
  try {
   function gv(id) { var e = document.getElementById(id); return e ? (e.value || e.textContent || '') : ''; }
@@ -35870,6 +35883,184 @@ function ehCargarNube() {
   });
 }
 
+// ════════════ Factura electrónica: llave criptográfica y datos de Hacienda ════════════
+// Lo mismo que la pantalla "Factura Electrónica 4.4" de la app nativa, para la versión web.
+// La llave (.p12), su contraseña y las credenciales de la API viajan al Worker de certificados,
+// que las guarda cifradas por cuenta. Aquí no se guardan en el dispositivo.
+var FE_CERT_URL = 'https://matriz-certificados.kacn1z.workers.dev';
+var feCfg = { modo: 'archivo', ambiente: 'sandbox', agregando: false };
+async function feCfgLlamar(ruta, cuerpo, metodo) {
+  var idToken = await currentUser.getIdToken();
+  var r = await fetchViaXHR(FE_CERT_URL + ruta, {
+    method: metodo || 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ idToken: idToken }, cuerpo || {})),
+  });
+  var d = await r.json();
+  if (!r.ok) throw new Error((d && d.error) || ('Error ' + r.status));
+  return d || {};
+}
+function feCfgAbierto() { var t = document.getElementById('mcrPanelTitulo'), o = document.getElementById('mcrPanelOv'); return t && o && o.classList.contains('show') && /^🧾 Factura electrónica/.test(t.textContent); }
+function abrirConfigFactura() {
+  if (!currentUser) {
+    abrirPanel('🧾 Factura electrónica', '<div class="mcrNota">Iniciá sesión para configurar tu llave criptográfica y tus datos de Hacienda. Se guardan cifrados en tu cuenta, no en este dispositivo.</div>',
+      [{ texto: 'Cancelar' }, { texto: 'Iniciar sesión', ok: true, accion: function () { document.getElementById('btnAccount').click(); } }]);
+    return;
+  }
+  abrirPanel('🧾 Factura electrónica 4.4', '<div class="mcrNota">Revisando tu configuración…</div>', [{ texto: 'Cerrar' }]);
+  Promise.all([
+    feCfgLlamar('/tiene-certificado').catch(function (e) { return { error: e.message }; }),
+    feCfgLlamar('/mi-negocio').catch(function () { return null; })
+  ]).then(async function (rs) {
+    var est = rs[0], neg = rs[1], emisores = [];
+    if (est.tieneCertificado) { try { emisores = (await feCfgLlamar('/listar-emisores')).emisores || []; } catch (e) {} }
+    if (feCfgAbierto()) feCfgPintar(est, neg, emisores);
+  });
+}
+function feCfgPintar(est, neg, emisores) {
+  var e = escHtml, html = '';
+  if (est.error) html += '<div class="mcrNota" style="color:#b91c1c">⚠ No se pudo revisar tu configuración: ' + e(est.error) + '. Revisá la conexión e intentá de nuevo.</div>';
+  // Negocio compartido (varias personas facturando con la misma llave y numeración): va al final
+  var htmlNeg = '';
+  if (neg) {
+    if (neg.esPropio) {
+      htmlNeg = '<div class="fcCaja"><b>👥 Compartir con un compañero</b><div class="mcrNota">Si alguien más de tu negocio necesita facturar con la misma llave y la misma numeración ante Hacienda, compartile este código:</div>' +
+        '<div class="fcCodigo" data-no-i18n>' + e(neg.negocioId || '') + '</div><button type="button" class="egAccion" id="fcCompartir">📤 Compartir código</button>' +
+        '<label class="mcrF">¿Te compartieron un código a vos?</label><input id="fcCodigoUnir" class="mcrI" placeholder="Pegá el código de negocio acá" autocomplete="off" autocapitalize="off">' +
+        '<button type="button" class="egAccion" id="fcUnirme">Unirme a ese negocio</button></div>';
+    } else {
+      htmlNeg = '<div class="fcCaja"><b>👥 Negocio compartido</b><div class="mcrNota">Estás facturando con la llave, la numeración y el historial de otra cuenta.</div><button type="button" class="egAccion" id="fcSalir">Salir de este negocio</button></div>';
+    }
+  }
+  var conForm = !est.tieneCertificado || feCfg.agregando;
+  if (!conForm) {
+    html += '<div class="fcCaja fcOk"><b>✅ Firma electrónica configurada</b><div class="mcrNota">Ya podés firmar y enviar facturas a Hacienda desde 🧾 Factura Electrónica.</div>';
+    if (emisores.length) {
+      html += '<div class="mcrF">Emisores configurados</div>' + emisores.map(function (x) {
+        return '<div class="lpItem"><span data-no-i18n><b>' + e(x.cedula) + '</b>' + (x.nombre ? ' — ' + e(x.nombre) : '') + '<br><small>' + (x.esPrincipal ? 'Principal · ' : '') + (x.ambiente === 'production' ? 'Producción' : 'Pruebas (sandbox)') + '</small></span>' +
+          (x.esPrincipal ? '' : '<button type="button" data-quitar="' + e(x.cedula) + '" title="Quitar">🗑</button>') + '</div>';
+      }).join('');
+    }
+    html += '<button type="button" class="egAccion" id="fcAgregar">➕ Agregar otro emisor (otra cédula)</button><button type="button" class="egAccion fcPeligro" id="fcReemplazar">Eliminar y reemplazar</button></div>';
+  } else {
+    var a = feCfg.ambiente;
+    html += '<div class="fcCaja"><b>' + (feCfg.agregando ? 'Agregar otro emisor' : 'Configurá tu firma electrónica') + '</b>' +
+      '<div class="mcrNota">Subí tu llave criptográfica (.p12) y tus credenciales de la API de Hacienda. Son personales de tu negocio: no se comparten con otras cuentas, salvo que uses "Unirme a ese negocio".</div>' +
+      '<label class="mcrF">Ambiente</label><div class="mcrNota">Tu llave y tu usuario/contraseña de Hacienda tienen que ser de este mismo ambiente.</div>' +
+      '<div class="fcTog" id="fcAmbiente"><button type="button" data-v="sandbox"' + (a === 'sandbox' ? ' class="on"' : '') + '>🧪 Pruebas (sandbox)</button><button type="button" data-v="production"' + (a === 'production' ? ' class="on"' : '') + '>🏛 Producción real</button></div>' +
+      '<div class="fcAviso">⚠️ Si la llave o las credenciales son de otro ambiente, Hacienda rechaza la factura por firma inválida.</div>' +
+      '<label class="mcrF">Llave criptográfica</label>' +
+      '<div class="fcTog" id="fcModo"><button type="button" data-v="archivo"' + (feCfg.modo === 'archivo' ? ' class="on"' : '') + '>📎 Elegir archivo</button><button type="button" data-v="base64"' + (feCfg.modo === 'base64' ? ' class="on"' : '') + '>📋 Pegar base64</button></div>' +
+      '<div id="fcModoArchivo"' + (feCfg.modo === 'archivo' ? '' : ' style="display:none"') + '><input id="fcArchivo" class="mcrI" type="file" accept=".p12,.pfx,application/x-pkcs12"></div>' +
+      '<div id="fcModoBase64"' + (feCfg.modo === 'base64' ? '' : ' style="display:none"') + '><textarea id="fcBase64" class="mcrI" rows="3" placeholder="Pegá aquí el texto en base64…" autocomplete="off" spellcheck="false"></textarea></div>' +
+      '<label class="mcrF">Contraseña (PIN) de la llave</label><input id="fcPin" class="mcrI" type="password" autocomplete="new-password" placeholder="••••••••">' +
+      '<label class="mcrF">Cédula del emisor</label><input id="fcCedula" class="mcrI" inputmode="numeric" placeholder="1-2345-6789" autocomplete="off">' +
+      '<label class="mcrF">Usuario de la API de Hacienda</label><input id="fcUsuario" class="mcrI" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (a === 'sandbox' ? 'cpf-01-XXXXXXXXXX@stag.comprobanteselectronicos.go.cr' : 'cpf-01-XXXXXXXXXX@prod.comprobanteselectronicos.go.cr') + '">' +
+      '<div class="mcrNota">Lo generás en ATV (Administración Tributaria Virtual) → Comprobantes electrónicos → Generar contraseña.</div>' +
+      '<label class="mcrF">Contraseña de la API de Hacienda</label><input id="fcClave" class="mcrI" type="password" autocomplete="new-password" placeholder="••••••••">' +
+      '<label class="mcrF">Código de actividad económica</label><input id="fcActividad" class="mcrI" inputmode="decimal" placeholder="Ej: 6920.0" autocomplete="off">' +
+      '<label class="mcrF">Ubicación del negocio</label><div class="mcrFila"><div><input id="fcProv" class="mcrI" inputmode="numeric" placeholder="Prov. (1-7)"></div><div><input id="fcCanton" class="mcrI" inputmode="numeric" placeholder="Cantón (01)"></div><div><input id="fcDistrito" class="mcrI" inputmode="numeric" placeholder="Distrito (01)"></div></div>' +
+      '<input id="fcSenas" class="mcrI" placeholder="Otras señas: dirección exacta del negocio">' +
+      '<div class="mcrNota">🔒 Todo se guarda cifrado en tu cuenta. No se guarda en este dispositivo ni se vuelve a mostrar.</div></div>';
+  }
+  html += htmlNeg;
+  var botones = conForm
+    ? [{ texto: feCfg.agregando ? 'Cancelar' : 'Cerrar', accion: function () { if (feCfg.agregando) { feCfg.agregando = false; abrirConfigFactura(); return false; } } },
+       { texto: '🔒 Guardar de forma segura', ok: true, accion: function () { feCfgGuardar(); return false; } }]
+    : [{ texto: 'Cerrar', ok: true }];
+  abrirPanel('🧾 Factura electrónica 4.4', html, botones);
+  var $ = function (id) { return document.getElementById(id); };
+  var tog = function (id, fn) { var c = $(id); if (!c) return; c.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { c.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); fn(b.dataset.v); }); }); };
+  tog('fcAmbiente', function (v) { feCfg.ambiente = v; var u = $('fcUsuario'); if (u) u.placeholder = v === 'sandbox' ? 'cpf-01-XXXXXXXXXX@stag.comprobanteselectronicos.go.cr' : 'cpf-01-XXXXXXXXXX@prod.comprobanteselectronicos.go.cr'; });
+  tog('fcModo', function (v) { feCfg.modo = v; $('fcModoArchivo').style.display = v === 'archivo' ? '' : 'none'; $('fcModoBase64').style.display = v === 'base64' ? '' : 'none'; });
+  if ($('fcAgregar')) $('fcAgregar').onclick = function () { feCfg.agregando = true; feCfgPintar({ tieneCertificado: true }, neg, emisores); };
+  if ($('fcReemplazar')) $('fcReemplazar').onclick = function () {
+    confirmarPro('¿Eliminar la llave criptográfica y los datos de Hacienda?\n\nVas a tener que subirlos de nuevo para facturar electrónicamente.', { textoSi: 'Eliminar', textoNo: 'Cancelar' }).then(function (ok) {
+      if (!ok) return;
+      feCfgLlamar('/eliminar-certificado', {}, 'DELETE').then(function () { aviso('Llave y datos de Hacienda eliminados.'); feCfg.agregando = false; abrirConfigFactura(); })
+        .catch(function (er) { alert('No se pudo eliminar: ' + er.message); });
+    });
+  };
+  document.querySelectorAll('#mcrPanelBody [data-quitar]').forEach(function (b) {
+    b.onclick = function () {
+      var ced = b.dataset.quitar;
+      confirmarPro('¿Quitar el emisor ' + ced + '?\n\nSe borran su llave y sus credenciales. Las demás cédulas no se tocan.', { textoSi: 'Quitar', textoNo: 'Cancelar' }).then(function (ok) {
+        if (!ok) return;
+        feCfgLlamar('/eliminar-certificado', { cedulaEmisor: ced }, 'DELETE').then(function () { abrirConfigFactura(); if (typeof cargarEmisoresHacienda === 'function') cargarEmisoresHacienda(); })
+          .catch(function (er) { alert('No se pudo quitar: ' + er.message); });
+      });
+    };
+  });
+  if ($('fcCompartir')) $('fcCompartir').onclick = function () {
+    var msj = 'Unite a mi negocio en Matriz Contable CR para facturar desde la misma cuenta de Hacienda. Código: ' + neg.negocioId;
+    if (navigator.share) navigator.share({ text: msj }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(neg.negocioId).then(function () { aviso('Código copiado.'); }, function () { prompt('Copiá el código:', neg.negocioId); });
+    else prompt('Copiá el código:', neg.negocioId);
+  };
+  if ($('fcUnirme')) $('fcUnirme').onclick = function () {
+    var cod = $('fcCodigoUnir').value.trim();
+    if (!cod) { alert('Pegá el código de negocio que te compartió tu compañero.'); return; }
+    confirmarPro('¿Unirte a este negocio?\n\nVas a compartir la llave, la numeración de facturas y el historial con esa cuenta. Si ya tenías tu propia llave configurada, queda guardada aparte y la recuperás si más adelante salís.', { textoSi: 'Unirme', textoNo: 'Cancelar' }).then(function (ok) {
+      if (!ok) return;
+      feCfgLlamar('/unirme-a-negocio', { codigoNegocio: cod }).then(function () { aviso('Te uniste al negocio.'); abrirConfigFactura(); if (typeof cargarEmisoresHacienda === 'function') cargarEmisoresHacienda(); })
+        .catch(function (er) { alert('No se pudo unir: ' + er.message); });
+    });
+  };
+  if ($('fcSalir')) $('fcSalir').onclick = function () {
+    confirmarPro('¿Salir de este negocio?\n\nVas a dejar de ver la llave, las facturas y el historial compartidos. Si tenías tu propia llave antes de unirte, la recuperás.', { textoSi: 'Salir', textoNo: 'Cancelar' }).then(function (ok) {
+      if (!ok) return;
+      feCfgLlamar('/salir-de-negocio').then(function () { abrirConfigFactura(); if (typeof cargarEmisoresHacienda === 'function') cargarEmisoresHacienda(); })
+        .catch(function (er) { alert('No se pudo salir: ' + er.message); });
+    });
+  };
+}
+function feCfgLeerArchivo(f) {
+  return new Promise(function (ok, mal) {
+    var r = new FileReader();
+    r.onload = function () { ok(String(r.result).replace(/^data:[^,]*,/, '')); };
+    r.onerror = function () { mal(new Error('No se pudo leer el archivo')); };
+    r.readAsDataURL(f);
+  });
+}
+var feCfgGuardando = false;
+async function feCfgGuardar() {
+  if (feCfgGuardando) return;
+  var $ = function (id) { var x = document.getElementById(id); return x ? x.value.trim() : ''; };
+  var llave = '';
+  if (feCfg.modo === 'base64') llave = $('fcBase64').replace(/\s+/g, '');
+  else {
+    var f = document.getElementById('fcArchivo').files[0];
+    if (f && !/\.(p12|pfx)$/i.test(f.name)) { alert('Elegí un archivo .p12 o .pfx (tu llave criptográfica de Hacienda).'); return; }
+    if (f) { try { llave = await feCfgLeerArchivo(f); } catch (e) { alert(e.message); return; } }
+  }
+  if (!llave) { alert(feCfg.modo === 'base64' ? 'Pegá el texto en base64 de tu llave.' : 'Elegí tu llave criptográfica (.p12) primero.'); return; }
+  if (feCfg.modo === 'base64' && !/^[A-Za-z0-9+\/]+=*$/.test(llave)) { alert('El texto pegado no parece base64. Revisá que esté completo.'); return; }
+  var pin = document.getElementById('fcPin').value;
+  if (!pin) { alert('Ingresá la contraseña (PIN) de tu llave criptográfica.'); return; }
+  var cedula = $('fcCedula').replace(/[^0-9]/g, ''), usuario = $('fcUsuario'), clave = document.getElementById('fcClave').value, actividad = $('fcActividad');
+  if (!cedula || !usuario || !clave || !actividad) { alert('Completá la cédula, el usuario y la contraseña de la API de Hacienda y el código de actividad económica.'); return; }
+  if (!/^\d{9,12}$/.test(cedula)) { alert('La cédula del emisor debe tener entre 9 y 12 dígitos.'); return; }
+  var esperado = feCfg.ambiente === 'sandbox' ? '@stag.' : '@prod.';
+  if (/@(stag|prod)\./i.test(usuario) && usuario.toLowerCase().indexOf(esperado) === -1) {
+    var seguir = await confirmarPro('El usuario parece de ' + (esperado === '@stag.' ? 'producción' : 'pruebas') + ', pero elegiste ' + (esperado === '@stag.' ? 'Pruebas (sandbox)' : 'Producción real') + '. Hacienda va a rechazar las facturas si no coinciden.\n\n¿Guardar igual?', { textoSi: 'Guardar igual', textoNo: 'Revisar' });
+    if (!seguir) return;
+  }
+  feCfgGuardando = true;
+  var pie = document.querySelector('#mcrPanelFoot button.ok'); if (pie) { pie.disabled = true; pie.textContent = 'Guardando…'; }
+  try {
+    await feCfgLlamar('/guardar-certificado', {
+      certificadoBase64: llave, contrasena: pin, cedulaEmisor: cedula, usuarioHacienda: usuario, passwordHacienda: clave, actividadEconomica: actividad,
+      ambiente: feCfg.ambiente, provincia: $('fcProv'), canton: $('fcCanton'), distrito: $('fcDistrito'), otrasSenas: $('fcSenas'),
+      agregarEmisor: feCfg.agregando ? true : undefined
+    });
+    aviso(feCfg.agregando ? 'El emisor adicional quedó guardado de forma segura.' : 'Tu llave criptográfica y tus datos de Hacienda quedaron guardados de forma segura.');
+    feCfg.agregando = false;
+    if (typeof cargarEmisoresHacienda === 'function') cargarEmisoresHacienda();
+    abrirConfigFactura();
+  } catch (e) {
+    alert('No se pudo guardar: ' + e.message);
+    if (pie) { pie.disabled = false; pie.textContent = '🔒 Guardar de forma segura'; }
+  } finally { feCfgGuardando = false; }
+}
 function ehFilaLibro(it, anclado) {
   return '<div class="ehFila">' +
     '<button class="ehFilaMain" data-abrir="' + escHtml(it.id) + '">' +
@@ -35891,6 +36082,7 @@ function ehRender() {
     '<button class="ehAccion" data-accion="nuevo"><span>➕</span>Nuevo</button>' +
     '<button class="ehAccion" data-accion="abrir"><span>📂</span>Abrir Excel</button>' +
     '<button class="ehAccion" data-accion="nube"><span>☁️</span>Mis libros</button>' +
+    '<button class="ehAccion" data-accion="factura"><span>🧾</span>Factura electrónica</button>' +
   '</div>';
 
   // Libro que está abierto ahora mismo
@@ -35935,6 +36127,7 @@ function ehRender() {
       else if (a === 'abrir') { ehCerrar(); document.getElementById('btnExcelImport').click(); }
       else if (a === 'nube') { ehCerrar(); document.getElementById('btnMisMatrices').click(); }
       else if (a === 'cuenta') { ehCerrar(); document.getElementById('btnAccount').click(); }
+      else if (a === 'factura') { ehCerrar(); abrirConfigFactura(); }
     });
   });
   cuerpo.querySelectorAll('[data-abrir]').forEach(function (b) {
