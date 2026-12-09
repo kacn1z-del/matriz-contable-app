@@ -84,6 +84,14 @@ const ir = (P, celda) => P.page.evaluate(c => { var el = document.getElementById
   U.ver('botón eliminar fila: Beto tiene J10 = =J9+1', await U.valor(B, 'Hoja1', 'J10'), '=J9+1');
   U.ver('botón eliminar fila: todos iguales', await U.iguales(A, B, server, id), true);
 
+  // 8) Insertar una fila y escribir en ella enseguida (antes de que Beto se ponga al día)
+  await A.page.evaluate(() => { sheetData.Hoja1.K1 = 'k1'; sheetData.Hoja1.K2 = 'k2'; sheetData.Hoja1.K3 = 'k3'; autoSave(); });
+  await U.espera(3500);
+  await A.page.evaluate(() => { insertarFilaEn(1); snapshot(); sheetData.Hoja1.K2 = 'nueva'; buildTable(); autoSave(); });
+  await U.espera(5000);
+  U.ver('fila nueva escrita enseguida: Beto la ve', [await U.valor(B, 'Hoja1', 'K1'), await U.valor(B, 'Hoja1', 'K2'), await U.valor(B, 'Hoja1', 'K3'), await U.valor(B, 'Hoja1', 'K4')], ['k1', 'nueva', 'k2', 'k3']);
+  U.ver('fila nueva escrita enseguida: todos iguales', await U.iguales(A, B, server, id), true);
+
   console.log('   registro en la nube:', JSON.stringify(((server['matrices/' + id] || {}).estructura || {}).ops?.map(o => o.v + ':' + o.eje + o.desde + (o.n > 0 ? '+' : '') + o.n + ' ' + String(o.autor).split('@')[0])));
   console.log('errores A', A.errores.slice(0, 5), 'B', B.errores.filter(e => !/ERR_FAILED|ERR_INTERNET/.test(e)).slice(0, 5));
   console.log('FALLOS', U.fallos());

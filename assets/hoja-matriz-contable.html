@@ -22961,7 +22961,23 @@ function desplazarAltosFila(indice, delta) {
 // ══════════════════════════════════════════════
 var VENT_MIN_FILAS = 200;
 var VENT_COLCHON = 40;
-var ventana = { activa: false, ini: 0, fin: 0, alto: 27, calibrado: false, congeladas: 0, ocultas: {}, nCols: 19, construirFila: null, forzarCompleta: false };
+var ventana = { activa: false, ini: 0, fin: 0, alto: 27, calibrado: false, congeladas: 0, ocultas: {}, nCols: 19, construirFila: null, forzarCompleta: false, combinadas: [] };
+// Las celdas combinadas hacia abajo entran enteras en la ventana: si se cortaran, la
+// fila de abajo quedaría sin la celda que la cubre y la tabla se desacomodaría.
+var VENT_MAX_COMBINADA = 1000;
+function ventanaConCombinadas(nIni, nFin) {
+  var L = ventana.combinadas, cambio = true;
+  while (cambio && L.length) {
+    cambio = false;
+    for (var i = 0; i < L.length; i++) {
+      var m = L[i];
+      if (m.r2 < nIni || m.r1 > nFin) continue;
+      if (m.r1 < nIni) { nIni = m.r1; cambio = true; }
+      if (m.r2 > nFin) { nFin = m.r2; cambio = true; }
+    }
+  }
+  return { ini: nIni, fin: nFin };
+}
 function ventanaEspaciador(clase, alto) {
   return '<tr class="vspacer ' + clase + '" style="height:' + Math.max(0, Math.round(alto)) + 'px"><td colspan="' + ventana.nCols + '" style="padding:0;border:0;height:' + Math.max(0, Math.round(alto)) + 'px"></td></tr>';
 }
@@ -23137,7 +23153,7 @@ function x19Espacios() {
 }
 function ventanaRangoInicial() {
   var v = ventanaRangoVisible();
-  return { ini: Math.max(ventana.congeladas, v.primera - VENT_COLCHON), fin: Math.min(ROWS - 1, v.ultima + VENT_COLCHON) };
+  return ventanaConCombinadas(Math.max(ventana.congeladas, v.primera - VENT_COLCHON), Math.min(ROWS - 1, v.ultima + VENT_COLCHON));
 }
 // Mide el alto real de las filas dibujadas y ajusta los espaciadores (una sola vez).
 function ventanaCalibrar() {
@@ -23168,6 +23184,7 @@ function ventanaAplicar(nIni, nFin) {
   if (!ventana.activa) return;
   nIni = Math.max(ventana.congeladas, nIni); nFin = Math.min(ROWS - 1, nFin);
   if (nFin - nIni > 1500) { var v = ventanaRangoVisible(); nIni = Math.max(ventana.congeladas, v.primera - VENT_COLCHON); nFin = Math.min(ROWS - 1, v.ultima + VENT_COLCHON); }
+  var cc = ventanaConCombinadas(nIni, nFin); nIni = cc.ini; nFin = cc.fin;
   if (nIni === ventana.ini && nFin === ventana.fin) return;
   var tabla = document.getElementById('sheetTable'), tbody = tabla.tBodies[0];
   var bot = tbody.querySelector('tr.vBot');
@@ -23449,8 +23466,12 @@ function buildTable() {
   // exacto; al deslizar se agregan/quitan filas. Hojas chicas: igual que antes. ──
   var filasOcultasSet = {};
   filasOcultas.forEach(function (x) { filasOcultasSet[x] = true; });
-  var hayMergeVertical = merges.some(function (m) { return m.r2 > m.r1; });
-  var virtualizar = ROWS > VENT_MIN_FILAS && !hayMergeVertical && !ventana.forzarCompleta;
+  // Combinadas hacia abajo: la ventana las toma enteras. Solo si alguna es enorme o cruza
+  // las filas inmovilizadas se dibuja la hoja completa, como antes.
+  var combinadasV = merges.filter(function (m) { return m.r2 > m.r1; });
+  var combinadaRara = combinadasV.some(function (m) { return m.r2 - m.r1 > VENT_MAX_COMBINADA || (m.r1 < (freeze.row || 0) && m.r2 >= (freeze.row || 0)); });
+  var virtualizar = ROWS > VENT_MIN_FILAS && !combinadaRara && !ventana.forzarCompleta;
+  ventana.combinadas = combinadasV.map(function (m) { return { r1: m.r1, r2: m.r2 }; });
   var topsCong = [], accTop = HEADER_H;
   for (var rtc = 0; rtc < freeze.row && rtc < ROWS; rtc++) { topsCong[rtc] = accTop; if (!filasOcultasSet[rtc]) accTop += (getRowHeightCustom(rtc) || ROW_H); }
   var construirFila = function (r) {
@@ -51837,6 +51858,8 @@ function nubeAplicarRemotos(cambios) {
   return nubeTraerAdjuntos(cambios).then(function (pegados) {
     nubeSync.seq++;
     var tocadas = {}, chocan = [], editando = nubeEditandoCelda(), quien = {};
+    // Si hubo una operación de filas hace poco, primero se anota lo que cambié yo desde entonces
+    if (typeof x26Cerrar === 'function' && cambios.some(function (c) { var bo = nubeEst.baseOp[c.h]; return bo && Date.now() < bo.hasta; })) { try { x26Cerrar(true); } catch (eX) {} }
     applyingRemote = true;
     try {
       cambios.forEach(function (c, i) {
@@ -51845,7 +51868,7 @@ function nubeAplicarRemotos(cambios) {
         var local = c.campo === 'datos' ? nubeValor(cont[c.k]) : nubeFormatoTexto(cont[c.k]);
         if (local === c.despues) return;                    // ya lo tengo igual
         var vuelo = nubeSync.enVuelo[c.h + '|' + c.campo + '|' + c.k];
-        if (local !== c.antes || vuelo) {
+        if ((local !== c.antes || vuelo) && !(!vuelo && nubeEstAceptar(c))) {
           // La toqué yo y todavía no llegó (o va en camino): queda lo mío, que se manda después
           if (c.campo === 'datos' && c.autor && c.autor !== (currentUser && currentUser.email)) chocan.push(c);
           delete nubeSync.huellaFmt[c.h];
@@ -51853,9 +51876,11 @@ function nubeAplicarRemotos(cambios) {
         }
         var nuevo = Object.prototype.hasOwnProperty.call(pegados, i) ? pegados[i] : (c.campo === 'formatos' && c.despues !== undefined ? JSON.parse(c.despues) : c.despues);
         if (c.campo === 'datos' && typeof nuevo === 'string' && /^mcradj:/.test(nuevo)) { var mA = /^mcradj:([a-z0-9]+):\d+$/.exec(nuevo); if (mA && cacheAdjuntos[mA[1]] !== undefined) nuevo = cacheAdjuntos[mA[1]]; }
+        var claveX26 = c.campo === 'datos' ? 'sheetData' : 'sheetFormats';
+        if (typeof x26AntesRemoto === 'function') x26AntesRemoto(claveX26, c.h, c.k);
         if (nuevo === undefined) delete cont[c.k]; else cont[c.k] = nuevo;
+        if (typeof x26DespuesRemoto === 'function') x26DespuesRemoto(claveX26, c.h, c.k);
         tocadas[c.h] = 1;
-        nubeSync.remotos[c.h + '|' + c.campo + '|' + c.k] = { seq: nubeSync.seq + 1, v: c.despues };
         if (c.autor) quien[c.autor] = (quien[c.autor] || 0) + 1;
         if (c.campo === 'formatos') delete nubeSync.huellaFmt[c.h];
         if (editando && c.campo === 'datos' && c.h === activeSheet && editando.id === c.k && c.autor !== (currentUser && currentUser.email)) chocan.push({ h: c.h, k: c.k, autor: c.autor, editando: true, despues: c.despues });
@@ -51941,7 +51966,7 @@ setInterval(function () { var p = nubeSync.principalPendiente; if (p && !nubeEdi
 // ══════════════════════════════════════════════
 var NUBE_EST_MAX = 300;
 var NUBE_NO_ESTADO = { updatedAt: 1, formatoNube: 1, estructura: 1, sheetData: 1, sheetFormats: 1, ownerId: 1, ownerEmail: 1, sharedWith: 1, roles: 1, name: 1 };
-var nubeEst = { v: 0, log: [], pend: [], enviando: false, aplicando: false, deshaciendo: false, cola: [], espera: {}, guardarLuego: false, opsSnap: [], opsRedo: [], reintento: null, esperaMs: 0, n: 0 };
+var nubeEst = { v: 0, log: [], pend: [], enviando: false, aplicando: false, deshaciendo: false, cola: [], espera: {}, guardarLuego: false, reintento: null, esperaMs: 0, n: 0, baseOp: {} };
 var nubePrin = { base: null };
 
 function nubeEstId() { nubeEst.n++; return Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + nubeEst.n; }
@@ -51953,7 +51978,7 @@ function nubeEstReiniciar(data) {
   var e = (data && data.estructura) || {};
   nubeEst.v = e.v || 0; nubeEst.log = (e.ops || []).slice();
   nubeEst.pend = []; nubeEst.cola = []; nubeEst.espera = {}; nubeEst.enviando = false; nubeEst.guardarLuego = false;
-  nubeEst.opsSnap = []; nubeEst.opsRedo = []; nubeEst.esperaMs = 0;
+  nubeEst.esperaMs = 0;
   nubePrin.base = data ? JSON.parse(JSON.stringify(data)) : {};
 }
 
@@ -51995,9 +52020,11 @@ function nubeEstTLista(lista, contra, prio) {
 }
 
 // ── Operación hecha aquí ──
-function nubeEstAnotar(op, alTope) {
+function nubeEstAnotar(op, alTope, perdidos) {
   nubeEst.pend.push(op);
-  if (alTope) { var t = nubeEst.opsSnap[nubeEst.opsSnap.length - 1]; if (t && nubeEst.opsSnap.length === undoStack.length) t.push(nubeEstCopia(op)); }
+  // El paso de deshacer abierto se queda con la operación (y con lo que borró, solo aquí)
+  var t = alTope && typeof x26PasoAbierto === 'function' ? x26PasoAbierto() : null;
+  if (t) { var c = nubeEstCopia(op); if (perdidos && perdidos.length) c.perdidos = perdidos; (t.ops || (t.ops = [])).push(c); }
   nubeEstEnviar();
 }
 function nubeEstActiva() {
@@ -52007,9 +52034,11 @@ function nubeEstActiva() {
 (function () {
   var oAM = aplicarMovimientoEstructura;
   aplicarMovimientoEstructura = function (hoja, mapa) {
+    var anotar = !nubeEst.aplicando && nubeEstActiva() && mapa && mapa.n;
+    var guardado = anotar && mapa.n < 0 && typeof x26PasoAbierto === 'function' && x26PasoAbierto() ? x26AntesEliminar(hoja, mapa) : null;
     var r = oAM.apply(this, arguments);
-    if (!nubeEst.aplicando && nubeEstActiva() && mapa && mapa.n) {
-      nubeEstAnotar({ id: nubeEstId(), h: hoja, eje: mapa.eje, desde: mapa.desde, n: mapa.n, banda: mapa.banda ? [mapa.banda[0], mapa.banda[1]] : null, autor: currentUser.email || '' }, true);
+    if (anotar) {
+      nubeEstAnotar({ id: nubeEstId(), h: hoja, eje: mapa.eje, desde: mapa.desde, n: mapa.n, banda: mapa.banda ? [mapa.banda[0], mapa.banda[1]] : null, autor: currentUser.email || '' }, true, guardado ? x26DespuesEliminar(hoja, mapa, guardado) : null);
     }
     return r;
   };
@@ -52081,6 +52110,7 @@ function nubeEstRecibir(e) {
     nubeEst.pend = nuevaPend;
     r.forEach(function (x) {
       nubeEstAplicar(x);
+      if (nubeEst.baseOp[x.h]) nubeEst.baseOp[x.h].v = op.v;
       if (focoId && x.h === focoHoja && sheets.indexOf(x.h) !== -1) { var m = /^([A-Z]{1,3})(\d+)$/.exec(focoId), p = m && nubeEstMapa(x).pt(parseInt(m[2], 10) - 1, colIndex(m[1])); focoId = p ? cellId(p[0], p[1]) : null; }
     });
     nubeEst.v = op.v; nubeEst.log.push(op); if (nubeEst.log.length > NUBE_EST_MAX) nubeEst.log.shift();
@@ -52090,10 +52120,7 @@ function nubeEstRecibir(e) {
     nubeEst.espera[op.h] = { v: op.v, hasta: Date.now() + 15000 };
   });
   if (aplicadas) {
-    // Deshacer guardaba el libro con las filas en su lugar viejo: ya no sirve
-    undoStack.length = 0; redoStack.length = 0; nubeEst.opsSnap = []; nubeEst.opsRedo = [];
-    try { nubeSnapSeq.length = 0; nubeRedoSeq.length = 0; } catch (eS) {}
-    try { document.getElementById('btnUndo').disabled = true; document.getElementById('btnRedo').disabled = true; } catch (eB) {}
+    // (Los pasos de deshacer ya se corrieron con la hoja: ver x26DespuesEstructuraRemota)
     try { if (typeof cacheCalculo !== 'undefined') cacheCalculo = null; if (typeof x12LimpiarSpillMemo === 'function') x12LimpiarSpillMemo(); } catch (eC) {}
     try { if (tocadas[activeSheet]) buildTable(); else renderAllCells(); } catch (eR) {}
     if (focoId && activeSheet === focoHoja && document.hasFocus()) { try { var vuelta = celdaEl(focoId); if (vuelta) { vuelta.focus({ preventScroll: true }); document.getElementById('cellRef').textContent = focoId; } } catch (eV) {} }
@@ -52104,14 +52131,41 @@ function nubeEstRecibir(e) {
   nubeEstDespues();
   return aplicadas > 0;
 }
+// Después de una operación de otra persona, lo que llega ya escrito con las filas en su lugar nuevo
+// se acepta en las celdas que yo no toqué: si no, al comparar con la copia vieja de la nube
+// parecía un choque y quedaba mi celda (vacía o corrida) encima de lo que mandó el otro.
+function nubeEstBaseOp(op, mapa) {
+  var h = op.h, ahora = Date.now(), bo = nubeEst.baseOp[h], tocadas = new Set();
+  var mover = function (k) { var m = /^([A-Z]{1,3})(\d+)$/.exec(k); if (!m) return k; var p = mapa.pt(parseInt(m[2], 10) - 1, colIndex(m[1])); return p ? cellId(p[0], p[1]) : null; };
+  var anotar = function (k) { var k2 = mover(k); if (k2) tocadas.add(k2); };
+  if (bo && ahora < bo.hasta) bo.tocadas.forEach(anotar);
+  try {
+    // Lo mío que todavía no se mandó (lo que tengo distinto de la nube)
+    if (!(typeof x21Rec === 'function' && x21Rec(h))) {
+      var c = armarHojaDesdeCache(h), d = sheetData[h] || {}, f = sheetFormats[h] || {}, vistos = {};
+      Object.keys(d).concat(Object.keys(c.datos)).forEach(function (k) { if (vistos[k]) return; vistos[k] = 1; if (nubeValor(d[k]) !== c.datos[k]) anotar(k); });
+      vistos = {};
+      Object.keys(f).concat(Object.keys(c.formatos)).forEach(function (k) { if (vistos[k]) return; vistos[k] = 1; if (nubeFormatoTexto(f[k]) !== (c.formatos[k] === undefined ? undefined : JSON.stringify(c.formatos[k]))) anotar(k); });
+    }
+  } catch (e) {}
+  nubeEst.baseOp[h] = { v: Infinity, hasta: ahora + 20000, tocadas: tocadas };
+}
+function nubeEstTocada(h, k) { var bo = nubeEst.baseOp[h]; if (bo && Date.now() < bo.hasta) bo.tocadas.add(k); }
+function nubeEstAceptar(c) {
+  var bo = nubeEst.baseOp[c.h];
+  return !!(bo && Date.now() < bo.hasta && c.ve != null && c.ve >= bo.v && !bo.tocadas.has(c.k));
+}
 function nubeEstAplicar(op) {
   if (sheets.indexOf(op.h) === -1 || !op.n) return;
+  try { nubeEstBaseOp(op, nubeEstMapa(op)); } catch (eB) {}
   var antes = applyingRemote;
   nubeEst.aplicando = true; applyingRemote = true;
   try {
     if (op.h === activeSheet && op.n > 0 && !op.banda) { if (op.eje === 'f') ROWS = Math.min(MAX_FILAS_HOJA, ROWS + op.n); else COLS = Math.min(MAX_COLUMNAS, COLS + op.n); }
+    if (typeof x26AntesEstructuraRemota === 'function') x26AntesEstructuraRemota();
     aplicarMovimientoEstructura(op.h, nubeEstMapa(op));
   } finally { nubeEst.aplicando = false; applyingRemote = antes; }
+  if (typeof x26DespuesEstructuraRemota === 'function') x26DespuesEstructuraRemota(op);
 }
 function nubeEstRecargar() {
   // Pasa solo si alguien estuvo mucho tiempo sin conexión: se vuelve a abrir la matriz desde la nube
@@ -70843,7 +70897,7 @@ function abrirBaseDatosX20(editar) {
 // filas, y solo se reescriben los pedazos que cambiaron.
 // ════════════════════════════════════════════════════════════════
 var X21_UMBRAL = 20000, X21_PEDAZO = 5000;
-var x21Pendientes = [], x21KeysOverride = null, x21Hojas = {}, x21PorProxy = new WeakMap(), x21Seq = 0, x21Entradas = new Map(), x21Abierta = null, x21Cargando = {};
+var x21Pendientes = [], x21KeysOverride = null, x21Hojas = {}, x21PorProxy = new WeakMap(), x21Cargando = {};
 function x21EsFormula(v) { return typeof v === 'string' && (v.charAt(0) === '=' || v.charAt(0) === '{'); }
 function x21Plano(o) { var r = o && x21PorProxy.get(o); return r ? r.t : o; }
 function x21Activo() { for (var h in x21Hojas) return true; return x21Pendientes.length > 0; }
@@ -71102,236 +71156,461 @@ function x21RevertirEn(t, mapa, rec) {
     if (rec) { rec.calc.add(k); rec.nubeSucias.add(k); x21MarcarFormula(rec, k, v); var r = x21FilaDe(k); if (r >= 0) rec.sucios[Math.floor(r / X21_PEDAZO)] = 1; rec.ver++; }
   });
 }
-// Pasa lo anotado desde la última foto a la entrada de deshacer que está abierta
-function x21Cerrar() {
-  var e = x21Abierta ? x21Entradas.get(x21Abierta) : null;
-  function reemplazada(h, rec) {
-    if (!e) return;
-    x21RevertirEn(rec.t, rec.undo, null);
-    if (e.cambios[h]) { x21RevertirEn(rec.t, e.cambios[h], null); delete e.cambios[h]; }
-    if (!Object.prototype.hasOwnProperty.call(e.reemplazos, h)) e.reemplazos[h] = rec.t;
+// ════════════════════════════════════════════════════════════════
+// EXCEL (26) · Deshacer por cambios, como Excel
+// Antes cada paso copiaba el libro entero (hasta 25 copias): con un libro mediano eran
+// ~130 MB y cada cambio tardaba lo que tarda copiar todo. Ahora se guarda una sola "sombra"
+// del libro y cada paso anota solo lo que cambió (dónde, cómo estaba y cómo quedó).
+// · Hasta 100 pasos.
+// · Deshacer solo toca lo que sigue como uno lo dejó: lo que otra persona cambió después
+//   se respeta (así funciona Excel cuando se edita entre varios).
+// · Si otra persona inserta o elimina filas, los pasos se corren con la hoja en vez de borrarse.
+// Las hojas grandes (EXCEL 21) no se copian en la sombra: sus cambios salen de lo que anota el Proxy.
+// ════════════════════════════════════════════════════════════════
+var X26_CLAVES = ['sheets', 'sheetData', 'sheetFormats', 'sheetNotes', 'colWidths', 'sheetCondFormats', 'sheetValidations', 'rangosNombrados', 'sheetHiddenRows', 'sheetHiddenCols', 'sheetGroupsRow', 'sheetGroupsCol', 'macros', 'sheetSparklines', 'sheetGraficos', 'sheetSlicers', 'sheetEscenarios', 'sheetCondFormatsAvanzado', 'sheetControles', 'sheetValidacionNativa', 'sheetAutoFiltro', 'sheetCeldasDesbloqueadas', 'vistasGuardadas', 'sheetMerges', 'sheetFreeze'];
+var X26_CELDAS = { sheetData: 1, sheetFormats: 1, sheetNotes: 1 };
+var X26_MAX_PASOS = 100, X26_MAX_ANOTADO = 1000000;
+var x26 = { S: null, listo: false, id: undefined, abierto: null, ocupado: false, remH: {}, sucio: true, cuenta: new WeakMap(), ocio: null };
+function x26EsGrande(v) { return !!v && typeof v === 'object' && (x21PorProxy.has(v) || x25PorVista.has(v)); }
+function x26EsPlano(v) { return !!v && typeof v === 'object' && !Array.isArray(v) && !x21PorProxy.has(v) && !x25PorVista.has(v); }
+// Copia (como JSON: sin funciones ni propiedades undefined)
+function x26C(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (x26EsGrande(v)) return x21PlanoReal(v);
+  if (Array.isArray(v)) { var a = new Array(v.length); for (var i = 0; i < v.length; i++) a[i] = x26C(v[i]); return a; }
+  if (typeof v.toJSON === 'function') return v.toJSON();
+  var o = {};
+  for (var k in v) { var x = v[k]; if (x !== undefined && typeof x !== 'function') o[k] = x26C(x); }
+  return o;
+}
+// ¿Iguales? (null y undefined cuentan igual; las propiedades undefined no cuentan)
+function x26Eq(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return a == null && b == null;
+  var t = typeof a;
+  if (t !== typeof b) return false;
+  if (t !== 'object') return t === 'number' && a !== a && b !== b;
+  var aa = Array.isArray(a);
+  if (aa !== Array.isArray(b)) return false;
+  if (aa) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (!x26Eq(a[i], b[i])) return false; return true; }
+  var n = 0, k;
+  for (k in a) { var x = a[k]; if (x === undefined || typeof x === 'function') continue; n++; if (!x26Eq(x, b[k])) return false; }
+  for (k in b) { var y = b[k]; if (y === undefined || typeof y === 'function') continue; n--; }
+  return n === 0;
+}
+function x26Marca(proxy) { return { __x26p: proxy }; }
+function x26EsMarca(v) { return !!v && typeof v === 'object' && v.__x26p !== undefined; }
+function x26CopiaRem() { var o = {}; for (var k in x26.remH) o[k] = x26.remH[k]; return o; }
+// La sombra: el libro tal como quedó en el último paso anotado
+function x26Reiniciar() {
+  var S = {};
+  X26_CLAVES.forEach(function (K) {
+    if (K !== 'sheetData') { S[K] = x26C(window[K]); return; }
+    var sd = {}, live = window.sheetData || {};
+    for (var h in live) { var v = live[h]; if (v && x21PorProxy.has(v)) { sd[h] = x26Marca(v); var rec = x21PorProxy.get(v); rec.undo = new Map(); } else if (v !== undefined) sd[h] = x26C(v); }
+    S.sheetData = sd;
+  });
+  x26.S = S; x26.listo = true; x26.abierto = null;
+  x26.id = typeof currentMatrizId !== 'undefined' ? currentMatrizId : null;
+  undoStack.length = 0; redoStack.length = 0;
+  x26Botones();
+}
+function x26Botones() {
+  try {
+    document.getElementById('btnUndo').disabled = !undoStack.length;
+    document.getElementById('btnRedo').disabled = !redoStack.length;
+  } catch (e) {}
+}
+// Diferencias de un objeto (hasta dos niveles: hoja → celda); lo más hondo va entero.
+// Se lleva la cuenta de claves de la sombra: si no falta ninguna, no hace falta buscar borradas.
+function x26DifObj(S, l, ruta, out) {
+  var k, lv, sv, vistas = 0, nuevas = 0, n = 0, cuenta = x26.cuenta.get(S);
+  for (k in l) {
+    lv = l[k];
+    if (lv === undefined || typeof lv === 'function') continue;
+    n++;
+    sv = S[k];
+    if (sv !== undefined) vistas++;
+    if (lv === sv) continue;
+    if (ruta.length < 2 && x26EsPlano(lv) && x26EsPlano(sv)) { x26DifObj(sv, lv, ruta.concat([k]), out); continue; }
+    if (sv !== undefined && x26Eq(sv, lv)) continue;
+    out.push({ r: ruta.concat([k]), a: sv, d: x26C(lv) });
+    if (sv === undefined) nuevas++;
+    S[k] = x26C(lv);
   }
-  var pend = x21Pendientes; x21Pendientes = [];
-  pend.forEach(function (x) { reemplazada(x.h, x.rec); });
-  x21Revisar(reemplazada);
-  Object.keys(x21Hojas).forEach(function (h) {
-    var rec = x21Hojas[h];
-    if (e && rec.undo.size) {
-      var m = e.cambios[h] || (e.cambios[h] = new Map());
-      rec.undo.forEach(function (v, k) { if (!m.has(k)) m.set(k, v); });
+  if (cuenta === undefined || cuenta !== vistas) {
+    var m = 0;
+    for (k in S) {
+      if (S[k] === undefined) { delete S[k]; continue; }
+      lv = l[k];
+      if (lv === undefined || typeof lv === 'function') { out.push({ r: ruta.concat([k]), a: S[k], d: undefined }); delete S[k]; }
+      else m++;
     }
-    rec.undo = new Map();
+    x26.cuenta.set(S, m);
+  } else x26.cuenta.set(S, cuenta + nuevas);
+  return n;
+}
+// Las celdas: las hojas comunes se comparan; las grandes traen anotado lo que cambió
+function x26DifCeldas(S, out) {
+  var live = window.sheetData || {}, vivos = new Set(), h, v, rec, anotar = [];
+  for (h in live) { v = live[h]; if (v && x21PorProxy.has(v)) vivos.add(v); }
+  // 1) hojas que se fueron, se renombraron o cambiaron de tipo (común ↔ grande)
+  for (h in S) {
+    var sv = S[h], lv = live[h];
+    if (x26EsMarca(sv)) {
+      if (lv === sv.__x26p) { anotar.push(h); continue; }
+      rec = x21PorProxy.get(sv.__x26p);
+      // Si ya no está en ninguna parte, se le quita lo que cambió después del último paso
+      if (rec && !vivos.has(sv.__x26p) && rec.undo.size) x21RevertirEn(rec.t, rec.undo, null);
+      if (rec) rec.undo = new Map();
+      out.push({ r: ['sheetData', h], a: rec ? rec.t : undefined, d: undefined }); delete S[h];
+    } else if (lv === undefined || (lv && x21PorProxy.has(lv))) {
+      out.push({ r: ['sheetData', h], a: sv, d: undefined }); delete S[h];
+    }
+  }
+  // 2) hojas nuevas (o que ahora son grandes)
+  for (h in live) {
+    v = live[h];
+    if (v === undefined || h in S) continue;
+    if (v && x21PorProxy.has(v)) { rec = x21PorProxy.get(v); rec.undo = new Map(); out.push({ r: ['sheetData', h], a: undefined, d: rec.t }); S[h] = x26Marca(v); }
+    else { out.push({ r: ['sheetData', h], a: undefined, d: x26C(v) }); S[h] = x26C(v); }
+  }
+  // 3) celda por celda
+  for (h in live) {
+    v = live[h];
+    if (!v || x21PorProxy.has(v) || !x26EsPlano(S[h])) continue;
+    // La hoja que pasa de X21_UMBRAL celdas se empieza a vigilar (EXCEL 21); ya está igual que la sombra
+    if (x26DifObj(S[h], v, ['sheetData', h], out) >= X21_UMBRAL && x21Envolver(h)) { S[h] = x26Marca(sheetData[h]); x21PorProxy.get(sheetData[h]).undo = new Map(); }
+  }
+  anotar.forEach(function (h2) {
+    var rc = x21PorProxy.get(live[h2]); if (!rc || !rc.undo.size) return;
+    var t = rc.t;
+    rc.undo.forEach(function (viejo, k) { var ahora = t[k]; if (!x26Eq(viejo, ahora)) out.push({ r: ['sheetData', h2, k], a: viejo, d: ahora }); });
+    rc.undo = new Map();
   });
 }
-function x21IdDe(json) { var m = /^\{"__x21":(\d+)/.exec(json || ''); return m ? +m[1] : 0; }
-function x21EstadoJSON(id) {
-  var real = sheetData, f = {}, grandes = [];
-  for (var h in real) { if (x21PorProxy.has(real[h])) { f[h] = {}; grandes.push(h); } else f[h] = real[h]; }
-  var s;
-  sheetData = f;
-  try { s = estadoActualComoJSON(); } finally { sheetData = real; }
-  return '{"__x21":' + id + ',"__x21g":' + JSON.stringify(grandes) + ',' + s.slice(1);
-}
-function x21Recortar(pila) {
-  while (pila.length > 25) { var id = x21IdDe(pila.shift()); if (id) x21Entradas.delete(id); }
-}
-function x21NuevaEntrada() { var id = ++x21Seq; x21Entradas.set(id, { cambios: {}, reemplazos: {} }); return id; }
-// Lo inverso de una entrada, armado con el estado de ahora (para rehacer o volver a deshacer)
-function x21Inversa(e) {
-  var inv = { cambios: {}, reemplazos: {} };
-  Object.keys(e.cambios).forEach(function (h) {
-    var t = x21Plano(sheetData[h]) || {}, m = new Map();
-    e.cambios[h].forEach(function (v, k) { m.set(k, t[k]); });
-    inv.cambios[h] = m;
+// Compara el libro con la sombra y deja la sombra al día. Devuelve los cambios.
+function x26Diferencias() {
+  var out = [], S = x26.S;
+  if (x21Activo()) { try { x21Revisar(function () {}); } catch (e) {} x21Pendientes = []; }
+  X26_CLAVES.forEach(function (K) {
+    if (K === 'sheetData') { if (!x26EsPlano(S.sheetData)) S.sheetData = {}; x26DifCeldas(S.sheetData, out); return; }
+    var lv = window[K], sv = S[K];
+    if (x26EsPlano(lv) && x26EsPlano(sv)) { x26DifObj(sv, lv, [K], out); return; }
+    if (lv === sv || x26Eq(sv, lv)) return;
+    out.push({ r: [K], a: sv, d: x26C(lv) }); S[K] = x26C(lv);
   });
-  Object.keys(e.reemplazos).forEach(function (h) { inv.reemplazos[h] = sheetData[h] ? x21Plano(sheetData[h]) : undefined; });
-  return inv;
+  return out;
 }
-function x21Aplicar(est, e) {
-  var nuevo = est.sheetData || {}, grandes = est.__x21g || [];
-  grandes.forEach(function (h) {
-    if (e && Object.prototype.hasOwnProperty.call(e.reemplazos, h)) {
-      if (e.reemplazos[h] === undefined) delete nuevo[h]; else nuevo[h] = e.reemplazos[h];
-      return;
-    }
-    var cur = sheetData[h], rec = cur ? x21PorProxy.get(cur) : null, t = rec ? rec.t : (cur || {});
-    if (e && e.cambios[h]) {
-      if (rec) e.cambios[h].forEach(function (v, k) { if (!rec.hist.has(k)) rec.hist.set(k, t[k]); });
-      x21RevertirEn(t, e.cambios[h], rec);
-    }
-    nuevo[h] = rec ? rec.p : t;
-  });
-  // Entradas viejas (de antes de que la hoja fuera grande) traen todos los datos
-  sheets = est.sheets; sheetData = nuevo; sheetFormats = est.sheetFormats;
-  sheetNotes = est.sheetNotes || {}; colWidths = est.colWidths || {}; activeSheet = est.activeSheet; ROWS = est.ROWS || ROWS; COLS = est.COLS || COLS;
-  sheetCondFormats = est.sheetCondFormats || sheetCondFormats; sheetValidations = est.sheetValidations || sheetValidations;
-  rangosNombrados = est.rangosNombrados || rangosNombrados;
-  sheetHiddenRows = est.sheetHiddenRows || sheetHiddenRows; sheetHiddenCols = est.sheetHiddenCols || sheetHiddenCols;
-  sheetGroupsRow = est.sheetGroupsRow || sheetGroupsRow; sheetGroupsCol = est.sheetGroupsCol || sheetGroupsCol;
-  macros = est.macros || macros;
-  sheetSparklines = est.sheetSparklines || sheetSparklines; sheetSlicers = est.sheetSlicers || sheetSlicers;
-  sheetGraficos = est.sheetGraficos || sheetGraficos;
-  sheetEscenarios = est.sheetEscenarios || sheetEscenarios;
-  sheetCondFormatsAvanzado = est.sheetCondFormatsAvanzado || sheetCondFormatsAvanzado;
-  sheetControles = est.sheetControles || sheetControles;
-  sheetValidacionNativa = est.sheetValidacionNativa || sheetValidacionNativa;
-  sheetAutoFiltro = est.sheetAutoFiltro || sheetAutoFiltro;
-  sheetCeldasDesbloqueadas = est.sheetCeldasDesbloqueadas || sheetCeldasDesbloqueadas;
-  vistasGuardadas = est.vistasGuardadas || vistasGuardadas;
-  sheetMerges = est.sheetMerges || sheetMerges; sheetFreeze = est.sheetFreeze || sheetFreeze;
-  // Las hojas que volvieron (reemplazadas o borradas) se vigilan de nuevo; lo demás se olvida
-  Object.keys(x21Hojas).forEach(function (h) { var rec = x21Hojas[h]; var sigue = false; for (var n in sheetData) if (sheetData[n] === rec.p) sigue = true; if (!sigue) delete x21Hojas[h]; else rec.undo = new Map(); });
-  x21Revisar();
-  Object.keys(x21Hojas).forEach(function (h) { x21Hojas[h].todoSucio = true; });
-  cacheCalculo = null;
-  x21ProgramarGuardado();
+function x26PasoValido() { var p = x26.abierto; return p && undoStack[undoStack.length - 1] === p ? p : null; }
+function x26PasoAbierto() { return x26.ocupado ? null : x26PasoValido(); }
+// Pasa lo que cambió al paso abierto (o, si no hay, a la sombra sin anotarlo)
+function x26Cerrar(anotar) {
+  if (!x26.listo) return;
+  x26.sucio = false;
+  if ((typeof currentMatrizId !== 'undefined' ? currentMatrizId : null) !== x26.id) { x26Reiniciar(); return; }
+  var dif = x26Diferencias(), p = anotar ? x26PasoValido() : null;
+  x26MarcarTocadas(dif);
+  if (p && dif.length) { for (var i = 0; i < dif.length; i++) p.e.push(dif[i]); p.hoja2 = activeSheet; p.R2 = ROWS; p.C2 = COLS; }
+}
+function x26MarcarTocadas(lista) {
+  if (typeof nubeEstTocada !== 'function') return;
+  for (var i = 0; i < lista.length; i++) { var r = lista[i].r; if (r.length === 3 && (r[0] === 'sheetData' || r[0] === 'sheetFormats')) nubeEstTocada(r[1], r[2]); }
+}
+function x26Absorber() { if (x26.listo) { x26.sucio = false; x26Diferencias(); } }
+// Después de cada cambio (autoSave) se compara en un rato libre; así, al hacer el próximo
+// cambio, ya no hay nada que buscar y el paso nuevo se abre al instante
+function x26Ensuciar() {
+  x26.sucio = true;
+  if (!x26.listo || x26.ocio) return;
+  x26.ocio = setTimeout(function () {
+    var correr = function () { x26.ocio = null; if (x26.sucio && !x26.ocupado) { x26.sucio = false; x26Cerrar(true); } };
+    if (window.requestIdleCallback) requestIdleCallback(correr, { timeout: 1500 }); else correr();
+  }, 200);
 }
 (function () {
-  var oS = snapshot, oU = undo, oR = redo;
-  snapshot = function () {
-    x21Cerrar();
-    if (!x21Activo() || grabandoMacro) { x21Abierta = null; return oS.apply(this, arguments); }
-    var id = x21NuevaEntrada(), json = x21EstadoJSON(id);
-    undoStack.push(json); marcarHoraDeshacer(json); x21Recortar(undoStack);
-    x21Abierta = id;
-    redoStack.forEach(function (j) { var i2 = x21IdDe(j); if (i2) x21Entradas.delete(i2); });
-    redoStack.length = 0;
-    document.getElementById('btnUndo').disabled = false;
-    document.getElementById('btnRedo').disabled = true;
-  };
-  undo = function () {
-    if (!undoStack.length) return;
-    var id = x21IdDe(undoStack[undoStack.length - 1]);
-    if (!id && !x21Activo()) return oU.apply(this, arguments);
-    soltarCeldaEnfocadaSinEditar();
-    x21Cerrar();
-    var e = id ? x21Entradas.get(id) : { cambios: {}, reemplazos: {} };
-    if (!id) Object.keys(x21Hojas).forEach(function (h) { e.reemplazos[h] = x21Hojas[h].t; });
-    var rid = ++x21Seq; x21Entradas.set(rid, id ? x21Inversa(e) : { cambios: {}, reemplazos: e.reemplazos });
-    redoStack.push(x21EstadoJSON(rid)); x21Recortar(redoStack);
-    var est = JSON.parse(undoStack.pop());
-    if (!id) Object.keys(x21Hojas).forEach(function (h) { delete x21Hojas[h]; });
-    x21Aplicar(est, id ? e : null);
-    if (id) x21Entradas.delete(id);
-    x21Abierta = null;
-    ccSaltarProximo = true; buildTable(); autoSave(); ccSaltarProximo = false;
-    if (!undoStack.length) document.getElementById('btnUndo').disabled = true;
-    document.getElementById('btnRedo').disabled = false;
-  };
-  redo = function () {
-    if (!redoStack.length) return;
-    var id = x21IdDe(redoStack[redoStack.length - 1]);
-    if (!id && !x21Activo()) return oR.apply(this, arguments);
-    soltarCeldaEnfocadaSinEditar();
-    x21Cerrar();
-    var e = id ? x21Entradas.get(id) : { cambios: {}, reemplazos: {} };
-    var uid = ++x21Seq; x21Entradas.set(uid, id ? x21Inversa(e) : { cambios: {}, reemplazos: {} });
-    var json = x21EstadoJSON(uid); undoStack.push(json); marcarHoraDeshacer(json); x21Recortar(undoStack);
-    var est = JSON.parse(redoStack.pop());
-    x21Aplicar(est, id ? e : null);
-    if (id) x21Entradas.delete(id);
-    x21Abierta = uid;
-    ccSaltarProximo = true; buildTable(); autoSave(); ccSaltarProximo = false;
-    document.getElementById('btnUndo').disabled = false;
-    if (!redoStack.length) document.getElementById('btnRedo').disabled = true;
-  };
+  var oA = autoSave, oB = buildTable;
+  autoSave = function () { x26Ensuciar(); return oA.apply(this, arguments); };
+  buildTable = function () { x26.sucio = true; return oB.apply(this, arguments); };
 })();
-// Deshacer / rehacer con otras personas en el libro: lo que llegó de otros después del
-// punto al que se vuelve no se deshace (en Excel 365, deshacer solo revierte lo propio)
-var nubeSnapSeq = [], nubeRedoSeq = [];
-(function () {
-  var oS = snapshot, oU = undo, oR = redo;
-  function conservar(desde) {
-    var out = [];
-    if (typeof nubeSync === 'undefined' || !currentMatrizId) return out;
-    Object.keys(nubeSync.remotos).forEach(function (clave) {
-      var r = nubeSync.remotos[clave]; if (r.seq <= desde) return;
-      var p1 = clave.indexOf('|'), p2 = clave.lastIndexOf('|'), h = clave.slice(0, p1), campo = clave.slice(p1 + 1, p2), k = clave.slice(p2 + 1);
-      var cont = campo === 'datos' ? sheetData[h] : sheetFormats[h]; if (!cont) return;
-      var actual = campo === 'datos' ? nubeValor(cont[k]) : nubeFormatoTexto(cont[k]);
-      if (actual === r.v) out.push({ h: h, campo: campo, k: k, v: cont[k] });   // sigue como lo dejó la otra persona
+function x26Vacio(p) { return !p.e.length && !(p.ops && p.ops.length); }
+function x26Recortar(pila) {
+  var total = 0; pila.forEach(function (p) { total += p.e.length; });
+  while (pila.length > X26_MAX_PASOS || (pila.length > 1 && total > X26_MAX_ANOTADO)) total -= pila.shift().e.length;
+}
+function x26Leer(r) {
+  var o = window[r[0]];
+  for (var i = 1; i < r.length; i++) { if (o == null || typeof o !== 'object') return undefined; o = o[r[i]]; }
+  return o;
+}
+function x26Poner(r, v) {
+  if (r.length === 1) { window[r[0]] = v; return; }
+  var o = window[r[0]];
+  if (o == null || typeof o !== 'object') o = window[r[0]] = {};
+  for (var i = 1; i < r.length - 1; i++) { if (o[r[i]] == null || typeof o[r[i]] !== 'object') o[r[i]] = {}; o = o[r[i]]; }
+  if (v === undefined) delete o[r[r.length - 1]]; else o[r[r.length - 1]] = v;
+}
+// Vuelve cada cambio a "nuevo" solo si todavía está como "esperado"
+function x26Aplicar(lista, nuevo, esperado, alReves) {
+  var saltadas = 0;
+  for (var j = 0; j < lista.length; j++) {
+    var e = lista[alReves ? lista.length - 1 - j : j], cur = x26Leer(e.r);
+    if (e.r.length === 1 && e.r[0] === 'sheets' && Array.isArray(e[esperado]) && Array.isArray(e[nuevo]) && Array.isArray(cur)) {
+      // La lista de hojas: se quita o agrega lo mío sin tocar las hojas que agregó otra persona
+      window.sheets = nubeMezclarHojas(e[esperado], e[nuevo], cur);
+      continue;
+    }
+    var igual = cur && typeof cur === 'object' && x21PorProxy.has(cur) ? x21Plano(cur) === e[esperado] || x26Eq(cur, e[esperado]) : x26Eq(cur, e[esperado]);
+    if (!igual) { saltadas++; continue; }
+    var v = e[nuevo];
+    x26Poner(e.r, v && typeof v === 'object' && x26EsGrande(v) ? v : x26C(v));
+  }
+  return saltadas;
+}
+function x26HuboRemoto(p) {
+  var a = p.rem0 || {};
+  if ((x26.remH['*'] || 0) !== (a['*'] || 0)) return true;
+  return (p.ops || []).some(function (op) { return (x26.remH[op.h] || 0) !== (a[op.h] || 0); });
+}
+// Filas o columnas con cambios de otros en medio: se deshacen con la operación contraria
+function x26EstructuraOtraVez(p, deshacer) {
+  var ops = deshacer ? p.ops.slice().reverse() : p.ops;
+  ops.forEach(function (op) {
+    if (sheets.indexOf(op.h) === -1) return;
+    var n = deshacer ? -op.n : op.n;
+    if (op.h === activeSheet && n > 0 && !op.banda) { if (op.eje === 'f') ROWS = Math.min(MAX_FILAS_HOJA, ROWS + n); else COLS = Math.min(MAX_COLUMNAS, COLS + n); }
+    aplicarMovimientoEstructura(op.h, crearMapaEstructura(op.eje, op.desde, n, op.banda));
+    if (deshacer) (op.perdidos || []).forEach(function (x) {
+      var cont = window[x.K] && window[x.K][x.h]; if (!cont) { if (!window[x.K]) return; cont = window[x.K][x.h] = {}; }
+      var cur = cont[x.k];
+      if (x.formula ? typeof cur === 'string' && cur.indexOf('#REF!') !== -1 : (cur === undefined || cur === '')) cont[x.k] = x26C(x.v);
     });
-    return out;
+  });
+}
+function x26Rehacer(p, deshacer) {
+  var est = !!(p.ops && p.ops.length), enNube = typeof nubeEstActiva === 'function' && nubeEstActiva();
+  var remoto = est && enNube && x26HuboRemoto(p);
+  x26.ocupado = true;
+  if (est && enNube) nubeEst.deshaciendo = true;
+  try {
+    if (remoto) x26EstructuraOtraVez(p, deshacer);
+    else x26Aplicar(p.e, deshacer ? 'a' : 'd', deshacer ? 'd' : 'a', deshacer);
+  } finally { x26.ocupado = false; }
+  x26MarcarTocadas(x26Diferencias());
+  // A los demás les llega como operación (la contraria, o la misma otra vez)
+  if (est && enNube && !remoto) {
+    if (deshacer) p.ops.slice().reverse().forEach(function (op) { nubeEstAnotar(nubeEstInversa(op), false); });
+    else p.ops.forEach(function (op) { var o = nubeEstCopia(op); o.id = nubeEstId(); o.autor = (currentUser && currentUser.email) || ''; nubeEstAnotar(o, false); });
   }
-  function reponer(lista) {
-    if (!lista.length) return;
-    applyingRemote = true;
-    try {
-      lista.forEach(function (x) {
-        var cont = x.campo === 'datos' ? (sheetData[x.h] || (sheetData[x.h] = {})) : (sheetFormats[x.h] || (sheetFormats[x.h] = {}));
-        if (x.v === undefined) delete cont[x.k]; else cont[x.k] = x.v;
-      });
-    } finally { applyingRemote = false; }
-    try { renderAllCells(); } catch (e) {}
+  x26Absorber();
+  p.rem0 = x26CopiaRem();
+  var hoja = deshacer ? p.hoja : (p.hoja2 || p.hoja);
+  if (hoja && sheets.indexOf(hoja) !== -1) {
+    activeSheet = hoja;
+    var R = deshacer ? p.R : (p.R2 || p.R), C = deshacer ? p.C : (p.C2 || p.C);
+    if (R) ROWS = R; if (C) COLS = C;
   }
-  function podar() {
-    // Lo que llegó antes del punto más viejo al que se puede volver ya no hace falta
-    var min = Math.min(nubeSnapSeq.length ? nubeSnapSeq[0] : Infinity, nubeRedoSeq.length ? nubeRedoSeq[0] : Infinity);
-    if (min === Infinity) min = typeof nubeSync !== 'undefined' ? nubeSync.seq : 0;
-    if (typeof nubeSync !== 'undefined') Object.keys(nubeSync.remotos).forEach(function (k) { if (nubeSync.remotos[k].seq <= min) delete nubeSync.remotos[k]; });
+  cacheCalculo = null;
+  ccSaltarProximo = true;
+  try { buildTable(); autoSave(); }
+  finally { ccSaltarProximo = false; if (est && enNube) nubeEst.deshaciendo = false; }
+}
+snapshot = function () {
+  if (typeof vbaSombraAntes === 'function') { try { vbaSombraAntes(); } catch (eSom) {} }
+  if (grabandoMacro) _macroEstadoAntes = estadoActualComoJSON();
+  if (!x26.listo) x26Reiniciar();
+  if (x26.sucio || (typeof currentMatrizId !== 'undefined' ? currentMatrizId : null) !== x26.id) { x26.sucio = false; x26Cerrar(true); }
+  redoStack.length = 0;
+  var p = x26PasoValido();
+  if (p && x26Vacio(p)) {
+    // El paso anterior no cambió nada: se usa el mismo
+    p.t = Date.now(); p.hoja = activeSheet; p.R = ROWS; p.C = COLS; p.rem0 = x26CopiaRem();
+  } else {
+    p = { e: [], t: Date.now(), hoja: activeSheet, R: ROWS, C: COLS, rem0: x26CopiaRem() };
+    undoStack.push(p); x26.abierto = p;
+    x26Recortar(undoStack);
   }
-  snapshot = function () {
-    var r = oS.apply(this, arguments);
-    nubeSnapSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
-    while (nubeSnapSeq.length > undoStack.length) nubeSnapSeq.shift();
-    nubeRedoSeq.length = redoStack.length;
-    podar();
-    return r;
-  };
-  undo = function () {
-    if (!undoStack.length) return oU.apply(this, arguments);
-    var desde = nubeSnapSeq.length >= undoStack.length ? nubeSnapSeq.pop() : 0, quedan = conservar(desde);
-    var r = oU.apply(this, arguments);
-    nubeRedoSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
-    reponer(quedan);
-    return r;
-  };
-  redo = function () {
-    if (!redoStack.length) return oR.apply(this, arguments);
-    var desde = nubeRedoSeq.length >= redoStack.length ? nubeRedoSeq.pop() : 0, quedan = conservar(desde);
-    var r = oR.apply(this, arguments);
-    nubeSnapSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
-    while (nubeSnapSeq.length > undoStack.length) nubeSnapSeq.shift();
-    reponer(quedan);
-    return r;
-  };
-})();
-// Deshacer / rehacer una inserción o eliminación de filas/columnas: a los demás les llega
-// como la operación contraria (o la misma otra vez), no como cientos de celdas movidas
+  try { document.getElementById('btnUndo').disabled = false; document.getElementById('btnRedo').disabled = true; } catch (e) {}
+};
+undo = function () {
+  if (!x26.listo || !undoStack.length) return;
+  soltarCeldaEnfocadaSinEditar();
+  x26Cerrar(true);
+  while (undoStack.length && x26Vacio(undoStack[undoStack.length - 1])) undoStack.pop();
+  x26.abierto = null;
+  if (!undoStack.length) { x26Botones(); return; }
+  var p = undoStack.pop();
+  x26Rehacer(p, true);
+  redoStack.push(p); x26Recortar(redoStack);
+  x26Botones();
+};
+redo = function () {
+  if (!x26.listo || !redoStack.length) return;
+  soltarCeldaEnfocadaSinEditar();
+  x26Cerrar(false);
+  var p = redoStack.pop();
+  x26Rehacer(p, false);
+  undoStack.push(p); x26.abierto = p; x26Recortar(undoStack);
+  x26Botones();
+};
+// ── Lo que llega de otras personas no entra en mis pasos ──
+// Celda por celda (fase 1): antes de escribir, lo mío pendiente se pasa al paso abierto;
+// después, la sombra queda con lo que llegó.
+function x26AntesRemoto(K, h, k) {
+  if (!x26.listo) return;
+  var live = window[K] && window[K][h], p = x26PasoValido();
+  if (live && x21PorProxy.has(live)) {
+    var rc = x21PorProxy.get(live);
+    if (rc.undo.has(k)) { var viejo = rc.undo.get(k), ahora = rc.t[k]; if (!x26Eq(viejo, ahora)) { if (p) p.e.push({ r: [K, h, k], a: viejo, d: ahora }); nubeEstTocada(h, k); } rc.undo.delete(k); }
+    return;
+  }
+  var S = x26.S[K] && x26.S[K][h];
+  if (x26EsMarca(S)) return;
+  var sv = S ? S[k] : undefined, cur = live ? live[k] : undefined;
+  if (!x26Eq(sv, cur)) { if (p) p.e.push({ r: [K, h, k], a: sv, d: x26C(cur) }); nubeEstTocada(h, k); }
+}
+function x26DespuesRemoto(K, h, k) {
+  if (!x26.listo) return;
+  x26.remH[h] = (x26.remH[h] || 0) + 1;
+  var live = window[K] && window[K][h];
+  if (live && x21PorProxy.has(live)) { x21PorProxy.get(live).undo.delete(k); return; }
+  var SK = x26.S[K] || (x26.S[K] = {});
+  if (x26EsMarca(SK[h])) return;
+  var S = SK[h] || (SK[h] = {}), v = live ? live[k] : undefined, c = x26.cuenta.get(S), habia = S[k] !== undefined;
+  if (v === undefined) delete S[k]; else S[k] = x26C(v);
+  if (c !== undefined) x26.cuenta.set(S, c + (S[k] !== undefined ? 1 : 0) - (habia ? 1 : 0));
+}
+// Documento principal que llega de otros (comentarios, anchos, hojas…)
 (function () {
-  var oS = snapshot, oU = undo, oR = redo;
-  function alinear() {
-    while (nubeEst.opsSnap.length > undoStack.length) nubeEst.opsSnap.shift();
-    while (nubeEst.opsSnap.length < undoStack.length) nubeEst.opsSnap.unshift([]);
-  }
-  snapshot = function () {
-    var r = oS.apply(this, arguments);
-    nubeEst.opsSnap.push([]); alinear();
-    nubeEst.opsRedo.length = 0;
-    return r;
-  };
-  undo = function () {
-    if (!undoStack.length) return oU.apply(this, arguments);
-    alinear();
-    var ops = nubeEst.opsSnap.pop() || [];
-    nubeEst.deshaciendo = true;
-    try { var r = oU.apply(this, arguments); } finally { nubeEst.deshaciendo = false; }
-    nubeEst.opsRedo.push(ops);
-    while (nubeEst.opsRedo.length > redoStack.length) nubeEst.opsRedo.shift();
-    if (nubeEstActiva()) ops.slice().reverse().forEach(function (op) { nubeEstAnotar(nubeEstInversa(op), false); });
-    return r;
-  };
-  redo = function () {
-    if (!redoStack.length) return oR.apply(this, arguments);
-    while (nubeEst.opsRedo.length < redoStack.length) nubeEst.opsRedo.unshift([]);
-    var ops = nubeEst.opsRedo.pop() || [];
-    nubeEst.deshaciendo = true;
-    try { var r = oR.apply(this, arguments); } finally { nubeEst.deshaciendo = false; }
-    nubeEst.opsSnap.push(ops); alinear();
-    if (nubeEstActiva()) ops.forEach(function (op) { var o = nubeEstCopia(op); o.id = nubeEstId(); o.autor = (currentUser && currentUser.email) || ''; nubeEstAnotar(o, false); });
-    return r;
+  var oC = cargarEstadoDesdeObjeto;
+  cargarEstadoDesdeObjeto = function () {
+    var remoto = applyingRemote && x26.listo;
+    if (remoto) x26Cerrar(true);
+    try { return oC.apply(this, arguments); }
+    finally { if (remoto) { x26.remH['*'] = (x26.remH['*'] || 0) + 1; x26Absorber(); } }
   };
 })();
+// Filas o columnas que insertó o eliminó otra persona: mis pasos se corren igual que la hoja
+function x26AntesEstructuraRemota() { if (x26.listo) x26Cerrar(true); }
+function x26DespuesEstructuraRemota(op) {
+  if (!x26.listo) return;
+  x26.remH[op.h] = (x26.remH[op.h] || 0) + 1;
+  x26Absorber();
+  var mapa = crearMapaEstructura(op.eje, op.desde, op.n, op.banda);
+  [undoStack, redoStack].forEach(function (pila) {
+    // Un paso que también movía filas ya no se puede volver atrás sin desordenar: se corta ahí
+    for (var i = pila.length - 1; i >= 0; i--) if (pila[i].ops && pila[i].ops.length) { pila.splice(0, i + 1); break; }
+    pila.forEach(function (p) { p.e = x26CorrerCambios(p.e, op, mapa); });
+  });
+  x26Botones();
+}
+function x26CorrerCambios(lista, op, mapa) {
+  var out = [];
+  lista.forEach(function (e) {
+    var K = e.r[0], h = e.r[1], r = e.r, a = e.a, d = e.d;
+    if (K === 'rangosNombrados') { if (JSON.stringify([a, d]).indexOf(op.h) === -1) out.push(e); return; }   // pueden apuntar a esa hoja
+    if (h === op.h && K !== 'sheets') {
+      if (!X26_CELDAS[K] || r.length !== 3) return;          // anchos, combinadas, reglas… de esa hoja: no se pueden correr
+      var m = /^([A-Z]{1,3})(\d+)$/.exec(r[2]); if (!m) { out.push(e); return; }
+      var p = mapa.pt(parseInt(m[2], 10) - 1, colIndex(m[1])); if (!p) return;   // la celda ya no existe
+      r = [K, h, cellId(p[0], p[1])];
+    }
+    if (K === 'sheetData' && r.length === 3) {
+      if (typeof a === 'string' && a.charAt(0) === '=') a = reescribirReferenciasEstructura(a, h, op.h, mapa);
+      if (typeof d === 'string' && d.charAt(0) === '=') d = reescribirReferenciasEstructura(d, h, op.h, mapa);
+    }
+    out.push({ r: r, a: a, d: d });
+  });
+  return out;
+}
+// Lo que se pierde al eliminar filas o columnas (para deshacer aunque otros hayan cambiado la hoja)
+function x26AntesEliminar(hoja, mapa) {
+  var guardado = { celdas: [], formulas: [] };
+  ['sheetData', 'sheetFormats', 'sheetNotes'].forEach(function (K) {
+    var obj = window[K] && window[K][hoja]; if (!obj) return;
+    Object.keys(obj).forEach(function (k) {
+      var m = /^([A-Z]{1,3})(\d+)$/.exec(k); if (!m) return;
+      if (!mapa.pt(parseInt(m[2], 10) - 1, colIndex(m[1]))) guardado.celdas.push({ K: K, h: hoja, k: k, v: x26C(obj[k]) });
+    });
+  });
+  sheets.forEach(function (h) {
+    var d = sheetData[h]; if (!d) return;
+    var rc = x21Rec(h), ks = rc ? Array.from(rc.formulas) : Object.keys(d);
+    ks.forEach(function (k) { var v = d[k]; if (typeof v === 'string' && v.charAt(0) === '=' && v.indexOf('#REF!') === -1) guardado.formulas.push({ h: h, k: k, v: v }); });
+  });
+  return guardado;
+}
+function x26DespuesEliminar(hoja, mapa, guardado) {
+  var perdidos = guardado.celdas.slice();
+  guardado.formulas.forEach(function (f) {
+    var k = f.k;
+    if (f.h === hoja) { var m = /^([A-Z]{1,3})(\d+)$/.exec(k); if (!m) return; var p = mapa.pt(parseInt(m[2], 10) - 1, colIndex(m[1])); if (!p) return; k = cellId(p[0], p[1]); }
+    var ahora = (sheetData[f.h] || {})[k];
+    if (typeof ahora === 'string' && ahora.indexOf('#REF!') !== -1) perdidos.push({ K: 'sheetData', h: f.h, k: f.k, v: f.v, formula: true });
+  });
+  return perdidos;
+}
+// 🕘 Historial de deshacer: se describe cada paso con lo que anotó
+function x26Describir(p) {
+  if (p.ops && p.ops.length) {
+    var op = p.ops[0], que = op.eje === 'f' ? 'fila' : 'columna', n = Math.abs(op.n);
+    return (op.n > 0 ? 'Insertó ' : 'Eliminó ') + n + ' ' + que + (n > 1 ? 's' : '') + ' en ' + op.h;
+  }
+  var celdas = [], hojas = {}, otras = {};
+  p.e.forEach(function (e) {
+    if (e.r[0] === 'sheetData' && e.r.length === 3) { celdas.push(e); hojas[e.r[1]] = 1; }
+    else otras[e.r[0] + (e.r.length === 2 && e.r[0] === 'sheetData' ? ':' + (e.a === undefined ? '+' : e.d === undefined ? '-' : '=') : '')] = e;
+  });
+  var corto = function (t) { t = t == null ? '' : String(t); return t.length > 22 ? t.slice(0, 21) + '…' : t; };
+  if (otras.sheets || otras['sheetData:+'] || otras['sheetData:-']) {
+    if (otras['sheetData:+'] && !otras['sheetData:-']) return 'Agregó la hoja ' + otras['sheetData:+'].r[1];
+    if (otras['sheetData:-'] && !otras['sheetData:+']) return 'Quitó la hoja ' + otras['sheetData:-'].r[1];
+    return 'Cambió las hojas (nombre, orden o contenido)';
+  }
+  if (celdas.length) {
+    var vistas = {}, unicas = celdas.filter(function (e) { var k = e.r[1] + '!' + e.r[2]; if (vistas[k]) return false; vistas[k] = 1; return true; });
+    var h = unicas[0].r[1], pre = h !== activeSheet ? h + '!' : '';
+    if (unicas.length === 1) {
+      var c = unicas[0], a = celdas.filter(function (e) { return e.r[2] === c.r[2] && e.r[1] === c.r[1]; })[0].a, b = x26Leer(c.r) === undefined && c.d === undefined ? undefined : c.d;
+      if (b == null || b === '') return 'Borró ' + pre + c.r[2] + ' ("' + corto(a) + '")';
+      if (a == null || a === '') return 'Escribió "' + corto(b) + '" en ' + pre + c.r[2];
+      return 'Cambió ' + pre + c.r[2] + ': "' + corto(a) + '" → "' + corto(b) + '"';
+    }
+    var ids = unicas.map(function (e) { return e.r[2]; }).sort(function (x, y) { return filaDe(x) - filaDe(y) || colDe(x) - colDe(y); });
+    var vacias = unicas.filter(function (e) { return e.d == null || e.d === ''; }).length;
+    var rango = ids[0] + ':' + ids[ids.length - 1];
+    if (vacias === unicas.length) return 'Borró ' + unicas.length + ' celdas (' + rango + ')';
+    return 'Cambió ' + unicas.length + ' celdas en ' + (Object.keys(hojas).length === 1 ? pre : '') + rango;
+  }
+  if (otras.sheetFormats) return 'Cambió el formato de celdas';
+  if (otras.colWidths) return 'Cambió anchos, vista u opciones de la hoja';
+  if (otras.sheetCondFormats || otras.sheetCondFormatsAvanzado) return 'Cambió el formato condicional';
+  if (otras.sheetNotes) return 'Cambió notas o comentarios';
+  if (otras.sheetGraficos) return 'Cambió gráficos, formas o imágenes';
+  if (otras.rangosNombrados) return 'Cambió nombres o tablas';
+  if (otras.sheetMerges) return 'Combinó o separó celdas';
+  return 'Otro cambio (filtros, protección, opciones…)';
+}
+abrirHistorialDeshacer = function () {
+  x26Cerrar(true);
+  var lista = undoStack.filter(function (p) { return !x26Vacio(p); }), n = lista.length, esc = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  if (!n) { abrirPanel('🕘 Historial de deshacer', '<div class="mcrNota">No hay cambios para deshacer.</div>', [{ texto: 'Cerrar', ok: true }]); return; }
+  var filas = [];
+  for (var i = n - 1, k = 1; i >= 0; i--, k++) {
+    var t = lista[i].t, hora = t ? new Date(t).toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' }) : '';
+    filas.push('<button type="button" class="hdItem" data-pasos="' + k + '"><span class="hdNum">' + k + '</span><span class="hdTxt">' + esc(x26Describir(lista[i])) + '</span><span class="hdHora">' + hora + '</span></button>');
+  }
+  abrirPanel('🕘 Historial de deshacer', '<div class="mcrNota">Lo más reciente va primero. Tocá un cambio para deshacer hasta ahí (ese y todos los de arriba). Después podés rehacer con ↷. Se guardan hasta ' + X26_MAX_PASOS + ' cambios.</div><div class="hdLista">' + filas.join('') + '</div>', [{ texto: 'Cerrar', ok: true }]);
+  document.querySelectorAll('.hdItem').forEach(function (b) {
+    b.addEventListener('mouseenter', function () { var p = parseInt(b.dataset.pasos, 10); document.querySelectorAll('.hdItem').forEach(function (x) { x.classList.toggle('marcado', parseInt(x.dataset.pasos, 10) <= p); }); });
+    b.addEventListener('click', function () {
+      var p = parseInt(b.dataset.pasos, 10);
+      cerrarPanel();
+      for (var j = 0; j < p; j++) undo();
+      document.getElementById('saveStatus').textContent = '↶ Se deshicieron ' + p + ' cambio(s)';
+    });
+  });
+};
 // Historial: las hojas vigiladas no se copian; sus cambios salen de lo anotado
 (function () {
   var oReg = registrarHistorialLocal, oFoto = fotoDeDatosHistorial;

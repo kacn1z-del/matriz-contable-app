@@ -26,6 +26,9 @@ Nada de esto toca el Firebase de verdad: los emuladores usan el proyecto `demo-m
 - `p3.js`: hoja nueva y renombrar mientras el otro está en ella.
 - `p6-estructura.js`: insertar y eliminar filas y columnas mientras el otro escribe, los dos a la vez, deshacer.
 - `p7-principal.js`: comentarios, anchos, nombres de rango y hojas nuevas cambiados por los dos a la vez.
+- `p8-deshacer.js`: deshacer y rehacer de una persona (100 pasos, muchos tipos de cambio, hojas grandes, historial).
+- `p9-deshacer-vivo.js`: deshacer entre dos personas (cada uno lo suyo; el historial sobrevive a filas de otros).
+- `p10-hojas-grandes.js`: hoja de 3000 filas con celdas combinadas hacia abajo; se dibuja por partes sin cortar combinadas ni desalinear columnas.
 - `p4-roles.js`: comentarista, lector y vuelta a editor (solo con emulador).
 - `p5-produccion.js`: la versión de producción con las reglas nuevas (solo con emulador).
 - `prueba-reglas.js`: las reglas solas.
