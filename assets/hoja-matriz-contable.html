@@ -15672,7 +15672,7 @@ function resolverTablaEstructurada(def, spec) {
         for (var c9 = c1; c9 <= c2; c9++) { if (String(computeValueEnHoja(def.hoja, cellId(r1, c9))).trim().toLowerCase() === bq) { ix = c9; break; } }
         if (ix === -1) return null; cols.push(ix);
       } else if (it) {
-        var buscada = it.toLowerCase(), idx = -1;
+        var buscada = it.replace(/'(.)/g, '$1').toLowerCase(), idx = -1; // en Excel ' escapa # [ ] ' dentro del nombre de columna
         for (var c = c1; c <= c2; c++) {
           var enc = String(computeValueEnHoja(def.hoja, cellId(r1, c))).trim().toLowerCase();
           if (enc === buscada) { idx = c; break; }
@@ -15700,7 +15700,7 @@ function resolverTablaEstructurada(def, spec) {
 function sustituirRangosNombrados(expr) {
   if (!Object.keys(rangosNombrados).length) return expr;
   var out = '', i = 0, inStr = false, strChar = '';
-  var reToken = /^[A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_]*/;
+  var reToken = /^[\p{L}_\\][\p{L}\p{N}_.]*/u; // cualquier alfabeto (Таблица1, 表1…) y como Excel: \_Prima.1
   while (i < expr.length) {
     var ch = expr.charAt(i);
     if (!inStr && (ch === '"' || ch === "'")) { inStr = true; strChar = ch; out += ch; i++; continue; }
@@ -15725,7 +15725,7 @@ function sustituirRangosNombrados(expr) {
         }
       }
     }
-    if (/[A-Za-zÁÉÍÓÚÑáéíóúñ_]/.test(ch)) {
+    if (/[\p{L}_\\]/u.test(ch)) {
       var m = reToken.exec(expr.slice(i));
       var token = m[0];
       var defTabla = rangosNombrados[token.toUpperCase()];
@@ -15831,7 +15831,7 @@ function partirPorOperadores(expr) {
 // primera suma, en silencio. Esta función evalúa cada pedazo por separado y
 // luego hace la cuenta. Devuelve undefined si la expresión no es de este tipo.
 function evaluarOperacionMezclada(expr) {
-  if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ_.]\(/.test(expr)) return undefined;
+  if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ_.]\(|[A-Za-z][A-Za-z.]*\d+\(/.test(expr)) return undefined;
   var info = partirPorOperadores(expr);
   if (!info) return undefined;
   var anteriorCrudo = modoNumeroCrudo;
@@ -16011,6 +16011,10 @@ function rangeVals(a) {
 function resolveArg(a) {
   a = (a || '').trim();
   if ((a.startsWith('"') && a.endsWith('"')) || (a.startsWith("'") && a.endsWith("'"))) return a.slice(1, -1);
+  // Argumento entre paréntesis ((2+3), (B3-C3)): se calcula lo de adentro. Antes volvía como texto, y
+  // SI(1;(2+3)) daba "(2+3)", ABS(-(2-5)) daba 2 y SI.ERROR(-(B3-C3);"") daba el texto "-(B3-C3)"
+  // (B3) o (BUSCARV(...)) como argumento: se quitan los paréntesis de afuera, salvo que adentro haya una comparación (A1=B1), que se evalúa entera más abajo
+  if (a.charAt(0) === '(') { var adentro = x27SinParentesisExternos(a); if (adentro !== null && adentro.trim() !== '' && !/[=<>]/.test(adentro.replace(/"(?:[^"]|"")*"/g, '""'))) return resolveArg(adentro); }
   var refHoja = parseRefConHoja(a);
   if (refHoja) return computeValueEnHoja(refHoja.hoja, refHoja.celda);
   if (/^[A-Za-z]+\d+$/.test(a)) return computeValue(a.toUpperCase());
@@ -16030,7 +16034,8 @@ function resolveArg(a) {
   // de afuera trabajaba con ese texto (REDONDEAR(B2/3;2) daba 0, SI(SUMA(...)>50;...)
   // comparaba contra el texto "SUMA(...)"). Ahora se calcula; si no se puede,
   // se devuelve el texto como antes.
-  if (/[A-Za-zÁÉÍÓÚÑáéíóúñ_.]\(/.test(a) || partirPorOperadores(a) || /[\^%{@#]/.test(a.replace(/"[^"]*"/g, ''))) {
+  // (también funciones cuyo nombre termina en número: ATAN2, LOG10, BIN.A.DEC… GRADOS(ATAN2(x;y)) daba 0)
+  if (/[A-Za-zÁÉÍÓÚÑáéíóúñ_.]\(|[A-Za-z][A-Za-z.]*\d+\(/.test(a) || partirPorOperadores(a) || /[\^%{@#]/.test(a.replace(/"[^"]*"/g, ''))) {
     var calculado = computeExpr(a);
     if (calculado !== '#ERROR' && calculado !== '#ERR') return calculado;
   }
@@ -16293,7 +16298,7 @@ function matchCrit(val, crit) {
       var vn = parseFloat(limpiaNum(val));
       switch (ops[i]) {
         case '>=': return vn >= num; case '<=': return vn <= num;
-        case '<>': case '!=': return String(val).toLowerCase() !== crit.substring(2).toLowerCase();
+        case '<>': case '!=': return /[*?]/.test(crit.substring(2)) ? !(x27EsTextoParaComodin(val) && x27RxComodin(crit.substring(2)).test(String(val))) : String(val).toLowerCase() !== crit.substring(2).toLowerCase();
         case '>': return vn > num; case '<': return vn < num;
       }
     }
@@ -16304,10 +16309,7 @@ function matchCrit(val, crit) {
     var nvEq = parseFloat(limpiaNum(val)), ncEq = parseFloat(crit);
     if (crit !== '' && !isNaN(nvEq) && !isNaN(ncEq)) return nvEq === ncEq;
   }
-  if (crit.indexOf('*') >= 0 || crit.indexOf('?') >= 0) {
-    var re = new RegExp('^' + crit.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
-    return re.test(String(val));
-  }
+  if (crit.indexOf('*') >= 0 || crit.indexOf('?') >= 0) return x27EsTextoParaComodin(val) && x27RxComodin(crit).test(String(val));
   return String(val).toLowerCase() === crit.toLowerCase();
 }
 // Posición de un operador de comparación que NO está dentro de paréntesis ni
@@ -16326,6 +16328,8 @@ function indiceOperadorSuperior(c, op) {
 }
 function evalCond(c) {
   c = (c || '').trim();
+  // SI((A1=B1);…): los paréntesis de afuera no cambian la condición (antes la daban siempre por verdadera)
+  for (var vp = 0; vp < 20 && c.charAt(0) === '('; vp++) { var sinP = x27SinParentesisExternos(c); if (sinP === null || sinP.trim() === '') break; c = sinP.trim(); }
   // Primero con el motor nuevo (entiende fechas, ^, %, y compara como Excel); si no puede, como antes
   if (usarMotorNuevo(c)) {
     var rmC = evaluarMotor(prepararExprMotor(c));
@@ -20976,7 +20980,8 @@ function valorMotorDeTexto(s, textoOriginal) {
   if (typeof s === 'number') return isFinite(s) ? MN(s) : ME('#DIV/0!');
   if (s === null || s === undefined) return M_VACIO;
   var t = String(s), tt = t.trim();
-  if (tt === '') return M_VACIO;
+  if (t === '') return M_VACIO;
+  if (tt === '') return MS(t); // " " es texto en Excel (no vacío): SI(A1=" ";…) tiene que dar verdadero
   if (tt.charAt(0) === '#' && RX_ERROR_EXCEL.test(tt)) return ME(tt);
   var up = tt.toUpperCase();
   if (up === 'VERDADERO' || up === 'TRUE') return MB(true);
@@ -47523,8 +47528,8 @@ function* exportarExcelGen() {
           }
           var sinExportar = nombresSinExportarX.v;
           var fxSinNombres;
-          rangosNombrados = sinExportar;
-          try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; }
+          rangosNombrados = sinExportar; pilaEvaluacionFormulas.push(sheetName + '!' + idCelda); // (para Tabla[[#Esta fila],[Col]])
+          try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; pilaEvaluacionFormulas.pop(); }
           var celdaF = { f: formulaParaExcel(expandirFuncionesPropias(fxSinNombres)) };
           var serialFx = numCache === null ? serialExcelDeTexto(String(mostrado)) : null;
           if (mostrado === true || mostrado === false || (numCache === null && /^(VERDADERO|FALSO)$/.test(String(mostrado)))) { celdaF.t = 'b'; celdaF.v = mostrado === true || String(mostrado) === 'VERDADERO'; }
@@ -48078,7 +48083,7 @@ function leerHilosXlsx(xml, personas) {
   (String(xml || '').match(/<(?:\w+:)?threadedComment\b[\s\S]*?(?:\/>|<\/(?:\w+:)?threadedComment>)/g) || []).forEach(function (blk) {
     var tag = blk.match(/^<[^>]*>/)[0];
     var at = function (n) { var m = tag.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : ''; };
-    var texto = desescXmlHilo((blk.match(/<(?:\w+:)?text>([\s\S]*?)<\/(?:\w+:)?text>/) || ['', ''])[1]).replace(/\r\n?/g, '\n');
+    var texto = desescXmlHilo((blk.match(/<(?:\w+:)?text\b[^>]*>([\s\S]*?)<\/(?:\w+:)?text>/) || ['', ''])[1]).replace(/\r\n?/g, '\n');
     // Menciones: "@Nombre Apellido" → "@correo" o "@NombreApellido" (la app usa una palabra por mención)
     var ments = (blk.match(/<(?:\w+:)?mention\s[^>]*\/?>/g) || []).map(function (mt) {
       var g = function (n) { var m = mt.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : ''; };
@@ -48403,9 +48408,18 @@ function escribirEstilosNombradosExcel(leer, escribir) {
 }
 var dxfsExportar = [];
 // ¿Este rango con nombre se puede guardar como nombre definido de Excel?
+// Una tabla viaja como tabla de Excel si tiene encabezado + datos y ninguna celda combinada adentro;
+// si no, sus fórmulas (Tabla1[Col]) se pasan a rangos al exportar
+function x27TablaExportable(rn) {
+  var mf = /^([A-Z]+)(\d+)$/.exec(rn.from || ''), mt = /^([A-Z]+)(\d+)$/.exec(rn.to || rn.from || ''); if (!mf || !mt) return false;
+  var r1 = parseInt(mf[2], 10) - 1, r2 = parseInt(mt[2], 10) - 1 + (rn.totales ? 1 : 0), c1 = colIndex(mf[1]), c2 = colIndex(mt[1]);
+  if (r2 <= r1 || c2 < c1) return false;
+  return !(sheetMerges[rn.hoja] || []).some(function (mg) { return !(mg.r2 < r1 || mg.r1 > r2 || mg.c2 < c1 || mg.c1 > c2); });
+}
 function nombreExportableExcel(k) {
   var rn = rangosNombrados[k];
-  return !!(rn && /^[A-Z_][A-Z0-9_.]*$/i.test(k) && !/^[A-Z]{1,3}\d+$/i.test(k) && /^[A-Z]+\d+$/.test(String(rn.from || '')) && sheets.indexOf(rn.hoja) !== -1);
+  if (rn && rn.esTabla && !x27TablaExportable(rn)) return false;
+  return !!(rn && /^[\p{L}_\\][\p{L}\p{N}_.]*$/u.test(k) && !/^[A-Z]{1,3}\d+$/i.test(k) && !/^[RC]$|^R\d*C\d*$/i.test(k) && /^[A-Z]+\d+$/.test(String(rn.from || '')) && sheets.indexOf(rn.hoja) !== -1);
 }
 function reglasCondBasicasExcel(nombre) {
   var reglas = (sheetCondFormats[nombre] || []).slice().reverse(), xml = '', prio = 100; // la de más prioridad primero
@@ -49725,6 +49739,22 @@ function leerExtrasXlsx(binario) {
           if (Object.keys(hl).length) ex.hilos = Object.assign(ex.hilos || {}, hl);
         });
       } catch (eHl) { console.warn('Comentarios con hilo:', eHl); }
+      // Tablas de Excel (Insertar → Tabla): nombre, rango, fila de totales, filtro y estilo
+      try {
+        (xml.match(/<tablePart\b[^>]*>/g) || []).forEach(function (tp) {
+          var idT = attr(tp, 'r:id'); if (!idT || !relsH[idT]) return;
+          var xt = archivo(resolver(rutaHoja, relsH[idT])), cab = (xt.match(/<table\b[^>]*>/) || [])[0]; if (!cab) return;
+          var nomT = desescapar(attr(cab, 'displayName') || attr(cab, 'name') || ''), refT = (attr(cab, 'ref') || '').replace(/\$/g, '').toUpperCase();
+          var mR = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(refT); if (!nomT || !mR) return;
+          var est = (xt.match(/<tableStyleInfo\b[^>]*>/) || [])[0] || '';
+          (ex.tablas = ex.tablas || []).push({
+            nombre: nomT, c1: mR[1], r1: parseInt(mR[2], 10), c2: mR[3], r2: parseInt(mR[4], 10),
+            encabezado: attr(cab, 'headerRowCount') !== '0', totales: parseInt(attr(cab, 'totalsRowCount') || '0', 10) > 0,
+            filtro: /<autoFilter\b/.test(xt), estiloXl: est ? attr(est, 'name') : null,
+            bandas: est ? { filas: attr(est, 'showRowStripes') !== '0', cols: attr(est, 'showColumnStripes') === '1', primera: attr(est, 'showFirstColumn') === '1', ultima: attr(est, 'showLastColumn') === '1' } : null
+          });
+        });
+      } catch (eTb) { console.warn('Tablas de Excel:', eTb); }
       var co = leerControlesYObjetosXlsx(xml, rutaHoja, relsH, L);
       if (co.controles.length) ex.controles = co.controles;
       if (co.objetos.length) ex.objetos = co.objetos;
@@ -50715,6 +50745,11 @@ function leerEstilosXlsx(binario) {
   }
   var xs = archivo('xl/styles.xml');
   if (!xs) return {};
+  // Bloques "AlternateContent" (Hancom y otros): traen la misma fuente/estilo dos veces; se deja la versión común (Fallback)
+  if (xs.indexOf('AlternateContent') !== -1) xs = xs.replace(/<([\w.\-]+):AlternateContent\b[^>]*>([\s\S]*?)<\/\1:AlternateContent>/g, function (bl, pf, cuerpo) {
+    var fb = new RegExp('<' + pf + ':Fallback\\b[^>]*>([\\s\\S]*?)<\/' + pf + ':Fallback>').exec(cuerpo); if (fb) return fb[1];
+    var ch = new RegExp('<' + pf + ':Choice\\b[^>]*>([\\s\\S]*?)<\/' + pf + ':Choice>').exec(cuerpo); return ch ? ch[1] : '';
+  });
   // Paleta propia del libro (<colors><indexedColors>), si la trae
   var paletaLibro = [];
   var bloqIx = xs.match(/<indexedColors\b[^>]*>([\s\S]*?)<\/indexedColors>/);
@@ -50793,7 +50828,8 @@ function leerEstilosXlsx(binario) {
     var out = {}, f = fuentes[xf.font] || {};
     if (f.bold) out.bold = true;
     if (f.italic) out.italic = true;
-    if (f.sz && Math.abs(f.sz - 11) > 0.01) out.fontSize = Math.round(f.sz * 12 / 11 * 100) / 100; // 11 pt de Excel = 12 px de la hoja (con decimales: así vuelve igual al exportar)
+    var bLib = leerEstilosXlsx.base;
+    if (f.sz && (Math.abs(f.sz - 11) > 0.01 || (bLib && bLib.pt && Math.abs(bLib.pt - 11) > 0.01))) out.fontSize = Math.round(f.sz * 12 / 11 * 100) / 100; // 11 pt de Excel = 12 px de la hoja (con decimales: así vuelve igual al exportar)
     if (f.color && f.color !== '#000000') out.fontColor = f.color;
     var bg = rellenos[xf.fill];
     if (bg) out.bgColor = bg; // también el blanco: en Excel tapa la cuadrícula y debe volver igual
@@ -50802,7 +50838,8 @@ function leerEstilosXlsx(binario) {
     if (xf.wrap) out.wrap = true;
     if (f.underline) out.underline = true;
     if (f.strike) out.strike = true;
-    if (f.name && ['Calibri', 'Calibri Light', 'Aptos', 'Aptos Narrow', 'Arial Narrow'].indexOf(f.name) === -1 && /^[\p{L}\p{N} .\-_]+$/u.test(f.name)) out.fontFamily = f.name;
+    // Calibri/Aptos son la letra de fábrica, salvo que el libro use otra de base (p. ej. Verdana): ahí una celda en Calibri debe quedar en Calibri
+    if (f.name && (['Calibri', 'Calibri Light', 'Aptos', 'Aptos Narrow', 'Arial Narrow'].indexOf(f.name) === -1 || (bLib && bLib.n && bLib.n !== f.name)) && /^[\p{L}\p{N} .\-_]+$/u.test(f.name)) out.fontFamily = f.name;
     if (xf.vertical === 'top' || xf.vertical === 'bottom') out.valign = xf.vertical; else if (xf.vertical === 'center') out.valign = 'middle';
     else if (!xf.vertical && ((xf.wrap) || (xfs[0] && (xfs[0].vertical === 'center' || xfs[0].vertical === 'top')))) out.valign = 'bottom'; // sin alineación propia: abajo (no hereda la del estilo base)
     if (xf.indent > 0) out.indent = Math.min(8, xf.indent);
@@ -50851,6 +50888,255 @@ function leerEstilosXlsx(binario) {
   });
   return resultado;
 }
+// ── Libros de Excel con contraseña (cifrado ECMA-376: "agile" de Excel 2010+ y "standard" de Excel 2007) ──
+// Todo aquí mismo y sin esperar (SHA-1/256/512 y AES): la clave se deriva con 50 000 a 100 000 vueltas de hash.
+function x27Sha1(m) {
+  var ml = m.length, nb = ((ml + 8) >> 6) + 1, w = new Int32Array(nb * 16), i;
+  for (i = 0; i < ml; i++) w[i >> 2] |= m[i] << (24 - (i & 3) * 8);
+  w[ml >> 2] |= 0x80 << (24 - (ml & 3) * 8);
+  w[nb * 16 - 1] = ml * 8;
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0, W = new Int32Array(80);
+  for (var b = 0; b < nb; b++) {
+    for (i = 0; i < 16; i++) W[i] = w[b * 16 + i];
+    for (i = 16; i < 80; i++) { var x = W[i - 3] ^ W[i - 8] ^ W[i - 14] ^ W[i - 16]; W[i] = (x << 1) | (x >>> 31); }
+    var a = h0, bb = h1, c = h2, d = h3, e = h4;
+    for (i = 0; i < 80; i++) {
+      var f, k;
+      if (i < 20) { f = (bb & c) | (~bb & d); k = 0x5A827999; } else if (i < 40) { f = bb ^ c ^ d; k = 0x6ED9EBA1; } else if (i < 60) { f = (bb & c) | (bb & d) | (c & d); k = 0x8F1BBCDC; } else { f = bb ^ c ^ d; k = 0xCA62C1D6; }
+      var t = (((a << 5) | (a >>> 27)) + f + e + k + W[i]) | 0;
+      e = d; d = c; c = (bb << 30) | (bb >>> 2); bb = a; a = t;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  return x27BytesDePalabras([h0, h1, h2, h3, h4]);
+}
+function x27BytesDePalabras(ws) { var o = new Uint8Array(ws.length * 4); for (var i = 0; i < ws.length; i++) { o[i * 4] = ws[i] >>> 24; o[i * 4 + 1] = ws[i] >>> 16; o[i * 4 + 2] = ws[i] >>> 8; o[i * 4 + 3] = ws[i]; } return o; }
+var X27_K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+function x27Sha256(m) {
+  var ml = m.length, nb = ((ml + 8) >> 6) + 1, w = new Int32Array(nb * 16), i;
+  for (i = 0; i < ml; i++) w[i >> 2] |= m[i] << (24 - (i & 3) * 8);
+  w[ml >> 2] |= 0x80 << (24 - (ml & 3) * 8);
+  w[nb * 16 - 1] = ml * 8;
+  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], W = new Int32Array(64);
+  function r(x, n) { return (x >>> n) | (x << (32 - n)); }
+  for (var b = 0; b < nb; b++) {
+    for (i = 0; i < 16; i++) W[i] = w[b * 16 + i];
+    for (i = 16; i < 64; i++) { var s0 = r(W[i - 15], 7) ^ r(W[i - 15], 18) ^ (W[i - 15] >>> 3), s1 = r(W[i - 2], 17) ^ r(W[i - 2], 19) ^ (W[i - 2] >>> 10); W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0; }
+    var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (i = 0; i < 64; i++) {
+      var t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + X27_K256[i] + W[i]) | 0;
+      var t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return x27BytesDePalabras(H);
+}
+// SHA-512 con pares de palabras de 32 bits (alta, baja)
+var X27_K512 = (function () {
+  var k = ['428a2f98d728ae22', '7137449123ef65cd', 'b5c0fbcfec4d3b2f', 'e9b5dba58189dbbc', '3956c25bf348b538', '59f111f1b605d019', '923f82a4af194f9b', 'ab1c5ed5da6d8118', 'd807aa98a3030242', '12835b0145706fbe', '243185be4ee4b28c', '550c7dc3d5ffb4e2', '72be5d74f27b896f', '80deb1fe3b1696b1', '9bdc06a725c71235', 'c19bf174cf692694', 'e49b69c19ef14ad2', 'efbe4786384f25e3', '0fc19dc68b8cd5b5', '240ca1cc77ac9c65', '2de92c6f592b0275', '4a7484aa6ea6e483', '5cb0a9dcbd41fbd4', '76f988da831153b5', '983e5152ee66dfab', 'a831c66d2db43210', 'b00327c898fb213f', 'bf597fc7beef0ee4', 'c6e00bf33da88fc2', 'd5a79147930aa725', '06ca6351e003826f', '142929670a0e6e70', '27b70a8546d22ffc', '2e1b21385c26c926', '4d2c6dfc5ac42aed', '53380d139d95b3df', '650a73548baf63de', '766a0abb3c77b2a8', '81c2c92e47edaee6', '92722c851482353b', 'a2bfe8a14cf10364', 'a81a664bbc423001', 'c24b8b70d0f89791', 'c76c51a30654be30', 'd192e819d6ef5218', 'd69906245565a910', 'f40e35855771202a', '106aa07032bbd1b8', '19a4c116b8d2d0c8', '1e376c085141ab53', '2748774cdf8eeb99', '34b0bcb5e19b48a8', '391c0cb3c5c95a63', '4ed8aa4ae3418acb', '5b9cca4f7763e373', '682e6ff3d6b2b8a3', '748f82ee5defb2fc', '78a5636f43172f60', '84c87814a1f0ab72', '8cc702081a6439ec', '90befffa23631e28', 'a4506cebde82bde9', 'bef9a3f7b2c67915', 'c67178f2e372532b', 'ca273eceea26619c', 'd186b8c721c0c207', 'eada7dd6cde0eb1e', 'f57d4f7fee6ed178', '06f067aa72176fba', '0a637dc5a2c898a6', '113f9804bef90dae', '1b710b35131c471b', '28db77f523047d84', '32caab7b40c72493', '3c9ebe0a15c9bebc', '431d67c49c100d4c', '4cc5d4becb3e42b6', '597f299cfc657e2a', '5fcb6fab3ad6faec', '6c44198c4a475817'];
+  var o = new Int32Array(160); for (var i = 0; i < 80; i++) { o[i * 2] = parseInt(k[i].slice(0, 8), 16) | 0; o[i * 2 + 1] = parseInt(k[i].slice(8), 16) | 0; } return o;
+})();
+var X27_W512 = new Int32Array(160), X27_H512 = new Int32Array(16), X27_BUF512 = new Int32Array(64);
+function x27Sha512(m) {
+  var ml = m.length, nb = ((ml + 16) >> 7) + 1, w = nb * 32 <= 64 ? X27_BUF512 : new Int32Array(nb * 32), i;
+  if (w === X27_BUF512) w.fill(0);
+  for (i = 0; i < ml; i++) w[i >> 2] |= m[i] << (24 - (i & 3) * 8);
+  w[ml >> 2] |= 0x80 << (24 - (ml & 3) * 8);
+  w[nb * 32 - 1] = ml * 8; w[nb * 32 - 2] = Math.floor(ml / 536870912);
+  var H = X27_H512, W = X27_W512, K = X27_K512;
+  H[0] = 0x6a09e667; H[1] = 0xf3bcc908 | 0; H[2] = 0xbb67ae85 | 0; H[3] = 0x84caa73b | 0; H[4] = 0x3c6ef372; H[5] = 0xfe94f82b | 0; H[6] = 0xa54ff53a | 0; H[7] = 0x5f1d36f1;
+  H[8] = 0x510e527f; H[9] = 0xade682d1 | 0; H[10] = 0x9b05688c | 0; H[11] = 0x2b3e6c1f; H[12] = 0x1f83d9ab; H[13] = 0xfb41bd6b | 0; H[14] = 0x5be0cd19; H[15] = 0x137e2179;
+  for (var b = 0; b < nb; b++) {
+    for (i = 0; i < 32; i++) W[i] = w[b * 32 + i];
+    for (i = 16; i < 80; i++) {
+      var xh = W[(i - 15) * 2], xl = W[(i - 15) * 2 + 1];
+      // σ0 = rotr1 ^ rotr8 ^ shr7
+      var s0h = ((xh >>> 1) | (xl << 31)) ^ ((xh >>> 8) | (xl << 24)) ^ (xh >>> 7);
+      var s0l = ((xl >>> 1) | (xh << 31)) ^ ((xl >>> 8) | (xh << 24)) ^ ((xl >>> 7) | (xh << 25));
+      xh = W[(i - 2) * 2]; xl = W[(i - 2) * 2 + 1];
+      // σ1 = rotr19 ^ rotr61 ^ shr6
+      var s1h = ((xh >>> 19) | (xl << 13)) ^ ((xl >>> 29) | (xh << 3)) ^ (xh >>> 6);
+      var s1l = ((xl >>> 19) | (xh << 13)) ^ ((xh >>> 29) | (xl << 3)) ^ ((xl >>> 6) | (xh << 26));
+      var l = (W[(i - 16) * 2 + 1] >>> 0) + (s0l >>> 0) + (W[(i - 7) * 2 + 1] >>> 0) + (s1l >>> 0);
+      var h = W[(i - 16) * 2] + s0h + W[(i - 7) * 2] + s1h + ((l / 4294967296) | 0);
+      W[i * 2] = h | 0; W[i * 2 + 1] = l | 0;
+    }
+    var ah = H[0], al = H[1], bh = H[2], bl = H[3], ch = H[4], cl = H[5], dh = H[6], dl = H[7], eh = H[8], el = H[9], fh = H[10], fl = H[11], gh = H[12], gl = H[13], hh = H[14], hl = H[15];
+    for (i = 0; i < 80; i++) {
+      // Σ1(e) = rotr14 ^ rotr18 ^ rotr41
+      var S1h = ((eh >>> 14) | (el << 18)) ^ ((eh >>> 18) | (el << 14)) ^ ((el >>> 9) | (eh << 23));
+      var S1l = ((el >>> 14) | (eh << 18)) ^ ((el >>> 18) | (eh << 14)) ^ ((eh >>> 9) | (el << 23));
+      var chh = (eh & fh) ^ (~eh & gh), chl = (el & fl) ^ (~el & gl);
+      var t1l = (hl >>> 0) + (S1l >>> 0) + (chl >>> 0) + (K[i * 2 + 1] >>> 0) + (W[i * 2 + 1] >>> 0);
+      var t1h = hh + S1h + chh + K[i * 2] + W[i * 2] + ((t1l / 4294967296) | 0);
+      // Σ0(a) = rotr28 ^ rotr34 ^ rotr39
+      var S0h = ((ah >>> 28) | (al << 4)) ^ ((al >>> 2) | (ah << 30)) ^ ((al >>> 7) | (ah << 25));
+      var S0l = ((al >>> 28) | (ah << 4)) ^ ((ah >>> 2) | (al << 30)) ^ ((ah >>> 7) | (al << 25));
+      var mjh = (ah & bh) ^ (ah & ch) ^ (bh & ch), mjl = (al & bl) ^ (al & cl) ^ (bl & cl);
+      var t2l = (S0l >>> 0) + (mjl >>> 0), t2h = S0h + mjh + ((t2l / 4294967296) | 0);
+      hh = gh; hl = gl; gh = fh; gl = fl; fh = eh; fl = el;
+      var nel = (dl >>> 0) + (t1l >>> 0); eh = (dh + t1h + ((nel / 4294967296) | 0)) | 0; el = nel | 0;
+      dh = ch; dl = cl; ch = bh; cl = bl; bh = ah; bl = al;
+      var nal = (t1l >>> 0) + (t2l >>> 0); ah = (t1h + t2h + ((nal / 4294967296) | 0)) | 0; al = nal | 0;
+    }
+    x27Sumar64(H, 0, ah, al); x27Sumar64(H, 2, bh, bl); x27Sumar64(H, 4, ch, cl); x27Sumar64(H, 6, dh, dl);
+    x27Sumar64(H, 8, eh, el); x27Sumar64(H, 10, fh, fl); x27Sumar64(H, 12, gh, gl); x27Sumar64(H, 14, hh, hl);
+  }
+  var o = new Uint8Array(64);
+  for (i = 0; i < 16; i++) { o[i * 4] = H[i] >>> 24; o[i * 4 + 1] = H[i] >>> 16; o[i * 4 + 2] = H[i] >>> 8; o[i * 4 + 3] = H[i]; }
+  return o;
+}
+function x27Sumar64(H, i, h, l) { var sl = (H[i + 1] >>> 0) + (l >>> 0); H[i] = (H[i] + h + ((sl / 4294967296) | 0)) | 0; H[i + 1] = sl | 0; }
+function x27Hash(alg, m) {
+  var a = String(alg || 'SHA1').toUpperCase().replace('-', '');
+  if (a === 'SHA1') return x27Sha1(m);
+  if (a === 'SHA256') return x27Sha256(m);
+  if (a === 'SHA512') return x27Sha512(m);
+  throw new Error('hash ' + alg);
+}
+// AES (solo descifrar): bloque a bloque, en ECB o CBC
+var X27_AES = (function () {
+  var sb = new Uint8Array(256), inv = new Uint8Array(256), p = 1, q = 1;
+  function rotl(x, s) { return ((x << s) | (x >>> (8 - s))) & 0xff; }
+  do {
+    p = (p ^ (p << 1) ^ (p & 0x80 ? 0x1b : 0)) & 0xff;
+    q = (q ^ (q << 1)) & 0xff; q = (q ^ (q << 2)) & 0xff; q = (q ^ (q << 4)) & 0xff; if (q & 0x80) q ^= 0x09;
+    sb[p] = q ^ rotl(q, 1) ^ rotl(q, 2) ^ rotl(q, 3) ^ rotl(q, 4) ^ 0x63;
+  } while (p !== 1);
+  sb[0] = 0x63;
+  for (var i = 0; i < 256; i++) inv[sb[i]] = i;
+  function xt(a) { return ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff; }
+  function mul(a, b) { var r = 0; while (b) { if (b & 1) r ^= a; a = xt(a); b >>= 1; } return r; }
+  var m9 = new Uint8Array(256), m11 = new Uint8Array(256), m13 = new Uint8Array(256), m14 = new Uint8Array(256);
+  for (i = 0; i < 256; i++) { m9[i] = mul(i, 9); m11[i] = mul(i, 11); m13[i] = mul(i, 13); m14[i] = mul(i, 14); }
+  function expandir(key) {
+    var nk = key.length / 4, nr = nk + 6, w = new Uint8Array(16 * (nr + 1)), rc = 1, t = new Uint8Array(4);
+    w.set(key);
+    for (var i = nk; i < 4 * (nr + 1); i++) {
+      for (var j = 0; j < 4; j++) t[j] = w[4 * (i - 1) + j];
+      if (i % nk === 0) { var t0 = t[0]; t[0] = sb[t[1]] ^ rc; t[1] = sb[t[2]]; t[2] = sb[t[3]]; t[3] = sb[t0]; rc = xt(rc); }
+      else if (nk > 6 && i % nk === 4) for (j = 0; j < 4; j++) t[j] = sb[t[j]];
+      for (j = 0; j < 4; j++) w[4 * i + j] = w[4 * (i - nk) + j] ^ t[j];
+    }
+    return { w: w, nr: nr };
+  }
+  var s = new Uint8Array(16), u = new Uint8Array(16);
+  function bloque(K, dat, off, out, oOff) {
+    var w = K.w, nr = K.nr, i, c, r;
+    for (i = 0; i < 16; i++) s[i] = dat[off + i] ^ w[16 * nr + i];
+    for (var ronda = nr - 1; ronda >= 0; ronda--) {
+      for (r = 0; r < 4; r++) for (c = 0; c < 4; c++) u[r + 4 * ((c + r) % 4)] = inv[s[r + 4 * c]];
+      for (i = 0; i < 16; i++) u[i] ^= w[16 * ronda + i];
+      if (ronda > 0) {
+        for (c = 0; c < 4; c++) {
+          var a0 = u[4 * c], a1 = u[4 * c + 1], a2 = u[4 * c + 2], a3 = u[4 * c + 3];
+          s[4 * c] = m14[a0] ^ m11[a1] ^ m13[a2] ^ m9[a3];
+          s[4 * c + 1] = m9[a0] ^ m14[a1] ^ m11[a2] ^ m13[a3];
+          s[4 * c + 2] = m13[a0] ^ m9[a1] ^ m14[a2] ^ m11[a3];
+          s[4 * c + 3] = m11[a0] ^ m13[a1] ^ m9[a2] ^ m14[a3];
+        }
+      } else for (i = 0; i < 16; i++) out[oOff + i] = u[i];
+    }
+  }
+  return {
+    ecb: function (key, dat) { var K = expandir(key), n = dat.length - dat.length % 16, o = new Uint8Array(n); for (var i = 0; i < n; i += 16) bloque(K, dat, i, o, i); return o; },
+    cbc: function (key, iv, dat) {
+      var K = expandir(key), n = dat.length - dat.length % 16, o = new Uint8Array(n), prev = iv;
+      for (var i = 0; i < n; i += 16) { bloque(K, dat, i, o, i); for (var j = 0; j < 16; j++) o[i + j] ^= i ? dat[i - 16 + j] : prev[j]; }
+      return o;
+    }
+  };
+})();
+function x27Unir(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
+function x27Ajustar(a, n, relleno) { if (a.length >= n) return a.slice(0, n); var o = new Uint8Array(n).fill(relleno); o.set(a); return o; }
+function x27U32(n) { return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]); }
+function x27B64(t) { var s = atob(t), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+function x27Utf16(t) { var o = new Uint8Array(t.length * 2); for (var i = 0; i < t.length; i++) { o[i * 2] = t.charCodeAt(i) & 255; o[i * 2 + 1] = t.charCodeAt(i) >>> 8; } return o; }
+function x27Iguales(a, b) { if (a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+// Descifra el paquete con la contraseña. Devuelve los bytes del .xlsx, o null si la contraseña no es la correcta.
+// (info y paquete: los flujos EncryptionInfo y EncryptedPackage del contenedor)
+function x27DescifrarPaquete(info, paquete, clave) {
+  var vMay = info[0] | (info[1] << 8), vMen = info[2] | (info[3] << 8), pw = x27Utf16(clave);
+  var tam = (paquete[0] | (paquete[1] << 8) | (paquete[2] << 16)) + paquete[3] * 16777216 + (paquete[4] + paquete[5] * 256) * 4294967296, datos = paquete.subarray(8);
+  if (vMay === 4 && vMen === 4) {
+    var xml = new TextDecoder('utf-8').decode(info.subarray(8));
+    var at = function (tag, n) { var m = tag.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : null; };
+    var kd = (xml.match(/<(?:\w+:)?keyData\b[^>]*>/) || [])[0], ek = (xml.match(/<(?:\w+:)?encryptedKey\b[^>]*>/) || [])[0];
+    if (!kd || !ek || !at(ek, 'spinCount')) throw new Error('sin-soporte');
+    if (!/AES/i.test(at(kd, 'cipherAlgorithm') || 'AES') || !/CBC/i.test(at(kd, 'cipherChaining') || 'ChainingModeCBC')) throw new Error('sin-soporte');
+    var algK = at(ek, 'hashAlgorithm'), sal = x27B64(at(ek, 'saltValue')), vueltas = +at(ek, 'spinCount'), bytesK = +at(ek, 'keyBits') / 8, bloqueK = +at(ek, 'blockSize') || 16;
+    var h = x27Hash(algK, x27Unir(sal, pw)), buf = new Uint8Array(4 + h.length);
+    for (var i = 0; i < vueltas; i++) { buf[0] = i & 255; buf[1] = (i >>> 8) & 255; buf[2] = (i >>> 16) & 255; buf[3] = (i >>> 24) & 255; buf.set(h, 4); h = x27Hash(algK, buf); }
+    var claveDe = function (bk) { return x27Ajustar(x27Hash(algK, x27Unir(h, new Uint8Array(bk))), bytesK, 0x36); };
+    var ivK = x27Ajustar(sal, bloqueK, 0x36);
+    var entrada = X27_AES.cbc(claveDe([0xfe, 0xa7, 0xd2, 0x76, 0x3b, 0x4b, 0x9e, 0x79]), ivK, x27B64(at(ek, 'encryptedVerifierHashInput'))).slice(0, sal.length);
+    var hashV = X27_AES.cbc(claveDe([0xd7, 0xaa, 0x0f, 0x6d, 0x30, 0x61, 0x34, 0x4e]), ivK, x27B64(at(ek, 'encryptedVerifierHashValue')));
+    var hEntrada = x27Hash(algK, entrada);
+    if (!x27Iguales(hEntrada, hashV.slice(0, hEntrada.length))) return null;
+    var claveP = X27_AES.cbc(claveDe([0x14, 0x6e, 0x0b, 0xe7, 0xab, 0xac, 0xd0, 0xd6]), ivK, x27B64(at(ek, 'encryptedKeyValue'))).slice(0, bytesK);
+    var algD = at(kd, 'hashAlgorithm'), salD = x27B64(at(kd, 'saltValue')), bloqueD = +at(kd, 'blockSize') || 16, out = new Uint8Array(datos.length - datos.length % 16);
+    for (var seg = 0, off = 0; off < out.length; seg++, off += 4096) {
+      var iv = x27Ajustar(x27Hash(algD, x27Unir(salD, x27U32(seg))), bloqueD, 0x36);
+      out.set(X27_AES.cbc(claveP, iv, datos.subarray(off, Math.min(off + 4096, out.length))), off);
+    }
+    return out.subarray(0, Math.min(tam, out.length));
+  }
+  if ((vMay === 3 || vMay === 4) && vMen === 2) {
+    var tamCab = info[8] | (info[9] << 8) | (info[10] << 16) | (info[11] << 24), cab = 12;
+    var u32 = function (o) { return (info[o] | (info[o + 1] << 8) | (info[o + 2] << 16) | (info[o + 3] << 24)) >>> 0; };
+    var algId = u32(cab + 8), bits = u32(cab + 16) || 128;
+    if (algId !== 0x660E && algId !== 0x660F && algId !== 0x6610) throw new Error('sin-soporte'); // (RC4 no)
+    var ver = cab + tamCab, tamSal = u32(ver), salS = info.slice(ver + 4, ver + 4 + tamSal);
+    var verif = info.slice(ver + 4 + tamSal, ver + 20 + tamSal), hashVerif = info.slice(ver + 24 + tamSal, ver + 56 + tamSal);
+    var hs = x27Sha1(x27Unir(salS, pw)), bufS = new Uint8Array(24);
+    for (var k = 0; k < 50000; k++) { bufS.set(x27U32(k)); bufS.set(hs, 4); hs = x27Sha1(bufS); }
+    hs = x27Sha1(x27Unir(hs, x27U32(0)));
+    var x1 = new Uint8Array(64).fill(0x36), x2 = new Uint8Array(64).fill(0x5c);
+    for (k = 0; k < hs.length; k++) { x1[k] ^= hs[k]; x2[k] ^= hs[k]; }
+    var claveS = x27Unir(x27Sha1(x1), x27Sha1(x2)).slice(0, bits / 8);
+    var v = X27_AES.ecb(claveS, verif), hv = X27_AES.ecb(claveS, hashVerif).slice(0, 20);
+    if (!x27Iguales(x27Sha1(v), hv)) return null;
+    return X27_AES.ecb(claveS, datos).subarray(0, tam);
+  }
+  throw new Error('sin-soporte');
+}
+// Si el archivo es un libro de Excel cifrado con contraseña: prueba la de Excel por defecto ("solo lectura")
+// y si no, la pide. Devuelve false si no está cifrado; si lo está, después llama a seguir(binario) o a cancelar().
+function x27LibroCifrado(bin, nombre, seguir, cancelar) {
+  if (typeof bin !== 'string' || bin.length < 512 || bin.charCodeAt(0) !== 0xD0 || bin.charCodeAt(1) !== 0xCF || bin.charCodeAt(2) !== 0x11 || bin.charCodeAt(3) !== 0xE0) return false;
+  var info = null, paq = null;
+  try {
+    var cfb = XLSX.CFB.read(bin, { type: 'binary' });
+    var flujo = function (n) {
+      for (var i = 0; i < cfb.FullPaths.length; i++) {
+        if (cfb.FullPaths[i].slice(-n.length - 1) === '/' + n) { var c = cfb.FileIndex[i].content; return c ? (c instanceof Uint8Array ? c : new Uint8Array(c)) : null; }
+      }
+      return null;
+    };
+    info = flujo('EncryptionInfo'); paq = flujo('EncryptedPackage');
+  } catch (eCfb) { return false; }
+  if (!info || !paq) return false; // un .xls de siempre (también es contenedor CFB): sigue el camino normal
+  var aBinario = function (u8) { var t = '', T = 32768; for (var i = 0; i < u8.length; i += T) t += String.fromCharCode.apply(null, u8.subarray(i, i + T)); return t; };
+  var sinSoporte = function () {
+    alert('«' + nombre + '» está protegido con un tipo de cifrado que la app no sabe abrir. Abrilo en Excel, quitale la contraseña (Archivo › Información › Proteger libro › Cifrar con contraseña, y dejala en blanco) y volvé a importarlo.');
+    cancelar();
+  };
+  var r;
+  try { r = x27DescifrarPaquete(info, paq, 'VelvetSweatshop'); } catch (eSop) { sinSoporte(); return true; }
+  if (r) { seguir(aBinario(r)); return true; }
+  var intentos = 0;
+  (function pedir(texto) {
+    pedirContrasenaLibro('🔒 Libro con contraseña', texto).then(function (clave) {
+      var res;
+      try { res = x27DescifrarPaquete(info, paq, clave); } catch (eSop2) { sinSoporte(); return; }
+      if (res) { seguir(aBinario(res)); return; }
+      if (++intentos >= 5) { alert('La contraseña no es correcta. No se importó el archivo.'); cancelar(); return; }
+      pedir('La contraseña no es correcta. Probá de nuevo (fijate en mayúsculas y minúsculas).');
+    }, function () { cancelar(); });
+  })('«' + escHtml(nombre) + '» está protegido con contraseña. Escribila para abrirlo.<br><small>En la app queda sin contraseña, y al exportarlo sale sin ella.</small>');
+  return true;
+}
 document.getElementById('excelFileInput').addEventListener('change', function (e) {
   var file = e.target.files && e.target.files[0];
   if (!file) return;
@@ -50862,6 +51148,8 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
   reader.onprogress = function (pe) { if (avisoImp && pe.lengthComputable) rgProgreso(null, 'Leyendo el archivo…', pe.loaded / pe.total * 0.3); };
   reader.onerror = function () { rgCerrarProgreso(); };
   reader.onload = function (ev) {
+    // Libro cifrado con contraseña: primero se descifra y después sigue todo igual
+    if (!ev.__x27Claro && x27LibroCifrado(ev.target.result, file.name, function (claro) { reader.onload({ target: { result: claro }, __x27Claro: true }); }, function () { rgCerrarProgreso(); document.getElementById('excelFileInput').value = ''; })) return;
     if (avisoImp && !ev.__rgListo) {
       var binG = ev.target.result;
       // Libros .xlsx/.xlsm grandes (zip): celdas en segundo plano y lectores al mismo tiempo
@@ -51061,6 +51349,30 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
         try { importarComentariosYVinculos(it.nombre, wsX, (extrasXlsx[it.orig] || {}).hilos); } catch (eCm) {}
       });
       try { importarNombresExcel(wb, renombradas); } catch (eNm) {}
+      // Tablas de Excel → tablas de la app (así Tabla1[Columna] se calcula y vuelve a salir como tabla)
+      try {
+        creadas.forEach(function (it) {
+          ((extrasXlsx[it.orig] || {}).tablas || []).forEach(function (t) {
+            var clave = t.nombre.toUpperCase(); if (!t.encabezado || rangosNombrados[clave]) return;
+            var ultDatos = t.r2 - (t.totales ? 1 : 0); if (ultDatos < t.r1) return;
+            var def = { hoja: it.nombre, from: t.c1 + t.r1, to: t.c2 + ultDatos, esTabla: true, totales: t.totales, nombreXl: t.nombre };
+            if (t.estiloXl) def.estiloXl = t.estiloXl;
+            if (t.bandas) def.bandasXl = t.bandas;
+            if (!t.filtro) def.sinFiltroXl = true;
+            rangosNombrados[clave] = def;
+          });
+        });
+        // Nombres que apuntan a una tabla (MiNombre = Tabla1[#All] o Tabla1[Columna]) → rango
+        ((wb.Workbook && wb.Workbook.Names) || []).forEach(function (nm) {
+          var nombre = String(nm.Name || ''), ref = String(nm.Ref || '').trim(), clave = nombre.toUpperCase();
+          if (!nombre || /^_xlnm\.|^_/.test(nombre) || nm.Sheet != null || rangosNombrados[clave]) return;
+          var mt = /^([\p{L}_\\][\p{L}\p{N}_.]*)(\[.*\])?$/u.exec(ref); if (!mt) return;
+          var dt = rangosNombrados[mt[1].toUpperCase()]; if (!dt || !dt.esTabla) return;
+          var rr = resolverTablaEstructurada(dt, mt[2] ? mt[2].slice(1, -1) : null); if (!rr) return;
+          var mr = /!([A-Z]+\d+)(?::([A-Z]+\d+))?$/.exec(rr); if (!mr) return;
+          rangosNombrados[clave] = { hoja: dt.hoja, from: mr[1], to: mr[2] || mr[1], esTabla: false };
+        });
+      } catch (eTbI) { console.warn('Tablas de Excel:', eTbI); }
       if (!creadas.length && !vbaHojasVacias.length && !hojasGrafico.length) { alert('El archivo no tiene datos para importar.'); document.getElementById('excelFileInput').value = ''; return; }
       var nGraficosImp = 0, cuentaObj = { graficos: 0, formas: 0, imagenes: 0, controles: 0, objetos: 0, omitidos: [] };
       var sumarObj = function (it, opc) {
@@ -71316,7 +71628,17 @@ function x18PrepararExport(wb, nombresExport, ordenExport) {
       else { t = { r1: r1, c1: c1, r2: r2, c2: c2, slicers: [], filtros: {} }; tablasHoja.push(t); }
       slicers.forEach(function (s) { if (!t.slicers.some(function (x) { return x.col === s.col; })) t.slicers.push(s); });
       Object.keys(filtros || {}).forEach(function (k) { t.filtros[k] = (t.filtros[k] || []).concat(filtros[k]); });
+      return t;
     }
+    // Tablas de la app (o traídas de Excel) → tablas de Excel, para que Tabla1[Columna] siga funcionando allá
+    Object.keys(rangosNombrados || {}).forEach(function (k) {
+      var d = rangosNombrados[k]; if (!d || !d.esTabla || d.hoja !== h) return;
+      var mf = /^([A-Z]+)(\d+)$/.exec(d.from), mt = /^([A-Z]+)(\d+)$/.exec(d.to || d.from); if (!mf || !mt) return;
+      var r1 = parseInt(mf[2], 10) - 1, r2 = parseInt(mt[2], 10) - 1 + (d.totales ? 1 : 0), c1 = colIndex(mf[1]), c2 = colIndex(mt[1]);
+      if (r2 <= r1 || c2 < c1 || tablasHoja.some(function (x) { return !(r2 < x.r1 || r1 > x.r2 || c2 < x.c1 || c1 > x.c2); })) return;
+      var t = agregarTabla(r1, c1, r2, c2, [], {});
+      t.propia = { clave: k, nombre: d.nombreXl || (k.charAt(0) + k.slice(1).toLowerCase()), totales: !!d.totales, estilo: d.estiloXl || null, bandas: d.bandasXl || null, filtro: !d.sinFiltroXl };
+    });
     var af = sheetAutoFiltro[h];
     if (af && Array.isArray(af.segm) && af.segm.length) {
       var cs = af.segm.filter(function (c) { return c >= af.colIni && c <= af.colFin; });
@@ -71336,14 +71658,15 @@ function x18PrepararExport(wb, nombresExport, ordenExport) {
     var finales = [];
     tablasHoja.forEach(function (t) {
       if (finales.some(function (x) { return !(t.r2 < x.r1 || t.r1 > x.r2 || t.c2 < x.c1 || t.c1 > x.c2); })) { info.avisos.push(h + ': dos segmentaciones usan rangos que se enciman; se exporta solo la primera'); return; }
-      if ((sheetMerges[h] || []).some(function (mg) { return !(mg.r2 < t.r1 || mg.r1 > t.r2 || mg.c2 < t.c1 || mg.c1 > t.c2); })) { info.avisos.push(h + ': la tabla de la segmentación tiene celdas combinadas; Excel no lo permite y no se exporta'); return; }
+      if ((sheetMerges[h] || []).some(function (mg) { return !(mg.r2 < t.r1 || mg.r1 > t.r2 || mg.c2 < t.c1 || mg.c1 > t.c2); })) { info.avisos.push(h + ': ' + (t.propia ? 'la tabla ' + t.propia.nombre : 'la tabla de la segmentación') + ' tiene celdas combinadas; Excel no lo permite y no se exporta como tabla'); return; }
       finales.push(t);
     });
     finales.forEach(function (t) {
       // Encabezados: texto, sin repetir y sin vacíos (Excel lo exige en una tabla)
       var vistos = {}; t.cols = [];
       for (var c = t.c1; c <= t.c2; c++) {
-        var ref = cellId(t.r1, c), v = ws[ref] && ws[ref].v !== undefined ? String(ws[ref].v).trim() : '';
+        var ref = cellId(t.r1, c), v = ws[ref] && ws[ref].v !== undefined ? String(ws[ref].v) : '';
+        if (!t.propia || !v.trim()) v = v.trim(); // en una tabla de verdad el nombre de columna conserva sus espacios ("Total ")
         var n = v || 'Columna' + (c - t.c1 + 1), b = n, k = 2;
         while (vistos[n.toLowerCase()]) n = b + k++;
         vistos[n.toLowerCase()] = 1; t.cols.push(n);
@@ -71356,7 +71679,19 @@ function x18PrepararExport(wb, nombresExport, ordenExport) {
         if (!(a.e.r < t.r1 || a.s.r > t.r2 || a.e.c < t.c1 || a.s.c > t.c2)) delete ws['!autofilter'];
       }
       t.indice = indice;
-      t.nombre = x18NombreValido('Tabla_' + nombresExport[h], nomTablas);
+      if (t.propia && /^[\p{L}_\\][\p{L}\p{N}_.]*$/u.test(t.propia.nombre) && !nomTablas[t.propia.nombre.toLowerCase()] && !/^[A-Za-z]{1,3}\d+$/.test(t.propia.nombre) && !/^[RrCc]\d*$/.test(t.propia.nombre)) { t.nombre = t.propia.nombre; nomTablas[t.nombre.toLowerCase()] = 1; }
+      else t.nombre = x18NombreValido(t.propia ? t.propia.nombre : 'Tabla_' + nombresExport[h], nomTablas);
+      if (t.propia) {
+        // Ya no va como nombre definido (Excel no deja una tabla y un nombre iguales)
+        if (wb.Workbook && wb.Workbook.Names) wb.Workbook.Names = wb.Workbook.Names.filter(function (nm) { return String(nm.Name).toUpperCase() !== t.propia.clave && String(nm.Name).toUpperCase() !== t.nombre.toUpperCase(); });
+        // Fila de totales: el texto va como etiqueta y la fórmula como fórmula propia de la columna
+        if (t.propia.totales) t.totFila = t.cols.map(function (c, j) {
+          var ct = ws[cellId(t.r2, t.c1 + j)]; if (!ct) return null;
+          if (ct.f) return { f: String(ct.f).replace(/^=/, '') };
+          if (ct.t === 's' && ct.v !== undefined && String(ct.v) !== '') return { label: String(ct.v) };
+          return null;
+        });
+      }
       t.slicers.forEach(function (s) {
         s.caption = String(s.nombre || t.cols[s.col - t.c1]);
         s.nombreSl = x18NombreValido(s.caption, nomSeg).replace(/_/g, ' ').trim() || s.caption;
@@ -71414,8 +71749,18 @@ function x18EscribirExtras(leer, escribir, info) {
       var v = t.visibles[k];
       return '<filterColumn colId="' + (Number(k) - t.c1) + '"><filters' + (v.blanco ? ' blank="1"' : '') + '>' + v.vals.map(function (x) { return '<filter val="' + escXml(x) + '"/>'; }).join('') + '</filters></filterColumn>';
     }).join('');
-    escribir('xl/tables/table' + n + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="' + n + '" name="' + t.nombre + '" displayName="' + t.nombre + '" ref="' + ref + '" totalsRowShown="0"><autoFilter ref="' + ref + '">' + fc + '</autoFilter><tableColumns count="' + t.cols.length + '">' +
-      t.cols.map(function (c, j) { return '<tableColumn id="' + (j + 1) + '" name="' + escXml(c) + '"/>'; }).join('') + '</tableColumns><tableStyleInfo name="TableStyleLight1" showFirstColumn="0" showLastColumn="0" showRowStripes="0" showColumnStripes="0"/></table>');
+    var pr = t.propia || null, conTot = !!(pr && pr.totales), refFiltro = conTot ? cellId(t.r1, t.c1) + ':' + cellId(t.r2 - 1, t.c2) : ref;
+    var conFiltro = !pr || pr.filtro || fc, bd = (pr && pr.bandas) || null;
+    var colXml = t.cols.map(function (c, j) {
+      var tf = conTot && t.totFila && t.totFila[j];
+      if (tf && tf.f) return '<tableColumn id="' + (j + 1) + '" name="' + escXml(c) + '" totalsRowFunction="custom"><totalsRowFormula>' + escXml(tf.f) + '</totalsRowFormula></tableColumn>';
+      if (tf && tf.label) return '<tableColumn id="' + (j + 1) + '" name="' + escXml(c) + '" totalsRowLabel="' + escXml(tf.label) + '"/>';
+      return '<tableColumn id="' + (j + 1) + '" name="' + escXml(c) + '"/>';
+    }).join('');
+    var estXml = pr ? '<tableStyleInfo name="' + escXml(pr.estilo || 'TableStyleLight1') + '" showFirstColumn="' + (bd && bd.primera ? 1 : 0) + '" showLastColumn="' + (bd && bd.ultima ? 1 : 0) + '" showRowStripes="' + (pr.estilo && (!bd || bd.filas) ? 1 : 0) + '" showColumnStripes="' + (bd && bd.cols ? 1 : 0) + '"/>'
+      : '<tableStyleInfo name="TableStyleLight1" showFirstColumn="0" showLastColumn="0" showRowStripes="0" showColumnStripes="0"/>';
+    escribir('xl/tables/table' + n + '.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="' + n + '" name="' + escXml(t.nombre) + '" displayName="' + escXml(t.nombre) + '" ref="' + ref + '"' + (conTot ? ' totalsRowCount="1"' : ' totalsRowShown="0"') + '>' + (conFiltro ? '<autoFilter ref="' + refFiltro + '">' + fc + '</autoFilter>' : '') + '<tableColumns count="' + t.cols.length + '">' +
+      colXml + '</tableColumns>' + estXml + '</table>');
     extraT += '<Override PartName="/xl/tables/table' + n + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>';
     var ph = porHoja[t.indice] || (porHoja[t.indice] = { tablas: [], slicers: [] });
     ph.tablas.push(n);
@@ -72819,12 +73164,31 @@ function x27NumCriterio(t) {
   if (/^-?\d[\d\s\u00a0\u202f.,]*$/.test(t) && /[,\s\u00a0\u202f]/.test(t)) return parseFloat(limpiaNum(t));
   return parseFloat(t);
 }
+// Criterio con comodines de Excel: * (lo que sea), ? (un carácter) y ~ para buscar * o ? de verdad
+function x27RxComodin(crit) {
+  var t = '', s = String(crit);
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '~' && i + 1 < s.length && /[*?~]/.test(s.charAt(i + 1))) { t += '\\' + s.charAt(++i); continue; }
+    t += ch === '*' ? '[\\s\\S]*' : ch === '?' ? '[\\s\\S]' : ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp('^' + t + '$', 'i');
+}
+function x27EsTextoParaComodin(val) {
+  if (val === null || val === undefined || val === '' || typeof val === 'number' || typeof val === 'boolean') return false;
+  var t = String(val);
+  return !(/^[-+]?[\d\s\u00a0\u202f.,]*\d[\d\s\u00a0\u202f.,]*$/.test(t) && !isNaN(parseFloat(limpiaNum(t))));
+}
 function x23CompilarCrit(critOriginal) {
   var crit = String(critOriginal).trim(), ops = ['>=', '<=', '<>', '!=', '>', '<'];
   for (var i = 0; i < ops.length; i++) {
     if (crit.indexOf(ops[i]) === 0) {
       var op = ops[i], num = x27NumCriterio(crit.substring(op.length));
-      if (op === '<>' || op === '!=') { var dist = crit.substring(2).toLowerCase(); return function (val) { return String(val).toLowerCase() !== dist; }; }
+      if (op === '<>' || op === '!=') {
+        var dist = crit.substring(2).toLowerCase();
+        if (/[*?]/.test(dist)) { var reD = x27RxComodin(dist); return function (val) { return !(x27EsTextoParaComodin(val) && reD.test(String(val))); }; }
+        return function (val) { return String(val).toLowerCase() !== dist; };
+      }
       if (op === '>=') return function (val) { return x23NumRapido(val) >= num; };
       if (op === '<=') return function (val) { return x23NumRapido(val) <= num; };
       if (op === '>') return function (val) { return x23NumRapido(val) > num; };
@@ -72839,8 +73203,9 @@ function x23CompilarCrit(critOriginal) {
   }
   var resto;
   if (crit.indexOf('*') >= 0 || crit.indexOf('?') >= 0) {
-    var re = new RegExp('^' + crit.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
-    resto = function (val) { return re.test(String(val)); };
+    var re = x27RxComodin(crit);
+    // Como Excel: los comodines solo valen para texto (ni las vacías ni los números cuentan con "*")
+    resto = function (val) { return x27EsTextoParaComodin(val) && re.test(String(val)); };
   } else {
     var bajo = crit.toLowerCase();
     resto = function (val) { return (typeof val === 'string' ? val : String(val)).toLowerCase() === bajo; };
