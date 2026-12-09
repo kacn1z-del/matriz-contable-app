@@ -59,7 +59,13 @@ const ir = (P, h) => P.page.evaluate(h => { activeSheet = h; buildTable(); }, h)
   await ir(A, 'Hoja3'); await ir(B, 'Hoja3');
   control.escrituras.length = 0;
   await B.page.evaluate(() => { window.__log = []; const o = nubeAplicarRemotos; nubeAplicarRemotos = function (c) { window.__log.push(c.map(x => [x.h, x.k, x.antes, x.despues]).slice(0, 5)); return o.apply(this, arguments).then(r => { window.__log.push('ok'); return r; }, e => { window.__log.push('err ' + e); throw e; }); }; });
-  await U.escribir(A, 'C2', 'una sola'); await U.espera(3000);
+  // (la hoja grande viaja entera a cada página: con la máquina ocupada tarda más de 3 s en llegar a Beto.
+  // Se espera a que llegue, hasta 20 s, en vez de un tiempo fijo; si no llega, la prueba de abajo falla)
+  const t0 = Date.now();
+  await U.escribir(A, 'C2', 'una sola');
+  await B.page.waitForFunction(() => sheetData.Hoja3 && sheetData.Hoja3.C2 === 'una sola', null, { timeout: 20000 }).catch(() => {});
+  await U.espera(1000);
+  console.log('   C2 llegó a Beto en', ((Date.now() - t0) / 1000).toFixed(1), 's');
   console.log('   escrituras al editar una celda:', JSON.stringify(control.escrituras));
   console.log('   log B', JSON.stringify(await B.page.evaluate(() => window.__log)), await B.page.evaluate(() => JSON.stringify([sheetData.Hoja3.C2, nubeSync.enVuelo['Hoja3|datos|C2']])));
   U.ver('grande: Beto ve C2', await U.valor(B, 'Hoja3', 'C2'), 'una sola');
