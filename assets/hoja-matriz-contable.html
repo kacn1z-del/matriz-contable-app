@@ -63356,7 +63356,7 @@ function x7RevisarCompatibilidad() {
   var nMacros = (typeof macros !== 'undefined' && macros && (Array.isArray(macros) ? macros.length : Object.keys(macros).length)) || 0;
   if (nMacros) otros.push('Las macros grabadas (' + nMacros + ') no se exportan.');
   var nVba = (typeof opcionesLibro !== 'undefined' && opcionesLibro && opcionesLibro.vba && opcionesLibro.vba.modulos && opcionesLibro.vba.modulos.length) || 0;
-  if (nVba) otros.push('El libro tiene código VBA (' + nVba + ' módulo' + (nVba === 1 ? '' : 's') + '): se exporta como .xlsm con las macros adentro' + (opcionesLibro.vba.modulos.some(function (m) { return m.tipo === 'formulario'; }) ? ', salvo los formularios (UserForm)' : '') + '.');
+  if (nVba) otros.push('El libro tiene código VBA (' + nVba + ' módulo' + (nVba === 1 ? '' : 's') + '): se exporta como .xlsm con las macros' + (opcionesLibro.vba.modulos.some(function (m) { return m.tipo === 'formulario'; }) ? ' y los formularios (UserForm)' : '') + ' adentro.');
   return { porFn: porFn, celdas: celdas, otros: otros };
 }
 var x7Compat = { saltar: false, convertir: false };
