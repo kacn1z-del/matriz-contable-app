@@ -5,7 +5,7 @@ const { spawnSync, execSync } = require('child_process');
 const fs = require('fs');
 const real = process.argv[2] === 'real';
 const env = Object.assign({}, process.env, real ? { REAL: '1' } : {});
-const lista = ['p1.js', 'p2.js', 'p3.js', 'p6-estructura.js', 'p7-principal.js', 'p8-deshacer.js', 'p9-deshacer-vivo.js', 'p10-hojas-grandes.js'].concat(real ? ['p4-roles.js'] : []);
+const lista = ['p1.js', 'p2.js', 'p3.js', 'p6-estructura.js', 'p7-principal.js', 'p8-deshacer.js', 'p9-deshacer-vivo.js', 'p10-hojas-grandes.js', 'p11-cuadro-nombres.js', 'p12-excel-ida-vuelta.js'].concat(real ? ['p4-roles.js'] : []);
 // La versión que está hoy en main, para ver que también funciona con las reglas
 if (real) {
   try {

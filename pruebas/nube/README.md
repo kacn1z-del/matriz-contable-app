@@ -29,6 +29,8 @@ Nada de esto toca el Firebase de verdad: los emuladores usan el proyecto `demo-m
 - `p8-deshacer.js`: deshacer y rehacer de una persona (100 pasos, muchos tipos de cambio, hojas grandes, historial).
 - `p9-deshacer-vivo.js`: deshacer entre dos personas (cada uno lo suyo; el historial sobrevive a filas de otros).
 - `p10-hojas-grandes.js`: hoja de 3000 filas con celdas combinadas hacia abajo; se dibuja por partes sin cortar combinadas ni desalinear columnas.
+- `p11-cuadro-nombres.js`: cuadro de nombres (ir a celdas, rangos, filas, columnas, otras hojas y nombres; nombrar lo elegido).
+- `p12-excel-ida-vuelta.js`: arma un .xlsx con lo que antes se perdía (negrita `<b></b>`, fuente base y alineación del libro, fuente coreana, relleno blanco, bordes distintos por lado, hoja vacía con nombre, texto que parece número, alto de fila en puntos, sin cuadrícula), lo importa, lo exporta y revisa el archivo. También revisa funciones que LibreOffice, al recalcular los exportados, mostró distintas de Excel (DIA.LAB con feriados, HORA/MINUTO/SEGUNDO, FECHA.MES, TEXTO con `[h]`, condiciones y `@`, SUBTOTALES, DIAS360, semana ISO, MMULT, MDETERM, TRANSPONER derramado, FILA()), que un resultado con 3 decimales (1,234) no se lea como 1234 en SUMA, PROMEDIO o SUMAPRODUCTO ni al exportar, y que CONTAR.SI, SUMAR.SI y SUMAPRODUCTO comparen fechas por su número de serie.
 - `p4-roles.js`: comentarista, lector y vuelta a editor (solo con emulador).
 - `p5-produccion.js`: la versión de producción con las reglas nuevas (solo con emulador).
 - `prueba-reglas.js`: las reglas solas.
