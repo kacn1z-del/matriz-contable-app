@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Ayudas ─────────────────────────────────────────────────────
+    function conSesion() { return request.auth != null; }
+    function correo() { return request.auth.token.email; }
+    function esMio(campoUid) { return conSesion() && campoUid == request.auth.uid; }
+    // Administra los planes (debe coincidir con PLAN_ADMINS en la app)
+    function esAdminPlanes() {
+      return conSesion() && correo().lower() in ['kchinchilla.pos@gmail.com'];
+    }
+
+    // ── Matrices compartidas ──────────────────────────────────────
+    // Dueño: todo. Editor: cambia el contenido, pero no quién tiene acceso.
+    // Comentarista: solo los comentarios. Lector: solo ver.
+    // Alguien que está en sharedWith sin rol anotado cuenta como editor
+    // (igual que en la app). Cualquiera puede salirse él mismo.
+
+    function esDueno(m) { return conSesion() && m.ownerId == request.auth.uid; }
+    function esMiembro(m) {
+      return conSesion()
+        && (m.ownerId == request.auth.uid
+            || correo() in m.get('sharedWith', [])
+            || correo().lower() in m.get('sharedWith', []));
+    }
+    function rolDe(m) {
+      return m.get('roles', {}).get(correo().lower(), m.get('roles', {}).get(correo(), 'editor'));
+    }
+    function puedeEditar(m) {
+      return esDueno(m) || (esMiembro(m) && !(rolDe(m) in ['lector', 'comentarista']));
+    }
+    function matriz(id) { return get(/databases/$(database)/documents/matrices/$(id)).data; }
+    function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /matrices/{id} {
+      allow read: if esMiembro(resource.data);
+      allow create: if conSesion() && request.resource.data.ownerId == request.auth.uid;
+      allow delete: if esDueno(resource.data);
+      allow update: if esDueno(resource.data)
+        || (puedeEditar(resource.data)
+            && !cambia().hasAny(['ownerId', 'ownerEmail', 'sharedWith', 'roles']))
+        || (esMiembro(resource.data) && rolDe(resource.data) == 'comentarista'
+            && cambia().hasOnly(['sheetNotes', 'updatedAt']))
+        // Salirse de una matriz compartida (al borrar la cuenta)
+        || (esMiembro(resource.data) && cambia().hasOnly(['sharedWith'])
+            && request.resource.data.sharedWith
+               == resource.data.sharedWith.removeAll([correo(), correo().lower()]));
+
+      // Pedazos de las hojas, adjuntos, respaldos e historial
+      match /{sub}/{doc} {
+        allow read: if sub in ['hojas', 'adjuntos', 'backups', 'backupPartes', 'historial']
+          && esMiembro(matriz(id));
+        allow write: if sub in ['hojas', 'adjuntos', 'backups', 'backupPartes', 'historial']
+          && puedeEditar(matriz(id));
+      }
+
+      // Cursores y actividad: cada quien escribe solo lo suyo
+      match /cursores/{uid} {
+        allow read: if esMiembro(matriz(id));
+        allow write: if esMio(uid) && esMiembro(matriz(id));
+      }
+      match /actividad/{uid} {
+        allow read: if esMiembro(matriz(id));
+        allow write: if esMio(uid) && esMiembro(matriz(id));
+      }
+    }
+
+    // ── Directorio de personas (para compartir y avisos) ──────────
+    // El documento se llama como el correo. Cualquiera con sesión lo
+    // consulta; solo su dueño lo escribe o lo borra.
+    match /userDirectory/{email} {
+      allow read: if conSesion();
+      allow write: if conSesion() && (email == correo() || email.lower() == correo().lower());
+    }
+
+    // ── Planes (prueba gratis y Pro) ───────────────────────────────
+    // La persona solo arranca su prueba (con la hora del servidor).
+    // Activar Pro lo hace el servidor (PayPal) o el administrador.
+    match /planes/{uid} {
+      allow read: if esMio(uid) || esAdminPlanes();
+      allow create: if esMio(uid)
+        && request.resource.data.keys().hasOnly(['email', 'inicioPrueba'])
+        && request.resource.data.inicioPrueba == request.time;
+      allow update: if esAdminPlanes();
+    }
+
+    // ── Contactos y plantillas propias ────────────────────────────
+    match /contactos/{doc} {
+      allow read, update, delete: if esMio(resource.data.ownerId);
+      allow create: if esMio(request.resource.data.ownerId);
+    }
+    match /plantillasUsuario/{doc} {
+      allow read, delete: if esMio(resource.data.ownerId);
+      allow create, update: if esMio(request.resource.data.ownerId)
+        && (resource == null || esMio(resource.data.ownerId));
+    }
+
+    // ── Formularios públicos ──────────────────────────────────────
+    // Cualquiera con el link abre el formulario y manda respuestas,
+    // aunque no tenga cuenta. Solo el dueño los lista, cambia y lee las respuestas.
+    match /formularios/{idForm} {
+      allow get: if true;
+      allow list: if esMio(resource.data.ownerId);
+      allow create: if esMio(request.resource.data.ownerId);
+      allow update: if esMio(resource.data.ownerId) && esMio(request.resource.data.ownerId);
+      allow delete: if esMio(resource.data.ownerId);
+
+      match /respuestas/{r} {
+        allow create: if get(/databases/$(database)/documents/formularios/$(idForm)).data.activo == true
+          && request.resource.data.keys().hasOnly(['valores', 'fecha'])
+          && request.resource.data.valores is list
+          && request.resource.data.valores.size() <= 100;
+        allow read, delete: if esMio(get(/databases/$(database)/documents/formularios/$(idForm)).data.ownerId);
+      }
+    }
+
+    // ── Páginas publicadas (se ven sin cuenta) ────────────────────
+    match /publicaciones/{idPub} {
+      allow read: if true;
+      allow create: if esMio(request.resource.data.ownerId);
+      allow update: if esMio(resource.data.ownerId) && esMio(request.resource.data.ownerId);
+      allow delete: if esMio(resource.data.ownerId);
+    }
+
+    // ── Diccionario indígena (lo arma la comunidad) ───────────────
+    match /diccionarioIndigena/{doc} {
+      allow read: if true;
+      allow create: if conSesion();
+    }
+
+    // Todo lo demás queda cerrado para la app. El servidor (carpeta api/)
+    // usa una cuenta de servicio y no pasa por estas reglas
+    // (avisosVencimientos, y los cambios de plan que hace PayPal).
+  }
+}

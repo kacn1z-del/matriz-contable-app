@@ -1,0 +1,147 @@
+// Prueba las reglas en el emulador oficial de Firestore, con cada rol
+const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+const fs = require('fs');
+let fallos = 0, n = 0;
+async function ver(nombre, prom, debe) {
+  n++;
+  try { await (debe ? assertSucceeds(prom) : assertFails(prom)); console.log('OK    ' + nombre); }
+  catch (e) { fallos++; console.log('FALLA ' + nombre + ' → ' + (debe ? 'no lo dejó' : 'lo dejó') + ' (' + String(e.message).slice(0, 120) + ')'); }
+}
+(async () => {
+  const env = await initializeTestEnvironment({ projectId: 'prueba-reglas', firestore: { rules: fs.readFileSync(__dirname + '/../../firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });
+  const yo = (uid, email) => env.authenticatedContext(uid, { email }).firestore();
+  const ana = yo('uA', 'ana@prueba.cr'), beto = yo('uB', 'beto@prueba.cr'), carla = yo('uC', 'carla@prueba.cr'),
+    dani = yo('uD', 'dani@prueba.cr'), eva = yo('uE', 'Eva@Prueba.cr'), extra = yo('uX', 'x@prueba.cr'), nadie = env.unauthenticatedContext().firestore();
+  const FV = require('firebase/compat/app').default; require('firebase/compat/firestore');
+  const del = () => FV.firestore.FieldValue.delete();
+
+  // Ana crea la matriz y la comparte (como lo hace la app)
+  await ver('dueña crea la matriz', ana.collection('matrices').doc('m1').set({ name: 'Compartida', ownerId: 'uA', ownerEmail: 'ana@prueba.cr', sharedWith: [], sheets: ['Hoja1'], updatedAt: 1 }), true);
+  await ver('alguien no puede crear una matriz a nombre de otra persona', extra.collection('matrices').doc('m2').set({ ownerId: 'uA', sharedWith: [] }), false);
+  await ver('dueña comparte', ana.collection('matrices').doc('m1').update({ sharedWith: FV.firestore.FieldValue.arrayUnion('beto@prueba.cr', 'carla@prueba.cr', 'dani@prueba.cr', 'eva@prueba.cr') }), true);
+  await ver('dueña pone roles', ana.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('roles', 'carla@prueba.cr'), 'comentarista', new FV.firestore.FieldPath('roles', 'dani@prueba.cr'), 'lector'), true);
+  await ver('dueña escribe la primera parte de la hoja', ana.collection('matrices').doc('m1').collection('hojas').doc('Hoja1__0').set({ hoja: 'Hoja1', parte: 0, datos: { A1: 'hola' }, formatos: {}, marca: 1, autor: 'uA' }), true);
+
+  // Lectura
+  await ver('editor (sin rol anotado) lee la matriz', beto.collection('matrices').doc('m1').get(), true);
+  await ver('lector lee la matriz', dani.collection('matrices').doc('m1').get(), true);
+  await ver('correo con mayúsculas igual entra', eva.collection('matrices').doc('m1').get(), true);
+  await ver('extraño NO lee la matriz', extra.collection('matrices').doc('m1').get(), false);
+  await ver('sin sesión NO lee', nadie.collection('matrices').doc('m1').get(), false);
+  await ver('lista "compartidas conmigo" (array-contains)', beto.collection('matrices').where('sharedWith', 'array-contains', 'beto@prueba.cr').get(), true);
+  await ver('lista "mis matrices" (ownerId)', ana.collection('matrices').where('ownerId', '==', 'uA').get(), true);
+  await ver('lector lee las hojas', dani.collection('matrices').doc('m1').collection('hojas').get(), true);
+  await ver('extraño NO lee las hojas', extra.collection('matrices').doc('m1').collection('hojas').get(), false);
+
+  // Lo que hace la fase 1 al editar
+  const hojaB = beto.collection('matrices').doc('m1').collection('hojas');
+  await ver('editor cambia una celda (update por campo)', hojaB.doc('Hoja1__0').update({ 'datos.B1': 'de Beto', marca: 2, autor: 'uB' }), true);
+  await ver('editor borra una celda (FieldValue.delete)', hojaB.doc('Hoja1__0').update({ 'datos.A1': del(), marca: 3, autor: 'uB' }), true);
+  await ver('editor crea una parte nueva (set con merge)', hojaB.doc('Hoja1__1').set({ hoja: 'Hoja1', parte: 1, datos: { A9: 1 }, marca: 4, autor: 'uB' }, { merge: true }), true);
+  await ver('editor reescribe una hoja entera (set)', hojaB.doc('Hoja1__1').set({ hoja: 'Hoja1', parte: 1, datos: { A9: 2 }, formatos: {}, marca: 5, autor: 'uB' }), true);
+  await ver('editor borra la parte de una hoja eliminada', hojaB.doc('Hoja1__1').delete(), true);
+  await ver('editor guarda el documento principal (sin tocar permisos)', beto.collection('matrices').doc('m1').update({ sheets: ['Hoja1', 'Hoja2'], colWidths: { Hoja1: { A: 90 } }, updatedAt: 6 }), true);
+  await ver('editor sube un adjunto', beto.collection('matrices').doc('m1').collection('adjuntos').doc('a1').set({ n: 0, d: 'xx' }), true);
+  await ver('editor anota historial', beto.collection('matrices').doc('m1').collection('historial').add({ hoja: 'Hoja1', celda: 'B1' }), true);
+  await ver('editor hace respaldo', beto.collection('matrices').doc('m1').collection('backups').add({ fecha: 1 }), true);
+  await ver('editor NO se cambia el rol', beto.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('roles', 'beto@prueba.cr'), 'lector'), false);
+  await ver('editor NO agrega gente', beto.collection('matrices').doc('m1').update({ sharedWith: FV.firestore.FieldValue.arrayUnion('x@prueba.cr') }), false);
+  await ver('editor NO se adueña', beto.collection('matrices').doc('m1').update({ ownerId: 'uB' }), false);
+  await ver('editor NO borra la matriz', beto.collection('matrices').doc('m1').delete(), false);
+
+  // Comentarista
+  await ver('comentarista guarda comentarios', carla.collection('matrices').doc('m1').update({ sheetNotes: { Hoja1: { B1: 'ojo' } }, updatedAt: 7 }), true);
+  await ver('comentarista NO cambia celdas', carla.collection('matrices').doc('m1').collection('hojas').doc('Hoja1__0').update({ 'datos.B1': 'x' }), false);
+  await ver('comentarista NO cambia otras cosas del documento', carla.collection('matrices').doc('m1').update({ sheets: ['Hoja1'], updatedAt: 8 }), false);
+
+  // Lector
+  await ver('lector NO cambia celdas', dani.collection('matrices').doc('m1').collection('hojas').doc('Hoja1__0').update({ 'datos.B1': 'x' }), false);
+  await ver('lector NO guarda el documento', dani.collection('matrices').doc('m1').update({ updatedAt: 9 }), false);
+
+  // Presencia y actividad: cada quien lo suyo
+  await ver('lector anota su cursor', dani.collection('matrices').doc('m1').collection('cursores').doc('uD').set({ celda: 'A1' }), true);
+  await ver('editor ve los cursores', beto.collection('matrices').doc('m1').collection('cursores').get(), true);
+  await ver('nadie escribe el cursor de otro', beto.collection('matrices').doc('m1').collection('cursores').doc('uD').set({ celda: 'Z9' }), false);
+  await ver('comentarista anota su actividad', carla.collection('matrices').doc('m1').collection('actividad').doc('uC').set({ vista: 1 }, { merge: true }), true);
+  await ver('extraño NO anota cursor', extra.collection('matrices').doc('m1').collection('cursores').doc('uX').set({ celda: 'A1' }), false);
+
+  // La dueña quita a Beto: ya no entra
+  await ver('dueña quita a alguien', ana.collection('matrices').doc('m1').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('beto@prueba.cr') }), true);
+  await ver('quitado ya NO lee', beto.collection('matrices').doc('m1').get(), false);
+  await ver('quitado ya NO escribe celdas', hojaB.doc('Hoja1__0').update({ 'datos.C1': 'x' }), false);
+  await ver('dueña borra la matriz', ana.collection('matrices').doc('m1').delete(), true);
+
+  // Salirse de una matriz compartida (al borrar la cuenta en el celular)
+  await ana.collection('matrices').doc('m3').set({ name: 'Otra', ownerId: 'uA', ownerEmail: 'ana@prueba.cr', sharedWith: ['beto@prueba.cr', 'dani@prueba.cr', 'carla@prueba.cr'], updatedAt: 1 });
+  await ver('miembro se sale él mismo', beto.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('beto@prueba.cr') }), true);
+  await ver('miembro NO saca a otra persona', dani.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('carla@prueba.cr', 'dani@prueba.cr') }), false);
+  await ver('lector también se puede salir', dani.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('dani@prueba.cr') }), true);
+
+  // Directorio
+  await ver('cada quien escribe su directorio', beto.collection('userDirectory').doc('beto@prueba.cr').set({ uid: 'uB', email: 'beto@prueba.cr' }), true);
+  await ver('directorio con mayúsculas', eva.collection('userDirectory').doc('Eva@Prueba.cr').set({ uid: 'uE' }), true);
+  await ver('NO escribe el directorio de otro', beto.collection('userDirectory').doc('ana@prueba.cr').set({ uid: 'uB' }), false);
+  await ver('cualquiera con sesión busca a alguien', ana.collection('userDirectory').doc('beto@prueba.cr').get(), true);
+  await ver('sin sesión NO busca', nadie.collection('userDirectory').doc('beto@prueba.cr').get(), false);
+  await ver('borra su propio directorio', beto.collection('userDirectory').doc('beto@prueba.cr').delete(), true);
+
+  // Planes
+  const ts = () => FV.firestore.FieldValue.serverTimestamp();
+  await ver('arranca su prueba gratis', beto.collection('planes').doc('uB').set({ email: 'beto@prueba.cr', inicioPrueba: ts() }), true);
+  await ver('ve su plan', beto.collection('planes').doc('uB').get(), true);
+  await ver('NO se pone Pro solo', beto.collection('planes').doc('uB').update({ pagadoHasta: new Date(2099, 0, 1) }), false);
+  await ver('NO arranca la prueba con fecha inventada', dani.collection('planes').doc('uD').set({ email: 'dani@prueba.cr', inicioPrueba: new Date(2099, 0, 1) }), false);
+  await ver('NO crea el plan con Pro incluido', dani.collection('planes').doc('uD').set({ email: 'dani@prueba.cr', inicioPrueba: ts(), pagadoHasta: new Date(2099, 0, 1) }), false);
+  await ver('NO ve el plan de otro', dani.collection('planes').doc('uB').get(), false);
+  const correoAdmin = fs.readFileSync(__dirname + '/../../firestore.rules', 'utf8').match(/correo\(\)\.lower\(\) in \['([^']+)'/)[1];
+  const admin = yo('uK', correoAdmin);
+  await ver('administrador ve la lista de planes', admin.collection('planes').orderBy('inicioPrueba', 'desc').limit(500).get(), true);
+  await ver('administrador activa Pro', admin.collection('planes').doc('uB').update({ pagadoHasta: new Date(2099, 0, 1), actualizadoPor: correoAdmin, actualizado: ts() }), true);
+  await ver('otro NO ve la lista de planes', beto.collection('planes').orderBy('inicioPrueba', 'desc').limit(500).get(), false);
+
+  // Contactos y plantillas
+  await ver('guarda un contacto', beto.collection('contactos').add({ nombre: 'Cliente', ownerId: 'uB' }), true);
+  await ver('lista sus contactos', beto.collection('contactos').where('ownerId', '==', 'uB').orderBy('nombre').get(), true);
+  await ver('NO lista contactos de otro', dani.collection('contactos').where('ownerId', '==', 'uB').get(), false);
+  await ver('NO guarda contacto a nombre de otro', dani.collection('contactos').add({ nombre: 'x', ownerId: 'uB' }), false);
+  await ver('guarda su plantilla', beto.collection('plantillasUsuario').doc('uB_p1').set({ ownerId: 'uB', pid: 'p1', nombre: 'Mía' }), true);
+  await ver('actualiza su plantilla', beto.collection('plantillasUsuario').doc('uB_p1').set({ ownerId: 'uB', pid: 'p1', nombre: 'Mía 2' }), true);
+  await ver('NO pisa la plantilla de otro', dani.collection('plantillasUsuario').doc('uB_p1').set({ ownerId: 'uD', nombre: 'robada' }), false);
+  await ver('lista sus plantillas', beto.collection('plantillasUsuario').where('ownerId', '==', 'uB').get(), true);
+
+  // Formularios públicos
+  await ver('crea un formulario', beto.collection('formularios').doc('f1').set({ ownerId: 'uB', ownerEmail: 'beto@prueba.cr', matrizId: 'm1', titulo: 'Inscripción', activo: true, campos: [] }), true);
+  await ver('sin cuenta abre el formulario', nadie.collection('formularios').doc('f1').get(), true);
+  await ver('sin cuenta manda una respuesta', nadie.collection('formularios').doc('f1').collection('respuestas').add({ valores: ['Ana', '8888'], fecha: Date.now() }), true);
+  await ver('respuesta con campos de más NO entra', nadie.collection('formularios').doc('f1').collection('respuestas').add({ valores: ['x'], fecha: 1, otra: 'cosa' }), false);
+  await ver('sin cuenta NO lee las respuestas', nadie.collection('formularios').doc('f1').collection('respuestas').get(), false);
+  await ver('otro NO lee las respuestas', dani.collection('formularios').doc('f1').collection('respuestas').get(), false);
+  await ver('dueño lista sus formularios', beto.collection('formularios').where('ownerId', '==', 'uB').where('matrizId', '==', 'm1').get(), true);
+  await ver('NO lista formularios de otro', dani.collection('formularios').where('ownerId', '==', 'uB').get(), false);
+  const rs = await beto.collection('formularios').doc('f1').collection('respuestas').get();
+  await ver('dueño trae y borra las respuestas', rs.docs[0].ref.delete(), true);
+  await ver('dueño pausa el formulario', beto.collection('formularios').doc('f1').update({ activo: false }), true);
+  await ver('pausado: NO entran respuestas', nadie.collection('formularios').doc('f1').collection('respuestas').add({ valores: ['x'], fecha: 1 }), false);
+  await ver('otro NO pausa ni borra', dani.collection('formularios').doc('f1').delete(), false);
+  await ver('dueño borra el formulario', beto.collection('formularios').doc('f1').delete(), true);
+
+  // Publicaciones
+  await ver('publica un rango', beto.collection('publicaciones').doc('pub1').set({ ownerId: 'uB', titulo: 'Precios', filas: '[]', activo: true }), true);
+  await ver('sin cuenta ve la página publicada', nadie.collection('publicaciones').doc('pub1').get(), true);
+  await ver('actualiza su publicación', beto.collection('publicaciones').doc('pub1').set({ ownerId: 'uB', titulo: 'Precios 2', filas: '[]', activo: true }), true);
+  await ver('otro NO la cambia', dani.collection('publicaciones').doc('pub1').set({ ownerId: 'uD', titulo: 'mía' }), false);
+  await ver('quita su publicación', beto.collection('publicaciones').doc('pub1').delete(), true);
+
+  // Diccionario
+  await ver('agrega una palabra', beto.collection('diccionarioIndigena').add({ palabraEspanol: 'agua', palabraIndigena: 'di' }), true);
+  await ver('cualquiera lee el diccionario', nadie.collection('diccionarioIndigena').orderBy('palabraEspanol').get(), true);
+  await ver('sin sesión NO agrega', nadie.collection('diccionarioIndigena').add({ palabraEspanol: 'x' }), false);
+
+  // Lo que no es de la app queda cerrado
+  await ver('avisosVencimientos cerrado para la app', beto.collection('avisosVencimientos').doc('uB').get(), false);
+  await ver('colección desconocida cerrada', beto.collection('loquesea').add({ a: 1 }), false);
+
+  console.log('\n' + (n - fallos) + ' de ' + n + ' bien' + (fallos ? ', ' + fallos + ' FALLAS' : ''));
+  await env.cleanup();
+  process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

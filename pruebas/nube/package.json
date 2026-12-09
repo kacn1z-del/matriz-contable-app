@@ -1,0 +1,18 @@
+{
+  "name": "pruebas-nube",
+  "private": true,
+  "description": "Pruebas de la edición en vivo y de las reglas de Firestore, con dos navegadores",
+  "scripts": {
+    "reglas": "firebase emulators:exec --only firestore --project demo-matriz \"node prueba-reglas.js\"",
+    "vivo": "firebase emulators:exec --only firestore,auth --project demo-matriz \"node todas.js real\"",
+    "simulador": "node todas.js"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.0.0",
+    "firebase-9": "npm:firebase@9.23.0",
+    "firebase-tools": "^13.35.1",
+    "playwright": "^1.40.0",
+    "xlsx-js-style": "1.2.0"
+  }
+}
