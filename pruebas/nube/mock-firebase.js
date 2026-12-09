@@ -10,6 +10,8 @@
   function genId() { var s = '', a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; for (var i = 0; i < 20; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
   // ── valores especiales ──
   function FV(t, v) { this.__fv = t; this.v = v; }
+  // Ruta de campo con nombres que pueden tener puntos (como la de Firestore)
+  function FieldPath() { this.s = Array.prototype.slice.call(arguments); }
   var FieldValue = {
     delete: function () { return new FV('delete'); },
     serverTimestamp: function () { return new FV('ts'); },
@@ -58,7 +60,7 @@
     if (op.t === 'update') {
       if (base === undefined) return { ok: false, code: 'not-found' };
       var d2 = clon(base);
-      Object.keys(op.data).forEach(function (k) { ponerRuta(d2, k.split('.'), op.data[k]); });
+      Object.keys(op.data).forEach(function (k) { ponerRuta(d2, k.charAt(0) === '\u0001' ? JSON.parse(k.slice(1)) : k.split('.'), op.data[k]); });
       return { ok: true, val: d2 };
     }
     return { ok: false, code: 'invalid' };
@@ -150,7 +152,7 @@
       collection: function (c) { return colRef(path + '/' + c); },
       get: function () { return Promise.resolve(docSnap(path)); },
       set: function (data, opts) { return escribir(path, { t: 'set', data: data, merge: !!(opts && (opts.merge || opts.mergeFields)) }); },
-      update: function (a, b) { var data = a; if (typeof a === 'string') { data = {}; var args = arguments; for (var i = 0; i < args.length; i += 2) data[args[i]] = args[i + 1]; } return escribir(path, { t: 'update', data: data }); },
+      update: function (a, b) { var data = a; if (typeof a === 'string' || a instanceof FieldPath) { data = {}; var args = arguments; for (var i = 0; i < args.length; i += 2) data[args[i] instanceof FieldPath ? '\u0001' + JSON.stringify(args[i].s) : args[i]] = args[i + 1]; } return escribir(path, { t: 'update', data: data }); },
       delete: function () { return escribir(path, { t: 'delete' }); },
       onSnapshot: function (a, b, c) { var cb = typeof a === 'function' ? a : b, err = typeof a === 'function' ? b : c; var L = { tipo: 'doc', path: path, cb: cb, err: err }; listeners.push(L); avisarLuego(); return function () { L.muerto = true; }; }
     };
@@ -190,7 +192,8 @@
   };
   var firestoreFn = function () { return db; };
   firestoreFn.FieldValue = FieldValue;
-  firestoreFn.FieldPath = { documentId: function () { return { __docId: true }; } };
+  firestoreFn.FieldPath = FieldPath;
+  FieldPath.documentId = function () { return { __docId: true }; };
   firestoreFn.Timestamp = { now: function () { return { toMillis: function () { return Date.now(); } }; }, fromMillis: function (m) { return { toMillis: function () { return m; } }; } };
   var authFn = function () { return authObj; };
   authFn.GoogleAuthProvider = function () {};
