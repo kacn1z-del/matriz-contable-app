@@ -24,6 +24,8 @@ Nada de esto toca el Firebase de verdad: los emuladores usan el proyecto `demo-m
 - `p1.js`: básico. Celdas distintas, pegar, formato, escribir mientras el otro edita.
 - `p2.js`: misma celda a la vez, sin conexión, deshacer, borrar, adjunto grande, hoja de 24 000 celdas.
 - `p3.js`: hoja nueva y renombrar mientras el otro está en ella.
+- `p6-estructura.js`: insertar y eliminar filas y columnas mientras el otro escribe, los dos a la vez, deshacer.
+- `p7-principal.js`: comentarios, anchos, nombres de rango y hojas nuevas cambiados por los dos a la vez.
 - `p4-roles.js`: comentarista, lector y vuelta a editor (solo con emulador).
 - `p5-produccion.js`: la versión de producción con las reglas nuevas (solo con emulador).
 - `prueba-reglas.js`: las reglas solas.

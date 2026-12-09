@@ -28632,126 +28632,19 @@ function ajustarFormulaPorInsercion(formula, tipo, indice) {
 // adelante, deja la fila nueva vacía, y reacomoda las fórmulas de toda
 // la hoja.
 function insertarFilaEn(indice) {
-  snapshot();
-  ROWS += 1;
-  var d = sheetData[activeSheet], f = sheetFormats[activeSheet];
-  var notas = sheetNotes[activeSheet] || {}, adjuntos = sheetAttachments[activeSheet] || {};
-
-  if (!d) d = sheetData[activeSheet] = {}; if (!f) f = sheetFormats[activeSheet] = {};
-  desplazarFilasPorClave([d, f, notas, adjuntos], indice, 1);
+  // Pasa por el motor general (mueve todo el libro igual que Excel y viaja a la nube como operación)
   ccDespuesDeEstructura = ['fila', indice, 1];
-
-  // Reacomoda TODAS las fórmulas de la hoja (se hayan movido o no) para
-  // que sigan apuntando a la misma celda real de antes de insertar.
-  Object.keys(d).forEach(function (celda) {
-    var raw = d[celda];
-    if (typeof raw === 'string' && raw.charAt(0) === '=') {
-      d[celda] = ajustarFormulaPorInsercion(raw, 'fila', indice);
-    }
-  });
-
-  // Estructuras auxiliares ancladas a números de fila. OJO — esto NO
-  // alcanza a sheetCondFormats/sheetCondFormatsAvanzado/sheetValidations/
-  // sheetSparklines/sheetSlicers/sheetPivoteConfig (sus rangos se guardan
-  // como texto "A1:B10" con usos más variados) — esas reglas pueden
-  // quedar apuntando a un rango corrido. Mismo tipo de límite que ya
-  // tenían "Eliminar fila"/"Eliminar columna" con las fórmulas, así que
-  // no es una regresión, pero vale revisarlas a mano después de insertar
-  // si la hoja las usa.
-  sheetHiddenRows[activeSheet] = (sheetHiddenRows[activeSheet] || []).map(function (rr) { return rr >= indice ? rr + 1 : rr; });
-  (sheetGroupsRow[activeSheet] || []).forEach(function (g) {
-    if (g.from >= indice) g.from += 1;
-    if (g.to >= indice) g.to += 1;
-  });
-  (sheetMerges[activeSheet] || []).forEach(function (mg) {
-    if (mg.r1 >= indice) mg.r1 += 1;
-    if (mg.r2 >= indice) mg.r2 += 1;
-  });
-  if (sheetFreeze[activeSheet] && sheetFreeze[activeSheet].row > indice) sheetFreeze[activeSheet].row += 1;
-  desplazarAltosFila(indice, 1);
-  if (sheetAutoFiltro[activeSheet] && sheetAutoFiltro[activeSheet].fila >= indice) sheetAutoFiltro[activeSheet].fila += 1;
-  Object.keys(rangosNombrados).forEach(function (nombre) {
-    var rn = rangosNombrados[nombre];
-    if (!rn || rn.hoja !== activeSheet) return;
-    rn.from = ajustarFormulaPorInsercion(rn.from, 'fila', indice);
-    rn.to = ajustarFormulaPorInsercion(rn.to, 'fila', indice);
-  });
-
-  ccAplicarEstructuraPendiente();
-  buildTable();
-  autoSave();
-  document.getElementById('saveStatus').textContent = 'Fila insertada';
+  if (ejecutarEstructura('ins_fila', indice, 1)) document.getElementById('saveStatus').textContent = 'Fila insertada';
+  ccDespuesDeEstructura = null;
 }
 
 // Inserta una columna nueva ANTES de "indice" (0-based) en la hoja
 // activa — mismo mecanismo que insertarFilaEn pero en el otro eje.
 function insertarColumnaEn(indice) {
   if (COLS >= MAX_COLUMNAS) { alert('No se pueden agregar más columnas — esta hoja ya llegó al máximo (' + MAX_COLUMNAS.toLocaleString('es-CR') + ', hasta la XFD).'); return; }
-  snapshot();
-  COLS += 1;
-  var d = sheetData[activeSheet], f = sheetFormats[activeSheet];
-  var notas = sheetNotes[activeSheet] || {}, adjuntos = sheetAttachments[activeSheet] || {};
-
-  var topeIC = filaTopeContenido();
-  for (var c = COLS - 1; c > indice; c--) {
-    for (var r = 0; r <= topeIC; r++) {
-      var origen = cellId(r, c - 1), destino = cellId(r, c);
-      if (d[origen] !== undefined) d[destino] = d[origen]; else delete d[destino];
-      if (f[origen] !== undefined) f[destino] = f[origen]; else delete f[destino];
-      if (notas[origen] !== undefined) notas[destino] = notas[origen]; else delete notas[destino];
-      if (adjuntos[origen] !== undefined) adjuntos[destino] = adjuntos[origen]; else delete adjuntos[destino];
-    }
-  }
-  for (var r2 = 0; r2 <= topeIC; r2++) {
-    var k = cellId(r2, indice);
-    delete d[k]; delete f[k]; delete notas[k]; delete adjuntos[k];
-  }
-
-  Object.keys(d).forEach(function (celda) {
-    var raw = d[celda];
-    if (typeof raw === 'string' && raw.charAt(0) === '=') {
-      d[celda] = ajustarFormulaPorInsercion(raw, 'col', indice);
-    }
-  });
-
-  // Mismo límite anotado en insertarFilaEn respecto a condFormats/
-  // validaciones/sparklines/slicers/pivote (rangos en texto, no se
-  // tocan acá).
-  sheetHiddenCols[activeSheet] = (sheetHiddenCols[activeSheet] || []).map(function (cc) { return cc >= indice ? cc + 1 : cc; });
-  (sheetGroupsCol[activeSheet] || []).forEach(function (g) {
-    if (g.from >= indice) g.from += 1;
-    if (g.to >= indice) g.to += 1;
-  });
-  (sheetMerges[activeSheet] || []).forEach(function (mg) {
-    if (mg.c1 >= indice) mg.c1 += 1;
-    if (mg.c2 >= indice) mg.c2 += 1;
-  });
-  if (sheetFreeze[activeSheet] && sheetFreeze[activeSheet].col > indice) sheetFreeze[activeSheet].col += 1;
-  if (sheetAutoFiltro[activeSheet]) {
-    var af = sheetAutoFiltro[activeSheet];
-    if (af.colIni >= indice) af.colIni += 1;
-    if (af.colFin >= indice) af.colFin += 1;
-  }
-  // colWidths va por índice de columna: se recorre de atrás hacia
-  // adelante para no pisar un ancho antes de haberlo leído.
-  var anchos = colWidths[activeSheet];
-  if (anchos) {
-    for (var cw = COLS - 1; cw > indice; cw--) {
-      if (anchos[cw - 1] !== undefined) anchos[cw] = anchos[cw - 1]; else delete anchos[cw];
-    }
-    delete anchos[indice];
-  }
-  Object.keys(rangosNombrados).forEach(function (nombre) {
-    var rn = rangosNombrados[nombre];
-    if (!rn || rn.hoja !== activeSheet) return;
-    rn.from = ajustarFormulaPorInsercion(rn.from, 'col', indice);
-    rn.to = ajustarFormulaPorInsercion(rn.to, 'col', indice);
-  });
-
-  ccDespuesDeEstructura = ['col', indice, 1]; ccAplicarEstructuraPendiente();
-  buildTable();
-  autoSave();
-  document.getElementById('saveStatus').textContent = 'Columna insertada';
+  ccDespuesDeEstructura = ['col', indice, 1];
+  if (ejecutarEstructura('ins_col', indice, 1)) document.getElementById('saveStatus').textContent = 'Columna insertada';
+  ccDespuesDeEstructura = null;
 }
 
 function parsearFechaCR(v) {
@@ -29964,20 +29857,9 @@ function eliminarColumnaActual() {
   var targetCol = colIndex(m[1]);
   confirmarPro('¿Eliminar la columna ' + m[1] + '?').then((__ok) => {
     if (!__ok) return;
-  snapshot();
-  var d = sheetData[activeSheet], f = sheetFormats[activeSheet];
-  var topeEC = filaTopeContenido();
-  for (var c = targetCol; c < COLS - 1; c++) {
-    for (var r = 0; r <= topeEC; r++) {
-      var nk = cellId(r, c + 1), ck = cellId(r, c);
-      if (d[nk] !== undefined) d[ck] = d[nk]; else delete d[ck];
-      if (f[nk] !== undefined) f[ck] = f[nk]; else delete f[ck];
-    }
-  }
-  for (var r2 = 0; r2 <= topeEC; r2++) { delete d[cellId(r2, COLS - 1)]; delete f[cellId(r2, COLS - 1)]; }
-  ccDespuesDeEstructura = ['col', targetCol, -1]; ccAplicarEstructuraPendiente();
-  buildTable(); autoSave();
-
+    ccDespuesDeEstructura = ['col', targetCol, -1];
+    ejecutarEstructura('del_col', targetCol, 1);
+    ccDespuesDeEstructura = null;
   }); return;
 }
 document.getElementById('cmCortar').addEventListener('click', function () { ocultarMenuContextual(); accionSegunSeleccion('btnCut', 'raCut'); });
@@ -31320,6 +31202,7 @@ function ejecutarEstructura(accion, desde, cantidad, banda) {
   var mapa = crearMapaEstructura(eje, desde, n, banda);
   if (ins) { if (eje === 'f') ROWS = Math.min(MAX_FILAS_HOJA, ROWS + cantidad); else COLS = Math.min(MAX_COLUMNAS, COLS + cantidad); }
   aplicarMovimientoEstructura(activeSheet, mapa);
+  ccAplicarEstructuraPendiente();
   buildTable(); autoSave();
   return true;
 }
@@ -34677,12 +34560,9 @@ document.getElementById('btnDelRow').addEventListener('click', function () {
   var targetRow = parseInt(m[2]) - 1;
   confirmarPro('¿Eliminar la fila ' + (targetRow + 1) + '?').then((__ok) => {
     if (!__ok) return;
-  snapshot();
-  var d = sheetData[activeSheet], f = sheetFormats[activeSheet];
-  desplazarFilasPorClave([d, f], targetRow, -1);
-  desplazarAltosFila(targetRow, -1);
-  ccDespuesDeEstructura = ['fila', targetRow, -1]; ccAplicarEstructuraPendiente();
-  buildTable(); autoSave();
+  ccDespuesDeEstructura = ['fila', targetRow, -1];
+  ejecutarEstructura('del_fila', targetRow, 1);
+  ccDespuesDeEstructura = null;
 
   }); return;
 });
@@ -50996,8 +50876,9 @@ document.getElementById('crearMatrizBtn').addEventListener('click', function () 
     setSyncStatus('online', currentUser.email + ' · ' + nombre);
     escucharCursoresRemotos();
     nubeSync.firmaPrincipal = nubeFirmaPrincipal(payload);
+    nubeEstReiniciar(payload);
     matrizListenerUnsub = firestoreDB.collection('matrices').doc(doc.id).onSnapshot(function (docSnap) {
-      if (!docSnap.exists || docSnap.metadata.hasPendingWrites) return;
+      if (!docSnap.exists) return;
       nubeAplicarPrincipal(docSnap.data(), doc.id, nombre);
     });
   });
@@ -51011,6 +50892,7 @@ function abrirMatriz(id, name) {
   firestoreDB.collection('matrices').doc(id).get().then(function (doc) {
     if (!doc.exists) { alert('Esa matriz ya no existe.'); return; }
     if (typeof nubeFirmaPrincipal === 'function') nubeSync.firmaPrincipal = nubeFirmaPrincipal(doc.data());
+    if (typeof nubeEstReiniciar === 'function') nubeEstReiniciar(doc.data());
     return resolverAdjuntos(doc.data(), id).then(function (datos) { return { doc: doc, datos: datos }; });
   }).then(function (r) {
     if (!r) return;
@@ -51021,7 +50903,7 @@ function abrirMatriz(id, name) {
     setSyncStatus('online', currentUser.email + ' · ' + name);
     escucharCursoresRemotos();
     matrizListenerUnsub = firestoreDB.collection('matrices').doc(id).onSnapshot(function (docSnap) {
-      if (!docSnap.exists || docSnap.metadata.hasPendingWrites) return;
+      if (!docSnap.exists) return;
       nubeAplicarPrincipal(docSnap.data(), id, name);
     });
   });
@@ -51785,8 +51667,11 @@ function nubeGuardarHojasDiff(matrizId) {
   var marca = Date.now(), autor = (currentUser && currentUser.email) || '', ref = refHojasNube(matrizId);
   var porDoc = {}, nuevos = {}, enteras = [], trabajos = [], hojasVistas = {};
   nubeAdjNuevos = {};
+  var esperan = false;
   sheets.forEach(function (h) {
     hojasVistas[h] = 1;
+    // Otra persona movió filas/columnas de esta hoja y todavía está escribiendo sus celdas
+    if (nubeEstEsperando(h)) { esperan = true; return; }
     var r = nubeDiferenciasHoja(h), cambios = r.cambios;
     var total = 0; r.ids.forEach(function (id) { total += Object.keys(nube.cache[id].datos || {}).length; });
     // Una hoja nueva, casi toda distinta o con nombres de celda raros: se escribe entera, como antes
@@ -51800,12 +51685,12 @@ function nubeGuardarHojasDiff(matrizId) {
         var t = bytesNube(c.k) + bytesNube(JSON.stringify(c.v)) + 12;
         if (ultimo && nubeTamParte(ultimo) + t < NUBE_MAX_PARTE) { id = ultimo; nube.cache[id].__tam += t; }
         else {
-          if (!parteNueva) { var n = r.ids.length ? (nube.cache[ultimo].parte || 0) + 1 : 0; parteNueva = { id: idDocHoja(h, n), p: { hoja: h, parte: n, datos: {}, formatos: {}, marca: marca, autor: autor } }; nuevos[parteNueva.id] = parteNueva; }
+          if (!parteNueva) { var n = r.ids.length ? (nube.cache[ultimo].parte || 0) + 1 : 0; parteNueva = { id: idDocHoja(h, n), p: { hoja: h, parte: n, datos: {}, formatos: {}, marca: marca, autor: autor, ve: nubeEst.v } }; nuevos[parteNueva.id] = parteNueva; }
           parteNueva.p[c.campo][c.k] = c.v; nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k] = { v: c.comparar, id: parteNueva.id };
           return;
         }
       }
-      var u = porDoc[id] || (porDoc[id] = { h: h, campos: { marca: marca, autor: autor }, lista: [] });
+      var u = porDoc[id] || (porDoc[id] = { h: h, campos: { marca: marca, autor: autor, ve: nubeEst.v }, lista: [] });
       u.campos[c.campo + '.' + c.k] = c.v === undefined ? firebase.firestore.FieldValue.delete() : c.v;
       u.lista.push(c);
       nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k] = { v: c.comparar, id: id };
@@ -51813,6 +51698,7 @@ function nubeGuardarHojasDiff(matrizId) {
     if (r.rec && r.rec.nubeSucias) { r.rec.nubeSucias.clear(); nubeSync.recVisto[h] = r.rec; }
     if (r.huellaF !== null) nubeSync.huellaFmt[h] = r.huellaF;
   });
+  if (esperan) { clearTimeout(nubeEst.reGuardar); nubeEst.reGuardar = setTimeout(function () { guardarMatrizEnNube(); }, 2500); }
   var adj = Object.keys(nubeAdjNuevos).length ? subirAdjuntos(matrizId, nubeAdjNuevos) : Promise.resolve();
   function soltar(lista, h) { lista.forEach(function (c) { delete nubeSync.enVuelo[h + '|' + c.campo + '|' + c.k]; }); }
   function alFallar(lista, h, err) {
@@ -51859,7 +51745,7 @@ function nubeEscribirEnteras(matrizId, hojas, datos, formatos, borrar, marca, au
     var viejos = nubeIdsHoja(h), nuevos = {};
     partirHojaNube(h, datos[h], formatos[h]).forEach(function (p) {
       var id = idDocHoja(h, p.parte);
-      p.marca = marca; p.autor = autor; nube.miMarca[id] = marca;
+      p.marca = marca; p.autor = autor; p.ve = nubeEst.v; nube.miMarca[id] = marca;
       indexarParteNube(id, p); nuevos[id] = 1;
       trabajos.push(ref.doc(id).set(p));
     });
@@ -51883,28 +51769,15 @@ guardarMatrizEnNubeV2 = function () {
   if (!currentUser || !currentMatrizId || applyingRemote) return;
   if (!navigator.onLine) { setSyncStatus('error', 'Sin conexión — se guardó solo en este dispositivo (se manda al volver la señal)'); return; }
   if (nube.migrando) { nube.pendiente = true; return; }
+  // Primero se anota la operación de filas/columnas; las celdas van después, ya con su versión
+  if (nubeEst.deshaciendo || nubeEst.pend.length || nubeEst.enviando) { nubeEst.guardarLuego = true; nubeEstEnviar(); return; }
   setSyncStatus('syncing', 'Guardando...');
   var idGuardar = currentMatrizId;
   celdasPendientesSync = {};
   var ps = [];
   try { ps.push(nubeGuardarHojasDiff(idGuardar)); } catch (eD) { ps.push(Promise.reject(eD)); }
-  // El documento principal (sin las hojas), solo si cambió
-  var estado = estadoActualComoObjeto();
-  delete estado.sheetData; delete estado.sheetFormats;
-  ps.push(prepararParaNube(estado, idGuardar).catch(function () { return { liviano: JSON.parse(JSON.stringify(estado)) }; }).then(function (r) {
-    var liv = r.liviano;
-    principalNube(liv);
-    var texto = JSON.stringify(liv), huellaP = hashTexto(texto) + '.' + texto.length;
-    if (huellaP === nube.hashPrincipal) {
-      // La fecha de "Mis matrices" se actualiza de vez en cuando, no en cada celda
-      if (Date.now() - nube.ultimoPrincipal > 180000) { nube.ultimoPrincipal = Date.now(); var m = Date.now(); ultimoUpdatedAtEnviado = m; return firestoreDB.collection('matrices').doc(idGuardar).update({ updatedAt: m }); }
-      return;
-    }
-    nube.hashPrincipal = huellaP; nube.ultimoPrincipal = Date.now();
-    liv.updatedAt = Date.now(); ultimoUpdatedAtEnviado = liv.updatedAt;
-    nubeSync.firmaPrincipal = nubeFirmaPrincipal(liv);
-    return firestoreDB.collection('matrices').doc(idGuardar).update(liv).catch(function (e) { nube.hashPrincipal = ''; throw e; });
-  }));
+  // El documento principal (sin las hojas): solo los campos que cambiaron
+  try { ps.push(nubeGuardarPrincipal(idGuardar)); } catch (eP) { ps.push(Promise.reject(eP)); }
   Promise.all(ps).then(function () {
     nubeSync.esperaMs = 0;
     setSyncStatus('online', currentUser.email + ' · ' + currentMatrizName);
@@ -51931,14 +51804,14 @@ escucharHojasNube = function (matrizId) {
     (snap.docChanges ? snap.docChanges() : []).forEach(function (ch) {
       var id = ch.doc.id, viejo = nube.cache[id] || null, nuevo = ch.type === 'removed' ? null : (ch.doc.data() || {});
       var h = (nuevo || viejo || {}).hoja; if (h === undefined) return;
-      var autor = nuevo && nuevo.autor;
+      var autor = nuevo && nuevo.autor, ve = nuevo && typeof nuevo.ve === 'number' ? nuevo.ve : null;
       ['datos', 'formatos'].forEach(function (campo) {
         var a = (viejo && viejo[campo]) || {}, b = (nuevo && nuevo[campo]) || {}, vistos = {};
         Object.keys(a).concat(Object.keys(b)).forEach(function (k) {
           if (vistos[k]) return; vistos[k] = 1;
           var va = a[k], vb = b[k];
           if (campo === 'formatos') { va = va === undefined ? undefined : JSON.stringify(va); vb = vb === undefined ? undefined : JSON.stringify(vb); }
-          if (va !== vb) cambios.push({ h: h, campo: campo, k: k, antes: va, despues: vb, id: id, autor: autor });
+          if (va !== vb) cambios.push({ h: h, campo: campo, k: k, antes: va, despues: vb, id: id, autor: autor, ve: ve });
         });
       });
       if (nuevo) indexarParteNube(id, nuevo); else { delete nube.cache[id]; delete nube.partes[id]; }
@@ -51948,7 +51821,9 @@ escucharHojasNube = function (matrizId) {
     cambios.forEach(function (c) {
       if (c.despues === undefined) { var b = nubeBuscar(nubeIdsHoja(c.h), c.campo, c.k); if (b) c.despues = c.campo === 'formatos' ? JSON.stringify(b.v) : b.v; }
     });
-    nubeSync.cadena = nubeSync.cadena.then(function () { return nubeAplicarRemotos(cambios); }).catch(function (e) { console.warn('Nube:', e); });
+    var listos = nubeEstPreparar(cambios);
+    if (!listos.length) return;
+    nubeSync.cadena = nubeSync.cadena.then(function () { return nubeAplicarRemotos(listos); }).catch(function (e) { console.warn('Nube:', e); });
   }, function () {});
 };
 // Trae los adjuntos que falten de los valores que llegaron
@@ -52054,6 +51929,369 @@ function nubeAplicarPrincipal(data, matrizId, nombre) {
 }
 // Lo que llegó mientras uno escribía se aplica al terminar
 setInterval(function () { var p = nubeSync.principalPendiente; if (p && !nubeEditandoCelda()) { nubeSync.principalPendiente = null; nubeAplicarPrincipal(p.data, p.id, p.nombre); } }, 700);
+
+// ══════════════════════════════════════════════
+// EDICIÓN EN VIVO, FASE 2
+// 1) Insertar/eliminar filas, columnas o celdas viaja como OPERACIÓN: queda en un
+//    registro con versión (matrices/{id}.estructura) y cada persona la repite con el
+//    mismo motor (aplicarMovimientoEstructura). Lo que alguien escribió sin haberla
+//    visto todavía se corre a su lugar antes de aplicarse.
+// 2) El documento principal (comentarios, anchos, nombres de rango, combinadas…)
+//    se guarda y se junta campo por campo, no entero.
+// ══════════════════════════════════════════════
+var NUBE_EST_MAX = 300;
+var NUBE_NO_ESTADO = { updatedAt: 1, formatoNube: 1, estructura: 1, sheetData: 1, sheetFormats: 1, ownerId: 1, ownerEmail: 1, sharedWith: 1, roles: 1, name: 1 };
+var nubeEst = { v: 0, log: [], pend: [], enviando: false, aplicando: false, deshaciendo: false, cola: [], espera: {}, guardarLuego: false, opsSnap: [], opsRedo: [], reintento: null, esperaMs: 0, n: 0 };
+var nubePrin = { base: null };
+
+function nubeEstId() { nubeEst.n++; return Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + nubeEst.n; }
+function nubeEstMapa(op) { return crearMapaEstructura(op.eje, op.desde, op.n, op.banda || null); }
+function nubeEstCopia(op) { return { id: op.id, h: op.h, eje: op.eje, desde: op.desde, n: op.n, banda: op.banda ? [op.banda[0], op.banda[1]] : null, autor: op.autor || '' }; }
+
+// Al abrir o crear una matriz
+function nubeEstReiniciar(data) {
+  var e = (data && data.estructura) || {};
+  nubeEst.v = e.v || 0; nubeEst.log = (e.ops || []).slice();
+  nubeEst.pend = []; nubeEst.cola = []; nubeEst.espera = {}; nubeEst.enviando = false; nubeEst.guardarLuego = false;
+  nubeEst.opsSnap = []; nubeEst.opsRedo = []; nubeEst.esperaMs = 0;
+  nubePrin.base = data ? JSON.parse(JSON.stringify(data)) : {};
+}
+
+// ── Transformar una operación contra otra (filas o columnas de la misma hoja) ──
+// Devuelve la lista de operaciones que hacen lo mismo que "a" después de "b".
+// En empate (dos inserciones en el mismo lugar) va primero la que tiene prioridad.
+function nubeEstT(a, b, aPrio) {
+  if (!a || !b || a.h !== b.h || a.eje !== b.eje || !a.n || !b.n) return a && a.n ? [a] : [];
+  if (a.banda && b.banda && (a.banda[1] < b.banda[0] || b.banda[1] < a.banda[0])) return [a];
+  var A = nubeEstCopia(a);
+  if (b.n > 0) {
+    var q = b.desde, m = b.n;
+    if (A.n > 0) { if (q < A.desde || (q === A.desde && !aPrio)) A.desde += m; return [A]; }
+    var p = A.desde, k = -A.n;
+    if (q <= p) { A.desde += m; return [A]; }
+    if (q >= p + k) return [A];
+    // Insertaron dentro de lo que yo borraba: se borra lo de antes y lo de después, no lo nuevo
+    var uno = nubeEstCopia(A), dos = nubeEstCopia(A);
+    uno.n = -(q - p); dos.id = A.id + 'b'; dos.desde = p + m; dos.n = -(p + k - q);
+    return [uno, dos].filter(function (o) { return o.n; });
+  }
+  var q2 = b.desde, m2 = -b.n;
+  if (A.n > 0) {
+    if (A.desde <= q2) return [A];
+    if (A.desde >= q2 + m2) { A.desde -= m2; return [A]; }
+    A.desde = q2; return [A];
+  }
+  var p2 = A.desde, k2 = -A.n;
+  if (p2 + k2 <= q2) return [A];
+  if (p2 >= q2 + m2) { A.desde -= m2; return [A]; }
+  var solape = Math.max(0, Math.min(p2 + k2, q2 + m2) - Math.max(p2, q2));
+  A.desde = Math.min(p2, q2); A.n = -(k2 - solape);
+  return A.n ? [A] : [];
+}
+function nubeEstTLista(lista, contra, prio) {
+  var out = lista;
+  contra.forEach(function (b) { var sig = []; out.forEach(function (a) { sig = sig.concat(nubeEstT(a, b, prio)); }); out = sig; });
+  return out;
+}
+
+// ── Operación hecha aquí ──
+function nubeEstAnotar(op, alTope) {
+  nubeEst.pend.push(op);
+  if (alTope) { var t = nubeEst.opsSnap[nubeEst.opsSnap.length - 1]; if (t && nubeEst.opsSnap.length === undoStack.length) t.push(nubeEstCopia(op)); }
+  nubeEstEnviar();
+}
+function nubeEstActiva() {
+  return !!(typeof currentMatrizId !== 'undefined' && currentMatrizId && nube.id === currentMatrizId && nube.v2 && firestoreDB && currentUser
+    && !(typeof rolActual !== 'undefined' && (rolActual === 'lector' || rolActual === 'comentarista')));
+}
+(function () {
+  var oAM = aplicarMovimientoEstructura;
+  aplicarMovimientoEstructura = function (hoja, mapa) {
+    var r = oAM.apply(this, arguments);
+    if (!nubeEst.aplicando && nubeEstActiva() && mapa && mapa.n) {
+      nubeEstAnotar({ id: nubeEstId(), h: hoja, eje: mapa.eje, desde: mapa.desde, n: mapa.n, banda: mapa.banda ? [mapa.banda[0], mapa.banda[1]] : null, autor: currentUser.email || '' }, true);
+    }
+    return r;
+  };
+})();
+function nubeEstInversa(op) { var o = nubeEstCopia(op); o.id = nubeEstId(); o.n = -op.n; o.autor = (currentUser && currentUser.email) || ''; return o; }
+
+// Se anota en el registro de la nube con una transacción (así nadie toma el mismo número)
+function nubeEstEnviar() {
+  if (nubeEst.enviando || !nubeEst.pend.length || !nubeEstActiva()) return;
+  if (!navigator.onLine) { nubeEstReintentar(); return; }
+  nubeEst.enviando = true;
+  var id = currentMatrizId, ref = firestoreDB.collection('matrices').doc(id);
+  var lote = nubeEst.pend.slice(), base = nubeEst.v;
+  firestoreDB.runTransaction(function (tx) {
+    return tx.get(ref).then(function (d) {
+      var e = (d.exists && d.data().estructura) || {};
+      if ((e.v || 0) !== base) { var err = new Error('registro atrasado'); err.code = 'nube-est-atrasado'; throw err; }
+      var nuevos = lote.map(function (o, i) { var c = nubeEstCopia(o); c.v = base + 1 + i; c.t = Date.now(); return c; });
+      tx.update(ref, { estructura: { v: base + lote.length, ops: (e.ops || []).concat(nuevos).slice(-NUBE_EST_MAX) } });
+      return nuevos;
+    });
+  }).then(function (nuevos) {
+    nubeEst.enviando = false; nubeEst.esperaMs = 0;
+    if (currentMatrizId !== id) return;
+    nuevos.forEach(function (o) { nubeEstMia(o); });
+    nubeEstDespues();
+  }, function (err) {
+    nubeEst.enviando = false;
+    if (currentMatrizId !== id) return;
+    if (err && err.code === 'nube-est-atrasado') { setTimeout(nubeEstEnviar, 350); return; }   // el oyente se pone al día y se vuelve a intentar
+    if (err && err.code === 'permission-denied') { nubeEst.pend = []; setSyncStatus('error', mensajeErrorNube(err)); return; }
+    nubeEstReintentar();
+  });
+}
+function nubeEstReintentar() {
+  if (nubeEst.reintento) return;
+  nubeEst.esperaMs = Math.min(60000, nubeEst.esperaMs ? nubeEst.esperaMs * 2 : 2000);
+  nubeEst.reintento = setTimeout(function () { nubeEst.reintento = null; nubeEstEnviar(); }, nubeEst.esperaMs);
+}
+window.addEventListener('online', function () { setTimeout(nubeEstEnviar, 500); });
+// Una operación mía que ya quedó en el registro
+function nubeEstMia(o) {
+  if (o.v <= nubeEst.v) return;
+  nubeEst.pend = nubeEst.pend.filter(function (p) { return p.id !== o.id; });
+  nubeEst.v = o.v; nubeEst.log.push(o); if (nubeEst.log.length > NUBE_EST_MAX) nubeEst.log.shift();
+}
+// Cuando ya no queda nada por anotar: se guarda lo que esperaba y se aplican las celdas en cola
+function nubeEstDespues() {
+  nubeEstProcesarCola();
+  if (!nubeEst.pend.length && !nubeEst.enviando && nubeEst.guardarLuego) { nubeEst.guardarLuego = false; guardarMatrizEnNube(); }
+}
+
+// ── Operaciones que llegan de otros (desde el documento principal) ──
+function nubeEstRecibir(e) {
+  e = e || {};
+  var ops = (e.ops || []).filter(function (o) { return o.v > nubeEst.v; }).sort(function (a, b) { return a.v - b.v; });
+  if (!ops.length) return false;
+  if (ops[0].v !== nubeEst.v + 1) { nubeEstRecargar(); return true; }   // el registro ya no tiene lo que me falta
+  var tocadas = {}, quien = {}, aplicadas = 0;
+  // La celda con el cursor se suelta antes de mover filas: si no, al redibujar
+  // guardaba encima de su lugar nuevo lo que mostraba en el viejo
+  var foco = document.activeElement, focoId = foco && foco.classList && foco.classList.contains('cell') ? foco.dataset.id : null, focoHoja = activeSheet;
+  if (focoId) { try { foco.blur(); } catch (eF) {} }
+  ops.forEach(function (op) {
+    if (nubeEst.pend.some(function (p) { return p.id === op.id; })) { nubeEstMia(op); return; }
+    // Lo mío que todavía no se anotó va después de lo que llegó
+    var r = [nubeEstCopia(op)], nuevaPend = [];
+    nubeEst.pend.forEach(function (P) { nuevaPend = nuevaPend.concat(nubeEstTLista([P], r, false)); r = nubeEstTLista(r, [P], true); });
+    nubeEst.pend = nuevaPend;
+    r.forEach(function (x) {
+      nubeEstAplicar(x);
+      if (focoId && x.h === focoHoja && sheets.indexOf(x.h) !== -1) { var m = /^([A-Z]{1,3})(\d+)$/.exec(focoId), p = m && nubeEstMapa(x).pt(parseInt(m[2], 10) - 1, colIndex(m[1])); focoId = p ? cellId(p[0], p[1]) : null; }
+    });
+    nubeEst.v = op.v; nubeEst.log.push(op); if (nubeEst.log.length > NUBE_EST_MAX) nubeEst.log.shift();
+    tocadas[op.h] = 1; aplicadas++;
+    if (op.autor) quien[op.autor] = 1;
+    // Las celdas de esa hoja esperan a que llegue lo que escribió quien hizo la operación
+    nubeEst.espera[op.h] = { v: op.v, hasta: Date.now() + 15000 };
+  });
+  if (aplicadas) {
+    // Deshacer guardaba el libro con las filas en su lugar viejo: ya no sirve
+    undoStack.length = 0; redoStack.length = 0; nubeEst.opsSnap = []; nubeEst.opsRedo = [];
+    try { nubeSnapSeq.length = 0; nubeRedoSeq.length = 0; } catch (eS) {}
+    try { document.getElementById('btnUndo').disabled = true; document.getElementById('btnRedo').disabled = true; } catch (eB) {}
+    try { if (typeof cacheCalculo !== 'undefined') cacheCalculo = null; if (typeof x12LimpiarSpillMemo === 'function') x12LimpiarSpillMemo(); } catch (eC) {}
+    try { if (tocadas[activeSheet]) buildTable(); else renderAllCells(); } catch (eR) {}
+    if (focoId && activeSheet === focoHoja && document.hasFocus()) { try { var vuelta = celdaEl(focoId); if (vuelta) { vuelta.focus({ preventScroll: true }); document.getElementById('cellRef').textContent = focoId; } } catch (eV) {} }
+    var nombres = Object.keys(quien).map(function (x) { var n = String(x).split('@')[0]; return n.charAt(0).toUpperCase() + n.slice(1); });
+    try { setSyncStatus('online', '🔄 ' + (nombres.length ? nombres.join(', ') + ' cambió filas o columnas en ' : 'Cambiaron filas o columnas en ') + Object.keys(tocadas).join(', ')); } catch (eT) {}
+  }
+  if (nubeEst.pend.length) nubeEstEnviar();
+  nubeEstDespues();
+  return aplicadas > 0;
+}
+function nubeEstAplicar(op) {
+  if (sheets.indexOf(op.h) === -1 || !op.n) return;
+  var antes = applyingRemote;
+  nubeEst.aplicando = true; applyingRemote = true;
+  try {
+    if (op.h === activeSheet && op.n > 0 && !op.banda) { if (op.eje === 'f') ROWS = Math.min(MAX_FILAS_HOJA, ROWS + op.n); else COLS = Math.min(MAX_COLUMNAS, COLS + op.n); }
+    aplicarMovimientoEstructura(op.h, nubeEstMapa(op));
+  } finally { nubeEst.aplicando = false; applyingRemote = antes; }
+}
+function nubeEstRecargar() {
+  // Pasa solo si alguien estuvo mucho tiempo sin conexión: se vuelve a abrir la matriz desde la nube
+  var id = currentMatrizId, nom = currentMatrizName;
+  try { setSyncStatus('syncing', 'Poniéndose al día con la nube…'); } catch (e) {}
+  nubeEst.pend = [];
+  if (id) setTimeout(function () { abrirMatriz(id, nom); }, 50);
+}
+// ¿Las celdas de esta hoja esperan lo que escribe quien hizo la operación?
+function nubeEstEsperando(h) {
+  var e = nubeEst.espera[h];
+  if (!e) return false;
+  if (Date.now() > e.hasta) { delete nubeEst.espera[h]; return false; }
+  return true;
+}
+
+// ── Celdas que llegan: se corren si se escribieron antes de una operación ──
+function nubeEstOpsDesde(ve) {
+  return nubeEst.log.filter(function (o) { return o.v > ve && o.v <= nubeEst.v; }).concat(nubeEst.pend);
+}
+function nubeEstMoverCambio(c, ops) {
+  var k = c.k, val = c.despues;
+  for (var i = 0; i < ops.length; i++) {
+    var op = ops[i], mapa = nubeEstMapa(op);
+    if (op.h === c.h) {
+      var m = /^([A-Z]{1,3})(\d+)$/.exec(k);
+      if (m) { var p = mapa.pt(parseInt(m[2], 10) - 1, colIndex(m[1])); if (!p) return null; k = cellId(p[0], p[1]); }
+    }
+    if (c.campo === 'datos' && typeof val === 'string' && val.charAt(0) === '=') val = reescribirReferenciasEstructura(val, c.h, op.h, mapa);
+  }
+  var b = nubeBuscar(nubeIdsHoja(c.h), c.campo, k);
+  var antes = b ? (c.campo === 'formatos' ? JSON.stringify(b.v) : b.v) : undefined;
+  return { h: c.h, campo: c.campo, k: k, antes: antes, despues: val, id: c.id, autor: c.autor, ve: nubeEst.v, movido: true };
+}
+function nubeEstPreparar(cambios) {
+  var ahora = [], movidos = false;
+  cambios.forEach(function (c) {
+    if (c.ve === undefined || c.ve === null) { ahora.push(c); return; }
+    if (c.ve > nubeEst.v) { c.llego = Date.now(); nubeEst.cola.push(c); return; }   // trae una operación que todavía no tengo
+    var e = nubeEst.espera[c.h];
+    if (e && c.ve >= e.v) e.hasta = Math.min(e.hasta, Date.now() + 1500);           // ya escribió quien hizo la operación
+    if (c.ve < nubeEst.v || nubeEst.pend.length) {
+      var ops = nubeEstOpsDesde(c.ve);
+      if (ops.length) { var t = nubeEstMoverCambio(c, ops); movidos = true; if (t) ahora.push(t); return; }
+    }
+    ahora.push(c);
+  });
+  // Lo que quedó en un lugar viejo en la nube se corrige con el próximo guardado
+  if (movidos) { clearTimeout(nubeEst.arreglo); nubeEst.arreglo = setTimeout(function () { guardarMatrizEnNube(); }, 1800); }
+  return ahora;
+}
+function nubeEstProcesarCola() {
+  if (!nubeEst.cola.length) return;
+  var listos = [], quedan = [], viejo = Date.now() - 12000;
+  nubeEst.cola.forEach(function (c) { if (c.ve <= nubeEst.v) listos.push(c); else if (c.llego < viejo) { c.ve = null; listos.push(c); } else quedan.push(c); });
+  nubeEst.cola = quedan;
+  if (!listos.length) return;
+  var ahora = nubeEstPreparar(listos);
+  if (ahora.length) nubeSync.cadena = nubeSync.cadena.then(function () { return nubeAplicarRemotos(ahora); }).catch(function (e) { console.warn('Nube:', e); });
+}
+setInterval(function () { if (nubeEst.cola.length) nubeEstProcesarCola(); }, 3000);
+
+// ── Documento principal campo por campo ──
+function nubeEsObjeto(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+function nubeIgual(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
+// El estado del libro (sin las celdas) tal como va a la nube
+function nubeEstadoPrincipal() {
+  var estado = estadoActualComoObjeto(), o = {}, claves = [];
+  Object.keys(estado).forEach(function (k) { if (!NUBE_NO_ESTADO[k]) { claves.push(k); if (estado[k] !== undefined) o[k] = estado[k]; } });
+  var sep = separarAdjuntos(o);
+  return { v: sep.liviano, claves: claves, adjuntos: sep.adjuntos };
+}
+// Diferencias hasta tres niveles (por ejemplo sheetNotes → Hoja1 → A1); las listas van enteras
+function nubeDifPrincipal(a, b, claves) {
+  var out = [];
+  function rec(ruta, x, y, prof) {
+    if (nubeIgual(x, y)) return;
+    if (prof < 3 && nubeEsObjeto(x) && nubeEsObjeto(y)) {
+      var vistos = {};
+      Object.keys(x).concat(Object.keys(y)).forEach(function (k) { if (vistos[k]) return; vistos[k] = 1; rec(ruta.concat([k]), x[k], y[k], prof + 1); });
+      return;
+    }
+    out.push({ ruta: ruta, v: y });
+  }
+  claves.forEach(function (k) { rec([k], (a || {})[k], (b || {})[k], 1); });
+  return out;
+}
+function nubeLeer(o, ruta) { for (var i = 0; i < ruta.length; i++) { if (!nubeEsObjeto(o)) return undefined; o = o[ruta[i]]; } return o; }
+function nubePoner(o, ruta, v) {
+  for (var i = 0; i < ruta.length - 1; i++) { if (!nubeEsObjeto(o[ruta[i]])) o[ruta[i]] = {}; o = o[ruta[i]]; }
+  if (v === undefined) delete o[ruta[ruta.length - 1]]; else o[ruta[ruta.length - 1]] = JSON.parse(JSON.stringify(v));
+}
+// Junta lo que cambió en la nube (de base a nuevo) con lo mío: gana lo mío solo si yo también lo cambié
+function nubeMezclarPrincipal(base, nuevo, local, claves) {
+  var mezcla = JSON.parse(JSON.stringify(local)), cambio = false, choques = [];
+  nubeDifPrincipal(base, nuevo, claves).forEach(function (d) {
+    var lv = nubeLeer(local, d.ruta), bv = nubeLeer(base, d.ruta);
+    if (nubeIgual(lv, d.v)) return;
+    if (nubeIgual(lv, bv)) { nubePoner(mezcla, d.ruta, d.v); cambio = true; }
+    else if (d.ruta.length === 1 && d.ruta[0] === 'sheets' && Array.isArray(lv) && Array.isArray(d.v)) {
+      // Las dos personas cambiaron la lista de hojas: se juntan las nuevas de cada una
+      var juntas = nubeMezclarHojas(Array.isArray(bv) ? bv : [], d.v, lv);
+      if (!nubeIgual(juntas, lv)) { mezcla.sheets = juntas; cambio = true; }
+    }
+    else choques.push(d.ruta.join(' › '));
+  });
+  return { v: mezcla, cambio: cambio, choques: choques };
+}
+// Lista de hojas: queda mi orden, sin las que el otro quitó y con las que agregó
+// (cada una después de la que tenía antes en su lista)
+function nubeMezclarHojas(base, nuevo, local) {
+  var r = local.filter(function (h) { return !(base.indexOf(h) !== -1 && nuevo.indexOf(h) === -1); });
+  nuevo.forEach(function (h, i) {
+    if (base.indexOf(h) !== -1 || r.indexOf(h) !== -1) return;
+    var pos = 0;
+    for (var j = i - 1; j >= 0; j--) { var q = r.indexOf(nuevo[j]); if (q !== -1) { pos = q + 1; break; } }
+    r.splice(pos, 0, h);
+  });
+  return r.length ? r : local.slice();
+}
+// Guarda solo los campos que cambiaron (las hojas nuevas o quitadas, sin pisar las de otros)
+function nubeGuardarPrincipal(matrizId, soloClaves) {
+  var L = nubeEstadoPrincipal(), base = nubePrin.base || {};
+  var claves = soloClaves || L.claves;
+  var difs = nubeDifPrincipal(base, L.v, claves);
+  var ref = firestoreDB.collection('matrices').doc(matrizId), FV = firebase.firestore.FieldValue, FP = firebase.firestore.FieldPath;
+  if (!difs.length) {
+    if (!soloClaves && Date.now() - nube.ultimoPrincipal > 180000) { nube.ultimoPrincipal = Date.now(); var m = Date.now(); ultimoUpdatedAtEnviado = m; return ref.update({ updatedAt: m }); }
+    return Promise.resolve();
+  }
+  var args = [];
+  difs.forEach(function (d) {
+    if (d.ruta.length === 1 && d.ruta[0] === 'sheets' && Array.isArray(d.v) && Array.isArray(base.sheets)) {
+      var mas = d.v.filter(function (h) { return base.sheets.indexOf(h) === -1; }), menos = base.sheets.filter(function (h) { return d.v.indexOf(h) === -1; });
+      var mismoOrden = JSON.stringify(base.sheets.filter(function (h) { return d.v.indexOf(h) !== -1; })) === JSON.stringify(d.v.filter(function (h) { return base.sheets.indexOf(h) !== -1; }));
+      var alFinal = JSON.stringify(d.v.slice(d.v.length - mas.length)) === JSON.stringify(mas);
+      if (mismoOrden && alFinal && mas.length && !menos.length) { args.push('sheets', FV.arrayUnion.apply(FV, mas)); return; }
+      if (mismoOrden && menos.length && !mas.length) { args.push('sheets', FV.arrayRemove.apply(FV, menos)); return; }
+    }
+    args.push(new FP(d.ruta[0], ...d.ruta.slice(1)), d.v === undefined ? FV.delete() : d.v);
+  });
+  if (!soloClaves && base.formatoNube !== 2) args.push('formatoNube', 2);
+  var marca = Date.now(); ultimoUpdatedAtEnviado = marca; nube.ultimoPrincipal = marca;
+  args.push('updatedAt', marca);
+  var adj = Object.keys(L.adjuntos).length ? subirAdjuntos(matrizId, L.adjuntos) : Promise.resolve();
+  return adj.then(function () { return ref.update.apply(ref, args); });
+}
+// Llega el documento principal (también con mis escrituras pendientes, para no perder lo de otros)
+nubeAplicarPrincipal = function (data, matrizId, nombre) {
+  if (!data || currentMatrizId !== matrizId) return;
+  if (nubeEditandoCelda()) { nubeSync.principalPendiente = { data: data, id: matrizId, nombre: nombre }; return; }
+  nubeSync.principalPendiente = null;
+  var huboEst = false;
+  try { huboEst = nubeEstRecibir(data.estructura); } catch (eE) { console.warn('Nube (estructura):', eE); }
+  var base = nubePrin.base || {};
+  nubePrin.base = JSON.parse(JSON.stringify(data));
+  var L = nubeEstadoPrincipal();
+  var m = nubeMezclarPrincipal(base, data, L.v, L.claves);
+  var permisos = ['ownerId', 'ownerEmail', 'sharedWith', 'roles'].some(function (k) { return !nubeIgual(base[k], data[k]); });
+  if (!m.cambio && !permisos) return;
+  var dd = JSON.parse(JSON.stringify(data));
+  delete dd.estructura;
+  L.claves.forEach(function (k) { if (m.v[k] === undefined) delete dd[k]; else dd[k] = m.v[k]; });
+  resolverAdjuntos(dd, matrizId).then(function (dd2) {
+    if (currentMatrizId !== matrizId) return;
+    var sd = {}, sf = {};
+    (dd2.sheets || []).forEach(function (h) {
+      if (sheetData[h]) { sd[h] = sheetData[h]; sf[h] = sheetFormats[h] || {}; }
+      else { var r = armarHojaDesdeCache(h); pegarAdjuntos(r.datos); pegarAdjuntos(r.formatos); sd[h] = r.datos; sf[h] = r.formatos; }
+    });
+    dd2.sheetData = sd; dd2.sheetFormats = sf;
+    var vista = { hoja: activeSheet, zoom: zoomLevel, scroll: null };
+    try { var w = document.getElementById('sheetTable'); w = w && w.parentElement; if (w) vista.scroll = [w, w.scrollTop, w.scrollLeft]; } catch (e) {}
+    cargaConservaVista = vista;
+    var antesAR = applyingRemote; applyingRemote = true;
+    try { cargarEstadoDesdeObjeto(dd2); } finally { cargaConservaVista = null; applyingRemote = antesAR; }
+    try { if (vista.scroll) { vista.scroll[0].scrollTop = vista.scroll[1]; vista.scroll[0].scrollLeft = vista.scroll[2]; } } catch (e) {}
+    setSyncStatus('online', '🔄 ' + currentUser.email + ' · ' + (nombre || currentMatrizName) + ' (actualizado por otro usuario)');
+  });
+};
 
 // Guardado del formato viejo (todo el libro en un documento). Queda para quien
 // solo puede comentar o leer, y como respaldo si la migración no se puede hacer.
@@ -58163,7 +58401,7 @@ function aplicarRolActual() {
     if (rolActual === 'comentarista') {
       if (!currentUser || !currentMatrizId || applyingRemote) return;
       var marca = Date.now(); ultimoUpdatedAtEnviado = marca; celdasPendientesSync = {};
-      firestoreDB.collection('matrices').doc(currentMatrizId).update({ sheetNotes: JSON.parse(JSON.stringify(sheetNotes)), updatedAt: marca }).then(function () {
+      nubeGuardarPrincipal(currentMatrizId, ['sheetNotes']).then(function () {
         setSyncStatus('online', '💬 ' + currentUser.email + ' · ' + currentMatrizName);
       }, function () { setSyncStatus('error', 'No se pudo guardar el comentario'); });
       return;
@@ -71055,6 +71293,42 @@ var nubeSnapSeq = [], nubeRedoSeq = [];
     nubeSnapSeq.push(typeof nubeSync !== 'undefined' ? nubeSync.seq : 0);
     while (nubeSnapSeq.length > undoStack.length) nubeSnapSeq.shift();
     reponer(quedan);
+    return r;
+  };
+})();
+// Deshacer / rehacer una inserción o eliminación de filas/columnas: a los demás les llega
+// como la operación contraria (o la misma otra vez), no como cientos de celdas movidas
+(function () {
+  var oS = snapshot, oU = undo, oR = redo;
+  function alinear() {
+    while (nubeEst.opsSnap.length > undoStack.length) nubeEst.opsSnap.shift();
+    while (nubeEst.opsSnap.length < undoStack.length) nubeEst.opsSnap.unshift([]);
+  }
+  snapshot = function () {
+    var r = oS.apply(this, arguments);
+    nubeEst.opsSnap.push([]); alinear();
+    nubeEst.opsRedo.length = 0;
+    return r;
+  };
+  undo = function () {
+    if (!undoStack.length) return oU.apply(this, arguments);
+    alinear();
+    var ops = nubeEst.opsSnap.pop() || [];
+    nubeEst.deshaciendo = true;
+    try { var r = oU.apply(this, arguments); } finally { nubeEst.deshaciendo = false; }
+    nubeEst.opsRedo.push(ops);
+    while (nubeEst.opsRedo.length > redoStack.length) nubeEst.opsRedo.shift();
+    if (nubeEstActiva()) ops.slice().reverse().forEach(function (op) { nubeEstAnotar(nubeEstInversa(op), false); });
+    return r;
+  };
+  redo = function () {
+    if (!redoStack.length) return oR.apply(this, arguments);
+    while (nubeEst.opsRedo.length < redoStack.length) nubeEst.opsRedo.unshift([]);
+    var ops = nubeEst.opsRedo.pop() || [];
+    nubeEst.deshaciendo = true;
+    try { var r = oR.apply(this, arguments); } finally { nubeEst.deshaciendo = false; }
+    nubeEst.opsSnap.push(ops); alinear();
+    if (nubeEstActiva()) ops.forEach(function (op) { var o = nubeEstCopia(op); o.id = nubeEstId(); o.autor = (currentUser && currentUser.email) || ''; nubeEstAnotar(o, false); });
     return r;
   };
 })();
