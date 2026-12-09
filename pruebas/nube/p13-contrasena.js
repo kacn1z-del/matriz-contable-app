@@ -71,13 +71,20 @@ function libro(bookType) {
   return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType }));
 }
 
+function estadoBanco() {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha', 'Descripción', 'Monto'], ['05/01/2026', 'Depósito cliente', 1500], ['07/01/2026', 'Pago proveedor', -300]]), 'Banco');
+  return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+}
+
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'p13-'));
   const zip = libro('xlsx');
   const archivos = {
     porDefecto: ['solo-lectura.xlsx', cifrarStandard(zip, 'VelvetSweatshop')],
     agile: ['con-clave.xlsx', cifrarAgile(zip, 'Clave ñ 123')],
-    xls: ['viejo.xls', libro('biff8')]
+    xls: ['viejo.xls', libro('biff8')],
+    banco: ['banco.xlsx', cifrarAgile(estadoBanco(), 'Banco 2026')]
   };
   for (const k in archivos) fs.writeFileSync(path.join(dir, archivos[k][0]), archivos[k][1]);
   const b = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
@@ -128,6 +135,17 @@ function libro(bookType) {
   await page.setInputFiles('#excelFileInput', path.join(dir, archivos.xls[0]));
   await importado();
   ver('un .xls sin contraseña entra como siempre', [await panel(), await valores()], [null, ['1234.5', 'Bancos ñandú €', '897']]);
+
+  // 4) Estado de cuenta del banco con contraseña (conciliación bancaria): también la pide
+  await limpiar();
+  const hojasAntesBanco = await page.evaluate(() => sheets.length);
+  await page.setInputFiles('#bankFileInput', path.join(dir, archivos.banco[0]));
+  await page.waitForFunction(() => !!document.getElementById('cifClave') && document.getElementById('mcrPanelOv').classList.contains('show'), null, { timeout: 30000 });
+  ver('el estado de cuenta con contraseña la pide', /banco\.xlsx.*protegido con contraseña/.test(await panel()), true);
+  await page.fill('#cifClave', 'Banco 2026');
+  await boton('Aceptar');
+  await page.waitForFunction(n => sheets.length > n, hojasAntesBanco, { timeout: 30000 });
+  ver('y con la contraseña arma la hoja de conciliación con los movimientos', await page.evaluate(() => { const d = sheetData[activeSheet]; return Object.keys(d).some(k => /Depósito cliente/.test(String(d[k]))); }), true);
 
   ver('sin errores en la página', errores, []);
   ver('sin avisos', avisos, []);

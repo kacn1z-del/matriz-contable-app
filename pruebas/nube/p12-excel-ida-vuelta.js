@@ -20,7 +20,7 @@ const txt = (ref, t, s) => '<c r="' + ref + '" t="inlineStr"' + (s ? ' s="' + s 
 const partes = {
   '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/Sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/></Types>',
   '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-  'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ' + NS + '><sheets><sheet name="Datos" sheetId="1" r:id="rId1"/><sheet name="Vacia" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="EnVacia">Vacia!$B$2</definedName></definedNames></workbook>',
+  'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ' + NS + '><sheets><sheet name="Datos" sheetId="1" r:id="rId1"/><sheet name="Vacia" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="EnVacia">Vacia!$B$2</definedName><definedName name="Tasa">Datos!$L$3</definedName><definedName name="Tasa" localSheetId="0">Datos!$L$2</definedName><definedName name="Doble">Datos!$L$2*2</definedName><definedName name="Roto">#REF!</definedName></definedNames></workbook>',
   'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/Sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
   // Fuente base Tahoma 10 con alineación vertical centrada (como los libros en coreano o japonés);
   // negrita escrita <b></b> (no <b/>); fuente con nombre coreano; relleno blanco; bordes distintos por lado
@@ -42,7 +42,7 @@ const partes = {
     '<row r="1">' + txt('A1', 'Título', 1) + txt('B1', 'Coreano', 2) + txt('C1', 'blanco', 3) + txt('K1', 'Prod') + txt('L1', 'Valor') + '</row>' +
     '<row r="2">' + txt('A2', 'borde', 4) + '<c r="B2" s="5"><v>1500</v></c>' + txt('C2', '00123') + txt('D2', 'abajo', 6) + txt('E2', 'sin estilo') + txt('F2', '=1+1') + txt('K2', 'x') + '<c r="L2"><v>4</v></c></row>' +
     '<row r="3" hidden="1"><c r="A3"><v>5</v></c>' + txt('K3', 'y') + '<c r="L3"><v>6</v></c></row>' +
-    '<row r="5"><c r="K5"><f>SUM(Ventas_Xl[Valor])</f><v>10</v></c></row>' +
+    '<row r="5"><c r="K5"><f>SUM(Ventas_Xl[Valor])</f><v>10</v></c><c r="AX5"><f>Tasa*10</f><v>40</v></c><c r="AY5"><f>Doble+1</f><v>9</v></c><c r="AZ5" t="e"><f>Roto</f><v>#REF!</v></c></row>' +
     '<row r="10" ht="30" customHeight="1"/>' +
     '</sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>',
   // Tabla de Excel (Insertar → Tabla) con estilo
@@ -136,6 +136,25 @@ function leerZip(buf) {
     d.AG1 = '=SI((AA2=AA3);1;0)'; d.AG2 = '=SI((AB2<AB3);1;0)'; d.AG3 = ' '; d.AG4 = '=SI(AG3=" ";"esp";"vacía")'; d.AG5 = '=ESBLANCO(AG3)';
     cacheCalculo = null; return ['AC1', 'AF1', 'AG1', 'AG2', 'AG4', 'AG5'].map(k => computeValue(k));
   }), ['12', '5', '0', '1', 'esp', 'FALSO']);
+  ver('nombres de Excel: por hoja (gana el de la hoja), con fórmula, rotos y desconocidos', await page.evaluate(() => {
+    const d = sheetData.Datos; d.AH5 = '=NoExiste+1'; sheetData.Vacia.A1 = '=Tasa'; cacheCalculo = null;
+    return [computeValue('AX5'), computeValue('AY5'), computeValue('AZ5'), computeValue('AH5'), computeValueEnHoja('Vacia', 'A1')];
+  }), ['40', '9', '#REF!', '#NOMBRE?', '6']);
+  ver('errores como Excel: un error en el rango pasa a SUMA/PROMEDIO/MAX/SUBTOTALES; CONTAR, AGREGAR y SUMAR.SI lo saltan', await page.evaluate(() => {
+    const d = sheetData.Datos; d.AI1 = '5'; d.AI2 = '=1/0';
+    const f = { AJ1: '=SUMA(AI1:AI2)', AJ2: '=PROMEDIO(AI1:AI2)', AJ3: '=MAX(AI1:AI2)', AJ4: '=SUBTOTALES(9;AI1:AI2)', AJ5: '=CONTAR(AI1:AI2)', AJ6: '=AGREGAR(9;6;AI1:AI2)', AJ7: '=SUMAR.SI(AI1:AI2;">1")', AJ8: '=SI.ERROR(SUMA(AI1:AI2);-1)', AJ9: '=CONTAR(AI2)' };
+    Object.assign(d, f); cacheCalculo = null; return Object.keys(f).map(k => computeValue(k));
+  }), ['#DIV/0!', '#DIV/0!', '#DIV/0!', '#DIV/0!', '1', '5', '5', '-1', '0']);
+  ver('texto como Excel: ""+1 da #VALOR!, ESBLANCO de una fórmula "" es FALSO y PROMEDIO no la cuenta', await page.evaluate(() => {
+    const d = sheetData.Datos; d.AK1 = '=""'; d.AK2 = '=AK1+1'; d.AK3 = '=ESBLANCO(AK1)'; d.AK4 = '=PROMEDIO(AK1;AI1)'; cacheCalculo = null;
+    return [opcionesLibro.textoComoExcel, computeValue('AK2'), computeValue('AK3'), computeValue('AK4')];
+  }), [true, '#VALOR!', 'FALSO', '5']);
+  ver('INDIRECTO, DESREF e INDICE como rango', await page.evaluate(() => {
+    const d = sheetData.Datos; d.AL1 = '1'; d.AL2 = '2'; d.AL3 = '3'; d.AM1 = 'AL1'; d.AM2 = 'AL3';
+    const f = { AN1: '=SUMA(INDIRECTO("AL1:AL3"))', AN2: '=SUMA(INDIRECTO(AM1):INDIRECTO(AM2))', AN3: '=SUMA(DESREF(AL1;1;0;2;1))', AN4: '=SUMA(AL1:INDICE(AL1:AL3;2))', AN5: '=INDIRECTO("zz")', AN6: '=SUMA(INDIRECTO("Datos!AL1"):INDIRECTO("Datos!AL2"))' };
+    Object.assign(d, f); cacheCalculo = null; return Object.keys(f).map(k => computeValue(k));
+  }), ['6', '6', '5', '3', '#REF!', '3']);
+  await page.evaluate(() => { const d = sheetData.Datos; d.AO1 = '=SI(AL1>0;"100";"0")'; d.AO2 = '=AL1*100'; d.AO3 = '=AL1&AL2'; });
   ver('en pantalla el borde de arriba es medio y el de abajo rojo', await page.evaluate(() => { const el = document.getElementById('cell_A2'); return [el.style.borderTopWidth, el.style.borderBottomColor]; }), ['2px', 'rgb(255, 0, 0)']);
 
   // ── De vuelta a Excel ──
@@ -159,7 +178,9 @@ function leerZip(buf) {
   ver('las tablas salen como tablas de Excel (con su estilo)', tablasX, [['Ventas', 'AA1:AB3', 'TableStyleLight1'], ['Ventas_Xl', 'K1:L3', 'TableStyleMedium9'], ['Таблица1', 'AE1:AE3', 'TableStyleLight1']]);
   ver('las fórmulas siguen usando la tabla', ['K5', 'AC1', 'AF1'].map(k => wb.Sheets.Datos[k] && wb.Sheets.Datos[k].f), ['SUM(Ventas_Xl[Valor])', 'SUM(Ventas[Monto])', 'SUM(Таблица1[Сумма])']);
   ver('la hoja enlaza sus tablas', [(hoja1.match(/<tablePart\b/g) || []).length, /tables\/table\d\.xml/.test(x['xl/worksheets/_rels/sheet1.xml.rels'] || '')], [3, true]);
-  ver('el nombre vuelve', ((wb.Workbook || {}).Names || []).filter(n => !/^_xlnm/.test(n.Name)).map(n => [n.Name.toUpperCase(), n.Ref.replace(/'/g, '')]), [['ENVACIA', 'Vacia!$B$2']]);
+  ver('los nombres vuelven (el de la hoja con su hoja, el de fórmula y el roto)', ((wb.Workbook || {}).Names || []).filter(n => !/^_xlnm/.test(n.Name)).map(n => [n.Name.toUpperCase(), n.Ref.replace(/'/g, ''), n.Sheet === undefined ? null : n.Sheet]).sort(), [['DOBLE', 'Datos!$L$2*2', null], ['ENVACIA', 'Vacia!$B$2', null], ['ROTO', '#REF!', null], ['TASA', 'Datos!$L$2', 0], ['TASA', 'Datos!$L$3', null]]);
+  ver('las fórmulas con nombres siguen usando el nombre', ['AX5', 'AY5'].map(k => wb.Sheets.Datos[k] && wb.Sheets.Datos[k].f), ['Tasa*10', 'Doble+1']);
+  ver('un "100" escrito como texto en la fórmula vuelve como texto; una cuenta, como número', ['AO1', 'AO2', 'AO3'].map(k => wb.Sheets.Datos[k] && [wb.Sheets.Datos[k].t, wb.Sheets.Datos[k].v]), [['s', '100'], ['n', 100], ['s', '12']]);
   ver('la fuente del libro es Tahoma 10', [/name val="Tahoma"/.test(fuentes[0]), /sz val="10"/.test(fuentes[0])], [true, true]);
   ver('A1 en negrita', /<b\b/.test(fuentes[+at(xfDe('A1'), 'fontId')]), true);
   ver('B1 con la fuente coreana', /name val="돋움"/.test(fuentes[+at(xfDe('B1'), 'fontId')]), true);

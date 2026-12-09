@@ -15697,8 +15697,46 @@ function resolverTablaEstructurada(def, spec) {
   var hojaRef = def.hoja.indexOf(' ') !== -1 ? ("'" + def.hoja + "'") : def.hoja;
   return hojaRef + '!' + cellId(ra, ca) + ((ra === rb && ca === cb) ? '' : ':' + cellId(rb, cb));
 }
+// ── Nombres de Excel que no son un rango con nombre común ──
+// Los de una sola hoja (en Excel, "ámbito" de hoja) y los que son una fórmula o una constante
+// (=SUMA(tGastos[Monto]), =0.13, o rotos como =Hoja1!#REF!). Se guardan aparte para no
+// mezclarlos con rangosNombrados (que el resto de la app trata siempre como un rango):
+//   colWidths[hoja].nombresXl = { CLAVE: { nombre, hoja?, from, to } | { nombre, f, xl } }   (de esa hoja)
+//   colWidths.__nombresXl     = { CLAVE: { nombre, f, xl } }                                 (de todo el libro)
+function x27NombresXlLibro() { var o = colWidths && colWidths.__nombresXl; return o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length ? o : null; }
+function x27NombresXlHoja(h) { var c = h && colWidths && colWidths[h], o = c && c.nombresXl; return o && typeof o === 'object' && !Array.isArray(o) ? o : null; }
+var x27SinNombresXl = false; // al exportar: esos nombres viajan como nombres de Excel, no se reemplazan
+function x27HayNombresXl() {
+  if (x27SinNombresXl) return false;
+  if (x27NombresXlLibro()) return true;
+  for (var i = 0; i < sheets.length; i++) if (x27NombresXlHoja(sheets[i])) return true;
+  return false;
+}
+function x27HojaContexto() {
+  var tope = pilaEvaluacionFormulas[pilaEvaluacionFormulas.length - 1] || '', m = /^(.*)!([A-Z]+)(\d+)$/.exec(tope);
+  return m ? m[1] : (hojaFormulaActual || activeSheet);
+}
+function x27HojaEnFormula(h) { return /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(h) && !/^[A-Za-z]{1,3}\d+$/.test(h) ? h : "'" + String(h).replace(/'/g, "''") + "'"; }
+var x27ProfNombreXl = 0;
+function x27TextoNombreXl(def, ambito) {
+  if (def.f !== undefined) {
+    if (x27ProfNombreXl > 8) return '#REF!';
+    var r;
+    // (sin $: a la fórmula que usa el nombre ya se le quitaron)
+    x27ProfNombreXl++; try { r = sustituirRangosNombrados(quitarDolaresDeRefs(String(def.f).replace(/^=/, ''))); } finally { x27ProfNombreXl--; }
+    r = r.replace(/(?:'(?:[^']|'')+'|[\p{L}\p{N}_.]+)!#REF!/gu, '#REF!'); // nombre roto (Hoja1!#REF!)
+    // entre paréntesis solo si tiene operadores afuera de funciones y comillas (2*3, A1+B1), para no cambiar la precedencia
+    var plano = r.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""'), prof = 0, conOp = false;
+    for (var k = 0; k < plano.length; k++) { var c = plano.charAt(k); if (c === '(') prof++; else if (c === ')') prof--; else if (prof === 0 && /[+\-*\/^&=<>%\s]/.test(c) && k > 0) conOp = true; }
+    return conOp ? '(' + r + ')' : r;
+  }
+  if (!def.from) return '#REF!';
+  return x27HojaEnFormula(def.hoja || ambito) + '!' + def.from + (def.to && def.to !== def.from ? ':' + def.to : '');
+}
 function sustituirRangosNombrados(expr) {
-  if (!Object.keys(rangosNombrados).length) return expr;
+  // [0]!Nombre = un nombre de este mismo libro (así lo escribe Excel a veces)
+  if (typeof expr === 'string' && expr.indexOf('[0]!') !== -1) expr = expr.split('"').map(function (p, i) { return i % 2 ? p : p.replace(/\[0\]!/g, ''); }).join('"');
+  if (!Object.keys(rangosNombrados).length && !x27HayNombresXl()) return expr;
   var out = '', i = 0, inStr = false, strChar = '';
   var reToken = /^[\p{L}_\\][\p{L}\p{N}_.]*/u; // cualquier alfabeto (Таблица1, 表1…) y como Excel: \_Prima.1
   while (i < expr.length) {
@@ -15728,6 +15766,13 @@ function sustituirRangosNombrados(expr) {
     if (/[\p{L}_\\]/u.test(ch)) {
       var m = reToken.exec(expr.slice(i));
       var token = m[0];
+      // Nombre de una sola hoja: el de la hoja de la fórmula (o Hoja!Nombre) gana sobre uno del libro, como en Excel
+      if (!x27SinNombresXl && expr.charAt(i + token.length) !== '(' && expr.charAt(i + token.length) !== '!') {
+        var prefN = /(?:'((?:[^']|'')+)'|([\p{L}\p{N}_.]+))!$/u.exec(out);
+        var ambN = prefN ? (prefN[1] !== undefined ? prefN[1].replace(/''/g, "'") : prefN[2]) : x27HojaContexto();
+        var locN = x27NombresXlHoja(ambN), dN = locN && locN[token.toUpperCase()];
+        if (dN) { if (prefN) out = out.slice(0, out.length - prefN[0].length); out += x27TextoNombreXl(dN, ambN); i += token.length; continue; }
+      }
       var defTabla = rangosNombrados[token.toUpperCase()];
       if (defTabla && defTabla.esTabla) {
         var posSig = i + token.length, specTabla = null, finTabla = posSig;
@@ -15746,6 +15791,7 @@ function sustituirRangosNombrados(expr) {
         continue;
       }
       var resuelto = resolverNombreRango(token);
+      if (!resuelto && !x27SinNombresXl && expr.charAt(i + token.length) !== '(') { var gN = x27NombresXlLibro(), dG = gN && gN[token.toUpperCase()]; if (dG) resuelto = x27TextoNombreXl(dG, x27HojaContexto()); }
       out += resuelto || token;
       i += token.length;
       continue;
@@ -15951,12 +15997,21 @@ function rangeNums(a) {
   if (info3D) {
     var out3DN = [];
     info3D.hojas.forEach(function (hoja) {
-      getCells(info3D.from, info3D.to).forEach(function (c) { out3DN.push(numFechaONum(x27ValorCeldaCrudo(hoja, c))); });
+      getCells(info3D.from, info3D.to).forEach(function (c) { out3DN.push(numFechaONum(x27ErrCelda(hoja, c, x27ValorCeldaCrudo(hoja, c)))); });
     });
     return out3DN;
   }
   var info = partirRango(a);
-  return getCells(info.from, info.to).map(function (c) { return numFechaONum(x27ValorCeldaCrudo(info.hoja, c)); });
+  return getCells(info.from, info.to).map(function (c) { return numFechaONum(x27ErrCelda(info.hoja, c, x27ValorCeldaCrudo(info.hoja, c))); });
+}
+// Si la celda es una fórmula con error (#DIV/0!...), la cuenta que la usa da ese error (como Excel).
+// Un texto escrito a mano "#DIV/0!" no es error: se deja pasar.
+function x27ErrCelda(hoja, c, v) {
+  if (x27ProfComputeExpr > 0 && !x27IgnorarErrRango && typeof v === 'string' && v.charAt(0) === '#') {
+    var d = sheetData[hoja], raw = d ? d[c] : undefined;
+    if (typeof raw === 'string' && raw.charAt(0) === '=') x27ErrorDeRango(v);
+  }
+  return v;
 }
 // Valor de una celda para cuentas: si es fórmula, su resultado crudo (1.234, no "1,234")
 function x27ValorCeldaCrudo(hoja, c) {
@@ -15971,6 +16026,7 @@ function rangeNumerosReales(a) {
   var antes = modoNumeroCrudo, vals;
   modoNumeroCrudo = true;
   try { vals = rangeVals(a); } finally { modoNumeroCrudo = antes; }
+  if (x27ProfComputeExpr > 0 && !x27IgnorarErrRango && vals.some(function (v) { return typeof v === 'string' && v.charAt(0) === '#'; })) x27RevisarErrRango(a);
   return vals.filter(function (v) {
     if (v === '' || v === null || v === undefined || typeof v === 'boolean') return false;
     var t = String(v).trim();
@@ -15996,6 +16052,12 @@ function x27ClavesFeriados(vals) {
   return set;
 }
 function x27EsFeriado(set, d) { return !!set[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()]; }
+function x27RevisarErrRango(a) {
+  var i3 = parseRef3D(a);
+  if (i3) { i3.hojas.forEach(function (h) { getCells(i3.from, i3.to).forEach(function (c) { x27ErrCelda(h, c, computeValueEnHoja(h, c)); }); }); return; }
+  var inf = partirRango(a);
+  getCells(inf.from, inf.to).forEach(function (c) { x27ErrCelda(inf.hoja, c, computeValueEnHoja(inf.hoja, c)); });
+}
 function rangeVals(a) {
   var info3Dv = parseRef3D(a);
   if (info3Dv) {
@@ -16288,7 +16350,138 @@ function textoConFormatoNumero(n, fmt) {
   if (minEnteros === 0 && /^0[,.]/.test(txt)) txt = txt.slice(1);
   return signo + antes + txt + despues; // como Excel: el menos va de primero (-₡12,30)
 }
-function resolveNum(a) { return toNum(resolveArgCrudo(a)); }
+// Un argumento numérico que es un error (#DIV/0!, #N/A…) hace que toda la fórmula dé ese error, como en Excel
+// (antes RAIZ(1/0) daba 0 y escondía el error). Solo dentro de computeExpr, que lo atrapa.
+var x27ProfComputeExpr = 0;
+// PROMEDIO(A1;B1), MAX(A1;B1)...: una referencia a una celda con texto o vacía no cuenta (como en Excel);
+// se trata como el rango A1:A1. Un número o texto escrito directo en la fórmula sí cuenta.
+var RX_X27_UNA_CELDA = /^((?:'[^']+'|[^'!:(),;"\s]+)!)?\$?([A-Za-z]{1,3})\$?(\d+)$/;
+function x27UnaCeldaComoRango(a) {
+  var t = String(a == null ? '' : a).trim(), m = RX_X27_UNA_CELDA.exec(t);
+  return m ? (m[1] || '') + m[2] + m[3] + ':' + m[2] + m[3] : a;
+}
+// ── Funciones que devuelven una referencia: INDIRECTO, DESREF y INDICE junto a ":" ──
+// Antes de calcular, cada llamada se cambia por la referencia que da (INDIRECTO("A1:A3") → A1:A3), así
+// SUMA(INDIRECTO("A1:A3")), SUMA(INDIRECTO(B1):INDIRECTO(B2)), SUMA(DESREF(A1;0;0;3;1)) y
+// SUMA(A1:INDICE(A1:A9;3)) suman el rango como en Excel.
+var RX_X27_REF = /^((?:'(?:[^']|'')+'|[^'!:"(),;\s]+)!)?\$?([A-Za-z]{1,3})\$?(\d+)(?::\$?([A-Za-z]{1,3})\$?(\d+))?$/;
+function x27PartirRef(t) {
+  var m = RX_X27_REF.exec(String(t == null ? '' : t).trim()); if (!m) return null;
+  var c1 = colIndex(m[2]), r1 = +m[3], c2 = m[4] ? colIndex(m[4]) : c1, r2 = m[5] ? +m[5] : r1;
+  if (r1 < 1 || r2 < 1 || c1 > 16383 || c2 > 16383) return null;
+  return { pre: m[1] || '', c1: Math.min(c1, c2), r1: Math.min(r1, r2), c2: Math.max(c1, c2), r2: Math.max(r1, r2) };
+}
+function x27TextoRef(pre, c1, r1, c2, r2) {
+  if (r1 < 1 || c1 < 0 || r2 > 1048576 || c2 > 16383) return '#REF!';
+  var a = colLetter(c1) + r1;
+  return pre + (c1 === c2 && r1 === r2 ? a : a + ':' + colLetter(c2) + r2);
+}
+function x27NumArg(a, def) { return a === undefined || String(a).trim() === '' ? def : Math.trunc(toNum(resolveNum(a))); }
+function x27RefDeFuncion(fn, args) {
+  if (fn === 'INDIRECTO' || fn === 'INDIRECT') {
+    if (!args.length) return null;
+    var t = String(resolveArg(args[0]) == null ? '' : resolveArg(args[0])).trim();
+    var a1 = args[1] === undefined || String(args[1]).trim() === '' ? true : !/^(FALSO|FALSE|0)$/i.test(String(resolveArg(args[1])).trim());
+    if (!a1) {
+      var mR = /^((?:'(?:[^']|'')+'|[^'!]+)!)?R(\d+)C(\d+)(?::R(\d+)C(\d+))?$/i.exec(t);
+      if (!mR) return '#REF!';
+      return x27TextoRef(mR[1] || '', +mR[3] - 1, +mR[2], (mR[5] ? +mR[5] : +mR[3]) - 1, mR[4] ? +mR[4] : +mR[2]);
+    }
+    var p = x27PartirRef(t);
+    if (p) return x27TextoRef(p.pre, p.c1, p.r1, p.c2, p.r2);
+    if (/^((?:'(?:[^']|'')+'|[^'!]+)!)?\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}$/.test(t) || /^((?:'(?:[^']|'')+'|[^'!]+)!)?\$?\d+:\$?\d+$/.test(t)) return expandirFilasColumnasCompletas(t.replace(/\$/g, ''));
+    if (/^[\p{L}_\\][\p{L}\p{N}_.]*$/u.test(t)) { var nm = sustituirRangosNombrados(t); if (nm !== t && (x27PartirRef(nm) || isRange(nm))) return nm; }
+    return '#REF!';
+  }
+  if (fn === 'DESREF' || fn === 'OFFSET') {
+    var b = x27PartirRef(args[0]); if (!b) return null;
+    var df = x27NumArg(args[1], 0), dc = x27NumArg(args[2], 0);
+    var alto = x27NumArg(args[3], b.r2 - b.r1 + 1), ancho = x27NumArg(args[4], b.c2 - b.c1 + 1);
+    if (alto < 1 || ancho < 1) return '#REF!';
+    return x27TextoRef(b.pre, b.c1 + dc, b.r1 + df, b.c1 + dc + ancho - 1, b.r1 + df + alto - 1);
+  }
+  // INDICE(rango; fila; [columna]) como referencia (solo junto a ":")
+  var R = x27PartirRef(args[0]); if (!R) return null;
+  var alto2 = R.r2 - R.r1 + 1, ancho2 = R.c2 - R.c1 + 1, f = x27NumArg(args[1], 0), c = x27NumArg(args[2], 0);
+  if (alto2 === 1 && args.length === 2) { c = f; f = 1; }
+  if (f < 0 || c < 0 || f > alto2 || c > ancho2) return '#REF!';
+  if (f === 0 && c === 0) return x27TextoRef(R.pre, R.c1, R.r1, R.c2, R.r2);
+  if (f === 0) return x27TextoRef(R.pre, R.c1 + c - 1, R.r1, R.c1 + c - 1, R.r2);
+  if (c === 0) { if (ancho2 > 1) return x27TextoRef(R.pre, R.c1, R.r1 + f - 1, R.c2, R.r1 + f - 1); c = 1; }
+  return x27TextoRef(R.pre, R.c1 + c - 1, R.r1 + f - 1, R.c1 + c - 1, R.r1 + f - 1);
+}
+var RX_X27_FN_REF = /^(INDIRECTO|INDIRECT|DESREF|OFFSET|INDICE|INDEX)\s*\(/i;
+function x27ExpandirRefsDinamicas(expr) {
+  if (!/INDIRECT|DESREF|OFFSET|INDICE|INDEX/i.test(expr)) return expr;
+  var out = '', i = 0, n = expr.length;
+  while (i < n) {
+    var ch = expr.charAt(i);
+    if (ch === '"' || ch === "'") {
+      var j = i + 1;
+      while (j < n) { if (expr.charAt(j) === ch) { if (expr.charAt(j + 1) === ch) { j += 2; continue; } break; } j++; }
+      out += expr.slice(i, j + 1); i = j + 1; continue;
+    }
+    var m = (ch === 'I' || ch === 'i' || ch === 'D' || ch === 'd' || ch === 'O' || ch === 'o') && !/[\p{L}\p{N}_.$!]/u.test(out.charAt(out.length - 1)) ? RX_X27_FN_REF.exec(expr.slice(i, i + 12)) : null;
+    if (m) {
+      var abre = i + m[0].length - 1, prof = 0, k, enS = false;
+      for (k = abre; k < n; k++) { var c = expr.charAt(k); if (c === '"') enS = !enS; if (enS) continue; if (c === '(') prof++; else if (c === ')') { prof--; if (!prof) break; } }
+      if (k >= n) { out += expr.slice(i); break; }
+      var fn = m[1].toUpperCase(), esIndice = fn === 'INDICE' || fn === 'INDEX';
+      // INDICE da una referencia junto a ":" (A1:INDICE(...)) o cuando abarca una fila o columna entera (fila o columna 0)
+      var juntoDosPuntos = out.replace(/\s+$/, '').slice(-1) === ':' || expr.slice(k + 1).replace(/^\s+/, '').charAt(0) === ':';
+      var interior = expr.slice(abre + 1, k), ref = null;
+      // (sin ":" solo se prueba si la fila o la columna es un 0 escrito: así INDICE(...;COINCIDIR(...)) no se calcula dos veces)
+      if (esIndice && !juntoDosPuntos && !splitArgs(interior).slice(1).some(function (x) { return x.trim() === '0'; })) { out += ch; i++; continue; }
+      try { ref = x27RefDeFuncion(fn, interior.trim() === '' ? [] : splitArgs(interior).map(function (x) { return x27ExpandirRefsDinamicas(x.trim()); })); }
+      catch (e) { if (e && e.errorExcel) ref = e.errorExcel; else ref = null; }
+      if (esIndice && !juntoDosPuntos && !(ref && ref.indexOf(':') > 0)) ref = null;
+      if (ref) { out += ref; i = k + 1; continue; }
+      out += ch; i++; continue;
+    }
+    out += ch; i++;
+  }
+  // 'Mi hoja'!B1:'Mi hoja'!B2 (dos INDIRECTO a la misma hoja) es el rango 'Mi hoja'!B1:B2
+  if (out !== expr) out = out.replace(/((?:'(?:[^']|'')+'|[^'!:"(),;\s&=<>+*\/^-]+)!)([A-Za-z]{1,3}\d+):\1([A-Za-z]{1,3}\d+)/g, '$1$2:$3');
+  return out;
+}
+// ¿La fórmula da siempre texto? (="100", =SI(A1>0;"100";"0"), =A1&B1, =TEXTO(...), =IZQUIERDA(...))
+// Al exportar, un "100" que sale de un texto escrito va como texto, no como el número 100 (como lo guarda Excel).
+var X27_FN_TEXTO = { TEXTO: 1, TEXT: 1, CONCATENAR: 1, CONCATENATE: 1, CONCAT: 1, UNIRCADENAS: 1, TEXTJOIN: 1, IZQUIERDA: 1, LEFT: 1, DERECHA: 1, RIGHT: 1,
+  EXTRAE: 1, MID: 1, MAYUSC: 1, UPPER: 1, MINUSC: 1, LOWER: 1, NOMPROPIO: 1, PROPER: 1, SUSTITUIR: 1, SUBSTITUTE: 1, REEMPLAZAR: 1, REPLACE: 1, ESPACIOS: 1, TRIM: 1,
+  REPETIR: 1, REPT: 1, CARACTER: 1, CHAR: 1, UNICAR: 1, UNICHAR: 1, LIMPIAR: 1, CLEAN: 1, FIXED: 1, MONEDA: 1, DOLLAR: 1, "DEC.A.BIN": 1, DEC2BIN: 1, "DEC.A.HEX": 1, DEC2HEX: 1, "DEC.A.OCT": 1, DEC2OCT: 1, "NUMERO.ROMANO": 1, ROMAN: 1, T: 1 };
+function x27FormulaDaTexto(f, prof) {
+  prof = prof || 0; f = String(f == null ? '' : f).trim(); if (prof > 8 || !f) return false;
+  for (var sp = x27SinParentesisExternos(f); sp !== null; sp = x27SinParentesisExternos(f)) f = sp.trim();
+  if (/^"(?:[^"]|"")*"$/.test(f)) return true;
+  var p = 0, enS = false, amp = false, comp = false, cierre = -1;
+  for (var i = 0; i < f.length; i++) {
+    var c = f.charAt(i);
+    if (c === '"') { enS = !enS; continue; } if (enS) continue;
+    if (c === '(') p++; else if (c === ')') { p--; if (p === 0 && cierre < 0) cierre = i; }
+    else if (p === 0 && c === '&') amp = true;
+    else if (p === 0 && (c === '<' || c === '>' || c === '=')) comp = true;
+  }
+  if (comp) return false;
+  if (amp) return true;
+  var m = /^([A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*)\(/.exec(f);
+  if (!m || cierre !== f.length - 1) return false;
+  var fn = m[1].toUpperCase().replace(/^_XLFN\./, ''), a = splitArgs(f.slice(m[0].length, -1));
+  if (X27_FN_TEXTO[fn]) return true;
+  var t = function (x) { return x !== undefined && x27FormulaDaTexto(x, prof + 1); };
+  if (fn === 'SI' || fn === 'IF') return a.length >= 3 && t(a[1]) && t(a[2]);
+  if (fn === 'SI.ERROR' || fn === 'IFERROR' || fn === 'SI.ND' || fn === 'IFNA') return t(a[0]) && t(a[1]);
+  if (fn === 'ELEGIR' || fn === 'CHOOSE') return a.length > 1 && a.slice(1).every(t);
+  if (fn === 'SI.CONJUNTO' || fn === 'IFS') return a.length > 1 && a.filter(function (x, ix) { return ix % 2 === 1; }).every(t);
+  return false;
+}
+var x27IgnorarErrRango = 0; // CONTAR y parecidas: un error en el rango no cuenta pero tampoco se propaga
+function x27ErrorDeRango(v) { if (x27ProfComputeExpr > 0 && !x27IgnorarErrRango && typeof v === 'string' && v.charAt(0) === '#' && RX_ERROR_EXCEL.test(v.trim())) throw { errorExcel: v.trim() }; }
+function x27SiErrorLanzar(v) { if (x27ProfComputeExpr > 0 && typeof v === 'string' && v.charAt(0) === '#' && RX_ERROR_EXCEL.test(v.trim())) throw { errorExcel: v.trim() }; }
+function resolveNum(a) {
+  var v = resolveArgCrudo(a);
+  if (x27ProfComputeExpr > 0 && typeof v === 'string' && v.charAt(0) === '#' && RX_ERROR_EXCEL.test(v.trim())) throw { errorExcel: v.trim() };
+  return toNum(v);
+}
 function matchCrit(val, crit) {
   crit = String(crit).trim();
   var ops = ['>=', '<=', '<>', '!=', '>', '<'];
@@ -17181,6 +17374,12 @@ function x27SinParentesisExternos(e) {
   return t.slice(1, -1).trim() || null;
 }
 function computeExpr(expr) {
+  x27ProfComputeExpr++;
+  try { return computeExprInterno(expr); }
+  catch (e) { if (e && e.errorExcel) return e.errorExcel; throw e; }
+  finally { x27ProfComputeExpr--; }
+}
+function computeExprInterno(expr) {
   // =(BUSCARV(...) - BUSCARV(...)): unos paréntesis que envuelven toda la cuenta no cambian nada
   var sinPar = x27SinParentesisExternos(expr); if (sinPar !== null) return computeExpr(sinPar);
   if (!calcInc.apagado) { var rapido = calculoRapido(expr); if (rapido !== null) return rapido; }
@@ -17189,6 +17388,8 @@ function computeExpr(expr) {
   expr = quitarDolaresDeRefs(expr);
   expr = sustituirRangosNombrados(expr);
   expr = expandirFuncionesPropias(expr);
+  expr = x27ExpandirRefsDinamicas(expr);
+  if (expr.charAt(0) === '#' && RX_ERROR_EXCEL.test(expr.trim())) return expr.trim();
   expr = expandirFilasColumnasCompletas(expr);
   if (typeof vbaExpandirUDF === 'function') expr = vbaExpandirUDF(expr);
   var exprUp = expr.toUpperCase().trim();
@@ -17322,6 +17523,7 @@ function computeExpr(expr) {
     if ((inner = matchFn('PROMEDIO|AVERAGE')) !== null) {
       args = splitArgs(inner); var t = 0, c = 0;
       args.forEach(function (a) {
+        a = x27UnaCeldaComoRango(a);
         var arrAnidado2 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado2) arrAnidado2.forEach(function (v) { t += toNum(v); c++; });
         else if (isRange(a)) rangeNumerosReales(a).forEach(function (n) { t += n; c++; });
@@ -17341,10 +17543,11 @@ function computeExpr(expr) {
     if ((inner = matchFn('MAX|MAXIMO')) !== null) {
       args = splitArgs(inner); var nums = [], todasFechasMx = true;
       args.forEach(function (a) {
+        a = x27UnaCeldaComoRango(a);
         var arrAnidado3 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado3) arrAnidado3.forEach(function (v) { if (String(v).trim() !== '' && v !== 'VERDADERO' && !isNaN(parseFloat(limpiaNum(v)))) { nums.push(numFechaONum(v)); if (!esTextoFecha(v)) todasFechasMx = false; } });
         else if (isRange(a)) { rangeVals(a).forEach(function (v) { if (esTextoFecha(v)) return; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMx = false; }); rangeNumerosReales(a).forEach(function (n) { nums.push(n); }); }
-        else { var vMx = resolveArg(a); if (!esTextoFecha(String(vMx))) todasFechasMx = false; nums.push(numFechaONum(vMx)); }
+        else { var vMx = resolveArg(a); x27SiErrorLanzar(vMx); if (!esTextoFecha(String(vMx))) todasFechasMx = false; nums.push(numFechaONum(vMx)); }
       });
       if (!nums.length) return '0';
       var rMx = nums.reduce(function (a, b) { return b > a ? b : a; }, -Infinity);
@@ -17353,10 +17556,11 @@ function computeExpr(expr) {
     if ((inner = matchFn('MIN|MINIMO')) !== null) {
       args = splitArgs(inner); var nums2 = [], todasFechasMn = true;
       args.forEach(function (a) {
+        a = x27UnaCeldaComoRango(a);
         var arrAnidado4 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado4) arrAnidado4.forEach(function (v) { if (String(v).trim() !== '' && v !== 'VERDADERO' && !isNaN(parseFloat(limpiaNum(v)))) { nums2.push(numFechaONum(v)); if (!esTextoFecha(v)) todasFechasMn = false; } });
         else if (isRange(a)) { rangeVals(a).forEach(function (v) { if (esTextoFecha(v)) return; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMn = false; }); rangeNumerosReales(a).forEach(function (n) { nums2.push(n); }); }
-        else { var vMn = resolveArg(a); if (!esTextoFecha(String(vMn))) todasFechasMn = false; nums2.push(numFechaONum(vMn)); }
+        else { var vMn = resolveArg(a); x27SiErrorLanzar(vMn); if (!esTextoFecha(String(vMn))) todasFechasMn = false; nums2.push(numFechaONum(vMn)); }
       });
       if (!nums2.length) return '0';
       var rMn = nums2.reduce(function (a, b) { return b < a ? b : a; }, Infinity);
@@ -17367,7 +17571,8 @@ function computeExpr(expr) {
       args.forEach(function (a) {
         var arrAnidado5 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado5) arrAnidado5.forEach(function (v) { if (!isNaN(toNum(v))) cnt++; });
-        else if (isRange(a)) cnt += rangeNumerosReales(a).length;
+        else if (isRange(a)) { x27IgnorarErrRango++; try { cnt += rangeNumerosReales(a).length; } finally { x27IgnorarErrRango--; } }
+        else { var v5 = resolveArgCrudo(a); if (typeof v5 === 'number' ? isFinite(v5) : valorMotorDeTexto(v5).k === 'n') cnt++; } // CONTAR(D1) o CONTAR(5)
       });
       return String(cnt);
     }
@@ -17377,6 +17582,7 @@ function computeExpr(expr) {
         var arrAnidado6 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado6) arrAnidado6.forEach(function (v) { if (v !== '') cnt2++; });
         else if (isRange(a)) rangeVals(a).forEach(function (v) { if (v !== '') cnt2++; });
+        else { var v6 = resolveArgCrudo(a); if (v6 !== '' && v6 != null) cnt2++; } // CONTARA(D1)
       });
       return String(cnt2);
     }
@@ -17542,7 +17748,12 @@ function computeExpr(expr) {
       return pcCnt ? fmtNum(pcSum / pcCnt) : '#DIV/0!';
     }
     if ((inner = matchFn('ESERROR|ISERROR')) !== null) { try { var ve = String(resolveArg(splitArgs(inner)[0])); return ve.charAt(0) === '#' ? 'VERDADERO' : 'FALSO'; } catch (e4) { return 'VERDADERO'; } }
-    if ((inner = matchFn('ESBLANCO|ISBLANK')) !== null) { var vb = resolveArg(splitArgs(inner)[0]); return (vb === '' || vb === null) ? 'VERDADERO' : 'FALSO'; }
+    if ((inner = matchFn('ESBLANCO|ISBLANK')) !== null) {
+      var argB = splitArgs(inner)[0], mB = RX_X27_UNA_CELDA.exec(String(argB || '').trim());
+      // En un libro de Excel, una fórmula que da "" no es una celda en blanco (ESBLANCO da FALSO)
+      if (mB && x27TextoComoExcel()) { var hB = mB[1] ? mB[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : x27HojaContexto(); var rawB = (sheetData[hB] || {})[(mB[2] + mB[3]).toUpperCase()]; if (typeof rawB === 'string' && rawB.charAt(0) === '=') return 'FALSO'; }
+      var vb = resolveArg(argB); return (vb === '' || vb === null) ? 'VERDADERO' : 'FALSO';
+    }
     if ((inner = matchFn('ESNUMERO|ISNUMBER')) !== null) { var vn2 = resolveArg(splitArgs(inner)[0]); return !isNaN(parseFloat(vn2)) && vn2 !== '' ? 'VERDADERO' : 'FALSO'; }
     if ((inner = matchFn('TEXTO|TEXT')) !== null) {
       args = splitArgs(inner); var fmt4 = String(resolveArg(args[1] || ''));
@@ -17759,7 +17970,7 @@ if ((inner = matchFn('MIN|MINIMO')) !== null) {
     }
 if ((inner = matchFn('CONTAR|COUNT')) !== null) {
       args = splitArgs(inner); var c2 = 0;
-      args.forEach(function(a) { if (isRange(a)) c2 += rangeNumerosReales(a).length; });
+      args.forEach(function(a) { if (isRange(a)) { x27IgnorarErrRango++; try { c2 += rangeNumerosReales(a).length; } finally { x27IgnorarErrRango--; } } });
       return String(c2);
     }
 if ((inner = matchFn('CONTARA|COUNTA')) !== null) {
@@ -17842,6 +18053,7 @@ if ((inner = matchFn('SUBTOTALES|SUBTOTAL')) !== null) {
             var stV = computeValueEnHoja(stInfo.hoja, stId);
             if (stV === '' || stV === null || stV === undefined) return;
             stNoVacias++;
+            if (fnBase !== 2 && fnBase !== 3) x27ErrCelda(stInfo.hoja, stId, stV);
             var stT = limpiaNum(stV);
             if (/^-?\d+(\.\d+)?$/.test(stT)) stNums.push(parseFloat(stT));
           });
@@ -20628,8 +20840,16 @@ if((inner=matchFn('BUSCAR\.NESIMO'))!==null){
     // Función que no existe en el motor: Excel muestra #NOMBRE?
     var fnNombreDesconocido = /^\s*([A-Za-zÁÉÍÓÚÑ_][A-Za-zÁÉÍÓÚÑ0-9_.]*)\s*\(/.exec(expr);
     if (fnNombreDesconocido && FN_MOTOR_NOMBRES.indexOf(fnNombreDesconocido[1].toUpperCase()) === -1) return '#NOMBRE?';
+    // Un nombre que no existe (=aaa*2): también #NOMBRE? en Excel
+    var sinCad = expr.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'!/g, ' '), rxId = /[\p{L}_\\][\p{L}\p{N}_.]*/gu, mId;
+    while ((mId = rxId.exec(sinCad))) {
+      var sig = sinCad.charAt(mId.index + mId[0].length), ant = mId.index > 0 ? sinCad.charAt(mId.index - 1) : '';
+      if (sig === '(' || sig === '!' || /[\p{L}\p{N}_#]/u.test(ant)) continue;
+      if (/^\$?[A-Za-z]{1,3}\$?\d+$/.test(mId[0]) || /^(VERDADERO|FALSO|TRUE|FALSE)$/i.test(mId[0])) continue;
+      return '#NOMBRE?';
+    }
     return '#ERROR';
-  } catch (e) { return '#ERR'; }
+  } catch (e) { if (e && e.errorExcel) return e.errorExcel; return '#ERR'; }
 }
 
 // Memoria de resultados mientras se redibuja la hoja (o se exporta): sin ella, una cadena
@@ -20999,13 +21219,16 @@ function valorMotorDeTexto(s, textoOriginal) {
   }
   return MS(t);
 }
-// Valor → número para una cuenta (los textos que no son número cuentan como 0, como hacía la app)
+// Valor → número para una cuenta (los textos que no son número cuentan como 0, como hacía la app;
+// en un libro de Excel con "texto como Excel", ="" o "abc" en una cuenta dan #VALOR!, como allá)
+function x27TextoComoExcel() { return !!(opcionesLibro && opcionesLibro.textoComoExcel); }
 function numMotor(x) {
   if (x.k === 'n') return x.v;
   if (x.k === 'b') return x.v ? 1 : 0;
   if (x.k === 'z') return 0;
   if (x.k === 'e') throw x;
   var n = parseFloat(limpiaNum(x.v));
+  if (isNaN(n) && x27TextoComoExcel()) throw ME('#VALOR!');
   return isNaN(n) ? 0 : n;
 }
 function textoMotor(x) {
@@ -21096,6 +21319,8 @@ function valorDeCeldaMotor(hoja, id) {
   try { v = computeValueEnHoja(hoja, id); } finally { modoNumeroCrudo = antes; }
   var raw = (sheetData[hoja] || {})[id];
   var esConstante = typeof raw === 'string' && raw.charAt(0) !== '=';
+  // ="" de una fórmula es texto vacío, no una celda vacía (A1=0 da FALSO y A1+1 da #VALOR! en Excel)
+  if (v === '' && !esConstante && typeof raw === 'string' && x27TextoComoExcel()) return MS('');
   return valorMotorDeTexto(v, esConstante ? raw : undefined);
 }
 function matrizDeRangoMotor(hoja, desde, hasta) {
@@ -47528,10 +47753,11 @@ function* exportarExcelGen() {
           }
           var sinExportar = nombresSinExportarX.v;
           var fxSinNombres;
-          rangosNombrados = sinExportar; pilaEvaluacionFormulas.push(sheetName + '!' + idCelda); // (para Tabla[[#Esta fila],[Col]])
-          try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; pilaEvaluacionFormulas.pop(); }
+          rangosNombrados = sinExportar; pilaEvaluacionFormulas.push(sheetName + '!' + idCelda); x27SinNombresXl = true; // (para Tabla[[#Esta fila],[Col]])
+          try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; pilaEvaluacionFormulas.pop(); x27SinNombresXl = false; }
           var celdaF = { f: formulaParaExcel(expandirFuncionesPropias(fxSinNombres)) };
           var serialFx = numCache === null ? serialExcelDeTexto(String(mostrado)) : null;
+          if ((numCache !== null || serialFx !== null) && typeof mostrado === 'string' && x27FormulaDaTexto(crudo.substring(1))) { numCache = null; serialFx = null; }
           if (mostrado === true || mostrado === false || (numCache === null && /^(VERDADERO|FALSO)$/.test(String(mostrado)))) { celdaF.t = 'b'; celdaF.v = mostrado === true || String(mostrado) === 'VERDADERO'; }
           else if (numCache !== null) { celdaF.t = 'n'; celdaF.v = numCache; }
           else if (serialFx !== null) { celdaF.t = 'n'; celdaF.v = serialFx; celdaF.z = /:\d{2}:\d{2}/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm:ss' : /:/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy'; }
@@ -47638,6 +47864,22 @@ function* exportarExcelGen() {
     var abs = function (c) { var m = /^([A-Z]+)(\d+)$/.exec(c); return '$' + m[1] + '$' + m[2]; };
     nombresX.push({ Name: k, Ref: "'" + nombresExport[rn.hoja].replace(/'/g, "''") + "'!" + abs(rn.from) + (rn.to && rn.to !== rn.from ? ':' + abs(rn.to) : '') });
   });
+  // Nombres de una sola hoja y nombres que son fórmula (traídos de Excel): vuelven igual
+  try {
+    var yaX = {}; nombresX.forEach(function (n) { yaX[String(n.Name).toUpperCase()] = 1; });
+    var refNomXl = function (d, ambito) {
+      if (d.f !== undefined) return d.xl || formulaParaExcel(String(d.f));
+      var h = d.hoja || ambito; if (!nombresExport[h] || !/^[A-Z]+\d+$/.test(String(d.from || ''))) return null;
+      var abs = function (c) { var m = /^([A-Z]+)(\d+)$/.exec(c); return '$' + m[1] + '$' + m[2]; };
+      return "'" + nombresExport[h].replace(/'/g, "''") + "'!" + abs(d.from) + (d.to && d.to !== d.from ? ':' + abs(d.to) : '');
+    };
+    var gX = x27NombresXlLibro() || {};
+    Object.keys(gX).forEach(function (k) { var d = gX[k], r = d && refNomXl(d, null); if (r && !yaX[k]) { nombresX.push({ Name: d.nombre || k, Ref: r }); yaX[k] = 1; } });
+    ordenExport.forEach(function (h, ih) {
+      var L = x27NombresXlHoja(h); if (!L) return;
+      Object.keys(L).forEach(function (k) { var d = L[k], r = d && refNomXl(d, h); if (r) nombresX.push({ Name: d.nombre || k, Ref: r, Sheet: ih }); });
+    });
+  } catch (eNx) { console.warn('Nombres de Excel', eNx); }
   try { nombresX = nombresX.concat(pagExcelNombres(ordenExport, nombresExport)); } catch (ePgN) { console.warn('Área de impresión', ePgN); }
   if (nombresX.length) { wb.Workbook = wb.Workbook || {}; wb.Workbook.Names = nombresX; }
   if (opcionesLibro && opcionesLibro.fecha1904) { wb.Workbook = wb.Workbook || {}; wb.Workbook.WBProps = Object.assign(wb.Workbook.WBProps || {}, { date1904: true }); }
@@ -47907,15 +48149,33 @@ function condicionalesDeHojaXlsx(xml, dxfs) {
 function importarNombresExcel(wb, renombradas) {
   var n = 0;
   ((wb.Workbook && wb.Workbook.Names) || []).forEach(function (nm) {
-    var nombre = String(nm.Name || ''), ref = String(nm.Ref || '').trim();
-    if (!nombre || /^_xlnm\.|^_/.test(nombre) || nm.Hidden) return;
+    var nombre = String(nm.Name || ''), ref = String(nm.Ref || '').trim(), clave = nombre.toUpperCase();
+    if (!nombre || /^_xlnm\.|^_/.test(nombre) || nm.Hidden || !ref) return;
+    // De una sola hoja (localSheetId): se guarda en esa hoja
+    var ambito = null;
+    if (nm.Sheet != null) {
+      ambito = wb.SheetNames && wb.SheetNames[nm.Sheet]; ambito = ambito && (renombradas[ambito] || ambito);
+      if (!ambito || sheets.indexOf(ambito) === -1) return;
+    }
+    if (/^'?\[|!?\[\d+\]/.test(ref) && !/^[\p{L}_\\][\p{L}\p{N}_.]*\[/u.test(ref)) return; // de otro libro ([1]Hoja!A1): no se puede seguir
     var m = /^(?:'((?:[^']|'')+)'|([^!]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(ref);
-    if (!m) return;
-    var hoja = (m[1] ? m[1].replace(/''/g, "'") : m[2]);
-    hoja = renombradas[hoja] || hoja;
-    if (sheets.indexOf(hoja) === -1) return;
-    var desde = m[3] + m[4], hasta = m[5] ? m[5] + m[6] : desde;
-    rangosNombrados[nombre.toUpperCase()] = { hoja: hoja, from: desde, to: hasta, esTabla: false };
+    var hoja = m ? (m[1] ? m[1].replace(/''/g, "'") : m[2]) : null;
+    if (hoja) hoja = renombradas[hoja] || hoja;
+    var esRango = !!(m && sheets.indexOf(hoja) !== -1);
+    if (ambito) {
+      var cw = colWidths[ambito] = colWidths[ambito] || {}, loc = cw.nombresXl = cw.nombresXl || {};
+      if (esRango) { loc[clave] = { nombre: nombre, from: m[3] + m[4], to: m[5] ? m[5] + m[6] : m[3] + m[4] }; if (hoja !== ambito) loc[clave].hoja = hoja; }
+      else loc[clave] = { nombre: nombre, f: formulaDesdeExcel(ref), xl: ref };
+      n++; return;
+    }
+    if (esRango) {
+      rangosNombrados[clave] = { hoja: hoja, from: m[3] + m[4], to: m[5] ? m[5] + m[6] : m[3] + m[4], esTabla: false };
+    } else {
+      // Fórmula, constante o nombre roto (=Hoja1!#REF!): se calcula como la fórmula y vuelve igual a Excel
+      if (rangosNombrados[clave]) return;
+      colWidths.__nombresXl = colWidths.__nombresXl || {};
+      colWidths.__nombresXl[clave] = { nombre: nombre, f: formulaDesdeExcel(ref), xl: ref };
+    }
     n++;
   });
   return n;
@@ -51371,6 +51631,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           var rr = resolverTablaEstructurada(dt, mt[2] ? mt[2].slice(1, -1) : null); if (!rr) return;
           var mr = /!([A-Z]+\d+)(?::([A-Z]+\d+))?$/.exec(rr); if (!mr) return;
           rangosNombrados[clave] = { hoja: dt.hoja, from: mr[1], to: mr[2] || mr[1], esTabla: false };
+          if (colWidths.__nombresXl) delete colWidths.__nombresXl[clave];
         });
       } catch (eTbI) { console.warn('Tablas de Excel:', eTbI); }
       if (!creadas.length && !vbaHojasVacias.length && !hojasGrafico.length) { alert('El archivo no tiene datos para importar.'); document.getElementById('excelFileInput').value = ''; return; }
@@ -51398,7 +51659,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       creadas.concat(vbaHojasVacias).forEach(function (it) { sumarObj(it, {}); });
       hojasGrafico.forEach(function (it) { sumarObj(it, { hojaGrafico: it.deGrafico }); });
       nGraficosImp = cuentaObj.graficos;
-      if (libroVacio) { opcionesLibro = opcionesLibro || {}; opcionesLibro.ceroVacias = true; } // libro que viene de Excel: =B4 vacía da 0, como allá
+      if (libroVacio) { opcionesLibro = opcionesLibro || {}; opcionesLibro.ceroVacias = true; opcionesLibro.textoComoExcel = true; } // libro que viene de Excel: =B4 vacía da 0 y ="" + 1 da #VALOR!, como allá
       if (libroVacio) {
         var usadas = creadas.map(function (it) { return it.nombre; }).concat(vbaHojasVacias.map(function (it) { return it.nombre; })).concat(hojasGrafico.map(function (it) { return it.nombre; }));
         hojasVaciasPrevias.forEach(function (h) {
@@ -51771,6 +52032,8 @@ document.getElementById('bankFileInput').addEventListener('change', function (e)
   var esExcel = file.name.toLowerCase().indexOf('.xls') !== -1;
   var reader = new FileReader();
   reader.onload = function (ev) {
+    // Estado de cuenta en Excel con contraseña: se pide y se descifra antes de leerlo
+    if (esExcel && !ev.__x27Claro && x27LibroCifrado(ev.target.result, file.name, function (claro) { reader.onload({ target: { result: claro }, __x27Claro: true }); }, function () { document.getElementById('bankFileInput').value = ''; })) return;
     var lectura;
     try {
       var aoa;
@@ -68704,14 +68967,16 @@ function abrirOpcionesCalculoX15() {
     '<div class="mcrNota" style="margin:-2px 0 8px 26px;">Las celdas con formato Número, Moneda, Contable o Porcentaje valen lo que se ve: si ₡1 234,567 se muestra como ₡1 234,57, las sumas usan 1 234,57. Así los totales cuadran con lo impreso. Tus datos no se borran: al apagarlo vuelven los decimales completos.</div>' +
     '<label class="x10CfChk"><input type="checkbox" id="x27ocCero"' + (o.ceroVacias ? ' checked' : '') + '> Mostrar 0 cuando una fórmula apunta a una celda vacía</label>' +
     '<div class="mcrNota" style="margin:-2px 0 8px 26px;">Como Excel: =B4 con B4 vacía muestra 0 (si no, queda en blanco). Se activa sola al abrir un libro de Excel.</div>' +
+    '<label class="x10CfChk"><input type="checkbox" id="x27ocTexto"' + (o.textoComoExcel ? ' checked' : '') + '> Texto en una cuenta da #VALOR! (como Excel)</label>' +
+    '<div class="mcrNota" style="margin:-2px 0 8px 26px;">Una fórmula que devuelve "" es texto: =A1+1 da #VALOR! en vez de 1, y =A1=0 da FALSO. Si no, el texto cuenta como 0. Se activa sola al abrir un libro de Excel.</div>' +
     '<label class="x10CfChk"><input type="checkbox" id="x15oc1904"' + (o.fecha1904 ? ' checked' : '') + '> Usar sistema de fechas 1904</label>' +
     '<div class="mcrNota" style="margin:-2px 0 8px 26px;">Los números de serie de las fechas cuentan desde el 1/1/1904 (como los libros viejos de Excel para Mac). Afecta =FECHANUMERO, el formato de fecha de un número y las fechas que se escriben como número. Las fechas escritas como 15/03/2026 no cambian.</div>' +
     '<div class="x11FcSec">Atajos</div><div class="mcrNota">F9 calcula todo el libro · Mayús+F9 solo esta hoja · F9 con una parte de la fórmula seleccionada muestra su resultado.</div>';
   abrirPanel('⚙ Opciones de cálculo', html, [{ texto: 'Cancelar' }, { texto: 'Guardar', ok: true, accion: function () {
-    var p = document.getElementById('x15ocPrec').checked, f = document.getElementById('x15oc1904').checked, z = document.getElementById('x27ocCero').checked;
-    if (p === !!o.precisionPantalla && f === !!o.fecha1904 && z === !!o.ceroVacias) return;
-    snapshot(); opcionesLibro.precisionPantalla = p; opcionesLibro.fecha1904 = f; opcionesLibro.ceroVacias = z;
-    if (!p) delete opcionesLibro.precisionPantalla; if (!f) delete opcionesLibro.fecha1904; if (!z) delete opcionesLibro.ceroVacias;
+    var p = document.getElementById('x15ocPrec').checked, f = document.getElementById('x15oc1904').checked, z = document.getElementById('x27ocCero').checked, tx = document.getElementById('x27ocTexto').checked;
+    if (p === !!o.precisionPantalla && f === !!o.fecha1904 && z === !!o.ceroVacias && tx === !!o.textoComoExcel) return;
+    snapshot(); opcionesLibro.precisionPantalla = p; opcionesLibro.fecha1904 = f; opcionesLibro.ceroVacias = z; opcionesLibro.textoComoExcel = tx;
+    if (!p) delete opcionesLibro.precisionPantalla; if (!f) delete opcionesLibro.fecha1904; if (!z) delete opcionesLibro.ceroVacias; if (!tx) delete opcionesLibro.textoComoExcel;
     cacheCalculo = null; valoresCongelados = {}; renderAllCells(); autoSave();
     aviso('⚙ Precisión de pantalla: ' + (p ? 'Sí' : 'No') + ' · Fechas 1904: ' + (f ? 'Sí' : 'No'));
   } }]);
@@ -73246,7 +73511,8 @@ function x23CompilarCrit(critOriginal) {
       var col = R.cols[j];
       if (r >= col.vals.length) { out[i++] = R.derr ? x23Num(x23Valor(R, r, j, R.hoja)) : 0; continue; }
       var v = col.vals[r];
-      out[i++] = v === X23_F || (v === '' && R.derr) ? numFechaONum(x23ValorCrudo(R, r, j, R.hoja)) : x23Nums(col)[r];
+      if (v === X23_F || (v === '' && R.derr)) { var vcN = x23ValorCrudo(R, r, j, R.hoja); x27ErrorDeRango(vcN); out[i++] = numFechaONum(vcN); }
+      else out[i++] = x23Nums(col)[r];
     }
     return out;
   };
@@ -73256,7 +73522,7 @@ function x23CompilarCrit(critOriginal) {
     var out = [];
     for (var r = R.p.r1; r <= R.p.r2; r++) for (var j = 0; j < R.nCol; j++) {
       var col = R.cols[j], v = r < col.vals.length ? col.vals[r] : '';
-      if (v === X23_F || (v === '' && R.derr)) v = x23ValorCrudo(R, r, j, R.hoja);
+      if (v === X23_F || (v === '' && R.derr)) { v = x23ValorCrudo(R, r, j, R.hoja); x27ErrorDeRango(v); }
       if (v === '' || v === null || v === undefined || typeof v === 'boolean') continue;
       if (typeof v === 'number') { out.push(v); continue; }
       if (X23_RX_NUM.test(v)) { out.push(+v); continue; }
@@ -76688,9 +76954,12 @@ function leerLibroParaComparar(archivo) {
       return;
     }
     if (!window.XLSX) { fallo(new Error('No se pudo cargar el lector de Excel. Revisá tu conexión a internet.')); return; }
-    lector.onload = function () {
+    lector.onload = function (ev) {
+      // Libro con contraseña: se pide y se compara ya descifrado
+      var binC = ev && ev.__x27Claro ? ev.target.result : lector.result;
+      if (!(ev && ev.__x27Claro) && x27LibroCifrado(binC, nombre, function (claro) { lector.onload({ target: { result: claro }, __x27Claro: true }); }, function () { fallo(new Error('No se abrió: el libro tiene contraseña.')); })) return;
       try {
-        var wb = XLSX.read(lector.result, { type: 'binary', cellNF: true });
+        var wb = XLSX.read(binC, { type: 'binary', cellNF: true });
         var hojas = {};
         wb.SheetNames.forEach(function (n) {
           var ws = wb.Sheets[n], d = {};
