@@ -63561,7 +63561,7 @@ function x7RevisarCompatibilidad() {
   var nScripts = (typeof opcionesLibro !== 'undefined' && opcionesLibro && opcionesLibro.scripts && opcionesLibro.scripts.length) || 0;
   if (nScripts) otros.push('Hay ' + nScripts + ' script' + (nScripts === 1 ? '' : 's') + ' del libro: no pasan a Excel (Excel usa VBA u Office Scripts).');
   var nMacros = (typeof macros !== 'undefined' && macros && (Array.isArray(macros) ? macros.length : Object.keys(macros).length)) || 0;
-  if (nMacros) otros.push('Las macros grabadas (' + nMacros + ') no se exportan.');
+  if (nMacros) otros.push('Macros grabadas (' + nMacros + '): pasan a Excel como VBA solo las que usa algún botón o control (y entonces se exporta como .xlsm). Las que no usa ningún botón no se exportan.');
   var nVba = (typeof opcionesLibro !== 'undefined' && opcionesLibro && opcionesLibro.vba && opcionesLibro.vba.modulos && opcionesLibro.vba.modulos.length) || 0;
   if (nVba) otros.push('El libro tiene código VBA (' + nVba + ' módulo' + (nVba === 1 ? '' : 's') + '): se exporta como .xlsm con las macros' + (opcionesLibro.vba.modulos.some(function (m) { return m.tipo === 'formulario'; }) ? ' y los formularios (UserForm)' : '') + ' adentro.');
   return { porFn: porFn, celdas: celdas, otros: otros };
