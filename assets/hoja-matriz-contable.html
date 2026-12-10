@@ -27262,10 +27262,12 @@ document.getElementById('feBtnImprimir').addEventListener('click', function () {
 // ══════════════════════════════════════════════
 // SELECTOR DE IDIOMA
 // Español e inglés: traducción completa.
-// Bribri / Cabécar / Ngäbe / Boruca / Térraba / Maleku:
-// SOLO se traducen los conceptos con palabra verificada
-// en un diccionario real (2,515 entradas). Todo lo demás
-// queda en español — no se inventa vocabulario.
+// Bribri y boruca: SOLO los botones cuyo concepto tiene
+// palabra en el diccionario incluido en la app (Buscar y
+// Cerrar). Todo lo demás queda en español.
+// Cabécar / Ngäbe / Térraba / Maleku: no hay diccionario
+// para comprobar, así que todo queda en español.
+// No se inventa vocabulario.
 // ══════════════════════════════════════════════
 var TRANSLATIONS = {
   es: {
@@ -27290,12 +27292,9 @@ var TRANSLATIONS = {
     formulaPh: 'Value or formula: =SUM(A1:A5)', rangePh: 'drag cells or type e.g. A1:A5',
     close: '✕'
   },
-  bribri: { search: '🔎 Ëyö bë', close: '✕ Kë yö bë', history: '🕐 Bë tsö kö' },
-  cabecar: { search: '🔎 Ká bë', close: '✕ Kë wák bë', history: '🕐 Bë tsö kö' },
-  maleku: { search: '🔎 Shíi nori', close: '✕ Kë jiri nori', history: '🕐 Nori nöri köri' },
-  boruca: { search: '🔎 día', close: '✕ du ah' },
-  ngabe: { search: '🔎 Jä migä', close: '✕ Kë bri migä', history: '🕐 Migä tsö kra' },
-  terraba: { close: '✕ bong sas' }
+  bribri: { search: '🔎 Yulö́k', close: '✕ Wötö́k' },   // yulö́k 'buscar', wötö́k 'cerrar'
+  boruca: { search: '🔎 Dí', close: '✕ Duᵛ' },          // dí 'buscar', duᵛ 'cerrar'
+  cabecar: {}, maleku: {}, ngabe: {}, terraba: {}
 };
 var LANG_ELEMENTS = [
   { id: 'btnUndo', key: 'undo' }, { id: 'btnRedo', key: 'redo' }, { id: 'btnCopy', key: 'copy' }, { id: 'btnPaste', key: 'paste' },
