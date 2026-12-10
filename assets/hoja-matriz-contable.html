@@ -27265,8 +27265,9 @@ document.getElementById('feBtnImprimir').addEventListener('click', function () {
 // Bribri, boruca y cabécar: SOLO los botones cuyo concepto
 // tiene palabra en el diccionario incluido en la app (Buscar
 // y Cerrar). Todo lo demás queda en español.
-// Ngäbe / Térraba / Maleku: no hay diccionario para
-// comprobar, así que todo queda en español.
+// Ngäbe: el vocabulario incluido no trae 'buscar' ni 'cerrar',
+// así que queda en español. Térraba / Maleku: no hay
+// diccionario para comprobar, así que todo queda en español.
 // No se inventa vocabulario.
 // ══════════════════════════════════════════════
 var TRANSLATIONS = {
@@ -27967,7 +27968,7 @@ function dictCargarLocal() {
   if (dictLocal) return dictLocal;
   dictLocal = [];
   // Cada línea: español|palabra indígena|notas (las notas son opcionales).
-  [['dictBorucaDatos', 'boruca'], ['dictBribriDatos', 'bribri'], ['dictCabecarDatos', 'cabecar']].forEach(function (fuente) {
+  [['dictBorucaDatos', 'boruca'], ['dictBribriDatos', 'bribri'], ['dictCabecarDatos', 'cabecar'], ['dictNgabeDatos', 'ngabe']].forEach(function (fuente) {
     var el = document.getElementById(fuente[0]);
     if (!el) return;
     el.textContent.split('\n').forEach(function (linea) {
@@ -116594,6 +116595,335 @@ hacer sufrir|jéria̱na̱wa̱|v.
 alisar|ñí̱na̱wa̱|v.
 podrido, podrida|nú̱|adj.
 mojar, humedecer|núwa̱|v.
+</script>
+<script type="text/plain" id="dictNgabeDatos">
+parecer|bä|v.
+piedra|jä|sust.
+nombre, lugar, año|kä|sust.
+tú|mä|pron.
+estar|tä|v.
+yuca|ö|sust.
+hilo|kö|sust.
+ruido|ngö|sust.
+querer|tö|v.
+verano|tö|sust.
+luna|sö|sust.
+tabaco|sö|sust.
+hacha|ü|sust.
+guaba|bü|sust.
+búho|gü|sust.
+gavilán|mü|sust.
+oso perezoso|kü|sust.
+pescado|gwá|sust.
+lombriz|gwará|sust.
+danza|gwará|sust.
+hogar|gwi|sust.
+dentro del hogar|gwä|adv.
+rana|gweré|sust.
+piel|kwatda|sust.
+tucán|kweré|sust.
+comer, morder|kwetde|v.
+pollo, gallina|kwi|sust.
+suelto, libre|kwäre|adj.
+¿cuántos?|kwäbe|interr.
+ngäbe|ngäbe|nombre del pueblo
+largo, larga|nga|adj.
+leña|ngi|sust.
+pie|ngotdó|sust.
+hueco|nguse|sust.
+sol|ngwana|sust.
+falso, falsa|ngwarebe|adj.
+blanco, blanca|ngwen|color · adj.
+dar|ngwen|v.
+montaña|ngwitdäri|sust.
+mestizo, mestiza|ngwitde|sust.
+buenos días|köbö kuin dekä|saludo; literal: sueño bueno mañana
+buenas tardes|köbö kuin dere|saludo; literal: sueño bueno tarde
+buenas noches|köbö kuin deo|saludo; literal: sueño bueno noche
+¿cómo soñaste?|köbö niri ñó|saludo; literal: ¿sueño estar cómo?
+tuve un sueño bueno|köböni kuin|respuesta al saludo
+tuve un sueño malo|köböni käme|respuesta al saludo
+no recuerdo|ñan törö tié|frase
+¿y tú?|mä|frase
+nos vemos, hasta luego|já toaitda|frase
+yo|ti|pron.
+él, ella|niara|pron.
+nosotros, nosotras|nun|pron.
+ustedes|mun|pron.
+ellos, ellas|niaratdre|pron.
+cabeza|dokwä|sust.
+ojo|okwä|sust.
+oreja|olo|sust.
+mano|kisé|sust.
+nariz|ison|sust.
+ombligo|tukló|sust.
+boca|kada|sust.
+agua|ñokwä|sust.
+lluvia|ñü|sust.
+tierra|dobbo|sust.
+estrella|muké|sust.
+árboles|kri|sust.
+paila|ükwen|sust.
+totuma|ciä|sust.
+machete|ngitdrá|sust.
+bote|rú|sust.
+piedra de moler|krü|sust.
+pilón|bilon|sust.
+batea|batdea|sust.
+perro|nugró|sust.
+gato|michi|sust.
+caballo|mädä|sust.
+vaca|nibi|sust.
+cerdo|mütdü|sust.
+pato|batdo|sust.
+pavo|babi|sust.
+loro|ore|sust.
+tigre|korá|sust.
+macho de monte|mölö kri|sust.
+lagarto|jlaka|sust.
+conejo pintado|muriasi|sust.
+conejo|ñä|sust.
+culebra|kolebra|sust.
+oso hormiguero|mensulí|sust.
+mono|jurin|sust.
+perdiz|sekwe|sust.
+cocaleca|kosren|sust.
+quetzal|mrä|sust.
+guacamaya|röka|sust.
+paisana|rükari|sust.
+pájaro carpintero|sikle|sust.
+arroz|aro|sust.
+frijol|muman|sust.
+maíz|i|sust.
+guineo|baran|sust.
+café|cabe|sust.
+bollo|sa|sust.
+cacao|koä|sust.
+negro, negra|drüne|color · adj.
+rojo, roja|tain|color · adj.
+amarillo, amarilla|zübrüre|color · adj.
+azul|kare|color · adj.
+verde|rerebare|color · adj.
+morado, morada|mire|color · adj.
+gris|bukere|color · adj.
+defiéndeme|ja kwetde ti kräge|frase; literal: morder yo para
+me despierto|ti nuge ngoätde|frase; literal: yo llegar ojo en
+¿qué hora es?|ngwana okwä kuäbe|frase; literal: sol ojo cuánto
+estoy ciego|kä nibi drüne ti okwätde|frase; literal: tiempo estar negro yo
+permiso|kä miketde chi tie|frase; literal: lugar dejar poquito yo
+estoy triste|kä ulire tibotdä|frase; literal: lugar estar triste yo
+gracias|mä gare ngöböe|frase; literal: tú saber Dios
+te amo|mä tare tikwe|frase; literal: tú querer yo tener
+somos familia|nun jagwe|frase; literal: nosotros nos tener
+así opino yo|nibi toen tie kore|frase; literal: estar ver yo a
+tengo hambre|mrö nibi tie|frase; literal: comida estar yo a
+levántate|noin krö|frase; literal: ir levantar de pie
+sentado|täke tibien|frase; literal: sentar suelo
+tengo sueño|köbbö kitde tie|frase; literal: sueño venir yo a
+entre a la casa|noin gwä|frase; literal: ir adentro
+¿qué pasa?|dré kugwe|frase; literal: qué asunto
+¿cómo estás?|mä nibi ño|frase; literal: tú estar cómo
+¿dónde está?|abokän ame|frase; literal: entonces ¿dónde?
+ir al pueblo|niki jutdatde|frase; literal: ir pueblo en
+estoy cocinando|ti tä ukwen rien|frase; literal: yo estar paila cocinar
+ir al río|niki ñotde|frase; literal: ir río en
+¿esa persona qué es tuyo?|ni se mä gere|frase
+¿adónde vas?|mä niki medende|frase; literal: tú ir dónde
+¿de dónde vienes?|mä medende kitde|frase; literal: tú dónde venir
+¿dónde estás?|mä tä medende|frase; literal: tú estar dónde
+¿cuándo llegaste?|mä nütda ñongwane|frase; literal: tú llegar cuándo
+¿cuándo te vas?|ma nointda ñongwane|frase; literal: tú irte cuándo
+¿cómo te llamas?|mä kä ño|frase; literal: tú nombre cómo
+yo no hablo ngäbere|ti ñakare blitde ngäbere|frase
+yo no sé|ñakare gare tie|frase; literal: no saber yo a
+no te entiendo|mä kukwe ñaka nuge gare tie|frase; literal: tu palabra no llegar saber yo
+repítelo|niere bobutda|frase; literal: decir segunda vez
+¿de quién es esto?|jondron ne nirekwe|frase; literal: cosa esta quién tener
+¿quién viene?|nire kitde|frase
+Dios te bendiga|kuin ngöbö kräge|frase; literal: bueno Dios para
+dame agua|ñö ngwen tie|frase; literal: agua dar yo a
+¿tomas café?|mä kabe naya|frase
+¿con qué?|dré bitdi|frase
+¿por qué?|ñó botdä|frase
+¿para qué?|dré käre|frase
+¿para quién?|niré kräge|frase
+¿dónde vives?|mä tä nüne medende|frase; literal: tú estar vivir dónde
+ya me voy|ti nikira|frase
+¿cuánto cuesta?|nuäi|frase
+¿cuántos años tienes?|kä kuäbe mäe|frase; literal: años cuántos tú a
+¿qué hora es?|kä nuäi|frase; literal: tiempo cuánto
+¿dónde es el camino?|ji medende|frase
+Dios va contigo|ngöbö rika mäbe|frase; despedida
+Dios queda contigo|ngöbö rebá mäbe|frase; despedida
+así es|abokän kore|frase; literal: entonces así
+¿a quién buscas?|mä tä nire känene|frase
+yo sé|gare tie|frase
+yo puedo|rebá tie|frase
+es cierto|era metre|frase; literal: verdadero recto
+¿qué haces?|mä tä dré nuaene|frase
+¿qué dicen?|gere nietda|frase
+espera|ngoboare ken|frase; literal: esperar un poco
+aplaudir|kise metde|frase; literal: manos pegar
+silencio|kada ketde|frase; literal: boca pegar
+hablemos|ari blitde|frase; literal: vamos hablar
+acompáñame|bron tibe|frase; literal: vamos yo con
+te acompaño|ti niki mäbe|frase; literal: yo ir tú con
+tengo sueño|köbbö nibi tie|frase; literal: sueño tener yo a
+descansemos aquí|ari ja düke netde|frase
+pedir ayuda|ja di kärere|frase
+estudiar|já tötike|frase
+estudiante|já tötikaka|sust.
+compañero de estudio|ja tötika muko|sust.
+es muy importante|jondron ütiotde krubätde|frase
+esa mujer está enferma|meri se nibi bren|frase
+el niño entra a su casa|monso niki gwä|frase
+vamos a la escuela|brän dirijuetde|frase
+yo no tomo agua|ti ñakare ño ñain|frase
+tú no hablas|mä ñan blitde|frase
+él no come, ella no come|niara nin mrore|frase
+¿adónde va la mujer?|meri niki medende|frase
+¿cuándo te vas?|mä noin ñóngwane|frase
+cocinar|mrö rien|v.
+mujer|meri|sust.
+niño|monso|sust.
+escuela|dirijuetde|sust.
+no|ñakare, ñan, nin|adv.
+¿dónde?|medende, meden|interr.
+¿cuándo?|ñóngwane|interr.
+¿qué?|dre|interr.
+ocho, octavo|kökwö|num.
+quieto, quieta|kwekebe|adj.
+boca de pollo|kwikada|sust.
+manteca de pollo|kwikö|sust.
+manteca de frutas|kwokö|sust.
+palabras|kwuke|sust.
+exclamación de fuerte|kwäka|referido a una bebida
+¿cómo se llama?|köño|frase
+tiempo lluvioso|köñure|sust.
+cantar|kare|v.
+verde|kare|color · adj.
+siempre|käre|tare käre tigwe · adv.
+antiguo, antigua|kira|meri kira · adj.
+venir|kira|v.
+al lado, costado, apoyado|kiri|adv.
+así|kore|adv.
+camaleón|kurö|sust.
+pargo|kurögwai|sust.
+guarumo|kurä|árbol · sust.
+murió|küre|v.
+podrido, podrida|kure|adj.
+tapa|käri|sust.
+detrás|köre|adv.
+olor de cacao, olor de monte|körö|sust.
+saliva|käli|sust.
+lluvia|kälü|sust.
+desbaratado, desbaratada|külä|adj.
+caballo garañón|kuju|sust.
+pintar el hilo|köjugwe|v.
+silbar|käjugwe|v.
+pedregoso, pedregosa|köjäre|adj.
+cardo|katu|sust.
+boca|kata|sust.
+estibar|kete|v.
+anega|ketä|medida de la manotada de arroz, conjunto de 100 unidades · sust.
+botar|kita|v.
+pescar|kite|v.
+dolor de estómago|kotä|sust.
+taparrabo|kotö|sust.
+anzuelo|kotü|sust.
+gusano mota|kutä|sust.
+picante|käte|adj.
+completo, terminado|käte|adj.
+medida para superficie plana|käti|por ejemplo una hoja · sust.
+risa|köta|sust.
+gordo, gorda|köte|adj.
+perrito|kichi, kiyi|sust.
+hilo pequeño|köchi|sust.
+zorra pequeña|köcha|diminutivo · sust.
+grito de la balsería|köchö|sust.
+brazo, gajo|kide|sust.
+zorra|ködä|sust.
+orientación|ködö|sust.
+puño|kudö|sust.
+atrapado, atrapada|kani|adj.
+principio|kena|también nombre ngäbe del corregimiento de Alto de Jesús · sust.
+nervio|kine|sust.
+adelante, primero|köne|adv.
+derrumbe|köñó|sust.
+cantor de música sagrada|kaga|cantor del murire · sust.
+verter|kega|v.
+pita|kiga|planta de la que se saca fibra · sust.
+vasija de calabazo para tomar cacao|kogö|de forma cónica · sust.
+comprar|kögö|v.
+cuarentena|küen|sust.
+garrapata|kion|sust.
+leche|kiän|sust.
+cola larga|känga|sust.
+hilo largo|könga|sust.
+puerco castrado|kabo|sust.
+cacería|köbö|ti köbö 'mi cacería' · sust.
+camarón|kebe|sust.
+comején, árbol de comején|kebe|sust.
+pronto|kebe|adv.
+compadre|kobä|sust.
+dos|kubu|num.
+café|kabe|sust.
+soñar|köbö|v.
+salió|kibe|kibe mroi 'salió sin comer' · v.
+¿cuánto?|kobe|interr.
+tres|komö|num.
+malo, mala|käme|adj.
+mata de socanca|kimö|sust.
+un dólar, tres dólares|kumö|antiguamente tres pesos · sust.
+rastrojo, retoño, monte|kömu|sust.
+nudo de hilo|kogwo|sust.
+palabras|kugwe|sust.
+quemar|kugwe|v.
+zorrillo, gato de caña|kugwuo|sust.
+entró|kigwo|cuando una persona entra a una casa · v.
+vino pronto|kigwo|v.
+cuchillo|kuyo|sust.
+semilla de jiraca|kangwo|sust.
+amaneciendo|kongwen|v.
+semilla de cacao|köngwo|sust.
+brazo|kise|sust.
+boxeo|kusö|sust.
+bastante, mucho|kabre|adv.
+piojillo|kubru|sust.
+cerco grande|kikri|sust.
+vino deambulando|kikrö|v.
+terreno extenso|kökri|sust.
+de él, de ella|kwe|pos.
+pollo|kwi|sust.
+semilla de frutas|kwö|sust.
+compañero, cuñado, rival|kwüan|sust.
+ordeñar|kwain, kwuain|v.
+bueno, buena|kwuin|bonö kwuin 'tiene buen sabor' · adj.
+arriba|kwuin|to kwin 'está arriba' · adv.
+toma de cacao|kwöña|sust.
+¿qué fruta?|kwöñö|interr.
+¿qué pollo?|kwiñö|interr.
+¿será de él?|kweñö|frase
+líquido|kwari|sust.
+tucán|kwere|sust.
+marido, mujer, pareja|kwore|sust.
+más adelante, más arriba|kwori|adv.
+corte longitudinal|kwärö|sust.
+podrido, maduro|kwüre|adj.
+envase lleno|kwati|ñö kegue mru kwati · sust.
+cáscara, piel|kwätä|sust.
+intercambiar|kwita|v.
+virar|kwite|v.
+comió|kwiti|niarakwe kwiti '¿él comió?' · v.
+tonto, tonta|kwito|comparado con el razonamiento de un pollo · adj.
+fruta fea|kwötö|exclamación despectiva
+quieto, quieta|kwechebe|diminutivo de kwekebe · adj.
+fruta grande|kwöchi|diminutivo · sust.
+animal macho|kwuane|sust.
+encontró|kwuani|kwani tie 'lo encontré' · v.
+piojoso, piojosa|kwüne|niño o niña con piojos · adj.
+ano de pollo|kwigu|sust.
+amargo, amarga|kwägä|adj.
 </script>
 </body>
 </html>
