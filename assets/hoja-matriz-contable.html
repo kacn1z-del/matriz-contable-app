@@ -992,6 +992,9 @@
   .dictItem { padding: 8px; border-bottom: 1px solid #eee; }
   .dictItem b { color: #2d7a0c; }
   .dictItem .meta { font-size: 13px; color: #888; }
+  .dictItem.dictNota { color: #888; font-size: 13px; }
+  #dictAviso { padding: 0 10px; font-size: 13px; color: #b45309; }
+  #dictAviso:empty { display: none; }
   #dictAddPanel { padding: 10px; border-top: 2px solid #eef8e4; background: #fafffa; }
   #dictAddPanel h4 { margin: 0 0 6px 0; font-size: 14px; }
   #dictAddPanel input, #dictAddPanel select { width: 100%; padding: 7px; margin-bottom: 6px; border-radius: 8px; border: 1px solid #cce9ae; box-sizing: border-box; }
@@ -3727,6 +3730,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
       <button data-lang="terraba">Térraba</button>
     </div>
     <div id="dictSearchRow"><input id="dictSearchInput" type="text" placeholder="Buscar palabra en español o indígena..." /></div>
+    <div id="dictAviso"></div>
     <div id="dictListWrap"><div id="dictList"></div></div>
     <div id="dictAddPanel">
       <h4>➕ Agregar palabra (colaborativo — cualquiera puede sumar)</h4>
@@ -27934,37 +27938,124 @@ document.getElementById('fnClose').addEventListener('click', function () {
 // ══════════════════════════════════════════════
 // DICCIONARIO INDÍGENA COLABORATIVO (Firestore compartido)
 // ══════════════════════════════════════════════
-var dictCache = [];
+var dictCache = [];      // palabras que la comunidad agregó (Firestore)
+var dictLocal = null;    // vocabulario incluido en la app (se arma la primera vez)
 var dictLangActual = 'todos';
+var DICT_MAX_MOSTRAR = 200;
+var DICT_NOMBRES = { bribri: 'Bribri', cabecar: 'Cabécar', maleku: 'Maléku', boruca: 'Boruca', ngabe: 'Ngäbere', terraba: 'Térraba' };
+
+// Para buscar sin fijarse en tildes, mayúsculas ni la marca ᵛ.
+function dictNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ᵛ/g, 'v').toLowerCase();
+}
+function dictEsc(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// Quién aportó la palabra, sin mostrar nunca un correo (las palabras viejas lo guardaban).
+function dictAutorVisible(a) {
+  a = String(a || '').trim();
+  if (!a || a.indexOf('@') !== -1) return '';
+  return a.slice(0, 60);
+}
+function dictNombreAutor() {
+  var n = currentUser && currentUser.displayName ? String(currentUser.displayName).trim() : '';
+  n = n.replace(/\S+@\S+/g, '').trim();
+  return n ? n.slice(0, 60) : 'Colaborador';
+}
+
+function dictCargarLocal() {
+  if (dictLocal) return dictLocal;
+  dictLocal = [];
+  var el = document.getElementById('dictBorucaDatos');
+  if (!el) return dictLocal;
+  el.textContent.split('\n').forEach(function (linea) {
+    var i = linea.indexOf('|');
+    if (i <= 0) return;
+    var es = linea.slice(0, i).trim(), ind = linea.slice(i + 1).trim();
+    if (!es || !ind) return;
+    dictLocal.push({ idioma: 'boruca', palabraEspanol: es, palabraIndigena: ind, incluida: true, _es: dictNorm(es), _in: dictNorm(ind) });
+  });
+  return dictLocal;
+}
+function dictTodas() {
+  return dictCargarLocal().concat(dictCache);
+}
+function dictActualizarTotal() {
+  document.getElementById('dictTotalBadge').textContent = dictTodas().length.toLocaleString('es-CR');
+}
 
 function dictCargar() {
-  if (!firestoreDB) { document.getElementById('dictList').innerHTML = '<div class="dictItem">Iniciá sesión para ver y agregar palabras.</div>'; return; }
-  document.getElementById('dictList').innerHTML = '<div class="dictItem">Cargando...</div>';
+  dictCargarLocal();
+  dictActualizarTotal();
+  dictRenderLista();
+  if (!firestoreDB) return;
   firestoreDB.collection('diccionarioIndigena').orderBy('palabraEspanol').get().then(function (snap) {
     dictCache = [];
-    snap.forEach(function (doc) { dictCache.push(Object.assign({ id: doc.id }, doc.data())); });
-    document.getElementById('dictTotalBadge').textContent = dictCache.length;
+    snap.forEach(function (doc) {
+      var d = doc.data() || {};
+      dictCache.push({
+        id: doc.id,
+        idioma: String(d.idioma || ''),
+        palabraEspanol: String(d.palabraEspanol || ''),
+        palabraIndigena: String(d.palabraIndigena || ''),
+        notas: String(d.notas || ''),
+        autor: dictAutorVisible(d.autor),
+        _es: dictNorm(d.palabraEspanol), _in: dictNorm(d.palabraIndigena)
+      });
+    });
+    dictActualizarTotal();
     dictRenderLista();
   }).catch(function (err) {
-    document.getElementById('dictList').innerHTML = '<div class="dictItem">No se pudo cargar el diccionario. ' + (err && err.message ? err.message : '') + '</div>';
+    var aviso = document.getElementById('dictAviso');
+    if (aviso) aviso.textContent = 'No se pudieron traer las palabras que agregó la comunidad. ' + (err && err.message ? err.message : '');
   });
 }
 
-function dictRenderLista() {
-  var q = (document.getElementById('dictSearchInput').value || '').toLowerCase();
-  var wrap = document.getElementById('dictList');
-  var filtrado = dictCache.filter(function (w) {
-    if (dictLangActual !== 'todos' && w.idioma !== dictLangActual) return false;
-    if (!q) return true;
-    return (w.palabraEspanol || '').toLowerCase().indexOf(q) !== -1 || (w.palabraIndigena || '').toLowerCase().indexOf(q) !== -1;
+// Qué tan bien calza una palabra con lo buscado (menor es mejor; -1 no calza).
+function dictPuntaje(w, q) {
+  var mejor = -1;
+  [w._es, w._in].forEach(function (t, k) {
+    if (!t) return;
+    var p = -1;
+    if (t === q) p = 0;
+    else if (t.indexOf(q) === 0) p = 1;
+    else if (new RegExp('(^|[^a-z0-9])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t)) p = 2;
+    else if (t.indexOf(q) !== -1) p = 3;
+    if (p !== -1) { p = p * 2 + k; if (mejor === -1 || p < mejor) mejor = p; }
   });
-  if (!filtrado.length) { wrap.innerHTML = '<div class="dictItem">Sin resultados. ¡Sé la primera persona en agregar esta palabra!</div>'; return; }
-  var nombresIdioma = { bribri: 'Bribri', cabecar: 'Cabécar', maleku: 'Maléku', boruca: 'Boruca', ngabe: 'Ngäbere', terraba: 'Térraba' };
-  wrap.innerHTML = filtrado.map(function (w) {
-    return '<div class="dictItem"><b>' + (w.palabraIndigena || '') + '</b> — ' + (w.palabraEspanol || '') +
-      '<div class="meta">' + (nombresIdioma[w.idioma] || w.idioma) + (w.notas ? ' · ' + w.notas : '') +
-      (w.autor ? ' · agregado por ' + w.autor : '') + '</div></div>';
+  return mejor;
+}
+
+function dictRenderLista() {
+  var q = dictNorm((document.getElementById('dictSearchInput').value || '').trim());
+  var wrap = document.getElementById('dictList');
+  var lista = dictTodas().filter(function (w) { return dictLangActual === 'todos' || w.idioma === dictLangActual; });
+  var filtrado;
+  if (q) {
+    filtrado = [];
+    lista.forEach(function (w) { var p = dictPuntaje(w, q); if (p !== -1) filtrado.push({ w: w, p: p }); });
+    filtrado.sort(function (a, b) { return a.p - b.p || a.w._es.length - b.w._es.length || a.w._es.localeCompare(b.w._es); });
+    filtrado = filtrado.map(function (x) { return x.w; });
+  } else {
+    filtrado = lista.slice().sort(function (a, b) { return a._es.localeCompare(b._es); });
+  }
+  var html = '';
+  if (!firestoreDB) html += '<div class="dictItem dictNota">Iniciá sesión para agregar palabras.</div>';
+  if (!filtrado.length) {
+    wrap.innerHTML = html + '<div class="dictItem">Sin resultados. ¡Sé la primera persona en agregar esta palabra!</div>';
+    return;
+  }
+  html += filtrado.slice(0, DICT_MAX_MOSTRAR).map(function (w) {
+    var meta = dictEsc(DICT_NOMBRES[w.idioma] || w.idioma);
+    if (w.notas) meta += ' · ' + dictEsc(w.notas);
+    if (!w.incluida) meta += ' · aporte de la comunidad' + (w.autor ? ' (' + dictEsc(w.autor) + ')' : '');
+    return '<div class="dictItem"><b>' + dictEsc(w.palabraIndigena) + '</b> — ' + dictEsc(w.palabraEspanol) +
+      '<div class="meta">' + meta + '</div></div>';
   }).join('');
+  if (filtrado.length > DICT_MAX_MOSTRAR) {
+    html += '<div class="dictItem dictNota">Se muestran ' + DICT_MAX_MOSTRAR + ' de ' + filtrado.length.toLocaleString('es-CR') + '. Escribí más para afinar la búsqueda.</div>';
+  }
+  wrap.innerHTML = html;
 }
 
 document.getElementById('btnDiccionario').addEventListener('click', function () {
@@ -27974,7 +28065,13 @@ document.getElementById('btnDiccionario').addEventListener('click', function () 
 document.getElementById('dictClose').addEventListener('click', function () {
   document.getElementById('dictOverlay').classList.remove('show');
 });
-document.getElementById('dictSearchInput').addEventListener('input', dictRenderLista);
+(function () {
+  var t = null;
+  document.getElementById('dictSearchInput').addEventListener('input', function () {
+    clearTimeout(t);
+    t = setTimeout(dictRenderLista, 120);
+  });
+})();
 document.querySelectorAll('#dictLangTabs button').forEach(function (btn) {
   btn.addEventListener('click', function () {
     document.querySelectorAll('#dictLangTabs button').forEach(function (b) { b.classList.remove('active'); });
@@ -27985,9 +28082,9 @@ document.querySelectorAll('#dictLangTabs button').forEach(function (btn) {
 });
 document.getElementById('dictAddBtn').addEventListener('click', function () {
   var idioma = document.getElementById('dictAddLang').value;
-  var es = document.getElementById('dictAddEs').value.trim();
-  var indigena = document.getElementById('dictAddIndigena').value.trim();
-  var notas = document.getElementById('dictAddNotas').value.trim();
+  var es = document.getElementById('dictAddEs').value.trim().slice(0, 120);
+  var indigena = document.getElementById('dictAddIndigena').value.trim().slice(0, 120);
+  var notas = document.getElementById('dictAddNotas').value.trim().slice(0, 300);
   var statusEl = document.getElementById('dictAddStatus');
   if (!es || !indigena) { statusEl.textContent = 'Completá al menos la palabra en español y en la lengua indígena.'; return; }
   if (!firestoreDB) { statusEl.textContent = 'Iniciá sesión para poder agregar palabras.'; return; }
@@ -27997,7 +28094,7 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
     palabraEspanol: es,
     palabraIndigena: indigena,
     notas: notas,
-    autor: (currentUser && (currentUser.email || currentUser.displayName)) || 'Colaborador anónimo',
+    autor: dictNombreAutor(),
     fecha: new Date().toISOString(),
   }).then(function () {
     statusEl.textContent = '✓ ¡Palabra agregada! Gracias por tu aporte.';
@@ -101787,6 +101884,3514 @@ habilitarGestos();
 9799000000000|Servicios diversos, n.c.p.|a|280
 9800000000000|Servicios domésticos|a|281
 9900000000000|Servicios prestados por organizaciones y órganos extraterritoriales|a|293
+</script>
+<script type="text/plain" id="dictBorucaDatos">
+a|ca; (hacia) í, íj
+abajo|naníshca
+abajo lejos|diáshí
+abalorio|shuyrá
+abandonado|biñcá
+abandonar|ájt, biñ
+abeja colorada|noñbút, noñ bút turinát, noñbút hua
+abejón (escarabajo)|ímra
+abejón cornizuelo|turicráñ
+abejón negro que se les pega a las gallinas con su aguijón|naíᵛ búxa
+abertura en los dedos de los pies|stit
+abierto|cajcshí, tureᵛshí, xíᵛca
+abismo|diáshí
+abogado|yodiíj
+abrazar|baᵛc
+abrigar|ruñ
+abrigo|éᵛua criᵛé
+abrir|cájc
+abrirlas|crastac
+abuela|sóᵛ
+abuelita (hormiga con alas que vuela alrededor de las luces encendidas)|monxá
+abuelo|xasúj
+aburrido|satcá
+a causa de|cráᵛ ta
+Acacia guachapela (guachipelín)|chícra
+Acanthaceae (flor de pavón)|dibí srut
+acaparar|cráñtéᵛ
+acardenalado|cóᵛgraní
+acaso|ori añ cá
+acechado|huatení
+acechar|huadáᵛ, huatéñ
+aceite|búᵛ
+aceite de algodón|chubú cup búᵛ
+aceite que las aves se pasan por el cuerpo|shíc
+acercarse (a)|taᵛ (ca)
+achiote (árbol)|crícra, chamá
+achiote (fruto)|cric
+achiotillo (planta medicinal, Vismia gulanensis, fam. Hypericaceae)|uñcríᵛcra
+ácido|duñcá, dunóñ, tuᵛdóñ
+aclarando|báᵛratcá
+acompañante|yáᵛbraí, yáᵛbraíj
+acompañar|yáᵛbra
+aconsejar|tecshúñ, yuac
+acordado|teguá
+acordarse|chic qui tóñ, chic quí dójc, chictóñ
+acordeón|crúᵛs
+acostado|uní
+acostado de lado|sudát
+acostarse|úñ, yáᵛ úñ
+acostarse boca arriba|yáᵛ huaraúñ
+acostarse de lado|yáᵛchéñuñ
+acuclillado|túshi
+acuclillarse|tuj, túshi
+acuerdo|oᵛguá, téc
+acumulación|shóncra, shonícra
+acusar|yuac
+adelantar|huájc
+adelante|huajtéᵛ
+adentro|ú chi cájc ta
+adivinado|dójgua
+adivinar|dójc
+admirar|cóñ
+admirarse (de)|huaxát (ca)
+adónde|yaí
+adorar|yasuc, yasuguirá
+adormecido|satcá, xeát
+afilado|ejtcá, yáᵛua
+afilar|cayáᵛ, yáᵛ
+afrecho|shóc
+afuera|rájxi
+agachado|buctéᵛshi, cubus, isbijcshí, shuajcá, shuajcbúᵛ, shuajcshí
+agachado de nalgas (flexión del tronco hacia los pies manteniendo las piernas estiradas)|ijxiát
+agacharse|isbíjc, shuajc
+agalla|shóᵛt
+agarrado|crújcshi, yúᵛua
+agarrar|crújc, yuᵛ
+agarrarse (con) (según Espíritu Santo Maroto)|yáᵛ crujc (éᵛdé)
+agriarse|dunéᵛ
+agricultor|teᵛí
+agrio|duñcá, dunóñ
+agrupación|éᵛt súj
+agua|díᵛ
+agua que brota de la tierra|díᵛ huis
+agua de lluvia que corre por el suelo|rubrá
+aguacate (árbol)|búcra
+aguacate (fruto)|bu
+aguacatillo (árbol lauráceo)|búraᵛcrá
+aguacatillo (Zantoxylum procerum)|cúᵛ cra
+aguantar|ajgó
+aguardiente|díᵛ cratcá
+aguijón|drúᵛ
+águila|sú
+aguja|cuaᵛtúñ
+ahí cerca|chíᵛ duagát
+ahijada, ahijado|téᵛua
+ahijada, ahijado (de bautismo)|díᵛ teᵛuá
+ahogado|chéjcá
+ahogarse|chéjc
+ahogo (asma)|sucsuí
+ahumar|yícúp
+Aiquea costaricensis (quizarrá)|xúmcra
+aire|shum
+a la manera de|dójcre
+a la par|úcra
+a través de|cráᵛ ta
+al frente|huajtéᵛ
+al lado|úcra
+al otro lado|duajguí, duáj ta
+al parecer|ishcumúᵛ
+al pie (de)|sháj (ta), sháᵛs (ta)
+al revés|cheñuní
+ala|cá
+alacrán|quiᵛ
+alarmante|coñé
+albahaca|xít quibíc
+albahaca silvestre (Salvia sp, Lamiaceae)|sicquibic
+alcanzar|crújc, cut
+alcaraván (pájaro que anuncia las horas)|cacxít sujcra xít
+alegre|moréñ
+alejarse (de)|yáᵛ she (ca)
+aleta (del pez)|uñ yuréᵛ
+algodón|chubú
+algodón color marrón o tecolote|tricchubú
+algodón que tiene las semillas unidas|chubú bus
+algodón tecolote de semillas unidas|tricchubú bus
+algodonal|chubú ráñcra
+alguien|di
+algún día|téñ
+algunos|shíᵛua rójc
+Alibertia edulis (madroño)|shémcra
+allí (señalando un sitio que está a la vista del hablante)|yeᵛé
+allí (señalando un sitio que no está a la vista del hablante)|yá ta
+alma|huic
+almacenamiento|bráᵛuá
+almacenar|bráᵛ
+almadiado|sahuíᵛc
+almizcle|xúᵛt
+almohada|sagrán téᵛua
+alondra|chontes
+alrededor|ca, shicujdé
+altercado|yó chá
+alto (adj.)|ájt, ájtca, ajxí, yaᵛyaᵛo
+alto (hablando de la posición del sol en el firmamento)|ujtcrá
+alto (sust.)|táñ
+Alto del Alumbre (punto situado en el camino entre Boruca y Lagarto)|Alelumbre
+Alto del Kibiú (punto situado en el camino entre Boruca y Bella Vista)|Quibí Ú
+Alto del Mojón (lugar en que antiguamente se encontraba la torre de la radioemisora)|Rútú
+Alto de los Negros|Brít Yóᵛcra
+Alto del Ñame (o Cerro Dutú, situado cerca de Rey Curré)|Dú Túj
+alto situado cerca de San Joaquín|Cúᵛpca
+alto situado cerca de Bella Vista|Máñcra
+alumbrado|datshíᵛua
+alumbrar|datshíᵛ, roᵛ
+alzar|rañ, risht
+amanecer|baᵛ, cácbaᵛcá
+amansado|dubráᵛua
+amansar|dubráᵛ
+amante (persona que manifiesta amor, cariño, gusto o preferencia por otras personas o cosas)|curáᵛ
+amar|beyáñ
+amargo|baᵛcá, baᵛgóñ
+amarillento|dudraní
+amarillo|dút, shosát, yiát
+amarillo pálido|dútshishí
+amarrado|iñuá, shijshí
+amarrar|iñ
+amarroso|dabagóñ, sumóñ
+amasado|cajduá
+amasar|cajt
+Amazona ochrocephala (lora)|cáxen
+ambulante|naúc naníᵛ
+a medio cocinar|bujgué
+a medio hacer|chichóᵛ
+amenazar|yuac
+amiga, amigo|yóᵛcua, sayuᵛí
+amistad|moréñcra
+amistoso|buᵛgát
+amontonado|shomúᵛ, shoní, ujtéᵛshi
+amontonar|cráñtéᵛ, muntéᵛ, rañ, ujtéᵛ
+ampararse|cañúj
+ampolla|tróᵛcá
+Anacardium excelsum (espavel)|yémcra
+ánade (cualquier ave que pueda vivir en el agua)|díᵛsuá
+anaranjado|drajchína, drajchína át
+ancho|mañcá, manát
+anciana|sóᵛ
+anciano|xasúj, xusúcrañxá
+andareguear|degué yaᵛé
+Andira (fam. Fabaceae, conocida como arenillo)|yibí comcrá
+Andropogon bicornis (gramínea llamada cola de chivo)|tuñtuñyrá
+angosto|cúját, suᵛiát, tajgát
+ángulo|drúᵛ
+anhelar|óñ, beyáñ
+anisillo (Piper auritrum)|moncá
+ano|is cása, is duáñ, tubúbij
+anoche|dujbíᵛc
+anochecer|bu
+anono|shoscrá
+ante|huájgueᵛ
+anteayer|quibí búᵛc
+anteojos|caᵛíshcra éᵛua
+antepasado|xasúj
+anteriormente|bíjta sáta
+antes|bíjta sáta, neñuájc
+antiguamente|neñuájc, neñuájc díᵛuájc
+anudar|cubíj
+anzuelo|suc chíjua
+añil|tibícá
+año|duit
+apagar|són
+apaleado|bajduá
+apalear|bájt
+aparecer|bauᵛ
+aparejo|téᵛua
+apartado (de)|shecá (ca)
+apartar (de)|shé (ca)
+apartarse (de)|yáᵛ she (ca)
+apear (bajar algo)|truᵛ, aᵛ
+apearse|yáᵛ truᵛ
+Apeiba tiborbou (burío)|shíᵛcra
+apero de trabajo empleado para correr la maleza chapodada|yurícra
+a pie|crá tá
+aplastado|chíᵛshi, cobotcá, curasát, curasxí, shuáᵛshijshí, tóᵛshi
+aplastar|chiᵛ, cobot, cuáᵛ, curasxí, suájc
+aplaudir|yuréᵛ chíᵛ
+aporrear|tabajc
+aposento|cahuíᵛua, ú chi
+aposento pequeño para una persona|xon ú
+apoyado|antéᵛshi, cajuñí, sáyuᵛuá
+apoyar|sayúᵛ
+apoyo|añcrá, sáyuᵛuá
+aprender (de)|biñ (at), crújc, yáᵛ bíñ
+aprender de memoria|crújc i sagrá ta
+apresurarse|béᵛshe
+apretado|cajduá
+apretar|bric, cajt
+a prisa|yéne
+aproximadamente|ijchí
+apurado|béᵛshehuá
+apurarse|béᵛshe
+aquel, aquella, aquello (referido a algo visible al hablante)|chíᵛ
+aquel, aquella, aquello (referido a objetos no visibles)|yá
+aquí|hueᵛé
+Araca macao (guacamayo, lapa)|shóᵛ
+araña (genérico)|curép, ójc
+araña picacaballo (variedad de araña grande negra y velluda)|shí
+arañado|shúᵛsua
+arañar|shúᵛs
+árbol|cráñ
+árbol (cierta variedad)|camshíjcra
+árbol de madera dura que se utilizaba para hacer cañas de pescar|xíjcra
+árbol de mirasol|cúñcra
+árbol de río, de vaina roja|chúj chépcra
+árbol espinoso de fruto ácido comestible, cuyo tronco se usa como leña|chúcra
+árbol espinoso que da una fruta amarilla comestible|trítcra
+árbol leñoso de fruto amarillo, dulce, comestible (Bunchosia pilosa)|cabáñcúpcra
+árbol maderable (variedad)|tricxíjcra
+arboleda|cráñsúj
+arbusto empleado para leña|dabájira
+arbusto leñoso (Cupania sp, género sapindaceae)|shóᵛcuáñcra
+archivo (según Espíritu Santo Maroto)|bráᵛ ishcóñ
+arcilla|suráᵛ
+arco|bútcra
+arco (según Paulina Leiva)|tuñcrá
+arco iris|yiñúᵛs
+arder|drup, roᵛ
+ardilla|shuáñ
+ardilla ceniza|bóc shuáñ
+ardilla gris|yí shuáñ
+ardilla voladora|bóc xít
+ardor|dríᵛ drubrá
+arena|up
+arenillo (Andira, fam. Fabaceae)|dibí comcrá, yibí comcrá
+arenoso|camshóᵛ
+arete|cuágaj éᵛua
+armadillo|xon
+armario|cúᵛshi bráᵛua
+aroma|com
+arragre (avispa negra)|sóᵛua
+arragre (cierta enredadera medicinal, Peperonia scandens)|sóᵛcra
+arrancadiente (Peperomia Cyclophylla Miq)|síᵛcra
+arrancado|cuajcá, cuajuá
+arrancar|cuaj
+arrastrado|shijshí
+arrastrar|shret, shút
+arriba|ajdí, ucshí
+arrimarse (a)|taᵛ (ca)
+arrodillado|cúᵛguishí
+arrodillarse|cuᵛguí
+arrojar|huec
+arrollar|tuiñ
+arrollar el hilo en el huso|shij
+arropar|ruñ
+arroyo|díᵛ cajc
+arroz|susrút
+arrozal|susrút ráñcra
+arrugado|crúᵛs, cruᵛsshí, sutcá, crúᵛsshiᵛshí
+asado|shíᵛua
+asar|shíᵛ
+asegurarse (según Espíritu Santo Maroto)|yáᵛ yriᵛísha
+aserrador (coleóptero)|rabrúᵛ
+así (de esta manera o forma)|huáᵛshi
+así (de esa manera o forma)|yáᵛshi
+asido|crújcshi, yúᵛua
+asiento|tevcrá
+asir|yuᵛ
+asma|sucsuí
+asmático|sucsuí cráñ
+asno|sarócra
+áspero|brujcá, crascá
+Asteracea (tora)|cóᵛbruñcá
+astilla|cráñ ba, cráñshóc, shóc
+astringente|dabagón
+asustado|coñí, cóñua, coñcá, yáᵛ coñcá
+asustar|cóñ
+atacar (a)|yáᵛ crujc (éᵛdé)
+atado|iñuá
+atar|iñ
+atardecer|bejt
+atascado|cúshi, tubúᵛshí
+ataúd|huáᵛp
+atizar|satéᵛ, teñ
+atol|ócchá
+atol de plátano|mun chá
+atorado|shejcá
+atorarse|duᵛ, shej
+atrapado|sáᵛua
+atrapar|crújc, sáᵛ
+atravesado|yabajcá
+atravesar|tójc, yabájc
+augurio|quibitéᵛ
+aurora|baᵛ
+autobús|rú
+automóvil|rú
+avaricia|sus
+avaro|suscráñ
+ave|du, dut
+ave conocida como cojcoj|siníᵛ huahua
+ave de color rojo con la cabeza y las plumas negras (Myioborus miniatus)|turi yibí
+ave gallinácea|cró
+ave gallinácea con un dedo más de lo común|cró crabúᵛs
+ave gallinácea de pluma eriza|cró xó
+ave gallinácea sin plumas|cró tú
+ave gallinácea sin plumas en la parte trasera|cutrét
+ave marina|uréjuré
+ave parecida a la paloma conocida como coliblanca, de igual tamaño pero sin pintas|crurúj
+aves marítimas (Cochlearius cochlearius y Cochlearius zeledoni)|crícasa
+averanado|duidát
+avisar|yuac
+aviso|huahua
+avispa|srúñuá
+axila|trucsháj
+ayer|bíᵛc, bíᵛc qui tá
+ayote (cucurbitácea)|bát
+ayuda|sáyuᵛuá
+ayudado|sáyuᵛuá
+ayudante|sayuᵛí
+ayudar|sayúᵛ
+azúcar|quí butcá, quí budóñ, up budóñ
+azúcar (según Espíritu Santo Maroto)|budíj
+azul|huaᵛgát
+azul de mata (Justicia tinctoria)|shuscá
+baba|rot
+babosa|táp shíᵛ
+baboso|rodóñ
+Bactris horrida (huiscoyol)|xuacra
+bagazo|bajcrá cuáᵛs
+bahía|quí drúᵛ
+bailar|cuic
+Bajada cerca de Chánguina|Shujdrúñ
+bajar|truᵛ, tubuᵛ
+bajar el sol|bejt
+bajar sobre la superficie de algo|bejt
+bajo|díaca
+Bajo de Hato Viejo|Brústáñ
+Bajo situado en el camino entre Boruca y Lagarto|Camshéᵛ
+bajo de pretina|dúsxíᵛ
+bajo de talle|dúsxíᵛ
+bajo de voz|síᵛsát
+balsa (embarcación)|oᵛscra, rú
+balsa (árbol, Ochroma lagopus)|oᵛscra
+bananal|briduá ráñcra
+banano|briduá
+banano pequeño y dulce|chimóᵛ
+bañado|yóᵛua
+bañar|yóᵛ
+bañarse|yáᵛ yóᵛ
+bañera|yáᵛ yóᵛcra
+barato (según Espíritu Santo Maroto)|truᵛcá
+barba|ujsí
+barbilla|sháᵛdij
+barbilla negra (cierta planta medicinal)|suéᵛp cra xít
+barbudo (pez)|bíᵛc
+barco|rú criᵛé
+Barranco|Cájc Chíᵛ
+barrer|shiñ
+barrial, barrizal|suráᵛ ráñcra
+barrido|shiñuá
+barro|suráᵛ
+bastante|breát
+basura|chúp
+batea|cráñ shiñuá, cúᵛshi tujguá
+batido|subújguá
+batir|subújc
+baúl|cúᵛshi bráᵛua, huáᵛp
+bautizarse|cáᵛ rójc bac
+bazo|nóm
+beber|yañ
+bebida de pinol|brúñ chá
+bebido|yáñua
+bejuco|sañcuá
+bejuco de agua (Darilla sp)|brúcha
+bejuco de hoja comestible que se come cuando sus hojas están tiernas|cáscá
+bejuco de la sabana empleado para fabricar cuerdas|xítcua
+bejuco negro que se usa para hacer canastos|brít
+bejuco negro que, junto con otras plantas, se toma para tener hijos|huaᵛcra
+bejuco que sirve para lavar|runríᵛ
+bello|yáᵛmúᵛra
+besar|busáñ, buᵛs
+beso|busáñ
+bien (adv. y sust.)|moréñ
+bien vestido|úsheuá
+bijagua (Calathea sp)|shuaᵛcá, cráñ ca
+Bijagual|Shuáᵛráñcra
+bisabuela|dusóᵛ
+bisabuelo|duxasúj
+bisnieta, bisnieto|dubríshba
+blanco|suát
+blanco que no habla español, en particular de origen sajón o germánico|abí drubát
+boa|racshíc
+boca|cása
+Boca de Disciplina|Dróriᵛ Cátañ
+boca abajo|shuajcshí
+boca arriba|huaraní
+boca del estómago|coᵛij
+bocadillo|shugantéᵛ
+bocadito|dégua
+bocado|újxa
+bofe|rúdij
+bola|bas, boát
+bolígrafo|óᵛc shuáᵛ
+bolsa para colar el café|cráñhua shíjua
+bondad|moréñ
+bonito|yáᵛmúᵛra
+borde|bañ
+bordón|aᵛchíᵛua
+borracho|quíᵛsujcá
+borriguero (cierta lagartija)|uñáᵛs
+Boruca|Brúñcajc
+boruca (término despectivo)|brúñshuáᵛ
+bosque|crañsúj
+bostezar|huayúc
+botadero|biúñcra
+botado|biúñcá
+botar|biúñ
+bote|rú
+botero|rudaban
+Botrops neuriendi (tamagás)|satebec
+bramar|huiñ
+bramar (el mono congo)|casáᵛ
+branquia|shóᵛt
+brasa|yicshuáᵛ
+bravo|cáᵛbrúc
+brazo|yécsa
+bribri (indio talamanqueño)|ráᵛ
+brillante|braᵛé, drajcá, draᵛé braᵛé, yiát
+brillar|drup
+brincar|shes
+bromear|cátuaᵛ
+bromista|cátuaᵛsúj
+bronceado (según Espíritu Santo Maroto)|oᵛbát
+Brosimum utile (mastate)|cabác
+bruja|bichí
+brujería|durijcráñ
+brujo|bóᵛs
+brusco|cabáᵛrañí
+bruto|dúᵛc
+bueno|moréñ
+Buenos Aires|Cuáᵛdrá
+Bunchasia pilosa (árbol leñoso de fruto amarillo, dulce, comestible)|cabáñ cúpcra
+burgao|cabáᵛ
+burío (Apeiba tiborbou)|shíᵛcra, shíᵛcua
+burro|sarócra
+Bursera simarouba (jinocuabe, jiñocuabe o indio pelado)|dibítcra
+buscado|díua
+buscar|dí
+Buteo magnirostris (variedad de gavilán pequeño)|íᵛ
+buzo|suᵛguí
+cabalgadura|bégua
+caballo|rejré, sarócrá
+caballo (según Pittier, pero hoy desusada)|caᵛs curáᵛ
+Cabanisii Hein (trigrisoma, ave)|óñ
+cabécar (indio talamanqueño)|ráᵛ
+cabecera|sa, sagrán téᵛua
+cabecera de río|díᵛ sá
+caber|briᵛ
+cabeza|sa, sagrá
+cabeza crespa y abundante|sacuam
+cabeza de cabra|bú cañíj
+cabeza envuelta|satuin
+cabeza llena de pelo muy crespo|sacrís
+cabro montés|bú
+caca|shuáᵛ
+cacao|cáuᵛ
+cacao de mono (árbol)|noñsrá, noñ cáuᵛ
+cacao silvestre|shrubáᵛ
+cacao silvestre pequeño|xehuá
+cacaotal|cáuᵛ ráñcra
+cacarear|majt
+cachete|crí
+cacho|cráñ
+cachorro de perro|cuxí
+cachudo|cráñsúj, cráñyúj
+cacique|soréᵛca
+cacique (ave, Ramphocelus passerinii)|shíᵛc
+cada uno de los palos que sostiene el tejido|cúᵛshi biñuá
+cadáver|cojtcá
+cadera|cañtájgua
+caer|aᵛríᵛ, truᵛ, tubuᵛ
+café (bebida)|cráñhua chá
+café (color)|crubát
+café (planta, fruto)|cráñhua
+cafetal|cráñhua ráñcra
+cafetera|díᵛ brójua
+cagar|shuaᵛcúᵛ
+cagón|shuaᵛcúᵛs
+caído|curasxí, truᵛcá
+caja torácica|chic
+calabazo|cóᵛ, shíua, yúñ, yúñcra
+calabazo viejo|yúñshi
+calambre|buc
+Calathea sp (bijagua)|cráñ ca
+calavera|sagrá det
+calcetín|cúᵛscua éᵛua, curáscua cuáᵛs
+calculado|dójgua
+calcular|dójc
+caldo|chá, ríᵛ chá
+calentar|roᵛdé, yiréᵛ
+calentarse|yiréᵛ
+calentura|chéᵛ
+caliente|roᵛ, roᵛcá, yiát, yicá
+callejear|degué yaᵛé
+Callejón (lugar cercano a Palmar)|Cañ Újgrañ
+calmado|síᵛsát
+calor|roᵛ, yióñ
+calvo|sabódat, saxíᵛ
+Calyptrogine sarapiquensis (cola de gallo o suita)|sháᵛtcra
+cama|antáj
+cámara fotográfica (según Espíritu Santo Maroto)|huic chíjgua
+camarón|suá, xaᵛ
+camarón de agua dulce de color azul|xaᵛ huaᵛgát
+camarón de cuerpo pequeño pero de patas delanteras muy largas|sáᵛ
+camarón de mar|suaquíbañ
+camarón que se caracteriza por tener doble pellejo|quiᵛ xáᵛ
+camarón (cierta variedad)|shúc
+cambiar (por)|babáñ (úgueᵛ)
+cambiar de rumbo|shé
+cambiar de ropa|ushé
+camello (según Paulina Leiva)|sarócra chéñ cubúj
+cambute|crú
+caminar|dec
+camino|néñ
+camino principal o real|néñcra
+camino entre Maíz y Boruca, cerca de Calientatigre|Cuíᵛbíñ
+camino que va por detrás de la iglesia de Boruca|Chícrato
+camisa|éᵛua
+camisa vieja|éᵛshi
+camote|únca budóñ
+campamento, campo|súᵛc
+cana|sasrúya
+canal|rúbreñ
+canalete|mamráᵛua
+canasta|coᵛcráñ
+Canchén (paraje hacia arriba de La Presa, en Cajón de Buenos Aires)|Cañchéñ
+candela|bút
+candelero|bútcra
+cangrejo|cróc
+cangrejo de mar|hueᵛs
+cangrejo grande|chíᵛp
+canilla|támij
+cansado|dueᵛcá
+cansado de hablar|yrojcá
+cansar|yáj, yój, yroj
+cantar|tabáyeñ
+cantarria (cierta abeja)|át
+cantarria (mosca azul grande)|srúñ
+cantidad|újgue
+canto|tabáyeñ
+caña|bat
+caña agria (planta del género Costos)|máñcra
+caña blanca|bajcrá, yáᵛdeuá
+caña de azúcar|bajyrá
+caña hueca|duyáñ
+cañal, cañaveral|bajyrá ráñcra
+capar|surej
+capulín (Muntingia calabura)|tibíᵛcra
+cara|caᵛísh
+caracol (Murex regis)|surém, crú
+caracol de palo|bichí surém
+caracol de tierra|yabáᵛ cabáᵛ
+cierto caracol pequeño, de agua dulce (cherelés)|sitcuá
+carácter|cahuíᵛcra, sót
+característica|cahuíᵛcra
+caraña (árbol medicinal)|réshba
+carate|baguéñ
+carbón|yicshuáᵛ
+carbonero (Lafoensia punicifolia, fam. Lythraceae)|rishencrá
+cárcel|cúᵛ
+carga|oñ
+cargado|shijshí, téᵛshi
+cargado de guaro|cuñcrañ téᵛ
+cargar|teᵛshíj
+cariblanco (Tayassu pecari)|siníᵛ
+carnada|yajduá
+carne|uráñ, yavdéhua
+caro|xaᵛóñ
+carpintero|cujsrót
+carrizo cuyas cañas se emplean en hacer flautas|síñcra
+carta|óᵛc
+cas (Psidium sp)|cashuácra, curípcra
+casa|ú
+casa sin empajar|úrañ
+casado|dóᵛua
+casarse|yáᵛ dóᵛ
+cascajo|cañshój
+cáscara|cuáᵛs
+Castán (cabecera de Tejar)|Cas Táñ
+castigado|bajduá
+castigar|tabajc
+castigo|bajdí
+castrar|cúp chijc
+catarata|cáñráñ
+catarro|shis
+Cathartes burrovianus (zopilote con la cabeza sin plumas)|urít
+cazado|sáᵛua
+cazador|dabáñ
+cazar|áiᵛ, sáᵛ
+Cecropia peltata (guarumo)|cóᵛcra
+Cedrela odorata (cedro blanco o amargo)|cráñ suát, cráñ baᵛgóñ, túncra
+Cedrela salvadorensis (cedro colorado)|cráñ drubát
+cedro amargo (Cedrela odorata)|cráñ baᵛgóñ
+cedro barrigón|sicra
+cedro blanco (Cedrela odorata)|cráñ suát
+ceiba (árbol)|brisháᵛcra
+ceja|caᵛísj shíj
+cele|uriát
+cementerio|cojtcá ígui ú
+ceniza|brúñ
+cenizo|oᵛbát
+céntimo|crát, dric
+centro|dobóᵛt
+centro del ano|is bródij
+cepillo|cáᵛsh
+cepo|cúᵛ
+cera|bút, butchá
+cerbatana|bót cúp, cráñ bot
+cerca (adv.)|ecchíshi
+cerdo|cúchi
+cerebro|dobóᵛt
+cerrado|duᵛshí
+cerrar|duᵛ
+cerril|ráᵛ, xúᵛquibíc
+Cerrito de Palmar|Shuintan
+Cerrito del puente a Cañsóᵛt|Shuintañ
+cerro|cac túj, yabáᵛ táñ
+Cerro de Cuasrán|Cuasráñ
+Cerro del Sapo (cerca de Cañablancal)|Shúᵛc Sagrá
+Cerro Dutú (situado cerca de Rey Curré)|Dú Túj
+Cerro Gridún (Alto del Palomar)|Uridrún
+cerumen|dút
+cesta|coᵛcráñ
+chachalaca|cuíj
+Chamba|Shámba
+chamuscado|xucá
+chamuscar|xú
+chanchero|cúchi crabéᵛíj
+chancho|cúchi
+chancho de engord|cobóᵛ
+chancho de monte (Tayassu pecari)|siníᵛ
+chanfaina (comida preparada con entrañas de cerdo y verduras)|cúchi shuáᵛ
+chapodar el monte|upshíj
+chapulín (variedad de langosta)|crot seᵛc, séjcua
+charlatán|cátuaᵛsúj
+chasparreado|xucá
+chasparrear|xú
+chato (de nariz)|shis curé
+cherelés (cierto caracol pequeño, de agua dulce)|sitcuá
+chicha|yubúᵛ
+chicha de maíz molido|monsrá
+chicha de maíz nacido|tuijchá
+chicha de maíz revuelto con plátano|múnsra
+chicha de maíz tierno|sabáᵛroj
+chicha de maíz|tuschá
+chicha de ojoche|cabáᵛhua chá
+chicha de pejibaye|súbaᵛ chá
+chicha de plátano|muncrup chá
+chicha de plátano seco al sol|sritchá
+chicha de plátano seco|beᵛc chá
+chicha de tiquisque|sáñ chá
+chicharra|buchiríñ, huichiríñ, coᵛshcuá, ujquéc
+chicharra de agua|shuᵛc
+chicharra pequeña que canta sólo en la época en que hay maíz nuevo|ebyuíᵛs, yuíᵛs
+chicharra grande, de color café|rítcra
+chicharrón|cúchi cuáᵛs
+chiflón|cráñ
+chilamate (Ficus glabrata)|cabácra
+chilate|óc chá
+chile|yabáᵛ
+chile brujo (variedad de chile)|quixú atcá
+chimbolito (variedad de frijol negro)|táp suéᵛp
+Chinchín (lugar cerca de Bella Vista)|Táᵛyra
+chinchín (arbusto que produce unos calabacitos que se emplean para fabricar maracas)|táᵛcra
+chino|dudraní
+chiquizá|taboá
+chira (espata del plátano)|briduá srút
+chiricano|sabúc
+Chiriquí|Sabúc Cac
+chirrascuá, chirrascuasa (Dendrortyx leucophrys)|cúᵛbros
+chismoso|cáᵛtuᵛá
+chitra (especie de mosquito)|shu xit
+chocolate|cáuᵛ uᵛuá
+chofer|rú bac
+chompipe|dibí cuñ
+chorrear|oj
+Chrysophila albida (guágara, guagra)|susíñcra
+chucheca (variedad de molusco)|cabáᵛ
+chucuyo (Pionus senilis)|quiús
+chupado|yajduá
+chupaojo (cierta abeja)|bút huahua, caᵛísh huahua
+chupar|yájt
+chupar frutas|baᵛs
+churristate (cierta planta trepadora)|sañcuá
+chuzo|bútcra
+ciego|tuéᵛt
+cielo|các
+ciempiés|cobáᵛ, yíñ
+científico|huií, huiíj
+cierto|suta
+cima|druñ, drúᵛ
+cimarrón|yuᵛ
+cimarrón (según Paulina Leiva de Maroto)|cruáp
+cinco|shishcáñ
+cinco céntimos de colón|crát xít
+cincuenta céntimos|bájcañ dric
+cintura|íñcra
+cinturón|iñuá, suámca
+cipe|huáyic
+círculo|shéñ
+Ciudad Cortés|Yabáᵛ Cájc, Yabáᵛ Trucrá
+claridad|các dát
+claro|baᵛgát, cratcá
+claro en el bosque|các dát
+clavado|xaní
+clavar|xáñ
+clavícula|cuícxa
+clavo|xáñua
+Clethra (jaboncillo o nance macho)|dabájcra
+clítoris|cróc cuátcua, shuáᵛ cuátcua
+Clusia rosea (copey)|réñcra
+cobarde|ájc baguíᵛshi
+cobija|ruñuá
+cobija vieja|rúñshi
+cobijado|ruñí
+cobijar|ruñ
+Coccobola standleyana (papaturro)|srú
+Cochlearius cochlearius, Cochlearius zeledoni (aves marítimas)|crícasa
+Cochlospermum vitifolium (poroporo)|mincra
+cocina|dríᵛ, yítañ
+cocinado|dríᵛua
+cocinar|dríᵛ
+cocinera|dríᵛí, ríᵛshoíj
+coco|siahua
+cocoleca (Rallus tenuirostris)|coᵛtra
+cocotal|siahua ráñcra
+Coelogenys paca (tepezcuinte)|bijt, conóᵛ
+coger|crújc, sáᵛ, yuᵛ
+cogido|sáᵛua, yúᵛua
+cogollo|brítcra xin
+cogollo de palmito|susíñ shuáᵛ
+cojeando|cuiᵛscuiᵛs
+cojear|cuiᵛs, riᵛc
+cojo|cuiᵛs
+cola|cuanxá
+cola de alacrán (Heliotropium indicum)|quíᵛ cuáᵛs
+cola de chivo (cierta gramínea, Andropogon bicornis)|tuñtuñyrá
+cola de gallo (Calyptrogine sarapiquensis)|sháᵛtcra
+colado|shijguá, ujshí
+colador|shijbráᵛua
+colar|shij
+colcha|antéᵛua
+colchón|antéᵛua
+colega|catájgua
+colgado|biñraní, biñuá, biní, crúᵛchiní
+colgar|biñ, iñ
+coliblanca (Leptotila verreauxi)|quibi sóᵛ
+coliblanca (variedad más pequeña)|quibi sóᵛ xít
+colibrí|bruñxúᵛs
+cólico|shucráñ
+Colina (lugar entre Maíz y Boruca)|Cáuᵛcratáñ
+collar|shuyrá
+collar hecho con huesos|ráᵛ casa
+comena|butú
+colocar|cuiñ
+colon (parte del cuerpo humano)|mun
+colón (unidad monetaria del país)|mun
+coloradilla (garrapatilla rojiza que se interna en la piel)|shúhuahua
+colpachí (Croton glabelus)|cheᵛ tájcra
+columna vertebral|cuáᵛdet
+Columnea gesneriaceae (hoja de duende)|bichí cuátcua
+comadre|díᵛ teᵛuá
+comadreja|réj
+comal (recipiente cóncavo de hierro para freír o hacer tortillas)|cuam
+combatir|áiᵛ, yáᵛ áiᵛ
+combinado|oc, sayuá
+combustible|yícra tójgua
+Comején (punto situado en el camino entre Boruca y Chánguena)|Shéᵛs
+comején|shéᵛs, sagrá turinát xít
+comer|túᵛ
+comer cosas duras|yaᵛdé
+comer cosas muy suaves|shuguéᵛ
+comer cosas suaves|yañ
+comer frutas|baᵛs
+cometa|umrá shuáᵛ
+cometa (según Paulina Leiva)|umrá cuan
+comezón|túᵛ
+comida|yaᵛdé
+comida (referido a alimentos duros)|yaᵛdéhua
+comida consistente en disciplina revuelta con entrañas de cerdo|shíshuáᵛ
+comida propia de la Semana Santa que consiste en una mezcla de pescado y mariscos|yabaᵛshuáᵛ
+comida que consiste en una mezcla de mariscos, la cual se asolea hasta que queda desecha y luego con este polvo se hace una sopa|brúñshuáᵛ
+comido|yáñua
+como|dójcre, ijchí
+cómo|iníᵛ, iníᵛshi
+compadre|díᵛ teᵛuá
+compañero|yáᵛbraí, yáᵛbraij
+compañero de caza o de viaje|búᵛgua
+compañero de pareja|búᵛgua
+completamente|huáᵛxe, huáᵛxi
+completamente borracho|catarañ
+completar|caré
+completo|huáᵛxe, huáᵛxi
+comportarse|yáᵛoñ
+comprar|toñ
+comprobar (según Espíritu Santo Maroto)|yaj, huí
+con|éᵛdé, mañ
+concha|shús
+condimento|comnéᵛua
+conducir|huajtéᵛ
+conducirse|yáᵛoñ
+conejo|bíjt
+conejo de monte (según Josefina González)|réj
+con facilidad|bríᵛe, huajgre
+confesarse (con un sacerdote)|yáᵛ yuac (cabañ cá)
+confite|budíj
+con fuerza|xáᵛóñca
+congelarse|sejréᵛ
+con gusto|yeñé
+conjunto|éᵛt súj, múnta
+conjunto de cosas|ráñcra
+con la parte trasera de la ropa hacia adelante|cheñuní
+con los pies abiertos|crastac crastac, crástacshí
+conmigo|at máñ
+con náuseas|huaróᵛát
+conocer|huí
+con ronchas|rujraní
+con sarna|tuᵛscráñ
+consejo|téc
+conservar|bráᵛ
+consumir|yáñ
+consumir en la tierra|bíᵛ
+contado|teguá
+contar|cácyuac, sháñ, tec
+contar números|sháñ
+contento|moréñ
+contestar|ché
+contra (posp.)|xayén
+contraculebra (planta de la familia Araceae, gén. Dracontium)|tebecrá
+convenido|teguá
+convenio|téc
+conversar|cácyuac
+conversar en voz muy alta|uréᵛraréᵛ
+convertirse|shi
+cónyuge de sobrino o sobrina|ráyaba
+copete (mechón de plumas de las aves)|bíjca
+copey (Clusia rosea)|réñcra
+coral (serpiente venenosa)|tebec shosát, tebec yiñúᵛs, umrá shuáᵛ
+corazón|cuisíj
+corazón (de un árbol)|cráñ tríᵛ, triᵛ
+corazón (de una fruta)|chíbij
+corazón (de una palma)|dobóᵛt
+cordel|shíᵛcra
+cordoncillo (Piper sp)|cuicsháᵛs
+cornudo|cráñsúj
+Cornutia grandifolia (pavilla)|noñ coᵛcrañ
+coronilla|sagrá tubúñ
+correr|decyúᵛ
+corretear|degóᵛ
+Correviento|Shúñcuncrá
+corrido|décyuᵛuá
+corriente|decyúᵛcra, decyuᵛí, décyuᵛuá
+corriente del río|díᵛ shuiñ
+corrimiento (Peperomia Cyclophylla Miq)|síᵛcra
+cortadera (variedad de zacate)|óᵛshcra
+cortado|réjgua
+cortar|bit, réjc, tas
+cortar a la mitad|ijtá
+corteza|cuáᵛs
+corto|cúját, tusát, tusrádu
+corzo|bú
+cosa|ídídídi
+cosa mala|iñcáᵛ
+cosecha (primera)|ráᵛhuá
+cosechar|cóñ
+coser|yúᵛs
+costa marítima|quí bañ
+costilla|yíshí
+costillas|détcra rójc
+costra de comida adherida a las ollas|cuac
+costumbre|cahuíᵛcra, sót
+coxis|is duáñ
+coyote|aúj bíjc, rúᵛ aúj, quibí
+Crax rubra (pavón)|dibí
+crecer|bójc, criéᵛ, dobojc
+crecer (un río)|crun, brojc
+creer (según Paulina Leiva)|buᵛt
+creído|butashí
+Crescentia cujete (jícaro)|tamcrá
+crespo|sabúc
+cresta de gallina|crócrañ
+criador|dobojguí
+criarse|dobojc
+criminal|xuᵛcá
+criollo|bíjta sáta
+Crotalaria (fam. Fabaceae o Leguminosae, mala hierba)|mañcués
+Croton glabelus (colpachí)|cheᵛ tájcra
+Crotophaga sulcirostris (pájaro negro llamado tijo)|xijcua, búᵛxa xít
+cruce|criñcá
+Cruce entre San Joaquín y Shamba|Bascrá
+crudo|tajcá, cáxenát
+cruzado|yabajcá
+cruzar|yabájc
+cruzar (un río)|tójc
+Crypturellus boucardi (gongolona, tinamú)|oñcró
+cuál|í
+cuándo|íᵛc, íᵛc de
+cuánto, cuántos|bíᵛc
+cuarta (medida)|cuáᵛta
+cuarto (aposento)|cahuíᵛua, ú chi
+Cuasrán (héroe cultural de los borucas)|Cuasráñ
+¡cuánto tiempo!|iᵛ ébaj
+cuatro|bájcañ
+cuatro (moneda de 0,50)|bájcañ dric
+cubierto|cáchiᵛshí
+cubrir|cáchiᵛ, dus
+cucaracha|sójc
+cucaracha mandinga (según Paulina Leiva)|xítcua
+cuchara|cri
+cuchillo|mañcrá
+cuchillo viejo|mañshú
+cuello|iñsá
+cuento|sháñ, téc, teguí
+cuerda|cám, cúpcra, sañcuá
+cuerda de pescar|cúpcra
+cuerno|cráñ
+cuero|turi cuáᵛs
+cuesta|nañájt
+cuesta en el camino entre Boruca y San Joaquín|Cúᵛpca
+cuesta situada en el camino hacia Bijagual|Noñ Cóᵛcra
+cueva|súc
+cueva legendaria donde viven los vampiros|curá uní
+cuidador|sújcra
+cuidar|bráᵛ, crabéᵛ
+cuijen (ave gallinácea con pintas grises y blancas)|súcro
+cuita (excremento de las aves)|budráñ, cró shuáᵛ
+culantro coyote (Eryngium foetidum)|huaᵛgráñ
+culo|is
+culpable (según Espíritu Santo Maroto)|xáᵛeñcá
+cultivo|ráñcra
+cumbo|cóᵛ
+cumbrera|tubúñ
+cuñada|boᵛc, dai
+cuñado (esposo de hermana o prima)|duá, bo
+Cupania sp, gén. sapindaceae (arbusto leñoso)|shóᵛcuáñcra
+Cuphea utriculosa, fam. Lythracea (planta medicinal)|cáñcuáᵛs
+curación|teñuá
+curado|teñuá
+curar|téñ
+Curatella americana (piel de danta, variedad de chumico)|naíᵛ cuáᵛs
+curré (Pteroglosus torquatus)|srit
+Currés|Yímba
+cuyeo (ave)|biút
+Cyperus tenuis (variedad de zacate)|caᵛs
+dado (adj.)|deuá
+danta|naíᵛ
+Daptrius americanus (variedad de gavilán)|cáuᵛ
+dar|dé (ta), dóᵛ
+dar coces|shés
+dar lástima|xaᵛóñ
+dar miedo|cóñ
+dar olor|comnéᵛ
+dar palo|uñ
+dar un discurso|tec
+dar vueltas|shicujt
+dar vueltas a algo|upshíj
+Darilla sp (bejuco de agua)|brúcha
+Darilla sp, Dilleniaceae (planta medicinal llamada pasmo sol)|tápcha
+darse cuenta|yáᵛ cá huá
+Datura arborea (reina de la noche)|các bucácrá
+de (dirección)|íj
+de (marcador de posesión)|ec
+de acuerdo|teguá
+de asma|sucsuí cráñ
+deambular|degué yaᵛé
+debajo|dép ta
+de balde|ijnéñ
+débil|aᵛchíᵛ, soncá, yroját, yrojcráñ
+debilitarse de hambre|chíc qui turinát
+de buen humor|moréñ
+de cabeza|sabiní
+decaído|aᵛchíᵛ
+decir|yuac, te, tec
+de color medio marrón|crubraní
+de colores entrelazados|shicsháni
+de cuclillas|túshi
+dedicarse a|ucsáta
+dedo|cúᵛscua
+dedo gordo|bruᵛcríᵛua
+dedo pulgar|bruᵛcríᵛua
+de esa manera|yáᵛshi
+de espaldas|cheñuní
+de esta manera|huáᵛshi
+defecar|shuaᵛcúᵛ
+defender (de)|yodíj (ca)
+defendido|yódijuá
+de habla gruesa|imbúᵛ
+de hoy en ocho días|cujéᵛc
+de hoy para mañana|bígrañ
+dejar|ájt, éᵛshiñ
+de lado|cajbát, sutéᵛshi, sudát
+de la mitad hacia arriba|ijtá nañájt
+de la mitad hacia abajo|ijtá naníᵛ
+delante de|huájt ta, huajtéᵛ
+delgado|brá, ejdát, ejdrádu, ejtcá, súnca, sutcá
+de luna|tebejdát
+demarcar|beguíca
+Dendrortyx leucophrys (chirrascuá, chirrascuasa)|cúᵛbros
+de noche|bigát, dujbíᵛc
+dentro de cuatro días|bajéᵛc
+dentro de tres días|máñéᵛc
+de nuevo|áyiᵛ
+denunciar|yuac
+de origen asiático|dudraní
+de pie|yashí
+depósito|biúñcra
+de repente|deguá
+derramar|quiaj
+derretido|ujcá
+derretir|uj
+derribado|biúñcá
+derribar|biúñ
+derrumbe|cáñráñ, cas
+desayuno|díᵛ rójc
+desbajeradora|yuríᵛcra
+desbaratado|roñcá
+desbaratar|roñ
+desbordarse|crun
+desboronado|shiscá brujcá
+descalzo|crábudát
+descansado|shuguéᵛca
+descansar|shuguéᵛ
+descarado|shuicá
+descenso|naníᵛcra
+descomponerse|turaᵛ
+descompuesto (en estado de descompsición)|chujgón
+descontrolado|shecá
+descuartizamiento|réjgua
+descubierto|xíᵛca
+desde|í, íj
+desear|óñ, beyáñ
+deshecho (sust.)|shuáᵛ
+deshecho (adj.)|ujcá, uᵛpcá
+desembarcar|truᵛ, yáᵛ truᵛ
+desembocadura|díᵛ catáñ
+desenrollar|cáñ
+desenvolver|shaᵛtéᵛ
+desenvuelto|sháᵛteᵛshí
+desesperado|dueᵛcá
+desfallecer de hambre|chíc qui turinát
+desgajar|cój
+desgarrado|shaᵛcá
+desgraciado (voz ofensiva)|cásuquibí sújc
+desgranar|brujc, cubrújc, shiyúᵛ
+deshacer|uᵛp
+deslizar|rot
+deslizarse|yáᵛ rot, rodéᵛ
+desmoronado|brujcá
+desnuda (mujer con los genitales descubiertos)|croc trét
+desnudarse|búxa
+desnudo|búxa, búxashí, trét
+desnudo (varón con sus genitales descubiertos)|cúp trét
+desocupado|ijnéñ
+despacio|huatá
+despacioso|huatabúᵛ
+desparramar|aᵛríᵛ
+despedazado|dabaᵛcá, dabaᵛuá, roñcá
+despedazar|dabáᵛ, roñ, tajc
+despedirse (de)|shíc (ca), yáᵛ she (ca)
+despellejado|shuiᵛcá, shuiᵛuá, tretcá
+despellejar|shuiᵛ
+despeñadero|táp túj
+despertar|caᵛísh
+despertarse|yáᵛ caᵛísh
+despierto|caᵛísh yéne
+desposarse|yáᵛ dóᵛ
+después|déñi
+destripado|chíᵛshi, cobotcá, crotcá, shuáᵛshijshí
+destripar|chiᵛ, cobot, shuáᵛxíñ
+destruido|roñcá
+destruir|roñ
+desunido|dabaᵛcá, dabaᵛuá
+desvencijar|roñ
+desvergonzado|biaíᵛshicua
+detener|dená
+detenidamente|huatá, huatabúᵛ
+de un día para otro|cábé
+de una vez|huáᵛxe, huáᵛxi
+de verano|duidát
+devolver|ujdé, ujdóᵛ
+deyección|shuáᵛ
+deyección del ave gallinácea|cró shuáᵛ
+día|các
+día (24 horas)|cácbaᵛ
+diablo (personaje enmascarado de cierta celebración)|cacbrúᵛ, cagbrúᵛ, cagrúᵛ
+diablo (personaje festivo pequeño que representa al extranjero)|búᵛsashuáᵛ
+diadema|shíjtca íñua
+diarrea|shuáᵛchá
+diente|síᵛ
+Didelphys marsupialis (zorro)|suít
+dicho|néñ, teguá
+diez|téjcuj
+diez (según Santa Noguera)|cróshtañ
+diez (según Porfirio Morales)|mañ cúj
+diferente|buᵛshí
+dinero|dric
+Dios|Sibú
+dios malo|Debá
+directamente|bojgué, huajgre
+dirigir|shúñ
+disciplina (palmera de fruto comestible)|shíᵛtcra
+discurso|téc, teguí
+disentería|yibí chá
+disfrutar|rauñ
+disgustado|caᵛísh shoní, shoní caᵛísh
+disparado|sháñua
+disparar|sháñ
+dividir|bus, ijtá, tác
+divieso|chíbij, túj
+divieso producido por el tórsalo|xasráñ
+doblado|cubuját, cubujshí, cuejxí
+doblar|cubuj
+doble|ipsácra
+doce (según Espíritu Santo Maroto)|búᵛc cújc
+doctor (médico)|teñíj, cheᵛbrúᵛ teñíj
+doler|xaᵛóñ
+dolor|túᵛ
+dolor de cabeza|satúᵛ
+dolor de estómago|cutú
+dolor en la nuca|iñcráñ
+doloroso|xaᵛóñ
+domado|dubráᵛua
+don|xasúj
+doña|sóᵛ
+donde (en casa de)|cába
+dónde, donde|yéᵛ
+dormido|capshí
+dormilón|capsúj
+dormilona (Mimosa albida)|chúᵛchá
+dormilona (planta)|chucúᵛ
+dormir|cap
+dormitorio|cabuá
+dos|búᵛc
+Dryocopus lineatus (pájaro carpintero)|cujsrót
+ducharse|yáᵛ yóᵛ
+duende|sújcra
+Dueña del mar (ser legendario que habita las costas)|quí sújcra
+dueño|bac, sújcra
+dueño del agua (ser legendario que cuida los ríos)|díᵛ sújcra
+Duffenbachia sp (planta arácea conocida como sajinillo o monte hediondo)|caíñca
+dulce (sust.) (tapa de dulce de caña de azúcar)|babudíj
+dulce (sust.) (confite)|budíj
+dulce (adj.)|budóñ, butcá
+durante|huajguí
+duro|cáñát, crascá, crasóñ, rigát, sijóñ
+Dutú (lugar situado cerca de Rey Curré)|Dú Túj
+echado|biuñcá, shuajcbúᵛ, shuaᵛshí
+echado (dícese de un animal)|cuimúᵛ
+echar|biúñ, cúᵛp, éᵛ
+edificio|ú sóᵛ
+Eira barbara (tulumuco)|rúbañ
+Escribano|Shajcráhua
+el, la, lo, los, las|qui
+él, ella, ello|i, iᵛ
+elegir|sári
+elequeme (Erythrina sp)|brúcra
+elevado|ájtca
+ellas, ellos|i rójc, iᵛ rójc
+el mismo, la misma, lo mismo|abí, abíj
+embarazada|brujtá, iᵛbujta, údiú
+embarcación|rú
+embarcar|bec
+embarcarse|yáᵛ bec
+emborracharse|quiᵛsújc
+embrocar|tubuᵛ
+embrujo|durijcráñ
+emerger|abuᵛ
+empalizada|cráñ mun, cráñshi, cráñshi ráñcra
+empapado|rejcá
+empapar|réjc
+empleada|yáscra
+emplearse (según Espíritu Santo Maroto)|yáᵛ beyáñ
+empujar|cáᵛxuñ
+en|ca, ta
+enagua|róᵛshi
+enamorarse (de)|yáᵛ crujc (éᵛdé), sáᵛ beyáñ
+encajar|bec
+encantado|uriñcá
+encanto|sújcra
+encaramar|bec
+en carrera|decyúᵛ, decyúᵛ decyúᵛ
+en casa|teᵛshí
+en casa de|cába
+en caso de|íᵛañca
+encender|drup, roᵛ, tójc
+encender el fuego|ucshíra
+encía|síᵛ sháᵛs
+encima|yrá ca
+encinta|brujtá, iᵛbujta, údiú
+encoger|shúᵛ
+encontrar|cúñ
+encontrarse|ióc
+encorvado|cubuját, cubujshí
+encorvar|cubuj
+encuentro|cuéᵛp, cuñí, ióc
+enderezar|dúréᵛ, duᵛ
+endulzar|budéᵛ
+endurecer(se)|xijréᵛ
+energía|shúgueᵛ
+en esta dirección|huáij
+enfadado|yódrej
+enfadar|yót
+enfermedad|cheᵛbrúᵛ
+enfermedad de las uñas|yiñúᵛs
+enfermera|cheᵛát crabéᵛi
+enfermo (sust.)|chéᵛadíj
+enfermo (adj.)|cheᵛát
+enfriarse|sejréᵛ
+enfurecer|yót
+engañado|yajuá
+engañador (huevo de madera que se pone en el lugar en que se quiere que las gallinas sigan poniendo los huevos)|cacyájua
+engañar|huayáj, yaj
+engañoso|huayájgua
+engrosar|brujdéᵛ
+enjuagar|cuacshíj, tújc
+enjuagar un trasto|sró
+en la mañana|dushúc
+en la orilla|casbañcá
+en medio|chi ta
+enojado|cáᵛbrúc, yódrej
+enojar|yót, yódrej
+en pedazos|dabaᵛcá, dabaᵛuá, tuját, tújratujrá
+en presencia de|huájt ta
+en primer lugar|neñuájc
+en realidad|bríᵛe
+enredado|aᵛríᵛronríᵛ
+enredar|drij
+enrollado|bastéᵛshi, shicshí
+enrollar|bastéᵛ, shic
+en secreto|cosbráᵛua
+en seguida|huiquéᵛ
+ensenada|croj
+enseñado|yeñuá
+enseñante|bíñí, yeñrú
+enseñar|biñ, yeñ
+ensuavizar|yroréᵛ
+ensuciar|úᵛt, úᵛ
+entarimado|antáj
+entender|dójc, téc dójc
+entendido|dójgua
+entero|huáᵛxe, huáᵛxi
+Enterolobium cyclocarpum (árbol de guanacaste)|crúcra
+enterrado|bíᵛshi
+enterrar|bíᵛ
+entierro|diᵛp
+entonces|abishéᵛ, éᵛ, iníᵛ, mañ, yabéᵛ
+entonces (apódosis de las oraciones condicionales)|neme
+en torno a|ca
+entrada|yuᵛúcra
+entrañas|chic
+entrar|yuᵛúc
+entre|chi ta
+entre claro y oscuro|báᵛratcá, oᵛbraní
+entre crudo y cocinado|cáxenát
+entre feo y regular|saᵛrayeñ
+entregar|dóᵛ
+entrelazado|chígueᵛuá, drijshí, shaᵛstéᵛshi
+entrelazar|chiguéᵛ, shaᵛstéᵛ
+entrepierna|crátáñ
+en vano|ijnéñ
+en voz baja|cóshua
+envejecer|sujdéᵛ
+enviado|shúñua
+enviar|shúñ
+envoltorio|búcshi
+envoltura de la mazorca de maíz|epcuáᵛs
+envolver|shaᵛtéᵛ
+envuelto|shaᵛát, sháᵛteᵛshí
+época lluviosa|yo brúᵛ
+equivocarse (según Espíritu Santo Maroto)|yáᵛ dai
+erizarse|xoraní
+eructar|auᵛtáñ
+Eryngium foetidum (culantro coyote)|huaᵛgráñ
+Erythrina sp (elequeme, poró)|brúcra
+escalera|díujduá, újduá
+escama|ojtcuá, shóc
+escampar|cuáᵛ
+escarabajo (ver abejón)|ímra
+escarbado|shúᵛsua
+escarbar|rujc, shúᵛs
+escaso|cáruj
+esclavo (según Espíritu Santo Maroto)|iní
+escoba|cuáᵛtcua
+escoba de la sabana (planta empleada para barrer)|cac yícra
+escobilla (planta)|cuaᵛxín
+escoger|sári, suc
+escogido|íshdua, sáriuá
+esconder|be
+esconderse|suᵛc
+escondido|beshí
+escondite|becrá, behuá
+escopeta|bót
+escorpión|cuacúᵛ
+escotero (sin carga)|téᵛshiᵛshí
+escribir|óᵛc shíᵛ
+escroto|cúp cuáᵛs
+escuchado|dójgua
+escuchar|dójc
+escudo de plata que usaban los indios para pelear|dric táj
+escuela|ú bíñ, ú críᵛ
+escupir|srutúñ
+escurridizo|rodóñ
+escurrir|rot
+escurrirse|rodéᵛ
+ese, esa, eso (referido a algo visible al hablante)|chíᵛ
+ese, esa, eso (referido a algo no visible al hablante)|yá
+eslabón|yibrá
+espada|rujtcrá
+espalda|cheñcuá
+espantar|cóñ
+esparcir|aᵛríᵛ, shóñ, tác
+esparcir un líquido|boj
+espata del plátano|briduá srút
+espavel (Anacardium excelsum)|yémcra
+espeluznante (según Espíritu Santo Maroto)|yáᵛ coñé
+esperar|dená
+espeso|cruntá, roscá, rosraní, rosóñ
+espesor|brují
+espina|cuaᵛ
+espinarse|cuaᵛ téᵛ
+espinilla (acné)|yabarós
+espinilla (parte del pie)|crácaᵛísh
+espíritu|huic, quibí
+esplanada|chiᵛ
+esposa|ramát
+esposa de hermano o de primo|boᵛc
+esposa de tío|curabráj
+esposo|coñát
+esposo de hermana o prima|duá
+esposo de tía|uncáᵛ
+espuma|díᵛ srút
+esquina|drúᵛ, úscuñ
+establo|turi ú
+estaca|cráñ drúᵛ
+esta mañana|duᵛshúc
+estar colgado|crúᵛchin
+estar enojado|yódrej
+estar erizado|xoraní
+estar hambriento|bri
+estar nervioso|yáᵛ cóñ
+estar o ponerse de acuerdo|teguá
+estar quieto|síᵛsát
+estar vivo|yiriᵛ, yriᵛ
+este, esta, esto|huá, huéᵛ
+esterilla|téᵛua
+estirado|tútca, tutsí
+estirar|biñ, tút
+estómago|cúa, dús
+estornudar|aᵛshúñ, eᵛshúñ, shúñ
+estornudo|aᵛshuñí
+estrella|umrá
+estrella de la aurora (cierta planta medicinal)|umrá críᵛ
+estrella fugaz (según Espíritu Santo Maroto)|umrá cuijí
+estuche|huáᵛp
+estudiar (para)|sháñ (dóᵛsh)
+estufa|yítañ
+Euterpe longepetiolata (palmito)|síncra
+exactamente|huáᵛxe, huáᵛxi
+examinar|ísht
+excavado|rujguá
+excavar|rujc
+excitado sexualmente|yicá
+exclamación que denota sorpresa o admiración|ora, oriᵛda dé
+excremento|shuáᵛ
+excremento de las aves|budráñ
+existir|cuiní
+extirpado|cuajuá
+extirpar|cuaj
+extranjero (no indígena de origen hispánico o mestizo)|síᵛcua
+extraño|xáᵛyeñ
+extremo puntiagudo|drúᵛ
+fácilmente|bríᵛe
+factura|curín
+fachentar|yáᵛ oñ
+faja|suámca
+faja de tejer|urácra
+falda|róᵛshiᵛ
+falseado|shaᵛcá
+falsearse|cuiᵛ
+familia|craᵛ rójc
+familiares|craᵛ rójc
+familiosa (cierta planta de tubérculo pequeño, medicinal)|rúᵛ baᵛgóñ
+feo|saᵛñúᵛeñ
+Ficus glabrata (chilamate)|cabácra
+fiesta|durij
+fila (cordillera)|táñ
+Fila del Palmital|Sínráñcra
+Fila montañosa que está al sur de Palmar Norte|Cañ Sót
+Fila Ruchén|Rúchéñ
+Fila de la Tortuga|Shéc Tañ
+filo|ejt
+filoso|ejdóñ, ejtcá
+fin|ócrá
+fino|shóncra
+flaco|ejdát, ejtcá, xencá
+flauta|cuéᵛ
+flecha|íscra
+flojo|boᵛcá
+flor|srut
+flor de la pereza (cierta orquidácea)|quiñ srút
+flor de pavón (Acanthaceae)|dibí srut
+flor de pavón (planta silvestre de flor larga)|cuñsrut
+flor del maíz|epsrút
+flotar|bijt
+fogón|yítañ
+formación (según Espíritu Santo Maroto)|biᵛc
+fornicar|sáᵛriᵛbúᵛriᵛ
+forrar|cuaguéᵛ
+fortaleza, fortificación (según Espíritu Santo Maroto)|ajgraní, úshaᵛ
+fósforo|yícra tójgua
+fotografía (según Josefina González)|óᵛc cuáᵛs xít
+fracturado|cuescá
+freír|shíᵛ
+frente|huatúj
+frijol, frijoles|suéᵛp
+frijol grande colorado y rayado, característico y tradicional de Boruca|yróᵛ
+frijol negro, grande, procedente de la montaña de Cabagra|ráᵛ suéᵛp
+frijoles cocinados|sueᵛbríᵛ
+frijoles nuevos|suéᵛp quiñcá
+frijoles viejos|suéᵛp cóᵛcup
+frijolar|suéᵛp ráñcra
+frío (adj.)|seját, sejcá
+frío (sust.)|xáᵛ, xaᵛbrúᵛ
+frito (comida preparada con entrañas de cerdo y verduras)|cúchi shuáᵛ
+frotar|sujc
+fruncido|crúᵛs, cruᵛsshí
+fruta, fruto|hua
+fruto de la disciplina|shíᵛt
+fruto de la guágara o guagra|susíñxon
+fruto de la naranja agria|draj huá
+fruto de la palma real|óc huá
+fruto del árbol de cas o del güísaro|curípcrahua
+fruto del árbol de guanacaste|crú hua
+fruto del capulín|tibíᵛhua
+fruto del guabo|bruyíhua
+fruto del guayabo|shuihuá
+fruto del madroño|chémhua
+fruto del nance|shihuá
+fruto del ojoche|cabáᵛhua
+fuego|yicrá
+fuera|ca, rájxi
+fuerte (adj.)|ajgóñ, xijóñ
+fuerte (sust.) (según Espíritu Santo Maroto)|sodíjcra
+fuerza|ájc, shúgueᵛ
+fugitivo|xuᵛcá, xúᵛquibíc
+fulminar|drup
+fumar|dua súc, súc
+furia|yó chá, yót
+furioso|yódrej, yódijuá
+gachas|óc chá
+gacho|cashuáj
+galera|úshaᵛ
+galillo|cuj
+gallina|cró
+gallina blanca, parecida a la garza|caís cro
+gallina bola|íshtu
+gallina de monte|churúro
+gallina cuyas plumas en la cabeza semejan un gorrito|úshca
+gallinita (planta silvestre)|shíñcuañ
+gamalote (Paspalum fasciculatum)|brújgráñ
+ganadero|turi bac
+ganado vacuno|turi
+gancho|yuríᵛcra
+ganso|díᵛsuá
+garabato|yurícra
+garganta|cuj
+garra|cúᵛscua
+garrapata|shát
+garrapatilla (coloradilla)|cásh
+garrobo (Lacerta horrida)|rít
+garza|criñ
+garza blanca|caís
+gatear|shút
+gato|bís
+gavilán|suj
+gavilán más grande que el común, patas y pico amarillo|yiriᵛ cuísh
+gavilán pata peluda (Spizastur melanoleucus)|so
+gemelo|bus
+genio|sót
+Genipa sp (guaitil)|noñsháᵛcra
+Geomys heterodus (taltuza)|rújba
+girar|shicujt, upshíj
+girasol|cuñsrut
+glande|muñxín drúᵛ
+Gliricidia maculata (madero negro)|cráñturinát
+gola|tabaᵛ
+golfo|quí drúᵛ
+Golfo Dulce|Golfo Bútcá
+golpeado|bajduá, dauscá
+golpear|bájt, daus
+goma|rot, uríᵛs
+goma de caucho|cráñuríᵛs
+gongolona (Crypturellus boucardi)|oñcró
+gordo|brujtá, urepcá
+gorgojo|cos
+gorro|séᵛua
+gota de agua|díᵛ ojcá
+grabado|shreduá, shúᵛsua
+grabadora|tégañcrá
+grabar|shret
+gracias a|cráᵛ ta
+gracias a Dios|Sibú reshí úgueᵛ
+gramínea (ver también zacate)|su
+gramínea velluda, empleada en la fabricación de techos|biaᵛc
+granadilla|sejcra
+Granatellus sallai (pájaro parecido al tijo, de colores negro, azul y rojo)|cojcoj, siníᵛ huahua
+grande|críᵛ, criᵛé, criᵛéj
+grano|ros, roscá
+grave|imbúᵛ
+grillo|sít
+gris|brodát, oᵛbát
+grisáceo|dútshishí
+gritar|boc, huiñ
+gritar de susto|casáᵛ
+gritería|bogué braᵛé
+grueso|brujcá, crábúᵛ, cruntá, ipsácra
+grueso (referido a algo que se ha pilado o molido sin lograr la finura deseada)|cabáᵛrañí
+grupo|múnta
+guaba (fruto del guabo)|huaróᵛhua
+guabo (Inga sp)|bruyíhuacrá, huaróᵛcra
+guacal|cuáᵛ
+guacamayo (Araca macao)|shóᵛ
+guachipelín (Acacia guachapela)|chícra
+guácimo (árbol)|diáncra
+guaco (ave falcónida, Herpetotheres cachinans)|tebec curáᵛ
+guágara, guagra (Chrysophila albida)|susíñcra
+guaitil (Genipa sp)|noñsháᵛcra
+guanábana|shoscrá
+guanacaste (Enterolobium cyclocarpum)|crúcra
+guápil|bus
+guapinol (Hymenaea courbaril)|suríjcra
+guapote (pez)|cubús
+guapote|díᵛ cháᵛc
+guardado|bráᵛshi, crábeᵛshí, braᵛuá
+guardar|bráᵛ
+guardián|crabéᵛí, crabéᵛíj
+guarumo (Cecropia peltata)|cóᵛcra
+guarumo colorado (árbol)|cóᵛcra drubát
+guatusa|chéj
+guayaba de sabana (Psidium sp)|curípcra
+guayaba|shuiᵛ, shuiᵛhuá
+guayabo|shuiᵛcrá
+guayacán|bíjtcués
+guerra|áiᵛcra
+guerrear|yáᵛ áiᵛ
+guerrero|aiᵛí, yáᵛ áiᵛí
+guiar|huajtéᵛ, shúñ, yeñ
+Guilielma utilis (pejibaye)|súbaᵛ
+guindar|biñ
+guineo|briduá turinát
+guineo de color blanco|cóᵛdabá suát
+guineo de color oscuro|cóᵛdabá
+güísaro (Psidium sp)|curípcra, shuiᵛcrá xít, shuiᵛ xít
+guitarra|yáᵛ chúj
+gusanera (mosca azul grande)|srúñ
+gusano|tut, yíñ
+gusano de color crema, peludo, que pica y da escozor|cheptáj
+gusano negro|shijó
+gustosamente|yeñé
+haber|cuiní
+habla|téc
+hablado|tégat
+hablador, hablantín|tecbrúᵛ, tecsúj, tegué yeñé
+hablar|cácyuac, tec, te
+hablar en secreto|cosbráᵛ
+hace cuatro días|quibí bájcañ
+hace (mucho) tiempo|iᵛ ébaj
+hace un rato|ebashí
+hacer|óñ, sót
+hacer añicos|dabáᵛ
+hacer bulla (las personas)|uréᵛraréᵛ
+hacer cosquillas|churucá
+hacer frío|xaᵛóñ
+hacer que alguien se vuela peludo|shiréᵛ
+hacer remedio o medicina casera|díᵛ sodíj
+hacer ruido|baᵛyúᵛ, uréᵛ
+hacer ruido (gritando o salomando)|casáᵛhuiñtréᵛ
+hacer sonar|chicáj
+hacerse|shi
+hacerse (fachentar)|yáᵛ oñ
+hacha|bíjtcra
+hacia|í, íj
+hacia abajo (en primer plano)|naníᵛ, nániᵛuá
+hacia abajo (en segundo plano)|nanísh
+hacia acá (acercándose a un mismo nivel en ambos planos)|huarój
+hacia acá (acercándose hacia abajo en ambos planos)|huariashí
+hacia acá (acercándose hacia abajo en primer plano)|huaríᵛ
+hacia acá (acercándose hacia abajo en segundo plano)|huarísh
+hacia acá (acercándose hacia arriba en primer plano)|huáuc
+hacia acá (acercándose hacia arriba en segundo plano)|huájt
+hacia adelante|neñuájc
+hacia allá|yáij
+hacia allá (alejándose en un mismo nivel en ambos planos)|nánoajshí, nanój
+hacia allá (alejándose hacia abajo en segundo plano)|naniashí
+hacia arriba|ajxí
+hacia arriba (en primer plano)|naúc, naucshí
+hacia arriba (en segundo plano)|nañájt, nañajtshí
+haciendo ruidos suaves|oshé craᵛé
+hamaca|cúñ
+hambre|bri, bribrúᵛ
+hambriento|brigráñ, brisúj
+hambruna|bribrúᵛ
+Hamelia patens (zorrillo real)|huaᵛcá
+hechicero|bóᵛs, duríj
+hecho|sódijuá
+hecho polvo|tabruñát
+heder|namóñ
+hediondez|nam
+hediondo|namóñ, yaóñ
+helarse|sejréᵛ
+helecho|cúpcra
+Heliconia sp, Helicoriaceae (platanillo)|réᵛcra
+Heliotropium indicum (planta medicinal llamada cola de alacrán)|quíᵛ cuaᵛs
+Helycostulis ojoche (ojoche)|cabáᵛcra
+hembra|ramát, ramé
+Heonoma binervia (súrtuba)|huagrá
+herido|sháñua, shaᵛcá
+herir|réjc
+hermana|suíᵛ
+hermana mayor|suíᵛ soréᵛca, yíj
+hermana menor|brísh, suíᵛ neñíj
+hermano|cabát
+hermano mayor|yíj
+hermano menor|brísh
+hermoso|yáᵛmúᵛra
+Herpetotheres cachinans (guaco, ave falcónida)|tebec curáᵛ
+herramienta|rujguí
+hervido|brojcá
+hervir|brojc
+hielo (según Paulina Leiva)|bóc tuját
+hierba cualquiera|rúᵛ ijnéñ
+hierba|rúᵛ
+hierro|dric xúñ
+hígado|cóᵛc
+hijo, hija|huáᵛ
+hijo o hija de puta (improperio)|shicshicuá ígui huáᵛ
+hijo o hija nacidos fuera del matrimonio|chúp
+hijo o hija de primo o prima|ráyaba
+hilado|buguá
+hilar|buc
+hilo|cam, shúᵛsua
+hilo de algodón|chubú cam
+hincado|cúᵛguishí
+hincarse|cuᵛguí, túshi
+hinchado|xomcá
+hincharse|xom
+hispano|abí suát
+historia|téc
+hocico|cása, cuemíj
+hoja|cá
+hoja de duende (Columnea, gesneriaceae)|bichí cuátcua
+hoja de estrella (planta medicinal, Pothomorpe peltata)|umrá cá
+hoja de murciélago (Verbenaceae, gén. cornutia)|cujxíᵛcá
+hoja de pasmo (Miconia imperatiolaria)|các cá
+hoja de San Juan (planta medicinal)|san juan cá
+hoja de santo (planta cuyas hojas velludas causan comezón)|quíᵛyancá
+hoja del plátano|mun cá
+hoja grande y fuerte usada para envolver tamales|caucá
+hoja más nueva de las musáceas, todavía arrollada y en posición erecta|briduá xín
+hoja tierna del frijol|suéᵛp cúᵛ
+hojarascal|cráñ ca újt
+hollín|yijxú
+hombre|cóñrójc
+hombre flojo, mandado por la mujer|tajécrajé
+hombro|cuíctañ
+honda|cúñ
+hondo|cruncá, cruntá, curéat
+hongo|brítcua
+hongo blanco en forma de oreja, comestible|oscua
+hongo colorado|bricuá
+hongo cuya raíz se parece al casco de un venado|suturíc curáᵛscua
+hongo de color blanco que crece en el árbol de guácimo, comestible|oscua suát
+hongo de color café que nace en los palos, comestible|rótcua
+hongo de color entre blanco y marrón, comestible|tótcua
+hongo de color marrón que nace en los troncos quemados|shóscua
+hongo que nace en la tierra|úncua
+horcajadas (a)|becshí
+horcón|búᵛcra
+hormiga|yac
+hormiga bala|cráñtibiᵛs
+hormiga con alas que vuela alrededor de las luces encendidas|monxá
+hormiga conocida como hormiga de guerra|shíjt
+hormiga loca (variedad de hormiga)|yaᵛ dúᵛc
+hormiga loca|dúᵛc
+hormiga negra|shi
+hormiga roja|cobócrín, shúc
+horqueta|cotáñ, cráñ táñ, cráñca
+horqueta (de la persona)|crá táñ
+horqueta usada para colgar ciertos alimentos cerca del fogón con el fin de ahumarlos|yaᵛdéhua biñuá
+horrorizante (según Espíritu Santo Maroto)|yáᵛ coñé
+hoy|cháj
+hoy en día|chaj cácbaᵛ ij tá
+hueco|cáñ túj, súc cájc
+huella|déñ, sháᵛ
+hueso|detcrá
+huevo|cúp
+huevo de madera que se coloca en el lugar en que se quiere que pongan sus huevos las gallinas|huayájgua, cacyájua
+huidizo|xúᵛquibíc
+huido|xuᵛcá
+huir|xuᵛ
+huiscoyol (Bactris horrida)|xuacra
+hule (Clethra mexicana)|shicrá, shíguris
+húmedo|urátca
+humo|yíya
+hundido|tubuᵛcá
+hundirse|buᵛ, suᵛc, tubuᵛ
+huraño|ráᵛ
+huso (instrumento para hilar)|tuñ, túñcra
+Hymenaea courbaril (guapinol)|suríjcra
+ideófono del bramido del toro|mój
+ideófono del canto del gavilán|cuij
+ideófono del ladrido del perro|cuj
+ideófono del llanto|srec
+ideófono del relincho de un caballo|uréᵛreᵛ
+ideófono del ternero|meméᵛ
+idioma boruca (literalmente: nuestro idioma)|diᵛ téc
+idioma|tégat
+ido|decá
+iglesia|Sibú ú
+igual|yáᵛ dóᵛsh
+iguana|shót
+imaginativo (según Espíritu Santo Maroto)|chiguidójc
+imitar|yenúᵛ
+impresión|cóñcha
+imprimir|óᵛc shíᵛ
+impulsarse (hacia)|biñ (ca)
+incendio|yícra ráñcra
+inclinado|cajbát, shecá, shiᵛóñ, shiᵛsát
+inconcluso|cráñ dájt ta
+independiente (de)|shecá (ca)
+indignado|yódijuá
+indio pelado (Bursera simarouba)|dibítcra
+indio talamanqueño|ráᵛ
+indios al parecer emparentados con los borucas, de piel más oscura, los cuales, según tradición oral, tenían crías de mulas, eran muy bravos y huyeron al ser bautizados|Cas Chíᵛ
+individuo|yaᵛsrójc
+inflado|cushomát
+inflamado|xomcá
+inflamarse|xom
+Inga sp (guabo)|huaróᵛcra
+inmediatamente|cuᵛtá
+inmóvil|síᵛsát
+inocente|huaᵛát
+insecto que se come la madera|yrí
+insípido|secá
+isla|tap díᵛ dúst ta
+inteligencia (según Espíritu Santo Maroto)|chiguidójgua
+inteligente|cañíj báᵛratcá
+intercambiar|babáñ
+intercambio|babáñca
+interior de algo|cajc
+interjección empleada para ahuyentar los perros|tíshca
+interjección empleada para ahuyentar los gatos|bísco
+interjección que denota admiración (pronunciada alargando la vocal /e/ de la primera sílaba)|mesque
+interjección que denota deseo de maldad (según Paulina Leiva)|neme
+interjección que expresa duda o posibilidad ('¿será posible?', 'tal vez')|huequé
+intérprete|tecrá
+intersección (de caminos)|criñcá
+intestino|shuáᵛ
+inundación|díᵛ brúᵛ
+inútil|quiñshicuá
+invierno|yo, yo brúᵛ
+ir|dec, ya
+ir agachado|cubus cubus
+ir de caza|yabavchíc
+ir tras (algo o alguien)|dec (dí) déñ ca
+irrigar|quiaj
+irse a pique|tubuᵛ
+itabo (Yucca elephantipes)|serécrá
+jabalí (Tayassu pecari)|siníᵛ
+jabillo (cierto árbol)|súcra
+jabón|shis, yáᵛ tujguá
+jaboncillo (cierta planta de hoja larga)|troaᵛcá
+jaboncillo (Clethra)|dabájcra
+jaboncillo (Sapindus saponaria)|suñsúcra, shís
+jaboncillo (fruto)|suñsú hua
+Jacobinia spicigera (sacatinta)|rúᵛ huaᵛgát
+jalado (demacrado)|aᵛchíᵛ
+jalar|biñ
+jarro|úshi
+jefe|soréᵛca, úᵛ
+jején|shú, shú xít
+jícara vieja|tamshi
+jícaro (Crescentia cujete)|tamcrá
+jinocuabe, jiñocuabe (Bursera simarouba)|dibítcra
+jobo (árbol)|bráᵛcra
+jobo (fruta)|bráᵛua
+jocote (Spondias)|dúncra
+joven|bojgát, yaᵛsrójc
+juampalito (mantis religiosa)|séjcua
+juez|yodiíj
+jugar|cuíj
+jugo|chá
+juguete|cuíjua
+juguetón|cuijsúj
+juntar|criñ, taᵛ
+junto a|sháj ta, úcra
+jurisdicción|táp
+Justicia comata, Acanthaceae (sampedrillo, planta medicinal)|huijcráᵛ
+Justicia tinctoria (azul de mata o sacatinta)|shuscá
+Kohleria (planta medicinal y ornamental)|cóᵛcóᵛyra
+labio|cása cuáᵛscua
+Lacerta horrida (garrobo)|rít
+lacio|roᵛbát
+ladear|sudát
+lado|sut
+lado (según Espíritu Santo Maroto)|cheñ
+ladrar|shuc
+ladrido|shucrá
+ladrón|ayáñ sújcra
+Lafoensia punicifolia (fam. Lythraceae, conocido como carbonero)|ríshencrá
+lagartija|uríᵛ
+lagartija (borriguero)|uñáᵛs
+Lagarto (lugar)|Cuijcuij
+lagarto (animal)|cúᵛ
+lagarto (árbol, Zantoxylum procerum)|cúᵛcra
+lago|yabá
+lágrima|bocá
+laguna|yabá
+laja|cáñcuáᵛs
+lamer|yájt
+lamido|yajduá
+lámpara|bút, datshíᵛua
+lampiño|barét
+lancha|rú criᵛé
+langosta|séjcua
+lanzado|biúñcá
+lanzar|biúñ
+lapa (Araca macao)|shóᵛ
+lapicero|óᵛc shuáᵛ
+largo|biocá, biogát
+largo de culo|is croját
+larva (según Espíritu Santo Maroto)|shi
+Las Cruces|Crus Chíᵛ
+lastimar|teñ
+laurel (árbol)|búᵛtcra
+lavado|tujguá
+lavar|tújc
+leche|turi caᵛ
+lechuza (término genérico)|cújc
+leer|óᵛc sháñ
+legítimo|drijí, sijí
+lejano|cáhuic
+lejos (de)|cáhuic (ca), duájca, duajshí
+lejos (según Paulina Leiva)|dijshí
+lejos (según Santa Carmela Lázaro)|duájata
+lejos abajo (según Espíritu Santo Maroto)|díata
+leña|yí
+leña de palo duro|shescrá
+leña del río|brujráñ
+leña menuda|yíshí
+leñador|cráñ biuñí
+lengua|cuátcua
+lengua (idioma)|téc
+Leptotila verreauxi (coliblanca)|quibi sóᵛ
+lerdo|huatabúᵛ
+letrina|shuaᵛcúᵛcra
+levantado|bijcshí, yashí
+levantar|bíjc
+levantar del suelo|rañ
+levantarse|bíjc, ya
+libélula|bichí bégua
+libra|cáñ
+libre|ijnéñ
+libremente|ijnéñ
+licor|díᵛ cratcá
+liendre|cua cúp
+limón ácido|drajchína xít dunóñ
+limón dulce|drajchína budóñ
+limpiacasa (variedad de salamanquesa)|cráñyri
+limpiar|cój, shiñ
+limpio|shiñuá, trutcá
+línea (según Espíritu Santo Maroto)|néñcra
+liquen largo, de color verde claro|suturíc cuanxá xít
+líquido|chá
+liso|rodóñ, roᵛbát, roᵛpcá
+listo|cañíj báᵛratcá
+liviano|ojtcá
+llaga|ros, roscá, shújt
+llagado|shujtcráñ
+llama|yíc drup
+llamado|cáᵛyéñuá
+llamar|caᵛhuíñ, caᵛyéñ
+llamarada|yíc drup
+llano (sust.)|chiᵛ
+llano situado en el camino entre Boruca y el Alto las Moras, en Cuesta Chacón|Cóᵛhua
+llegar|dabac
+llegar a ser|shi
+llegar a ser viejo|sujdéᵛ
+llenar, llenarse|cut, cudadéᵛ
+llenarse (un río)|crun
+llenarse de manchas una tela por causa de la humedad|sec
+llenarse de pelo|shiréᵛ
+lleno (de)|cutcá (ta), cudát, xicá, xinoní, xomcá
+lleno (dícese de un río)|cruncá
+llevado|huíᵛua
+llevar|huíᵛ, teᵛshíj
+llevar de la mano|yicañ
+llorar|bo
+llorón|bosúj
+Llorona (ser legendario que llora eternamente la muerte de su hijo y anda por los ríos y arroyos en su búsqueda)|Bichí Sóᵛ
+llover|yó truᵛ
+lloviznar|shu
+lluvia|yo
+lluvioso|yoát
+lóbulo auricular|cuágaj drúᵛ
+loco|dúᵛc, dúᵛcua, duᵛgát, dúᵛgua
+lodazal|suráᵛ ráñcra
+lombriz|suraᵛyíc, suᵛt
+lombriz intestinal|yíñ
+longitud|bioguíj
+lora (ave, Amazona ochrocephala)|cáxen
+lora (serpiente)|cáxen
+lora (árbol, Wenmannia pinnata)|úncua
+lorito parecido al chucuyo (Pyrrhura hoffmanni)|cráñshíᵛs
+luchar|yáᵛ áiᵛ
+lucia (variedad de salamanquesa)|cráñyri
+luciérnaga|chán
+luego|aguibá, déñi, mañ
+lugar|cac
+lugar al otro lado de Cañché|Uran
+lugar cerca de Las Cruces (está lleno de árboles de Guanacaste; de ahí el nombre)|Crúcraxús
+lugar cerca de ShuinTañ donde está el puente grande de Palmar|Comcráñ
+lugar cercano a Bella Vista|Búcra Chíᵛ
+lugar camino de Lagarto|Shimráhua
+lugar cerca de Palmar|Shúᵛ Sagrá
+lugar de descanso|shuguéᵛcra
+lugar del pueblo de Boruca entre Sárócra Biúñcra y la salida del pueblo|Shuitúj
+lugar donde se cree que vive Táruhuá|Bajsá
+lugar en Bella Vista (entre la casa de Juan Mora y la calle que conduce a Maíz)|Brumáᵛ
+lugar en Bella Vista donde había extensiones de zacate que se usaba para hacer techos|Biaᵛc Tuj
+lugar en Bella Vista en que se unen los caminos de Maíz, Térraba y el que conduce a Boruca (donde está la pulpería de Don Juan Mora)|Cájc Chíᵛ Criñcá
+lugar en el Alto las Moras|Camshíjcra
+lugar en el camino entre Boruca y Bella Vista, a la entrada de Boruca|Ruñtáñ
+lugar en el camino entre Boruca y Térraba|Shútañ
+lugar en el camino hacia Bella Vista cercano a la torre de Radio Cultural Boruca|Cuijdrá
+lugar en el camino hacia las cataratas de Boruca, cerca de la laguna de Lagarto|Dópcrá
+lugar en medio del pueblo de Boruca, llegando al puente|Tebec Cájc
+lugar habitable|cahuíᵛua
+lugar más allá de la plaza de Boruca, en dirección de San Joaquín|Tríscun
+lugar situado cerca del cementerio de Boruca|Yoᵛtáñ
+lugar situado en el camino entre Boruca y Chánguena|Suráᵛyíc Táñ
+lugar situado en el camino entre Boruca y el Alto las Moras|Béᵛua
+lugar situado en el camino entre Boruca y Lagarto|Seré Chíᵛ
+lugar situado en el camino entre Boruca y San Joaquín|Bráᵛcra, CañTurinát
+lugar situado en el camino entre Boruca y Térraba|Sidrá
+lugar situado en el camino entre San Joaquín y Chamba|Shúᵛcrá
+lugar situado en el camino entre San Joaquín y Shamba|Cróráñcra
+luna|tebéj
+lunar|cush
+luz|dat, các dát
+Lysiloma seemanni (quiebrahacha)|bíjtcués
+macana (vara de madera empleada en la agricultura)|crój
+machacar|yeᵛua
+macho|coñát
+madera|cráñ
+madero negro (Gliricidia maculata)|cráñturinát
+madre|be
+madre (según algunos hablantes)|debe
+madrina|téᵛua
+madrina (de bautismo)|díᵛ teᵛuá
+madurar|brot, taᵛpcá
+maduro|brotcá
+maestro|bíñí
+mágico (según Espíritu Santo Maroto)|cuñí
+magullado|cóᵛgraní
+maíz|cup
+Maíz (lugar)|Rurúcra
+Maíz de Boruca|Cup Sagrá
+maíz amarillo|bruéᵛp
+maíz de perro (variedad de maíz)|aujxí
+maíz germinado|cup bójc
+maíz nuevo|ebríᵛ
+maíz que está sazonando|cubúᵛca
+maíz sancochado|cubújua
+maíz tierno cocinado|cubríᵛ
+maíz tostado|cupshíᵛ
+maizal|ríᵛ ráñcra
+majado|chíᵛshi
+majagua|crócua
+majar|chiᵛ
+mal, maldad|sáᵛyeñ
+mal cocinado|xenát
+maleza|rúᵛ
+malo|iñcáᵛ, sáᵛyeñ
+maloliente|namóñ
+mal olor|nam
+mamá (según algunos hablantes)|debé
+mamajuela|oshcrá
+manantial|shíscrahuá
+mancha blanca en la piel|baguéñ
+manchar|úᵛt
+manco|yécsa túj
+mandado|shúñua
+mandador|tecyáij
+mandar|shúñ
+mandíbula inferior|críij
+mandíbula superior|críij ajdí
+manera de vivir|cahuíᵛcra
+mangle (árbol)|trótcra
+manguera (según Espíritu Santo Maroto)|crócrá
+mano|yuréᵛ
+serpiente mano de piedra|tebec yuréᵛ cañ
+manso|dubráᵛua
+manta|cúᵛshi
+manteca|búᵛ
+manteca de cacao|shíc
+mantis religiosa|séjcua
+mañana (adv.)|séᵛc
+mañana (sust.)|các ujtcá
+mapachín|dúp
+maquenque (Oenocarpus panamensis)|tuscrá
+máquina|dric xúñ
+máquina que se usa para hacer madejas de algodón|bráᵛuá
+máquina que se usaba antiguamente para hacer las madejas de algodón|asba
+mar|quí
+maraca|táᵛ
+marchito|sutcá
+mareado|dúᵛcdúᵛc, sahuíᵛ
+marido|coñát
+marinero|ruíj
+mariposa|cuajcuáj
+marrón|crubát
+martilla|cuichóᵛ
+martín peña (Tigrisoma mexicanum y Tigrisoma salmoni)|choᵛcráj
+martín pescador|shijbrú
+más|cuíñ
+más (signo de la adición)|yraóñ
+más o menos|ijchí
+más tarde|aguibá
+masa|ojráñ, shíᵛua
+mascar|yeᵛua
+máscara|caᵛísh éᵛua
+mastate (Brosimum utile)|cabác
+masticar|yeᵛua
+mata|crá
+mata de algodón|chubúcra
+mata de ayote|bátcra
+mata de frijol|suéᵛp cra, yrócra
+mata de lagarto (variedad de zacate, Torulimium odoratum)|cúᵛdabáᵛcra
+mata de plátano|muncrá
+matadero|turi sáᵛ
+matado|áiᵛua
+matapalo|shupsháᵛs
+matar|áiᵛ
+materia en estado de putrefacción|tuᵛdraní
+materia viscosa|rot
+mayo blanco (Trichilia anisopleura)|bécra
+mayoría (según Espíritu Santo Maroto)|úᵛ rójc
+mazorca de maíz con pocos granos|cáruj
+mecate|cúpcra
+mecha|yícra tójgua
+media (calcetín)|cúᵛscua éᵛua
+medianoche|các íj
+medicina|teñuá
+médico|teñíj, cheᵛbrúᵛ teñíj
+medida|oᵛguá
+medido|oᵛguá
+medio|bujtá
+medio ahumado|suraní
+medio blanco|brodát
+medio brillante|drajraní
+medio caliente|roᵛgraní, yiraní
+medio cocinar|rojc
+medio duro|sijraní
+medio duro (referido a la madera)|crasraní
+medio flojo|boᵛraní
+medio frío|sejraní
+medio gordo|urebraní
+medio lacio|roᵛbraní
+medio negro|brodát
+medio podrido|namraní
+medio quemado|rudraní, xuraní
+medio suave|daᵛdraní
+medio sucio|uᵛraní
+medio verde|huaᵛgraní
+mediodía|các bujtá
+medir|oᵛc
+mejilla|crí, shugráñ
+mellizos|huáᵛbus
+memoria|cañíj
+mencionado|néñ
+menear la cabeza|sacuíñ
+menearse|yiriᵛ, yriᵛ
+menor|neñíj
+mensajero|decyuᵛí
+menstruación|iñcáᵛ
+mentir|cacyájc
+mentiroso|huayájgua
+menudo|sutcá
+meón|huishcúᵛs
+mero (pez acantopterigio)|cháᵛc
+mes|tebej
+mesa|yaᵛdécra
+metal|dric
+metate|brús, cúp táj
+meter|éᵛ, xáñ
+meterse (esconderse)|suᵛc
+metido|xaní
+mezcla|chígueᵛuá
+mezcla (según Espíritu Santo Maroto)|yáᵛ teñuá
+mezclar|chiguéᵛ, subujc, yáᵛ teñ
+mezquindad|sus
+mezquino|suscrán
+mi|át
+Miconia argentea (planta medicinal)|cánaᵛcrá
+Miconia imperatiolaria (hoja de pasmo)|các cá
+Micrastur semitorquatus (pájaro parecido al gavilán)|cutcubiñ
+miedo|cóñ
+miedoso|coñí, dúᵛcdúᵛc
+miel|buchá
+miel de jicote (panal silvestre)|cuj but
+miel de tigra (nombre de un panal)|curáᵛ bút
+miembro|tecrá
+miembro viril|muñxín, xúᵛs
+miembro viril (término soez)|bruñxúᵛs
+mientras, mientras tanto|huícta
+mierda|shuáᵛ
+migaja|brujcá
+milpa|ríᵛ, ríᵛ ráñcra
+Mimosa albida (dormilona)|chúᵛchá
+mirado|craéᵛua
+mirar|craéᵛ, ísht
+mirasol (cierto árbol)|cúñ
+miserablemente|yañáyurejgát, yañyurejgát
+misterio|teguá, teguí
+mitad|ijtá
+mochila|cráᵛshi, shómcra
+moco|shis, shisdabúᵛ
+modo de hacer algo|sót
+modo de ser|sót
+mojado|secá, seuá
+mojar|se
+mojarra|sóᵛt
+moledero|cuíñuá, curé rójc cuíñuá
+molejón|yáᵛ, yáᵛbrá
+moler|uᵛ
+molido|úᵛua
+molusco comestible|shús
+molusco marino (Pyrula decussata)|sibi xít
+molusco marino del cual se obtiene tinta morada (Purpura kioskiformis)|surémís
+molusco terrestre comestible (Orthalicus labyrinthicus)|huíshcra
+monjito (Phoenicothraupis vinacea)|tubúp
+mono cariblanco|oc
+mono colorado|noñ
+mono congo|úriᵛ
+mono tití|cus
+montado|becshí
+montaña|cráñsúj
+montar|bec
+montarse|yáᵛ bec
+monte|rúᵛ
+monte hediondo (planta arácea, Duffenbachia sp)|caíñca
+montear|yabavchíc
+montón|ráñcra
+montón de cosas|ídídídi cráñ
+montón de leña o de hojas esparcidas|uyúñ
+montura|téᵛua
+mora (árbol)|shícrañ
+moracho (variedad de lagartija)|só
+morada|cahuíᵛcra
+morder|túᵛ
+moreno|oᵛbát
+morir|cojt
+morona|brujcá
+mortero|cújua
+mosca|túᵛc
+mosca común|bucsrúñ
+mosquito|shú, túᵛc xít
+mosquito que gusta de volar donde hay basura|huahua
+mostrado|yeñuá
+mostrar|biñ, yeñ
+moverse|yiriᵛ, yriᵛ
+movimiento|yiriᵛí, yriᵛí
+muchacha adolescente|bush, bushát, bushrójc
+muchacho|cam, bójc, bojgát, bójgrójc
+muchachón|cam críᵛ
+mucho(s)|cuíñ, újgue
+Mucuna mutisiana (ojo de buey)|coᵛcha, sru
+mudada|úsheuá
+mudo|dúᵛcdúᵛc, teguíᵛshi
+mueble para colgar jarros o tazas|úshi bíñuá
+mueble para guardar ollas y otros enseres|cuíñuá
+muela|cámij
+muerte|cojtcrá
+muerto|cojtcá
+muerto de hambre|brihuahua
+muestra antes de dar a luz una señora|huáj
+mugir|huiñ
+mujer|ramrójc
+mujer de edad mayor|sóᵛ
+muletilla usada en el discurso boruca, equivalente al español ¡este!|ebá, ebáji
+mundo|các
+mundo (según Espíritu Santo Maroto)|cahuíᵛ
+muñeca de la mano|yuréᵛ caᵛísh
+Muntingia calabura (capulín)|tibíᵛcra
+murciélago|cujxí
+múrido (término genérico para la rata y el ratón)|cuí
+murmullo|shucá
+muslo|busíj
+muy|cuin
+muy caliente|roᵛgóñ, yióñ
+muy cerca|chíᵛ duagát
+muy frío|sejóñ
+muy gordo|urebóñ
+muy hambriento|brióñ
+muy pesado|xisóñ
+Myioborus miniatus (ave de color rojo con la cabeza y las plumas negras)|turi yibí
+Myodynastes hemichrysus (pecho amarillo)|busurúrút
+Myrtaceae (pasmo hediondo)|rúᵛnam
+nacer (una persona, un animal)|bauᵛ
+nacer (una planta)|bójc
+nacido|bauᵛcá
+naciente|shíscrahuá
+nadar|abuᵛ
+nalga|is busíj, is drúᵛ, is urañíj
+nance|shicrá
+nance macho (Clethra)|dabájcra
+naranja|drajchína
+naranjal|drajchína ráñcra
+naranjo|drajchínacrá
+naranjo agrio|drajcrá
+narigón|shis bióc
+nariz|shiscá
+nariz doblada|shiscubúj
+narizón|shis bióc
+narración|sháñ, téc, teguí
+narrado|teguá
+narrar|tec
+Nasua narica (pizote)|sí
+náusea|huecchá, huaróᵛ
+necesitar|beyáñ
+necio|sadúᵛ
+negro|turíñ
+negro (referido a objetos o animales)|turinát
+negro (referido a personas)|brít
+nenito (árbol y su fruto)|brúhuá
+nervioso|cóñca, shugóñ, yáᵛ cóñ sújcra
+nido|chúp
+niebla|shuc
+nieta, nieto|bríshba
+nieve (según Espíritu Santo Maroto)|bóc suát
+nigua|sauᵛc, suréᵛ
+niña|huáᵛ
+niña del ojo|sibú xít
+niño|huáᵛ
+niño legendario con escamas que vive en el agua|Bróbróyrá
+no|íᵛañca
+no bautizado en la religión católica|móro
+no cargado|téᵛshiᵛshí
+no estar|siᵛáñ
+no haber|siᵛáñ
+noche|bic, các bigát, các bu
+nombrado|yuaguá
+nombre|cáᵛ
+nombre de animal legendario que se come a los muertos cuando en vida fueron malos|Bajyrá
+nombre de cierta ave de río|onyíc
+nombre de cierta hormiga que acostumbra vivir en los árboles de guácimo|coᵛcríñ
+nombre de hombre|Caraí
+nombre de mujer|Coshóᵛ
+nombre de varón|Barbac
+nos, nosotros|diᵛ
+noticia|téc, teguí
+novia, novio|shiduá
+nube (según Paulina Leiva)|các boc
+nube|bóc
+nuca|cáᵛxá
+nudo|cubíjcra
+nuera|quibíj
+nuestro|diᵛ
+nuevamente|áyiᵛ
+nueve|cújtañ, éjcuj
+nuevo|quiñcá
+nuez de Adán|croíj
+nutria|dóc
+ñamal|dúráñcra
+ñame|dú
+ñato|shis curé, shisurás
+ñisca|shuáᵛ
+objeto|ídídídi
+obsequiado|deuá
+obsequiar (con)|dé (ta)
+obsequio|dégua
+observado|craéᵛua
+observador|ishdí
+observar|craéᵛ
+ocho|éjtañ
+ocho (según Espíritu Santo Maroto)|cúj
+Ochroma lagopus (balsa)|oᵛscra
+Oenocarpus panamensis (maquenque)|tuscrá
+oído (adj.)|dójgua
+oído (sust.)|dúᵛt
+oír|dójc
+ojo|caᵛísh cúp
+ojo de agua (nombre común y lugar)|díᵛ caᵛísh, shíscrahuá
+Ojo de Agua (lugar)|Shíscrahuá
+ojo de buey (molusco marino)|sru
+ojo de buey (planta trepadora, Mucuna mutisiana)|coᵛcha
+ojoche (Helycostulis ojoche)|cabáᵛcra
+oler|comóñ, súc, yasuc
+oler a orina|tashóñ
+oler bien|comóñ
+oler mal|namóñ
+olomina|brí
+oloroso|comóñ
+oloroso a cucaracha|xiᵛdóñ
+oloroso a huevo|tuᵛdóñ
+olote (parte de la mazorca del maíz donde vienen asidos los granos)|batcrá
+olvidar|chic quí dec, uríñ, uríñ i chí ta, yáᵛ (i) chí ta uríñ
+olla|curé
+ombligo|dúsca
+ombligo peludo|dus shí
+oquedad|cajc
+ordeñar|íᵛc
+oreja|cuágaj
+Oreodoxa regia (palma real)|óᵛc
+orilla|bañ, drúñ
+orina|huish
+orinar|huishcúᵛ
+oro|dric drubát, dric drup
+oro (según Espíritu Santo Maroto)|dric shosát, shos
+orquidácea|quiñ srút
+Orthalicus labyrinthicus (nombre genérico de varias especies de moluscos terrestres comestibles)|huíshcra
+ortiga|shúc
+os|biᵛ
+oscurecer|dujdéᵛ
+oscurecerse|turinát
+oscuridad|cac turíñ
+oscuro|bucá, turíñ
+oso|roñshí
+ostra|yúijt
+otra vez|áyiᵛ, éyeᵛ, éyiᵛ
+otro|éᵛt
+ovillo|bas
+padecer de ahogo|súcsuí cráñ
+padecer de tos|toᵛtcráñ
+padre|yebejt, yuejt
+padrino|téᵛua
+padrino (de bautismo)|díᵛ teᵛuá
+pagano|móro
+pagar|toñ, ujdé, ujdóᵛ
+pago|toñuá
+paira (arbusto silvestre de flores amarillas, Asteraceae)|yís
+pájaro|du, du xít
+pajarillo veranero (Thryothorus felix)|duit
+pájaro carpintero (Dryocopus lineatus)|cujsrót
+pájaro carpintero de color café y con manchas en el pecho (Xiphorhynchus erythropygius)|cujsrót xít
+pájaro parecido al gavilán (Micrastur semitorquatus)|cutcubiñ
+pájaro parecido al tijo, de colores negro, azul y rojo (Granatellus sallai)|cojcoj, siníᵛ huahua
+palabra|téc
+palacio|ú yamúᵛra
+pálido|dútshishí
+palma|ócra
+palma de la mano|chí
+palma hilera (cierta palmera)|yucrá
+palma real (Oreodoxa regia)|óc
+Palmar|Ócra
+palmera|ócra
+palmera de fruto comestible conocida como disciplina|shíᵛtcra
+palmera parecida al pejibaye pero más espinosa y de fruto no comestible|xóncra
+palmito (Euterpe longepetiolata)|síncra
+palo|cráñ, cráñ túj
+palo buba (árbol leñoso que da una flor morada)|shancrá
+palo de armado (planta de la familia Flacourtiaecea, gén. xylosma)|xoncrá
+palo de fierro (cierto árbol)|úncuacrá
+palo de montaña (nombre genérico)|tígua
+palo empleado para arrollar el hilo y controlar el tamaño del tejido|sucrá
+palo empleado para tejer|déᵛscra
+palo horizontal empleado para hilar, en el que se monta el tejido|tabác
+palo león|chejcra
+palo maría (arbusto medicinal)|dutcricrá
+palo quemado|yí tígua
+palo térraba (cierto árbol)|tíshibiᵛ cráñ
+paloma|du
+pan|cráñutcá, shíᵛua
+panal|bút ú
+panameño|sabúc
+panela|babudíj
+pantalón|créᵛua
+pantalón viejo|créᵛshi
+pantano|díᵛ huis, suráᵛ chá
+panteón|cojtcá ígui ú
+pantorrilla|támij
+panzón|brujtá, cudát
+pañuelo|cúᵛshi, cúᵛshi cá
+papa (según Espíritu Santo Maroto)|dú xít
+papaturro (Coccobola standleyana)|srú
+papaya|cúᵛ
+papel|óᵛc, óᵛc cuáᵛs
+paquete|búcshi
+para|ca, yét
+para qué|iᵛóñ, oriᵛ óñ
+parado|yashí
+parador|yáhua
+paraguas|cáchiᵛuá, yáᵛ cáchiᵛuá
+parecerse|dóᵛshe
+pared|ú sheñ
+pared de madera rolliza|rubancrá
+pariente|búᵛgua
+parientes|craᵛ rójc
+parpadear|caᵛísh sútsút, sútsút
+párpado|caᵛísh cuáᵛs
+parte|úc
+parte central|dájt, dús
+parte de abajo|dép
+parte de la nuca que llega al cráneo|cuáᵛdrúᵛ
+parte de un botín de caza que se da como dádiva o regalo|yrahuá
+parte del fémur que entra en la cadera|bot cúbij
+parte delgada de la pierna|támij
+parte donde se divide en dos un río|díᵛ buᵛs
+parte inferior|dép
+parte interior de la casa|ú chi
+parte interior del ano|tubúbij
+parte media|ij
+parte media de los objetos|chi
+parte superior|yrá
+parte tierna de la palma|ócra dobóᵛt
+parte trasera|chéñ
+parte trasera donde las aves almacenan el aceite|is duáñ
+partícula|doyéñca xít
+partido (referido a la leña)|báᵛshi
+partir|báᵛ, tác
+partir (en dos)|bus
+partir en pedazos|uᵛp
+pasado|yabajcá
+pasado mañana|buéᵛc
+pasado por agua|rojguá
+pasar|tójc, yabájc
+pascón|shijbráᵛua
+pasear|cúñ
+pasmado|satcá
+pasmar|sat
+pasmo de agua (Psychotria alata, Rubiaceae)|crócrañ
+pasmo hediondo (Myrtaceae)|rúᵛnam
+pasmo sol (planta medicinal, Darilla sp, Dilleniaceae)|tápcha
+Paspalum fasciculatum (gamalote)|brújcráñcra
+Paspalum virgatum (variedad de zacate)|rúᵛsrút
+pasto|su
+pastor|turi crabéᵛíj
+pata|curáscua
+pata de ave gallinácea|crá curáscua
+pataste (variedad de cacao silvestre, Theobroma bicolor)|yuihuá
+patear|shés
+patio|úcheñ
+pato|cratus, curáscua tús, roᵛdíbañ, xén
+pato aguja|díᵛ shúᵛc
+pato buzo|éjtcra
+pava negra (ave silvestre, Penelope purpurascens)|cuñ
+pavilla (Cornutia grandifolia)|noñ coᵛcráñ
+pavimentado|cáchiᵛshí
+pavón (Crax rubra)|dibí
+peca|baguéñ
+pecho|bidráñ
+pecho amarillo (ave, Myodynastes hemichrysus)|busururút
+pedazo|tajc, túj, tús
+pedazo de tela|tús
+pedido|shiguá
+pedir|shíc
+Pedregal (punto situado en el camino entre Boruca y Chánguina)|CáñShonícra
+peer|iscúᵛ
+pegado|bus, cúshi, tabaní
+pegajoso|huisraní, rosraní, tabagraní
+pegar|tabáñ, uñ
+peinado|téᵛua
+peinar|téᵛ
+peinarse|yáᵛ téᵛ
+peine|cáᵛsh
+pejibayal|súbaᵛ ráñcra
+pejibaye (Guilielma utilis)|súbaᵛ
+pelado|tretcá, xíᵛca
+pelado (desnudo)|istrét, trét
+pelado (desprovisto de piel o corteza)|shuiᵛcá, shuiᵛuá
+pelar|shuíᵛ
+pelear|bájt
+pellizcar|shirocáᵛ
+pelo|shi
+pelo de gallina|cróshi
+pelo de la barba|ujsí xít
+pelo de la cabeza|shíjtca
+pelo de maíz|cup shijtca
+pelotas que se forman en la parte externa de las glándulas|duríj
+peludo|shiraní
+pendejo|quiñshí, quiñshicuá
+pendiente|cuágaj éᵛua
+pene|muñxín, xúᵛs
+pene (término soez)|bruñxúᵛs
+Penelope purpurascens (pava negra)|cuñ
+pensado|dójgua
+pensar|chic quí dójc, dójc
+peña|cáñcuáᵛs, canáñ
+peñasco|cañ tañ, canáñ
+peón|sayuᵛí
+Peperomia Cyclophylla Miq. (arrancadiente o corrimiento)|síᵛcra
+Peperonia scandens (enredadera medicinal llamada arragre)|sóᵛcra
+pepita|drajguí
+pequeño|doyéñca, istamúᵛra
+pequeño (se emplea para formar diminutivos)|xít
+percatarse (según Espíritu Santo Maroto)|yáᵛ cá huá
+perder|uríñ
+perdido|uriñcá
+pereza|quiñ
+perezoso|quiñsúj, quiñshí, quiñshicuá
+perfume|com
+perico|cáxen xít
+perico ligero|xa
+periódico (según Espíritu Santo Maroto)|sháñ ishcóñ
+permanecer|cahuíᵛ, ajt
+permitido|deuá
+permitir|dé (ta), dóᵛ, éᵛshiñ
+pero|mañ
+perro|aúj
+perseguido|crújgua
+perseguir|crújc, degóᵛ, yac
+persona|abí, yaᵛsrójc
+persona blanca|abí suát
+persona colorada|abí drubát
+persona con acné|yabarós cráñ
+persona de cara menuda|sudrój
+persona de cara redonda|shucsóñ
+persona despreciable|uyúñ
+persona extranjera de color moreno|síᵛcua brodát
+persona lejana al parentesco|cáhuic
+persona llena de lunares|cushcráñ
+persona llena de niguas|suréᵛ cráñ
+persona llena de verrugas|suéᵛp cráñ
+persona mala|cásuquibí sújc
+persona mayor de edad|soréᵛca
+persona negra|abí brít
+persona que está zambullida|suᵛguí
+persona que habla por la nariz|shisdúᵛ
+persona que padece de tos|toᵛtcráñ
+persona que siempre está sonriente|cáxiᵛ
+persona sin bautizar|ráᵛ
+pesado|xáᵛóñcá, xiscá
+pesar|xisóñ
+pescado (sust.)|uñ
+pescado (adj.)|chíjgua
+pescador|chijguí, uñ chíjua
+pescar|chíjc
+peso (unidad monetaria del país)|mun
+pestaña|caᵛísh shíj
+petate|sháj, antéᵛua
+Petiveria alliacea, fam. Phytolaccaceae (zorrillo)|rújcra
+Petroglossus frantzii (variedad más pequeña de tucán)|cusíñ
+pez|uñ
+pez aguja|cuaᵛtúñúñ
+pez espada|uñcásh
+pez pargo|shóᵛuñ
+pezón|caᵛdrúᵛ
+pezuña|cúᵛscua
+Phoenicothraupis vinacea (ave llamada monjito)|tubúp
+Phytolacca (cierta planta de hoja gruesa, rojiza, comestible)|tabáᵛcá
+piapia (cierto pájaro de grito estridente)|cáuᵛ
+picante|atcá, yaóñ
+picar|suc, tas, yañ
+picazón|túᵛ
+pico|cása, xúᵛs
+pie|curáscua
+pie de un cerro|sháᵛs
+piedra|cáñ
+piedra de moler|brús, cúp táj
+piedra grande|canáñ
+piel|cuáᵛscua
+piel de danta (variedad de chumico, Curatella americana)|naíᵛ cuáᵛs
+pierna|busíj
+pila|súc
+pila (de agua)|díᵛ yuᵛcrá
+pilado|cujua
+pilar (el arroz)|cuj
+pilón|cújua
+pimiento|yabáᵛ
+pinol|brúñ
+pinolillo|brúñ chá
+pintado|boñuá, shosát
+pintado de diferentes colores (según Espíritu Santo Maroto)|drubrajé
+pintar|boñ, shos
+pintón|taᵛpcá
+piña (fruto)|boáᵛt
+piñuela|bascrá
+piojo|cua
+piojo del maíz|cup cos
+piojoso|cuacráñ
+Pionus senilis (cotorra pequeña llamada chucuyo)|quiús
+pipa de fumar|dua súgua
+Piper auritrum (anisillo)|moncá, crócrá
+Piper sp (cordoncillo)|cuicsháᵛs
+piquete|os
+piriquitoya (arbusto de cuyos calabacitos se hacen maracas)|táᵛcra
+pisotear|cuáᵛ
+pita|bacrá
+Pithecolobium latifolium (sotacaballo)|cuejtcrá
+pito|cuéᵛ
+pizote (Nasua narica)|sí
+pizote solo (variedad de pizote más grande que el llamado sí)|siéᵛtcra
+planta|crá
+planta de hoja gruesa, rojiza, comestible (Phytolacca)|tabáᵛcá
+planta del pie|curáscua plan
+planta mala hierba cuyo fruto, seco, tiene muchas semillas que suenan como sonajas (Crotalaria, fam. Fabaceae o Leguminosae)|mañcués
+planta medicinal cuyas hojas molidas se ponen en las llagas para que sanen|shújt
+planta medicinal empleada para curar la gangrena y para desinflamar (Miconia argentea)|cánaᵛcrá
+planta medicinal que se halla adherida a las piedras de las cataratas y quebradas (Cuphea utriculosa, familia Lythracea)|cáñcuáᵛs
+planta medicinal que se usa para desinflamar heridas (Piper auritrum)|crócrá
+planta medicinal (cierta)|shriráñca
+planta medicinal y ornamental (Kohleria)|cóᵛcóᵛyra
+planta tradicionalmente empleada para bañarse en el día de San Juan|sanjuan cá
+plata (metal)|dric suát
+plata (dinero)|dric
+platanar|mun ráñcra
+platanilla gallinita (planta silvestre)|shíñcuañ
+platanillo (Heliconia sp, Helicoriaceae)|réᵛcra
+plátano|muá, mun
+plátano asado|muáshi
+plátano comestible cuyo fruto, verde, se cocina o se asa|brásgua
+plátano dominico blanco|bós
+plátano maduro|muáriᵛ
+plátano pequeño|semcrá
+plátano que asa con la cáscara, se le agrega sal de nuevo se asa y se cuelga|muáshi báᵛshiua
+plátano que se seca al sol|muá xencá
+plato|úshi
+playa|up cheñ
+pluma|cá, cróshi
+pobre|yañyurejc, yañáyurejgát
+pócima|duríj
+poco|doyéñ
+poco a poco|huícta
+poco denso|cáruj
+poco sucio|uᵛraní
+podredumbre|nam
+podrido|namóñ, turaᵛcá, tuᵛdóñ
+podrirse|turaᵛ
+policía|túnxuá
+polilla|cráñtrut
+polvareda|tabrúñráñcra
+polvasal|tabrúñráñcra
+polvo|tabrúñ
+pólvora (según Espíritu Santo Maroto)|up drubí
+pómulo|shugráñ
+poner|cuiñ
+poner boca abajo|tubuᵛ
+poner un huevo|cúp shoñ
+ponerse (ropa)|éᵛ, xáñ
+ponerse de acuerdo|yáᵛ teᵛuá
+ponerse de pie|ya
+ponerse de rodillas|túshi
+ponerse el sol|shuc
+popa|rú cuanxá
+poquito|doyemúᵛra
+por|í, úgueᵛ, úᵛ
+por allí|yáij
+por aquí|huáij
+por el contrario|añcá
+por eso|yá úgueᵛ, yabúgueᵛ, yabúᵛ
+por esta hora|huaᵛshiné
+por gusto|ijnéñ
+por medio de|cráᵛ ta, huajguí
+por qué|cuiñáñ, í uguéᵛ
+por si acaso|búᵛshicá
+porfiado|sadúᵛ
+poró (Erythrina sp)|brúcra
+poroporo (Cochlospermum vitifolium)|mincra
+porque|úgueᵛ, yabúᵛ
+Portulaca deracea L (verdolaga)|tapsrút
+posarse|truᵛ
+poso|shóc
+poste de apoyo|búᵛcra
+potente|ajcá
+Pothomorpe peltata (planta medicinal llamada hoja de estrella)|umrá cá
+poza|yabá
+pozo|díᵛ yuᵛcrá
+pozol (plato elaborado con maíz cocido y reventado)|curíᵛ
+precipicio|cas, táp túj
+precisamente|huáᵛxe, huáᵛxi
+preguntar|dí, huaᵛshíc, tecshíc
+prenda de vestir|éᵛua
+prensado|tóᵛs
+prensar|tóᵛs
+preocupado|dueᵛcá
+preparar|yáᵛ
+presagio|quibitéᵛ
+preservar|bráᵛ
+prestado|shiguá
+prestar|shíc
+presumido|butashí
+pretina (parte de la panza del animal)|brajt
+prima|suíᵛ
+primeramente|neñuájc
+primo hermano|cabát
+primogénito|ráua
+pringar|úᵛt, úᵛ
+prisionero|beát, bráᵛshi
+proa|ru sagrá
+probado|dójgua
+probar|dójc
+problema (según Espíritu Santo Maroto)|yáᵛ teguí
+profundidad|dép
+profundo|cruncá
+programa (según Espíritu Santo Maroto)|óᵛc
+pronombre reflejo (me, te, se, nos, os)|yáᵛ
+pronóstico|quibitéᵛ
+pronto|dóᵛ dóᵛ, huiquéᵛ, réa, réi
+propio|sijí, yaᵛát
+prostituta|shicshicuá
+protector|sayí
+proteger|bráᵛ, crabéᵛ
+protegido|crábeᵛshí
+proveniente|rajtcá
+provisión|neñdríᵛ
+Psidium friedricsthalianum (árbol de cas)|cashuácra
+Psidium sp (guayaba, cas, güísaro)|curípcra
+Psychotria alata (pasmo de agua)|crócrañ
+Pterocarpus ufficinalis (árbol leguminoso llamado sangrillo)|escuátcra
+Pteroglosus torquatus (quioro o curré)|srit
+pueblo|cac
+puente|tójgua
+puerta|úcarás
+Puerto Lagarto|Cúᵛrahuá
+pues|yabúᵛ
+puesto|cuiní, éᵛshi
+pujar|cúᵛshtañ
+pulga|shíᵛc
+pulmón|rúdij
+pulpería|ídídídi igui ú
+punta|drúᵛ
+puntada del tejido que intercala un medio punto cada dos puntadas|cuñtubáñ
+puntal (de un palo)|añ
+punzar|téᵛ
+pupila|caᵛísh sháᵛs
+puramente|huáᵛxe, huáᵛxi
+púrpura (color)|urís
+Purpura kioskiformis (molusco marino del cual se obtiene tinta morada)|suremís
+purruja|shú
+Pyrrhura hoffmanni (lorito parecido al chucuyo)|cráñshíᵛs
+Pyrula decussata (molusco marino)|sibi xít
+que|que, qui
+qué|í, ída, idabí, í sheñ, í tíñ, í shójcre í, ísheñ, itíñ
+¡qué importa!|atcúᵛ
+quebrada|cajc, díᵛ cajc
+Quebrada Bacrá (situada cerca de San Joaquín)|Bacrá
+Quebrada cercana a la plaza de Boruca|Cóᵛcrá yabá
+Quebrada Chamba|Shámba Cájc
+Quebrada de Alumbre|Chépcra
+Quebrada de Boruca|Brúñcajc cájc
+Quebrada de Bruncrin|Brúñcriñ
+Quebrada de Cajón de Buenos Aires|Cobóᵛ
+Quebrada de Currés (en la parte donde nace)|Chiñchíñ
+Quebrada de Currés|Yímba Cájc
+Quebrada de Disciplina|Shiᵛdrúñ
+Quebrada de Guasjibá|Huáᵛ Yibá
+Quebrada de la Campana|Tibi Cájc
+Quebrada de los Pavones (cerca de Cañché)|Dibíᵛca Úcra
+Quebrada de Rujba|Rújba Cájc
+Quebrada de San Joaquín (cerca de Boruca)|Suráᵛ Chíᵛ Cájc
+Quebrada de San Lucas|San Luca Cájc
+Quebrada de Veraguas|Dibí BáñCajc
+Quebrada del Callejón|Cramráhua Cájc
+Quebrada del Zapote|Cómcra Cájc
+Quebrada Honda (lugar cercano a Las Moras)|Brícrahuá
+Quebrada Itabo|Seré Chíᵛ Cájc
+Quebrada Moracho|Rit Cájc
+Quebrada situada cerca del panteón|Caísh Díᵛ
+Quebrada situada en el camino entre Boruca y Bella Vista|CabañDíᵛ, Naíᵛ Yabá
+Quebrada Tricun|Tríscun
+Quebrada Yan|Yañ Cájc
+quebrado|brujcá, cuescá
+quebrar|brujc, cués, dabáᵛ, shíᵛ
+quedar|ajt
+quejarse|cúᵛshi, cúᵛshtañ
+quema|yícra ráñcra
+quemado|rútcá, xucá
+quemado (en carne viva)|uriát
+quemar|rút, xu
+querer|beyáñ
+quiebrahacha (Lysiloma seemanni)|bíjtcués
+quien, quién|dí
+quiénes|dí rej
+quieto|síᵛsát
+quioro (Pteroglosus torquatus)|srit
+quitado (de)|shecá (ca)
+quitado|cuajcá, cuajuá
+quitar (de)|shé (ca), cuaj
+quizarrá (árbol lauráceo, Aiquea costaricensis)|xúmcra
+racimo|cráñta
+ración|újxa
+raíces o excrecencias de la caña del maíz que crecen sobre la superficie|cup sháᵛs xít
+raíz|sháᵛs
+rajado|báᵛshi
+rajar leña|baᵛ, dabaᵛ, shit
+rallar|shret
+Rallus tenuirostris (cocoleca)|coᵛtra
+rama|shíjt
+ramitas quebradas o astillas|cráñshóc
+Ramphocelus passerinii (pájaro cacique)|shíᵛc
+rana|huéñ, yibráj
+rana pintada|hueñ xít shosát
+rápidamente|yéne
+rápido|dóᵛ dóᵛ
+rascado|shúᵛsua
+rascar|chuj, shúᵛs
+rascarse|chuj
+rasgar|tuᵛs, shit
+rasgar las cuerdas de la guitarra|chuj
+raspado|shreduá, tretcá
+raspaguacal (Darilla sp)|brúcha
+raspar|chuj, shret
+rata|cuí sóᵛ
+ratón|cuí xít
+ratón covador|rujc
+Raudal de Chánguena|Có Binícra Shuíñ
+raudal|shuiñ
+rayo|các, cácyra
+rayo (según Espíritu Santo Maroto)|cueᵛdráta
+rayo del sol|cacsha
+realizar|sodíj, sót
+realmente|bríᵛe
+rebozo|cáchiᵛuá
+recobrar|toñ
+recoger|criñ, rañ
+recogido|criñcá
+recordar|chictóñ, chigóñ, yáᵛ (i) chí ta óñ
+recostado|shuaᵛshí
+recostarse|cañúj
+recto (derecho)|tuᵛdé
+recto|duᵛcá
+recto (alisado)|roᵛpcá
+red|crá, shómcra
+redondo|basát
+refinar el maíz en la piedra|canéᵛ
+regalar|dóᵛ
+regalo|dégua
+regañado|bajduá
+regañar|bájt, turéjc
+regar|aᵛríᵛ, boj, oj, quiaj, shóñ
+región|táñ
+regresar|shi
+reina de la noche (Datura arborea)|các bucácrá
+reír (de)|shit (úgueᵛ)
+relámpago|các boc
+relatar|cácyuac, sháñ
+relato|sháñ, téc
+relator|yuaguí
+relinchar|huic, uréᵛreᵛ
+relincho|uréᵛreᵛ
+reloj|cac shíᵛua, các íshdua
+relumbre|dat
+remanso|yabá
+remedar|yenúᵛ
+remedio|teñuá
+remendado|shecráñ
+remendar|shéctabañ
+remiendo|shéc, shecráñ
+remolino|díᵛ shuiñ, shicújdua
+rendido|dueᵛcá
+repartir|tajc
+reprender|turéjc
+representar|yenúᵛ
+república (según Espíritu Santo Maroto)|cahuíᵛcra
+resbalarse|rot, yáᵛ rot, rodéᵛ
+resbaloso|rodóñ, rodraní
+residuo|shóc
+resignarse (según Espíritu Santo Maroto)|yáᵛ xaᵛóñ
+resistente|crasóñ
+resollar|shuyañ
+respetar|cóñ
+respuesta|cheí
+restos|soᵛcá
+restregar|yaᵛhuá
+retoño|trú, turú
+reunido|ujtéᵛshi
+reunir|ujtéᵛ
+reventado|tuᵛscá
+reventar|tuᵛs
+revolver|chiguéᵛ
+revólver|bót xít
+revolverse|chiguéᵛ, yáᵛ cuñ
+revuelto|chígueᵛuá, ujtéᵛshi
+rezar|tabaᵛsháñ
+riachuelo|díᵛ cajc
+riachuelo del centro de Boruca|Shuáᵛbrá
+Ricinus communis (higuerilla)|siᵛcá, xícra
+rincón|úscuñ
+riñón|cáñcúbij
+río|díᵛ
+Río de Chánguena|Díᵛba Cájc
+Río Grande de Térraba|Díᵛ Críᵛ
+río pequeño|díᵛ cajc
+risueño|shidé braᵛé
+robar|ayáñ
+roble|cóscra
+rocío|díᵛ shum
+rodar|shút
+rodilla|cuᵛsráñ
+rodilla (según Espíritu Santo Maroto)|cuaráñta
+rojizo (según Espíritu Santo Maroto)|drubajé
+rojo|drubát
+romper|shitéᵛ, tuᵛs
+rompimiento|tuᵛscrá
+roncha (literalmente: huella del zancudo)|éjc déñ
+ronco|imbúᵛ
+ropa|róᵛshi, úsheuá
+ropero|cúᵛshi bráᵛua
+rosario|Sibú ígui shuyrá
+roto|dabaᵛcá, dabaᵛuá, shitcá, shíteᵛuá, tuᵛscá
+roto (dícese de la ropa)|shiebraéᵛ
+rótula|cuaᵛ xít
+ruedacaca (cierto escarabajo)|shuáᵛshút
+rugoso|crúᵛs, cruᵛsshí, sutcá, crúᵛsshiᵛshí
+ruido|shúñ
+sabalete|cuís
+sábalo real (pez acantopterigio)|cháᵛc
+sabana|sutáñ
+sabana cercana a Cuij Cuij|Cruéñsa Criñá
+Sabana de Calientatigre|Curáᵛ Múñra, Muñra Táñ
+Sabana de Crúcraxús|Uran
+Sabana de Drajcra, camino de Currés a Boruca|Drajcrá
+Sabana de San Jorge|Shámba
+Sabana Mano de Tigre (sitio en el camino entre Boruca y Térraba)|Curáᵛ Cuᵛstáñ
+sabana entre Bijagual y Shuintáñ|Yíra
+sabana y cerro situados frente a Chánguina, al otro lado del Río Grande de Térraba|Cac Yrá
+Sabana Bujera|Bujrá
+sabanera (serpiente)|dudabáñ
+saber|huí, téc dójc
+saber de memoria|huí i sagrá ta
+sabiduría|huií
+sabio|huií
+sabroso|breᵛsóñ
+sacar|chíjc, rájt
+sacatinta (Jacobinia spicigera)|rúᵛ huaᵛgát
+sacatinta (Justicia tinctoria)|shuscá
+sacerdote|cabáñ
+sacudir|curis, yiriᵛ, yriᵛ
+sagrado|drijí
+saíno|cramshúc
+sajinillo (planta arácea, Duffenbachia sp)|caíñca
+sal|quí
+sal que se obtiene de troncos quemados de la playa, cuya ceniza se cuece en un guacal|quí cóᵛ
+sal que se obtiene de troncos quemados de la playa, cuyo líquido se cuela y se cuece en un recipiente|quí tásh
+salado|shuiᵛdóñ
+salamanquesa|cráñyri
+salido|rajtcá
+salir (de)|rajt (ta), cajc
+saliva|sru chá, yañrot
+salón|ú críᵛ
+salpicar|úᵛt, úᵛ
+salvaje|dúᵛc
+salveque|shómcra
+Salvia sp, Lamiaceae (albahaca silvestre)|sicquibic
+salvia virgen (cierta planta medicinal)|cóᵛsha
+sampedrillo (Justicia comata, Acanthaceae)|huijcráᵛ
+sampedrillo (Scoparia dulcis)|cuáᵛtcua sijí
+San Isidro de El General (Pérez Zeledón)|Neñíj
+San Joaquín de Boruca|Suráᵛ Chíᵛ
+San José (capital de Costa Rica)|Rédij
+sancochar|rojc
+sangre|yibí
+sangrillo (Pterocarpus ufficinalis)|escuátcra
+santo|drijí
+Sapindus saponaria (jaboncillo)|suñsúcra, shís
+sapo|shui
+sapo de invierno|túññraᵛ
+sapo de color café, más pequeño que la rana|shúᵛc
+sapo que vive en los árboles|cráñshúᵛc
+sapo veranero|yúj
+Sarcoramphus papa (zopilote)|búᵛsa
+sarna|túᵛs
+sarnoso|tuᵛscráñ
+satisfecho|xicá
+savia|cráñ cuáᵛs chá, cráñ chá
+sazón|sejcá
+Scoparia dulcis (sampedrillo)|cuáᵛtcua sijí
+se (pron. refl.)|yáᵛ
+secar|xen
+secarse una planta|sat
+seco|ixín, xencá
+seco (dicho de una planta)|satcá
+secreto|cáñ, disát
+seguir (a alguien o algo)|dec (dí) déñ ca
+seguramente|aᵛronqué
+seis|téshañ
+selva|cráñsúj, yabaᵛchíc
+semana|duríj
+sembradío|ráñcra
+sembrar|chayáᵛ, sáñ, téᵛ
+semejante (a)|ijchí, dóᵛsh
+semilla (término genérico)|cup
+senos|chuchúᵛ
+sensación de debilidad en el estómago|chíc turíñ
+sentado|sáyashí
+sentado en el suelo|curasxí
+sentarse|sayá, yáᵛ sayá
+sentenciado (según Espíritu Santo Maroto)|yuaguá
+sentido (adj.)|dójgua
+sentido (sust.)|cañíj
+sentir|dójc
+sentir picazón|túᵛ
+señal|huahua
+separar las piernas|crastac
+sepultura|diᵛbujquí, diᵛp
+ser legendario causante de unas huellas en las piedras del río de Boruca|Mamráñ
+ser legendario que cuida y protege el pueblo de Boruca|Ruñtáñ
+ser legendario que habita en una peña junto a la catarata de Boruca|Táruhuá
+ser legendario que vigila y protege la cabecera del río Térraba|Uségra
+ser legendario que vive en una colina del centro de Boruca, cuya función es cuidar y proteger el pueblo|Brugrá
+ser legendario, madre de Cuasrán (según Josefina González)|Trórcora
+ser nervioso|yáᵛ cóñ
+serpiente|tebec
+serpiente terciopelo|brúᵛ
+serpiente coral|tebec shosát, tebec yiñúᵛs, umrá shuáᵛ
+serpiente bejuquilla|tuᵛtuchá
+serpiente mano de piedra|tebec yuréᵛ cañ
+ser tarde (antes de oscurecer)|séj
+sesos|dobóᵛt, sagrá dobóᵛt
+Setaria geniculata (variedad de zacate)|suijrá
+sí|úgueᵛ
+si acaso|íᵛañca
+Sicanche (sitio entre Cómcra y Alumbre)|CáñChéᵛ
+siembra de maíz|ríᵛ
+sien|cañíj
+Sierpe|Siérpe
+siete|cúj
+silbar|xíjcuñ
+silbido|xíjcuñcrá
+silencioso|disát
+silla|teᵛcrá
+simplón|shúcshi
+sin beneficio|chichóᵛ
+sin carga|téᵛshiᵛshí
+sin corteza|shuiᵛcá, shuiᵛuá
+sin nada|cradájta
+sin peinar|shashí
+sin pelo|trét
+sin ropa|trét
+sin terminar|chichóᵛ, cráñ dájt ta
+sinvergüenza|biaíᵛshicua
+sirena|quí uñ
+sirvienta|yáscra
+sitio (ver también lugar o punto)|cac
+sitio cercano a Palmar|Cráñ Búᵛs
+sitio en el camino hacia el Alto las Moras (de la salida de la Quebrada Shuabrá a la plaza)|Bajchíᵛ
+sitio entre Maíz y Boruca|NoñTañ
+sitio donde hay dos manantiales|díᵛ buᵛs
+sitio donde se encuentra ubicada la Escuela Doris Stone|Yém Chíᵛ
+sitio donde se pone la cabecera|sadrunéᵛ
+sitio en que da vuelta un camino|cuéᵛp
+sitio ubicado detrás de la iglesia de Boruca|Sarócrá Biúñcra
+sobaco|trucsháj
+sobre|ca
+sobrecama|antéᵛua
+sobrina|chu
+sobrina, sobrino|ráyaba
+sobro|újxa
+sobros|soᵛcá
+soga|cam
+sogueado|sáᵛua
+soguear|sáᵛ
+sol|các
+solera|subáñcrá
+sólido (según Espíritu Santo Maroto)|bojgué
+solitario|reshí
+solo|reshí
+soltado|cuajcá
+soltar|cáñ, cuaj, shúñ
+soltero|ijnéñ
+sombra|huic, quibí
+sombrero|séᵛua
+sombrero viejo|chon shiᵛ
+sombrilla|yáᵛ cáchiᵛuá
+someter (según Espíritu Santo Maroto)|xáñ
+sonajero|chicáj
+sonar|chicáj, uréᵛ
+sonriente|shidí
+sonrojarse|chichó
+soñar|yaguéᵛ, yáᵛc
+sopa|ríᵛ chá, shujdíᵛ, shújt
+soplar|buj
+soporte|añcrá
+sordo|cuadúᵛc, cuáᵛdút
+sosegarse|síᵛsát
+sostener|crújc
+sostenido|crújcshi
+sotacaballo (Pithecolobium latifolium)|cuejtcrá
+Spizastur melanoleucus (gavilán pata peluda)|so
+Spondias (jocote)|dúncra
+su (de usted)|ba
+su (de ustedes)|biᵛ
+su (posesivo de tercera persona)|ígui
+su (tercera persona singular o plural)|i, iᵛ
+suave|daᵛdóñ, rucá, yroᵛcá
+suavizar|yroᵛ
+subido|ujtcá
+subir|ujt
+subir (referido al sol)|sháñ
+súbitamente|deguá
+súbitamente (según Espíritu Santo Maroto)|neme
+suciedad en el hueco de la oreja|dút
+sucio|shúcráñ, uᵛdát
+sucio (hablando del agua)|tobojcá
+sudar|brajt, saᵛi
+suegra|curabráj
+suegro|runcáj, uncáᵛ
+suelo|táp
+suelto|caní
+sueño|cap
+sueter|éᵛua criᵛé
+suficiente|breát
+suita (Calyptrogine sarapiquensis)|sháᵛtcra
+superficie|dájt
+suquia|bóᵛs, duríj
+surco|cajc
+súrtuba (Heonoma binervia)|huagrá
+suspirar|shuc
+suspiro|shuc, shucrá
+susto|cóñcha
+tabaco|dua
+tabanco|antáj
+tábano|cóᵛsut
+Tabaquillo (punto situado en el camino de Boruca y San Joaquín)|Cájsidua
+tal vez|aᵛronqué
+talar|biúñ
+tallo del plátano|brítcra
+talón|rúj
+taltuza (Geomys heterodus)|rújba
+tamagás (Botrops neuriendi)|satebec
+tamal|charíᵛ
+tamal elaborado con plátano seco y plátano maduro fresco|rit cóᵛ
+tamal en forma de bollo y relleno con frijoles|cúshi ríᵛ
+tamal hecho con maíz molido sancochado revuelto con maíz crudo, dulce o plátano maduro|charíᵛ yéhua
+tamal hecho con plátano maduro secado al sol durante una quincena|charíᵛ cóᵛ
+tamaño|ijchí, ijchíshi
+tambaleando|cuᵛñcuᵛñ
+tambalearse como los borrachos|tuñtéᵛ
+también|dóᵛsh, ijchí
+tambor|quebéᵛ
+Tanagra cana (viuda)|sajsaj
+tanteado|dójgua
+tantear|dójc
+tapa|cáchiᵛcra
+tapa (de olla)|curé cáchiᵛuá
+tapadera|cáchiᵛcra
+tapado|cáchiᵛshí, cáchíᵛua, curasxí
+tapar|cáchiᵛ, curasxí
+taparrabos|táñaᵛ
+tapesco (entarimado para secar al sol los granos)|shián
+tardar|cahuíᵛ
+tarde (antes de oscurecer)|các séj
+tarde (después del mediodía)|các naníᵛ, các nañájt
+tarde (alrededor de las 5:00 p. m.)|các bejdé
+Tayassu pecari (jabalí llamado cariblanco o chancho de monte)|siníᵛ
+te (pron.)|ba, baᵛ
+té (infusión)|cráñ ca cha
+techo|tubún, ú táñ
+tejedor (instrumento para tejer)|téᵛua
+tejer|cúᵛshi biñ, cúᵛshi téᵛ, téᵛ
+tejido|cúᵛshi
+tejido de cuatro puntadas|shicsháni
+tejón|shuiñ
+tela|cúᵛshi
+telaraña|curép ú xít, ójc ú
+temblar|curis, tratbráᵛ
+temblor de tierra|curis, curiscá
+tempestad|urubú
+templo|Sibú ú
+temporal|yo brúᵛ
+temporal, temporalmente|doyéñ quiyéñ, huajgre
+temprano|dueᵛshí
+tender|tút
+tendido|tútca
+tenedor (implemento para comer)|cri xáñ
+tener|bac
+tener calor|brajt, roᵛgóñ, yióñ
+tener dolor|xaᵛóñ
+tener frío|xáᵛ
+tener hambre|bri
+tener hipo|auᵛtáñ
+tener miedo|cóñ
+tener necesidad|sebéc
+tener pereza|quiñ
+tener relaciones sexuales|sáᵛriᵛbúᵛriᵛ
+tener sed|díᵛ yañchá
+tener vergüenza (de)|bia (cá)
+tenido|bacá
+tenso|crasóñ
+teñido|boñuá
+teñir|boñ, teñ
+tepezcuinte (Coelogenys paca)|bijt, conóᵛ
+terminación|cuéᵛp
+terminado|danicá
+terminar|daní, oc
+ternera, ternero|turi xít, meméᵛ
+Térraba|Tíshibiᵛ, Tíshbiᵛ
+térraba (indio)|tíshibiᵛ, tíshbiᵛ
+terremoto|curiscá, táp curiscá
+terreno lleno de monte|rúᵛ
+testículo|cúp
+testigo|teᵛuá
+teta|caᵛ
+teta negra (variedades de cacao silvestre)|yuñmanuá, brítca
+Theobroma bicolor (variedad de cacao silvestre llamado pataste)|yuihuá
+tía|chu
+tía abuela|sóᵛ
+tía paterna o materna|curabráj
+tibio|boᵛdóñ, yiraní
+tiburón|coraúñ
+tiempo|các
+tienda de campaña|cúᵛshi ú
+tienda de comestibles|ídídídi ú
+tierra|táp
+tierra del cuerpo|shú
+tierroso|shúcráñ
+tieso|crascá
+tigre|curáᵛ
+tigrillo (Urocyon virginianus)|cró curáᵛ
+Tigrisoma mexicanum, T. salmoni (martín peña)|choᵛcráj
+tijeras|cúᵛshi tás hua
+tijereta (ave palmímeda marina)|sijbrú
+tijo (Crotophaga sulcirostris)|xijcua, búᵛxa xít
+tina|yáᵛ yóᵛcra
+tinamaste (cada una de las piedras que componen un fogón)|crish
+tinamú (Crypturellus boucardi)|oñcró
+tinieblas|các turíñ
+tintorera|uré
+tintorero|shóᵛij
+tío abuelo|xasúj
+tío paterno o materno|uncáᵛ
+tiquiscal|sáñ ráñcra
+tiquisque|sáñ
+tirado|biúñcá
+tirar|biñ, biúñ, sháñ
+tirar al aire|risht
+título de respeto empleado para las mujeres|sóᵛ
+título de respeto para los varones|xasúj
+tobillo|crácaᵛísh
+tocar|bric
+tocar (instrumentos musicales)|chicáj
+tocar guitarra|chuj
+todo|ógué
+tomar (beber)|yáñ
+tomar (coger)|crújc
+tomar sopa|shuguéᵛ
+tonto|sadúᵛc, shúcshi
+toparse|ióc
+tope|ióc
+topo|rujc
+tora (planta de la familia Asteracea)|cóᵛbruñcá
+torcer|buc, shíᵛs
+torcido|buguá, cashuáj, shiᵛóñ, shiᵛsát
+tornasolado|sajsaj
+toro|turi sujgrójc
+toro (personaje de la Fiesta de los Diablitos)|samáñ
+tórsalo (gusano parásito)|yíc
+tortilla|ojríᵛ
+tortilla de maíz crudo asado con las hojas|ojshíᵛ
+tortilla de maíz frito asado en hojas|osshíᵛ
+tortilla hecha de maíz sancochado con ceniza, frita o asada|bruñríᵛ
+tórtola|út
+tortuga|shéc
+torturado (según Espíritu Santo Maroto)|iñraní
+Torulimium odoratum (variedad de zacate)|cúᵛdabáᵛcra
+tos|tóᵛt
+trabajar|upshíj
+trabajar en el monte|upshíj
+trabajo|upshíjua
+trabajo que se deja o se guarda para el día siguiente|bígrañ
+tradicional (según Espíritu Santo Maroto)|sodráñ
+traer|huíᵛ, yuᵛ
+tragar|búᵛt
+traído|huíᵛua
+trampa|urís
+tranquilo|síᵛsát
+transanteayer|quibí báñ
+transcurrido|decá
+transformar|ushé
+transformarse|shi
+transparente|drubé, drubí braᵛé
+trapo|cúᵛshi, cúᵛshi cá
+trasero|is
+trastero|cuíñuá, curé rójc cuiñuá, úᵛshi huáᵛp
+trece (según Espíritu Santo Maroto)|máñ cúj, óshtañ
+trenza|máncua
+trenzado|buguá
+trenzar|buc
+tres|máñ
+Trichilia anisopleura (mayo blanco)|bécra
+trigrisoma (ave, Cabanisii Hein)|óñ
+trinchante|úᵛshi huáᵛp
+tripa|shuáᵛ
+triste|huasáᵛcra, shóᵛshi
+triste (según Paulina Leiva)|shóᵛ huadrúᵛ
+trocar (por)|babáñ (úgueᵛ), toñ (éᵛdé, ta)
+trompa|cuemíj
+tronco|cráñ túj
+tropezar|cuᵛstéᵛ
+tropiezo|cuᵛstevcrá
+trozo|túj
+trueno|các
+trueque|babáñca
+tu|ba baᵛ
+tú|bá, bá qui, bañ
+tucán (Pteroglosus torquatus)|srit
+tucán (Petroglossus frantzii, variedad más pequeña)|cusíñ
+tuerto|tuéᵛt
+tuete (Vernonia mollis)|duátcra
+tulumuco (Eira barbara)|rúbañ
+tumba|diᵛp
+túnel|cáñ túj
+turbio|tobojcá
+Turdus grayi (yigüirro)|shíuj
+ubre|caᵛ
+último|neñíj
+ungüento|shíc
+únicamente|reshí
+unido|bus
+unido (maritalmente)|dóᵛua
+unir|ré, taᵛ
+uno|éᵛxe, éᵛxi
+uno tras otro|yáᵛ déñ ca
+uno de los hombres con que convive una mujer|búᵛgua
+untar|úᵛt, úᵛ
+unto|úᵛua
+uña|cúᵛscua
+uña de gato (planta del género Solanum)|bís cúᵛscua
+urdido|biní
+urdimbre|cuisíj
+urdir|biñ
+Urocyon virginianus (tigrillo)|cró curáᵛ
+usado|tujguá, urañcá
+usted|bá
+ustedes|biᵛ, biᵛ rójc
+vaca|turi ramát
+vaca vieja|turi sóᵛ
+vacío|ijnéñ
+vaina|huáᵛp
+vaina del frijol|sañcuá
+vainica|sañcuá, suéᵛp uríᵛát
+valeroso|ajcá
+valle (según Espíritu Santo Maroto)|táñ
+valiente|ajcá, ajgoní, ajgraní
+valor (fuerza, energía)|shúgueᵛ
+vaquero|turi crabéᵛíj
+variedad de gallina que tiene la cresta como una flor|cráñsrút
+variedad de gavilán (Daptrius americanus)|cáuᵛ
+variedad de gavilán pequeño (Buteo magnirostris)|íᵛ
+variedad de plátano pequeño que se cocina y se muele|sém
+variedad de sapo|quis
+variedad de zacate (Cyperus tenuis)|caᵛs
+varón|coñé
+varón joven|bójc, bójgrójc
+vasija|shí
+vecino|craᵛ
+vegija|huishuá
+vela|bút
+vello|shíjt xít
+vena|súᵛcra
+venado|suturíc
+vencer|yaj
+vencido|yajcá, yajuá
+vender|chictóñ
+veneno|aiᵛuá, duríj
+venerar|yasuc
+venir|dabac
+ventana|úcarás xít
+ventarrón|shuñbrúᵛ
+Venus|umrá críᵛ
+ver|ísht
+veraguarse|sec
+Veraguas|Dibí Báñ
+verano|duit
+Verbenaceae, gén. cornutia (hoja de murciélago)|cujxíᵛcá
+verdad|tec sijí
+¿verdad?|huáᵛ
+verdadero|sijí, suta
+verde|huaᵛcá
+verde (en estado de maduración)|uriát
+verde oscuro|huaᵛgát
+verdolaga (Portulaca deracea L)|tapsrút
+verdura|dú
+vergüenza|beát, bia
+Vernonia mollis (tuete)|duátcra
+verse|ishdíc
+vértebras|cheñcuá detcrá
+verter|quiaj
+vestido (adj.)|úshegué, ushéshi, úsheuá
+vestido (sust.)|éᵛshi, úshcua, úsheuá
+vestirse|ushé, yáᵛ ushé
+vez|déc
+viaje (según Espíritu Santo Maroto)|cajp
+viborana|quiñshicrá
+vieja|sóᵛ
+viejo|sujgrójc, shiᵛát
+viejo (referido a objetos)|urañcá
+viento|shúñ
+viento colado|cráñ
+vientre|ráuabíj
+vigilante|crabéᵛí, crabéᵛíj
+violencia|ájc
+violeta (color)|sajsáj
+violín|noñ
+Virgen|be drijí
+viscoso|rodóñ
+visible a simple vista|caᵛísh huáj ta
+visitar|cúñ
+Vismia gulanensis, fam. Hypericaceae (achiotillo, planta medicinal)|uñcríᵛcra
+visto|íshdua
+viuda (ave de color azulado, Tanagra cana)|sajsaj
+vivienda|cahuíᵛcra
+vivienda temporal en el monte|úshaᵛ
+vivir|cahuíᵛ
+vivo|yriᵛcá
+volado|cúñua
+volando|cúñua
+volar|cuñ
+volcar|shicujt
+voltear|shicujt
+volver|shi
+volverse|shi
+vomitado|huecá
+vomitar|huec
+vómito|huecchá
+vos|bá, bá qui, bañ
+vosotros|biᵛ, biᵛ rójc
+vuelta|cuéᵛp
+vuestro|biᵛ
+vulva (término soez)|cróc
+vulva de un animal|but
+Wenmannia pinnata (árbol llamado lora)|úncua
+Ximenia americana (arbusto espinoso de fruto comestible)|shúᵛcra
+Xiphorhynchus erythropygius (variedad de pájaro carpintero)|cujsrót xít
+y|ijchí, iné, mañ, ní
+y de ahí (expresión usada para indicar al interlocutor que termine su discurso y equivale a '¿entonces?', '¿qué pasó luego?')|máñ
+yema|súij
+yema (según Espíritu Santo Maroto)|quisíj
+yerno|quibíj
+yigüirro (Turdus grayi)|shíuj
+yo|át, át qui, añ
+yuca|únca
+Yucca elephantipes (planta conocida como itabo)|serécrá
+zacate|su
+zacate (variedad llamada cortadera)|óᵛshcra
+zacate (Paspalum virgatum)|rúᵛsrút
+zacate (Setaria geniculata)|suijrá
+zacate de limón (planta medicinal)|sú dunóñ
+zacate de varilla delgada empleado en la fabricación de techos|shupsuá, shupshéᵛs
+zacate que se comía en la antigüedad|shucúp
+zafar|cuaj
+zajinillo (planta medicinal)|ruscrá
+zambullirse|suᵛc
+zancudo|éjc
+zancudo grande|xáxáñ
+zanja, zanjo|cajc, rúbreñ
+Zantoxylum procerum (lagarto o palo de lagarto)|cúᵛ cra
+zapato|crá éᵛua, curáscua éᵛua
+Zapote (sabana de Boruca, al otro lado de Lagarto)|Cómcra
+zapote (árbol)|cómcra
+zapote (fruto)|com
+zarigüella|suít
+zigzagueando|cuᵛñcuᵛñ
+zompopa (hormiga de color oscuro, de gran tamaño)|si, shij
+zoncoyo (árbol)|aúcra
+zopilote (Sarcoramphus papa)|búᵛsa
+zopilote colorado|ojbráᵛ
+zopilote con la cabeza sin plumas (Cathartes burrovianus)|urít
 </script>
 </body>
 </html>

@@ -13,7 +13,7 @@ editando la misma matriz a la vez.
 
 | Comando | Qué prueba |
 |---|---|
-| `npm run reglas` | Las reglas de `firestore.rules` solas: matrices por rol, directorio, planes, contactos, plantillas, formularios públicos, publicaciones y diccionario (90 casos). |
+| `npm run reglas` | Las reglas de `firestore.rules` solas: matrices por rol, directorio, planes, contactos, plantillas, formularios públicos, publicaciones y diccionario (97 casos). |
 | `npm run vivo` | La app de punta a punta con el Firebase real (SDK 9.23.0, el mismo de producción) conectado a los emuladores oficiales de Firestore y de inicio de sesión, con las reglas puestas. También corre la versión de `origin/main` para ver que funciona con las reglas. |
 | `npm run simulador` | Lo mismo, pero con un Firestore simulado dentro de la página (no pide Java). Permite además forzar un envío que falla para probar el reintento. |
 

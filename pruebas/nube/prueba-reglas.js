@@ -133,9 +133,17 @@ async function ver(nombre, prom, debe) {
   await ver('quita su publicación', beto.collection('publicaciones').doc('pub1').delete(), true);
 
   // Diccionario
-  await ver('agrega una palabra', beto.collection('diccionarioIndigena').add({ palabraEspanol: 'agua', palabraIndigena: 'di' }), true);
+  const palabra = { idioma: 'boruca', palabraEspanol: 'agua', palabraIndigena: 'díᵛ', notas: '', autor: 'Beto', fecha: new Date().toISOString() };
+  await ver('agrega una palabra', beto.collection('diccionarioIndigena').add(palabra), true);
+  await ver('agrega una palabra sin notas ni autor', beto.collection('diccionarioIndigena').add({ idioma: 'bribri', palabraEspanol: 'sol', palabraIndigena: 'diwö' }), true);
   await ver('cualquiera lee el diccionario', nadie.collection('diccionarioIndigena').orderBy('palabraEspanol').get(), true);
-  await ver('sin sesión NO agrega', nadie.collection('diccionarioIndigena').add({ palabraEspanol: 'x' }), false);
+  await ver('sin sesión NO agrega', nadie.collection('diccionarioIndigena').add(palabra), false);
+  await ver('NO guarda un correo como autor', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { autor: 'beto@prueba.cr' })), false);
+  await ver('NO acepta una lengua desconocida', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { idioma: 'klingon' })), false);
+  await ver('NO acepta campos de más', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { html: '<img src=x onerror=alert(1)>' })), false);
+  await ver('NO acepta una palabra vacía', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { palabraIndigena: '' })), false);
+  await ver('NO acepta textos enormes', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { notas: 'x'.repeat(5000) })), false);
+  await ver('NO cambia una palabra ya puesta', beto.collection('diccionarioIndigena').doc('fija').set(palabra).then(() => beto.collection('diccionarioIndigena').doc('fija').update({ palabraIndigena: 'otra' })), false);
 
   // Lo que no es de la app queda cerrado
   await ver('avisosVencimientos cerrado para la app', beto.collection('avisosVencimientos').doc('uB').get(), false);
