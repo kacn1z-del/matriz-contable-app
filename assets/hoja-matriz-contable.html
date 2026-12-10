@@ -27262,11 +27262,11 @@ document.getElementById('feBtnImprimir').addEventListener('click', function () {
 // ══════════════════════════════════════════════
 // SELECTOR DE IDIOMA
 // Español e inglés: traducción completa.
-// Bribri y boruca: SOLO los botones cuyo concepto tiene
-// palabra en el diccionario incluido en la app (Buscar y
-// Cerrar). Todo lo demás queda en español.
-// Cabécar / Ngäbe / Térraba / Maleku: no hay diccionario
-// para comprobar, así que todo queda en español.
+// Bribri, boruca y cabécar: SOLO los botones cuyo concepto
+// tiene palabra en el diccionario incluido en la app (Buscar
+// y Cerrar). Todo lo demás queda en español.
+// Ngäbe / Térraba / Maleku: no hay diccionario para
+// comprobar, así que todo queda en español.
 // No se inventa vocabulario.
 // ══════════════════════════════════════════════
 var TRANSLATIONS = {
@@ -27294,7 +27294,8 @@ var TRANSLATIONS = {
   },
   bribri: { search: '🔎 Yulö́k', close: '✕ Wötö́k' },   // yulö́k 'buscar', wötö́k 'cerrar'
   boruca: { search: '🔎 Dí', close: '✕ Duᵛ' },          // dí 'buscar', duᵛ 'cerrar'
-  cabecar: {}, maleku: {}, ngabe: {}, terraba: {}
+  cabecar: { search: '🔎 Yulä', close: '✕ Itana̱' },     // yulä 'buscar', itana̱ 'cerrar'
+  maleku: {}, ngabe: {}, terraba: {}
 };
 var LANG_ELEMENTS = [
   { id: 'btnUndo', key: 'undo' }, { id: 'btnRedo', key: 'redo' }, { id: 'btnCopy', key: 'copy' }, { id: 'btnPaste', key: 'paste' },
@@ -27966,7 +27967,7 @@ function dictCargarLocal() {
   if (dictLocal) return dictLocal;
   dictLocal = [];
   // Cada línea: español|palabra indígena|notas (las notas son opcionales).
-  [['dictBorucaDatos', 'boruca'], ['dictBribriDatos', 'bribri']].forEach(function (fuente) {
+  [['dictBorucaDatos', 'boruca'], ['dictBribriDatos', 'bribri'], ['dictCabecarDatos', 'cabecar']].forEach(function (fuente) {
     var el = document.getElementById(fuente[0]);
     if (!el) return;
     el.textContent.split('\n').forEach(function (linea) {
@@ -109898,6 +109899,5456 @@ yo suelo buscar lagartos en el monte|ye’r talók yulö̀ke̱ ká̱ñi̱k a̱|f
 yo lo estoy cocinando|ye’ tso’ i alök|frase
 tú lo vas a ver|be’ mí̱ke̱ i sa̱ú̱k|frase
 yo lo compré|i ta̱wé̱ yö|frase
+</script>
+<script type="text/plain" id="dictCabecarDatos">
+a|yíka|(aversivo)
+a|ka, kja̱ne̱, ska|(hacia)
+a|i̱a̱|(objeto indirecto)
+a cada rato|jírä jírä|
+a causa de|kí̱/kí̱ka, bata kí̱/kí̱ka, kju̱é̱i̱ kí̱/kí̱ka|
+a diario|bulílí bulílí|
+a la par de|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, säkätä́ ja̱mi̱|
+a medias|bë́rbë́r|
+a menudo|paláá paláá|
+a veces|ma̱í̱lera|
+abajo|dië́ska|(ahí ~)
+abajo|diáska|(allá ~)
+abajo|í̱skí̱, í̱skí̱ka|(en el suelo)
+abajo|pójó, tsá̱ bata ka, wáwä́ta|(hacia ~)
+abajo|katäwä́, ni̱kí̱|(parte de ~)
+abajo de|ni̱kí̱ ka, ni̱kí̱ na̱|
+abandonar|jä|
+abaratar|wä́já̱wa̱|
+abarrotado, -a|pshíí, pshílë́, wa ta|
+abarrotar|pshíwa̱, talawa̱|
+abarrotes|yäkäklä|
+abatido, -a|jé̱riálë́wa̱|
+abatir|já̱wa̱|
+abatirse|dokóna̱, jé̱riána̱, shi̱á̱na̱, tkína̱|
+abdomen|ñá̱ bälí|
+abeja chupasudor|parílíwák|
+abeja conga|kjós, kjóswák|
+abeja culo de vaca|yökö́líwák|
+abeja enredapelo|ká̱sh|
+abeja mielera|ku̱kú̱, ku̱kú̱líwák|
+abeja negra|íshbulu|
+abejón|dobiká|(gen.)
+abejón de mayo|kö́chi ñá̱tkuro|
+abertura|já̱r|
+abierto, -a|átjä́, kjä́yë́lë́|
+abochornar|ä́iné̱wa̱, ma̱wa̱|
+abochornarse|ä́ina̱, ma̱na̱|
+abombado, -a|talalë́ká̱|
+abonar|päpälí mi̱a̱|
+aborrecer|dokóitsä, watiä|
+abortar|chichö́na̱|
+abortar|chichö́wa̱|(hacer ~)
+abrasar|dälä́wa̱|
+abrazar|kukä yätä|
+abrigar|kí̱shuä|
+abrir|kjä́yä|
+abrir|kjä́kpä|(un libro)
+absceso grande|ku̱á̱|
+absceso pequeño|du yaba|
+abuela materna|mí̱kö|
+abuela paterna|júyäkä́|
+abuelo|táchí|
+abultamiento de la piel|jálibá wä́|
+abundante|jolóó|
+abundante cosecha|borróó|(de ~)
+aburrido, -a|dokólë́wa̱, jé̱riálë́wa̱|
+aburrir|dokówa̱, tkíwa̱|
+aburrirse|dokóna̱, shi̱á̱na̱, tkína̱|
+abusar|wë́ikä|
+acá|jíka, jíska|
+acá|jíwa|(por ~)
+acabar|é̱wa̱, é̱né̱wa̱, wä́tuíwa̱|
+acabarse|é̱na̱, wä́tuína̱|
+acaecer|tkä, tsö́na̱|
+acalambrar|butärä/buträ|
+acalambrarse|butana̱|
+acalorarse|pabána̱|
+acariciar|pë́iña̱, shká̱líblä|
+acarrear|jä, tsa̱|
+acaso|na̱|
+acaso|jíni̱ra|(por si ~)
+accidentado, -a|shká̱lë́wa̱|
+accidentarse|shká̱na̱|
+acechar|kí̱sä, yë́iwa̱|
+aceite|kiä́|
+aceitoso, -a|kiä́ ébä|
+aceptar|kukä|
+acera|ña̱la̱ kjä́|
+acercar|yätä|
+acero|tebélí yaká|
+achará|säli|
+achicar|iáwa̱ tsí̱ne̱|
+achiote|kachá|
+achiotillo|kachál|
+acidez|jé̱rwä́shtána̱|(sufrir ~)
+ácido, -a|jäí, shtáá|
+aclarar|wapákä, wapaktä|
+aclimatarse|dulána̱|
+acné|dulbä, wä́lí|
+acometer|bána̱|
+acomodar|tapáwa̱, tapáné̱wa̱|
+acompañante|wapë́|
+acompañar|wapë́blä|
+acongojarse|dokóna̱, jé̱riána̱, shi̱á̱na̱, tkína̱|
+aconsejar|paktä|
+acontecer|tkä, tsö́na̱|
+acordar|jé̱rjá̱wa̱|
+acordarse|jé̱rjá̱na̱|
+acostado, -a|kipa ka|
+acostado|kuálí|(estar ~)
+acostados|tkë́te|(estar ~)
+acostar|bäkälä|
+acostarse|jé̱k bäkälä, jé̱k ma̱ká̱|
+acostumbrar|duláwa̱, wä́sikä|
+acostumbrarse|dulána̱|
+acuclillarse|jé̱k buä|
+acudir|dä, mi̱na̱|
+acuerdo|bä́i rä|(de ~)
+acuerpar|wë́tsä|
+acumular|tapáwa̱, tapáné̱wa̱|
+acusado, -a|kjátë́lë́|
+acusar|kjátiä|
+adelante|wä́ kja̱ne̱|(hacia ~)
+adelante|wä́ tsá̱|(parte de ~)
+adelante de|wä́tsá̱|
+adelgazar|sí̱wa̱|
+adelgazarse|sí̱na̱|
+además|jé ja̱mi̱|
+adentro|bala|(parte de ~)
+adentro de|já̱r ka, na̱, na̱ka|
+adherido, -a|balë́wa̱|
+adherir|bawa̱, bané̱wa̱|
+adiestrar|wä́sikä|
+adinerado|bulú|
+adiós|s’ mé̱pa|
+adivinar|bikë́tsä|
+admirarse|wä́ já̱tkä|
+adolescente|duláklë́i|(hombre)
+adolescente|busí|(mujer)
+adolorido, -a|shká̱lë́wa̱|
+adónde|ma̱í̱ka, má̱ka|
+adosado, -a|balë́wa̱|
+adquirir|tju̱a̱|
+adulto, -a|kë́na̱|(volverse ~)
+adversario, -a|bolkí|
+afable|jé̱r báá|
+afección|dälí, duë́|(enfermedad)
+afectar negativamente|jé̱rsu̱a̱|
+afecto|shká̱lí|
+afeitarse|kalku sikä|
+aferrarse|bána̱, yalána̱|(obcecarse)
+aferrarse|kukä|(sostenerse)
+aficionado, -a|júlkä|
+afiebrar|kolowa̱|
+afiebrarse|kolona̱|
+afilado, -a|ka yë́lë́, sibúú|
+afilar|ka yä|
+afincar|yälíwa̱|
+afincarse|yälína̱|
+afirmar|shä|
+aflijido, -a|dokólë́wa̱, jé̱riálë́wa̱|
+aflijir|dokówa̱, dokóné̱wa̱, jé̱riáwa̱, shi̱á̱wa̱, tkíwa̱|
+aflojar|jälë́wa̱, wä́yä|
+afluente|díklä́ jula|
+afuera|ushë́ë́ka|
+agacharse|jé̱k buä|
+agalla|pshó|(branquia)
+agarradera|ú̱ kukä́, ú̱ kicha|
+agarrar|kukä|
+agitar|já̱ka̱wa̱, já̱ka̱né̱wa̱|(excitar)
+agitar|wä́kpä|(sacudir)
+agitarse|já̱ka̱na̱, su̱é̱i̱ bukana̱|
+aglomerar|tapáwa̱, tapáné̱wa̱|
+agotado, -a|jälbë́na̱, shtirílë́wa̱|(cansado)
+agotar|é̱wa̱, é̱né̱wa̱, wä́tuíwa̱|(acabar)
+agotar|shtiríwa̱|(cansar)
+agotarse|é̱na̱, wä́tuína̱|(acabarse)
+agotarse|shtirína̱|(cansarse)
+agrá|tjäbë́|
+agraciado, -a|báá|
+agradable|jé̱r báá|(persona ~)
+agredir|shká̱wa̱, shká̱né̱wa̱, wë́ikä|
+agresivo, -a|sälwíí|
+agriarse|äwë́na̱, jäína̱|
+agrietarse|balapjá̱na̱|
+agrio, -a|jäí|(ácido)
+agrio, -a|äwëë́ë́, shtáá|(añejo)
+agrupar|tapáwa̱, tapáné̱wa̱|
+agruparse|ñá̱ tapáwa̱|
+agruras|jé̱rwä́shtána̱|(sufrir ~)
+agua|díklä́|
+agua|yö́l|(chorro de ~)
+aguacate|ja̱mó̱|
+aguacate cuello largo|sal ja̱mó̱i̱|
+aguacate de montaña|kasirí ja̱mó̱i̱, shá̱|
+aguacatillo|ja̱mó̱lkä, ulútkä|
+aguacero|ka̱lí̱ tá̱i̱|
+aguado, -a|díklë́ika|
+aguantar|dälä́r sä|(el dolor)
+aguantar|wä́kukä|(problemas)
+aguantar|katablä, katatkä, pakukä|(soportar)
+aguardar|kí̱sä|
+aguardiente|dí surúrú|
+aguas turbulentas|yö́lí|
+agudo, -a|ka yë́lë́, sibúú|(afilado)
+agudo, -a|si̱má̱á̱|(de voz fina)
+aguijón|sulúr|
+águila|pjú̱|
+águila arpía|sal pjú̱|
+águila blanquinegra|jók pjú̱|
+águila negra|na̱ké̱ pjú̱|
+agüío|kichö́ rúi|
+aguja|tulúk|
+agujero|já̱r|
+agutí|shulë́k|
+ah|a̱a̱|
+ahí|jéska|
+ahí|jéwa|(por ~)
+ahí abajo|dië́ska|
+ahí abajo|dië́wa|(por ~)
+ahogar|itané̱wa̱|
+ahogarse|itana̱|
+ahora|jír, jíra, jírä, jírda, ñé̱jka|
+ahorcar|itané̱wa̱|
+ahorrar|bälä|
+ahuecar|já̱r biä, já̱tkä|
+ahuevado, -a|jé̱riálë́wa̱, shi̱á̱na̱|
+ahuevar|dokówa̱, dokóné̱wa̱, jé̱riáwa̱, shi̱á̱wa̱, tkíwa̱|
+ahuevarse|dokóna̱, jé̱riána̱, shi̱á̱na̱, tkína̱|
+ahumado, -a|sí̱l, sí̱lë́|
+ahumar|sí̱né̱wa̱, sí̱wa̱|
+ahuyentar|juluwa̱, kjä́jiä, kpä, tu̱a̱|
+aire|si̱wá̱|
+aire|ká̱shá̱ ka, si̱wá̱ kí̱|(en el ~)
+aislado, -a|éblábä, éklabä, éklawä́bä, élkabä, étababä, étkabä, éyakábä|
+ajeno, -a|kjó̱a̱ cha|
+ajetrearse|wä́butana̱|
+ají|shá|
+ajustado, -a|ti̱ní̱í̱|
+ajustado, -a|tiä|(quedar ~)
+ajusticiar|ktä|
+al amanecer|sá ñé̱r da|
+al fin|pájá|
+al frente de|wä́ ja̱mi̱, wä́ kí̱|
+al lado de|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, säkätä́ ja̱mi̱|
+al principio|säkätä́ba, ukë́ta|
+al propio|wä́bla wa, wä́sí̱ wa|
+al revés|tä́ ka|
+ala|pík|
+alacrán|bächí|
+alacrán blanco|bächí surúna̱|
+alacrán negro|bächí dolóna̱|
+alacrán rojo|bächí bätsë́na̱|
+alargado, -a|ma̱tsí̱í̱|
+alaridos|á̱na̱|(dar ~)
+albañil|ju yuä|
+albino, -a|surúú|
+alborotarse|kju̱á̱tkä|(enojarse)
+alborotarse|butana̱|(las abejas)
+alborotarse|pabána̱|(ponerse en celo)
+alegrar|së́wa̱, së́wa̱ báá, tjíwa̱|
+alegrarse|së́na̱ báá, tjína̱|
+alegre|jérjér|
+alejarse|mi̱na̱ju̱|
+aleta|pík bata|
+alfarda|shkë́ká̱|
+alforja|dälí jiäklä, dälí tsa̱klä|
+algo|jilé|
+algodón|shukë́|
+algodoncillo|já|
+alguien|yilé|
+algún día|jíshtä́lera, ma̱í̱skale|
+alguna vez|ma̱í̱le|
+alguno, -a|yilé|
+algunos, -as|ma̱né̱le|
+aliento|su̱é̱i̱|
+alimentar|chä, chë́wa̱|
+alimento|yäkäklä|
+alimento para pollos|mu̱lá̱|
+alineado, -a|bulë́wa̱|
+alisar|ñí̱wa̱, ñí̱ñé̱wa̱, ksha̱, paksha̱|
+alistar|kukáné̱wa̱|
+alistarse|kukána̱|
+aliviar|bä́iwa̱, bä́iné̱wa̱|
+aliviarse|bä́ina̱, bä́iné̱na̱|
+allá|á̱mi̱ska|
+allá|á̱mi̱ shá̱á̱|(más ~)
+allá|á̱mi̱wa|(por ~)
+allá abajo|diáska|
+allá abajo|diáwa|(por ~)
+allá arriba|juä́iska|
+allá arriba|juä́iwa|(por ~)
+allanar|ká̱ kjé̱i̱ yuä, ká̱ kjé̱i̱ biä|(un terreno)
+allegado, -a|salibä|
+allí|jéska|
+allí|jéwa|(por ~)
+alma|suíbulu, wíbulu|
+almacén|jilé tju̱a̱klä juí|(comercio)
+almacén|jilé bäläklä juí|(depósito)
+almeja|pshá|
+almendro papayo|skók|
+almohada|tsá̱kú̱ katabläklä, tsá̱kú̱ ma̱kläká̱|
+almorzar|yäkä|
+alojar|käpë́wa̱|
+alquilar|péitä|
+alrededor de|pa ja̱mi̱|
+alto|täwä́|(de un río)
+alto, -a|ma̱tsí̱í̱|(alargado)
+alto, -a|ká̱shá̱á̱|(crecido)
+alto, -a|júú|(elevado)
+alumbrar|wä́káwa̱, wä́káné̱wa̱|
+alumbrar|ña̱né̱wa̱|(ritualmente)
+alumno, -a|yö́na̱|
+alzar|butsäká̱, käká̱|
+alzatea|kal ma̱lí|
+amable|jé̱r báá|
+amaestrar|duláwa̱, wä́tkä|
+amamantar|tsú ma̱|
+amanecer|ñé̱na̱, ká̱ ñé̱na̱, sá ñé̱na̱, shkí̱na̱|
+amansar|duláwa̱, júrbä të́wa̱|
+amar|kiana̱|
+amargo, -a|bächíí|
+amarillento, -a|dala dala|
+amarillo, -a|daláá|
+amarrado, -a|mó̱lë́|
+amarrar|mu̱a̱, pamu̱a̱, wä́mu̱a̱|
+amarrar y envolver|pabäkä|
+amasar|ñá̱tkä, patuä, wä́tuä|
+amazona|shálibá|
+ambos, -as|bóktá|
+amenazar|pau̱ña̱|
+amigo muy cercano|salibä|
+amigo, -a|ña̱rië́käklä|
+amistad|ña̱rië́kä|(hacer ~)
+amontonado, -a|tapálë́, tukíí|
+amontonar|tapáwa̱, tapáné̱wa̱|
+amor|shká̱lí|
+amotetar|buträ tkä|
+amparar|kí̱ma̱, tsá̱tkä|
+amplio, -a|shabóó|
+ampollas|jorrówa̱|(hacer ~)
+ampollas|jorróna̱|(salirle ~)
+amuleto curativo|sätë́|
+anca|ñá̱k täwä́|
+ancestro|kë́butu, kë́klä|
+ancestros|sá báklë́wá, sä säkätä́wá|
+ancho, -a|shóó, shorróó|(amplio)
+ancho, -a|tokolóó|(holgado)
+anciana|mí̱yaké, sá nu̱lé̱i̱, sa̱wa̱la|
+anciano|kë́yaké, sä kë́kë́wa, sä kibíí|
+andar|shkä|
+andarríos|díkiö́kiö́, ukápawák|(ave)
+anémico, -a|bishéé, sharrë́ë́|
+angosto|síma̱na̱|
+anguila|dikabá|
+animal|bë́wák|
+animar|ja̱ñé̱wa̱|
+aniquilar|tuáwa̱|
+anís|pírkä|
+ano|ñá̱ bata|
+anoche|tuína̱|
+anochecer|ká̱ tuína̱|
+anona de montaña|si̱mí̱, jok si̱mí̱|
+anotar|yuä tkä|
+anteayer|bö́lí|
+anteojos|ká̱ su̱a̱klä|
+antepasado, -a|kë́butu, kë́klä|
+antepasados, -as|sá báklë́wá, sä säkätä́wá|
+antes|bajakjë́, ji̱a̱ji̱a̱, mí̱i̱le, mí̱i̱lera, ká̱mí̱k, ká̱mí̱i̱le|
+antes que|yíka|
+antier|bö́lí|
+antiguamente|ká̱mí̱k, ká̱mí̱i̱le|
+antojar|jé̱rkië́wa̱|
+anudar|wä́mu̱a̱|
+anunciar|jé̱rjá̱wa̱, shä|
+anverso|tsí̱ bata/tsí̱ wata|
+anzuelo|bikölö́|
+añejarse|äwë́na̱, jäína̱|
+añejo, -a|äwëë́ë́|
+año|duás|
+apagar|wä́shtä|
+apagarse|wä́itana̱|
+apalear|kpä|
+aparear|jalasä|
+aparecer|jé̱na̱|(emerger)
+aparecer|juë́na̱|(mostrarse)
+apartada|ushë́ë́|
+apartar|kjä́bälä|(las cosas de comer)
+apartar|tsa̱|(quitar)
+apartar|tapáné̱wa̱ kjó̱a̱ kjó̱a̱|(separar)
+apear|já̱wa̱|(bajar)
+apear|butsä, wä́butsä, kshä|(tumbar frutas)
+apearse|jé̱k já̱wa̱, jé̱k kju̱a̱|
+apellido|kië́ bata|
+apelotarse|wä́tjína̱|
+apenar|ä́iwa̱|
+aperezarse|ka̱ní̱blä|
+apetecer|jé̱rkië́wa̱|
+apetito|ktä bälí te, bälí tsó̱|(tener ~)
+apetitoso, -a|ja̱má̱á̱, kjë́i ta, ma̱lá̱á̱|
+apilar|tapáwa̱, tapáné̱wa̱|
+aplanar|ká̱ kjé̱i̱ yuä, ká̱ kjé̱i̱ biä|(un terreno)
+aplastar|shataráwa̱|
+aplaudir|jula ktä́ kpä|
+aplaudir|jula ktä́ kpë́tsä|(a alguien)
+aporrear|kpä|
+apoyar|kú̱wa̱, kú̱né̱wa̱|(arrecostar)
+apoyar|kí̱ma̱, tsá̱tkä|(ayudar)
+apoyarse|jé̱k kú̱wa̱|(arrecostarse)
+apreciarse|juë́na̱|
+aprecio|shká̱lí|
+aprender|yö́na̱|
+aprender de alguien|si̱wá̱ yä|
+apretar|ñá̱tuä|(estrujar)
+apretar|tiä|(quedar socado)
+aprovecharse|wë́ikä|
+aproximar|yätä|
+apuntar|äyë́ shtä, yuä|(escribir)
+apuntar|mé̱i̱ má̱blä, káshä|(señalar)
+aquel|á̱mi̱|
+aquel|alé|(no visible)
+aquel de abajo|diá|
+aquel de arriba|juä́i|
+aquel que se oye|ñé̱|
+aquí|jíka, jíska|
+aquí|jíwa|(por ~)
+araña|salkoló|
+arar|biä|
+árbol|kal|
+árbol campana|dö́r|
+árbol de balsa|dachá|
+árbol de hule|tsi̱ni̱|
+árbol de la cerbatana|kulá, mó̱r|
+árbol de tinte marrón|buö́k|
+árbol fruta dorada|bolók|
+árbol lagarto|tolók|
+árbol purgador|jalpa|
+arbusto|kal yaba|
+arbusto de tallo filoso|ká̱k|
+arcilla|ú̱ yaká|
+arco|uká bata klä́|(para flechas)
+arco iris|shkabátala|
+arder|dälä́na̱, wä́kána̱|
+ardilla ceniza|kö́mi̱ta|
+ardilla cola roja|ku̱na̱|
+ardilla enana|bitë|
+arena|ksá̱|
+arete|kukä́ jiäklä|
+arisco, -a|dälä dälä|
+arma de fuego|mó̱klä|
+armadillo|tsuí|
+armadillo de tres patas|súrkukú|
+armadillo zopilote|bulúr|
+armar|katablä, wä́tkä|
+aroma|jala|
+arpón|yälë|(flecha ~)
+arragre|kjós, kjóswák|
+arrancar|shkí̱wa̱|(encender)
+arrancar|yä|(extraer)
+arrastrar|sikä|
+arratonamiento|píslí|
+arratonarse|butana̱, karána̱|
+arrear|kjä́buträ, kjä́jiä|
+arrebatar|bäkä|
+arrecostar|kú̱wa̱, kú̱né̱wa̱|
+arrecostarse|jé̱k kú̱wa̱|
+arreglar|parwä, wä́tkä|
+arreglar con hojas|tä́jiä|
+arremedar|má̱blä|
+arrendar|péitä|
+arriba|ká̱shá̱ ka|
+arriba|juä́ika, juä́iska|(allá ~)
+arriba|juä́iwä́ta|(hacia ~)
+arriba|tsá̱|(parte de ~)
+arriba de|kí̱/kí̱ka, bata kí̱, tsá̱ ka|
+arribar|dä|
+arriera|kísh|(hormiga)
+arrimar|yätä|
+arrodillarse|jé̱k buä|
+arrojar|ju̱a̱, tulä|(lanzar)
+arrojar|chö́lí tjuä, tjuä|(vomitar)
+arrollar|buä, butärä/buträ|
+arroyo|díklä́ yaba/díklä́ yawa|
+arroz|sö́k wä́|
+arrugado, -a|bäríí, bärrílë́wa̱|
+arrugar|bärríwa̱, chúwa̱|
+arrugarse|bärrína̱, chúna̱|
+arruinar|wë́ikä|
+arrullar|jé̱rpablä, jé̱rshë́wa̱|
+arteria|pí ja̱mé̱i̱, pí kicha|
+aruñar|biä juláskú|
+asa|ú̱ kukä́, ú̱ kicha|
+asado, -a|kukälë́|
+asar|kukä|
+ascender|däká̱, mi̱na̱ká̱|
+asco|dokóna̱|(tener ~)
+asentar|yälíwa̱|
+asentarse|yälína̱|
+asequible|kújkúna̱|
+asesinar|ktä|
+así|jékä́i, jíkä́i, ñé̱kä́i|
+asiento|jé̱tkäklä|
+asierrado, -a|yärë́ë́|
+asir|kukä|
+asistir|kí̱ma̱, tsá̱tkä|(ayudar)
+asistir|kaldu|(presentarse)
+asma|su̱é̱i̱ bukana̱|(tener ~)
+asno|kalwá|
+asomarse|kí̱su̱a̱|
+asombrar|wä́ ji̱á̱tkä|
+aspecto físico|pa|
+áspero al gusto|butarréé|
+áspero, -a|ta̱lá̱á̱|
+astilla|yökö́ pjói|
+astringente|butarréé|
+astuto, -a|jé̱r ta|
+asustar|ma̱lé̱cha̱, suáwa̱, suáné̱wa̱|
+asustarse|ma̱lé̱té̱na̱, suána̱|
+atado, -a|mó̱lë́|
+atajar|kjä́buträ, kjä́shtä, wä́kukä|
+atar|mu̱a̱, pamu̱a̱, wä́mu̱a̱|
+atardecer|ká̱mí̱skla dä|
+atarraya|kjalá|
+atascarse|wä́të́na̱|(obstruirse)
+atascarse|bana̱|(pegarse)
+ataúd|sá nú̱l bäläklä|
+aterrizar|já̱na̱|
+atestado, -a|pshíí, pshílë́, wa ta|(lleno)
+atilbar|ná̱na̱|
+atizar|yökö́ pátkä|
+atol de maíz|bokól, kuä́ riä́, ñá̱lí|
+atolondrado, -a|yulë́|
+atragantarse|itana̱|
+atrapar|kukä, kjä́shtä, kjä́tiä|
+atrás|shäbë́|
+atrás|ñá̱jka, shäbë́ ka, tsí̱ ka|(hacia ~)
+atrás|ñá̱k, tsí̱ wata|(parte de ~)
+atrás de|tä́ kí̱, tä́ wa|
+atravesar|shá̱butsä ja̱mi̱, tkäsa̱|
+atrofiar|yakéi të́wa̱|
+augurio|ju̱á̱yäkä́|
+aullador|na̱ké̱|(mono)
+aullar|á̱na̱|
+aún|ji̱a̱|
+ausencia|dälë́i|
+autoridad|tsá̱kú̱i̱, wä́kiri|(jefe)
+avanzar|shkä|
+avaro|kjë́wa̱|(ser ~)
+avaro, -a|kjë́lbí, kjë́wa̱bíl|
+ave|du|
+avenida|ña̱la̱|
+avergonzar|ä́iné̱wa̱|
+avergonzarse|ä́ina̱|
+averiguar|júña̱|
+avisar|shä, batashä|
+aviso|biyö́|
+avispa|bukalá|(gen.)
+avispa alfarera|shá̱l|
+avispa cazadora|pálísh|
+avispa negra|tsútsúl|
+avivar|wä́káwa̱, wä́káné̱wa̱|(el fuego)
+axila|jula ni̱kí̱, ko̱ñó̱|
+ay|ái|
+ayer|yikí|
+ayote|pís|
+ayudante del enterrador|jóta̱mi̱|
+ayudante del sätë́bla|yátiä|
+ayudar|kí̱ma̱, tsá̱tkä|
+ayunar|bätsä|
+ayunar|bätsë́tsä|(por algo)
+azúcar|páshtä́ yaká|
+azul|siö́ö́|
+azulejo|siö́ña̱|(pájaro)
+azulillo|yökö́ma̱la̱|(arbusto)
+baba|ka riä́|
+babosa|táklí|
+bailar|klä́ tiä, klä́ ju̱a̱|
+bailar sorbón|bulu sikä|
+bajar|däwa̱, mi̱na̱wa̱|(ir abajo)
+bajar|já̱wa̱|(poner abajo)
+bajarse|jé̱k já̱wa̱, jé̱k kju̱a̱|
+bajo|diá ká̱|(lugar hondo)
+bajo|katä́wä́, ni̱kí̱|(zona inferior)
+bajo, -a|ja̱lma̱na̱|(con voz débil)
+bajo, -a|já̱lë́wa̱|(disminuido)
+bajo, -a|tsí̱ne̱|(pequeño)
+bala|mó̱klä wä́|
+balancear|ju̱a̱|(mecer)
+balde|díklä́ tsa̱klä|
+balsa|dachá|(árbol)
+bambolear|dälíwa̱, wä́dälíwa̱|
+bananal|chi̱mo̱ klä́, chi̱mo̱ yäkä́|
+banano|chi̱mo̱|
+banano blanco|e̱ní̱a̱|
+banano congo|watimá̱la|
+banano criollo|patiróta|
+banano dátil|ma̱nsá|
+banano morado|chi̱mo̱ má̱tka|
+banano pasa|tú|
+banano primitivo|ma̱nsá|
+banca|kalwá|
+banco|kalwá|(asiento)
+banco|i̱na̱klä juí|(inst. financiera)
+bandeja|ja̱ké̱i̱|
+bañarse|jé̱k paskuä, ukä|
+bañar|paskuä, skuë́wa̱, ukë́wa̱|
+bañar|palíwa̱|(con agua tibia)
+baño|ukäklä juí|(cuarto de ~)
+bar|dí yäklä juí|
+barato, -a|tjabána̱|
+barba|kalku|
+barba|kalku sikä|(hacerse la ~)
+barbasco|jarbä|
+barbilla|ká ñá̱k|
+barbudo|yúú|(con barba)
+barbudo|kälë́wä́|(pez)
+barbudo cabecirrojo|dë́bälísh|
+barranco|ká̱ átjä́, ká̱ yë́na̱|
+barrer|sikä|
+barrial|dö́|
+barriga|ñá̱ bälí|
+barrigón, -a|shipölö́ö́|
+barro|dö́ yaká|(fango)
+barro|dö́lí|(lodo)
+barro de olla|ú̱ yaká|(arcilla)
+basa|ju klä́|
+basilisco|jakák|
+bastante|yë́na̱|(no del todo)
+bastante|älwíí, shká̱já̱|(suficiente)
+bastón|kata|
+bastón ceremonial|kjë́kälík|
+basura|jilé yakéilá, ká̱ borrói, ká̱ pjói|
+batea|ko̱no̱|
+batir|ji̱á̱bikä, ji̱á̱cha̱, ji̱á̱kä, ji̱á̱tiä|
+batir|wä́bikä|(barro)
+baúl|jilé bäläklä|
+bautizar|wä́ skuä|
+bebé|yaba/yawa|
+bebedero|jilé yäklä|
+beber|yä|
+bebida|yána̱|
+bebida ácida|shtálí|
+bebida alcohólica|dí surúrú|
+bebida de maíz|ishä́lí|
+bebida dulce|bolóta|
+becerro|tsalá yawa|
+begonia|jé̱rkälík|(del hígado)
+begonia|tákkälík|(del páncreas)
+begonia|chö́kälík|(del vómito)
+bejuco|ksá, ksá kicha, kicha|
+bejuco cucharilla|jók tebélí kicha|
+bejuco de canasta|tsiríta|
+bejuco del diablo|tsi̱ni̱ na̱má̱ kicha|
+bejuco del roble|kjóskälík|
+bejuco doble y grueso|bäkís|
+bejuco escalera|bë́ shkäklä|
+bejuco lengua de vaca|tsalá kjä́ ktä́ kicha|
+bejuco machete|täpä́k|
+bejuco manchador|walítä|
+bejuco mimbre|na̱la̱|
+bejuco negro|shátä|
+bejuco ubí|ksë́k|
+bejuco ventanilla|kók|
+bejuquilla verde|pá̱skirö́|
+bello|báá|
+beneficiar|tsá̱tkä|
+béquer|due tkäbíi|
+Beré|Bälë|
+berenjena|mu̱tútú|(hierba)
+berrear|ji̱a̱|
+besar|wä́jalasä|
+bestia|bë́wák|
+biblioteca|äyë́ kjuä́ bäläklä juí|
+bicho|jiléwák, ká̱wák|
+bien|bä́i, piána̱|
+bien|bä́i rä, jä́ä́|(está ~)
+bien hecho, -a|i wa ja̱mi̱|
+bigote|kjä́ bata kä́|
+bigotudo|yúú|
+bijagua blanca|mu̱lú̱sí̱k|
+bijagua verde|duklä́k|
+bilis|kjë́|
+billete|i̱na̱klä kjuä́ka|
+billetera|i̱na̱klä bäläklä|
+bisabuela materna|nu̱lé̱i̱|
+bisabuela paterna|balálí|
+bisabuelo materno|kibíí|
+bisabuelo paterno|táchí|
+bisnieto, -a|balálí, tsí̱tsé̱k|
+bizco, -a|taréé, taréka|
+blanco|surúú|(color)
+blanco|yökö́saba|(hispano)
+blancuzco, -a|surúrú, suru suru|
+blando, -a|ja̱ní̱í̱, suíí|
+blanquillo|sulúrkä|(árbol)
+bloc|ju yuäklä|(de construcción)
+bloc de notas|äyë́, äyë́ kjuä́|
+bloquear|wä́tiä|
+blusa|páiklä|
+boa|due tkäbíi|
+boa escarbadora|jö́lpë́ tkäbíi|
+bobo|jitík|(pájaro)
+bobo|ni̱ma̱sí̱|(pez)
+bobo chizo|chí̱kó̱|
+bobo enano|tuáksala|
+boca|kjä́|
+boca abajo|wáktë́|
+boca arriba|juíktë́|
+boca cueva|wä́ña̱la̱|
+bocado|walí|(de comida)
+bocaracá|kichö́ tkäbíi|
+bodega|jilé bäläklä juí|
+bofe|yos|
+bolsito|skú|
+bolso|dälí jiäklä, dälí tsa̱klä, ja̱mé̱tä, jilé jiäklä|
+bomba|tsikína̱|(armamento)
+bomba|díklä́ sikäklä|(de agua)
+bombillo|tsi̱ni̱|
+bondadoso, -a|jé̱r báá|
+bonito, -a|báá|
+boñiga|ñá̱|
+borde|kakirë́i, kjä́, ukä́|
+bordón|kata|
+borracho, -a|dí yä tá̱i̱, jë́ë́|
+borrador|wawä́té̱na̱|
+borrar|wä́cha̱|
+bosque|ká̱ ni̱kí̱, kal yäkä́|
+bostezar|ka já̱tkë́na̱, su̱é̱i̱ ju̱a̱|
+bostezar|ka já̱tkä|(hacer ~)
+bota|klä́ jiäklä|
+botar|ksä, tulä|(desechar)
+botar|jolówa̱|(hacer caer varios)
+botar|já̱wa̱|(hacer caer)
+botar|ju̱a̱, tulä|(lanzar)
+botar|mi̱a̱|(vaciar)
+bote|ko̱no̱|
+botella|díklä́ tiäklä|
+botín|klä́ jiäklä|(bota pequeña)
+bozorola|borrói|
+bramar|á̱na̱|
+branquia|pshó|
+brasa|yökö́ kata|
+brasier|tsú jiäklä|
+bravo, -a|sälwíí|
+brazalete|jula mu̱a̱klä|
+brazo|jula, jula täwä́|
+bregar|shká̱blä|
+breñal|ká̱ yäkä́|
+breve|kújkúna̱|(corto)
+bribri|ditsä́|
+brillante|olóó, olókjä́, piö́ö́, shkabë́ë́, yakuë́ë́|
+brillar|wä́ñé̱na̱|
+brincar|tú̱na̱ sútsút|
+brindar|kákuma̱, ma̱|(dar)
+brisa|si̱wá̱|
+brocha|pacha̱klä|
+brocho|paúlë́|
+brom|jírírírí|
+bromear|kjä́bitä, yáwa̱|
+bromelia epífita|tjí̱s|
+brotado, -a|ju̱lú̱ú̱|(con ronchas)
+brotar|jolóna̱, shölö́na̱, tsikína̱|(germinar)
+brote|pë́rí, shölö|(retoño)
+brujo|ká̱ka̱ma̱|
+bruto|yulë́|
+buche|juyá|
+bueno|báá, bä́i, jé̱r báá|
+buey|tsalá|
+búho|mó̱kú̱|
+búho armadillo|tsuí mó̱kú̱i̱|
+búho blanco|shukë́ mó̱kú̱i̱|
+búho café|köö́|
+búho de caña brava|juká mó̱kú̱i̱|
+búho grande|tsuíkúkú|
+búho penachudo|buturu, buturu mó̱kú̱i̱|
+búho saíno|kasirí mó̱kú̱i̱, kasiríwák|
+búho urutaú|súlák|
+buitre|oló|
+bulla|á̱na̱, bulána̱, kjóyína̱|(hacer ~)
+bulto|dälí|
+burbuja|juyë́lí|
+burío blanco|ksálí|
+burío colorado|ulu|
+burío ratón|skulá|
+burlar|wä́yuä|
+burlarse|ja̱ñé̱tsä|
+burro|kalwá|
+buscar|yulä|
+buscar comida|bälí yulä|
+busto|tsú|
+caballero|jäyí|
+caballo|kalwá|
+cabalonga|dúna̱|
+cabaña|ju|
+cabécar|ditsä́|
+cabécar|ktä ditsë́i|(hablar ~)
+cabécar|ditsä́ ktë́i|(idioma)
+cabecear|tsá̱mó̱tkä|(por sueño)
+cabecera|täwä́|(de un río)
+cabecilla|tsá̱kú̱i̱, wä́kiri|
+cabecirrojo|Duálkä dúi|(pájaro)
+cabellera|tsá̱kú̱ kä́|
+cabello|tsá̱kú̱ kä́|
+caber|tkä|
+cabeza|tsá̱kú̱|
+cabeza de agua|kata ka|(con ~)
+cabezón|së́ñá̱|(pájaro)
+cabo|wä́kuchí|(extremo)
+Cabritas|Báklä|(estrellas)
+cabro de monte|due|
+cabuya|bís, ja̱ma̱|
+caca|ñá̱|
+cacao|tsirú|
+cacao|Sulá wä́|(primera cosecha de ~)
+cacao blanco|tsirú surúna̱|
+cacao criollo|sapálbä|
+cacao de ardilla|ku̱na̱ tsirú|
+cacao de montaña|tsolo|
+cacao morado|tsirú má̱tka|
+cacao pataste|sapálbä|
+cacaotal|tsirú yäkä́|
+cacarear|á̱na̱|
+cacerola|ú̱|
+cachete|já̱kätä́|
+cacho|dulá|
+cachorro|púpú, yaba/yawa|
+cacique|já̱shkú̱|(pájaro)
+cada rato|jírä jírä|(a ~)
+cada uno, -a|bë́na̱, bikö́le, kalabë́|
+cadáver|dúlë́wa̱, nú̱l|
+cadera|ñá̱k täwä́|
+caer|já̱na̱|
+caer|já̱wa̱|(hacer ~)
+café|bächíta|(bebida)
+café|bacháá|(color)
+cafetal|bächíta klä́ yäkä́|
+cafezusco, -a|bukulúú, yökö́ö́|
+cagar|ñá̱ wä|
+caimán|tolók|
+caja|jilé jiäklä|
+calabazo, -a|kökö́, me̱|
+calalú|bábá|
+calambre|píslí|
+calambres|butana̱, karána̱|(sufrir ~)
+calandria|talalák|
+calavera|tsá̱kú̱ chichë́i|
+calcular|bikë́tsä|
+caldo|diä́/riä́|
+calendario|tulu su̱a̱klä|
+calentar|báwa̱, pabáwa̱|
+calentar|bána̱, bálína̱|(el clima)
+calentura|juë́r|
+calentura|kolowa̱|(causar ~)
+calentura|kolona̱|(tener ~)
+caliente|bálíí, olóó|
+caliente|báshkirí|(muy ~)
+callado, -a|bítawa, kéé, sásá|
+callar|si̱wá̱ tiä|
+callo|kärë́i|
+callosidad|kärë́i|
+calmado, -a|bíí, bítawa|
+calmar|jé̱rbä́iwa̱, pablä, jé̱rpablä, jé̱rshë́wa̱|
+calmarse|sé̱na̱ bítawa|
+calor|pabána̱|(tener ~)
+caluroso, -a|bálíí|
+calvo, -a|ja̱lí̱syë́, na̱lí̱í̱|
+calzado|klä́ jiäklä|
+calzón|klë́iklä ni̱kí̱|
+calzoncillo|klë́iklä ni̱kí̱|
+cama|ja̱ká̱|
+camaleón café|kal yóbikö́|
+camaleón multicolor|ka̱lí̱wí̱n|
+camaleón rayado|yísholók|
+camarón|sók|
+camarón burro|kuyë́r|
+camastre, -o|ja̱ká̱|
+cambiar|ma̱né̱wa̱|(permutar)
+cambiar|iáwa̱|(transformar)
+cambute|dúk|
+caminar|shkä|
+camino|ña̱la̱, shkäklä|
+camisa|páiklä|
+camote|jalba|
+camotillo|kuë|
+campana|dö́r|(árbol ~)
+can|chíchi|
+cana|tsá̱kú̱ kä́ surúú|
+canasta|kjö́, kokóblä|
+canasta pequeña|kärë|
+canasto|jába|
+cancelar|tju̱a̱, patju̱a̱|(pagar)
+canción|ksë́|
+candela|tsi̱ni̱|
+candelilla|duawák|
+candelita collareja|kjö́l dúi|
+canelillo|ma̱|(planta)
+canelo|buka|(árbol)
+cangrejo|yuí|
+cangrejo de bajura|ka̱rá̱r yuí|
+cangrejo de mar|däyë́ yuí|
+cangrejo de río|díklä́ yuí|
+canilla|saré|
+canilla negra|bukulúkälík|(planta)
+canoa|ko̱no̱|
+canoso, -a|bukulúú|
+cansado, -a|jälbë́na̱, shtirílë́wa̱|
+cansar|shtiríwa̱|
+cansarse|shtirína̱|
+cantar|ksä|
+cantar|ksë́tsä|(a alguien)
+cantar|ksë́wa̱|(hacer ~)
+cantimplora|díklä́ tsa̱klä|
+cantina|dí yäklä juí|
+canto|ksë́|
+canto curativo|ku̱le̱|
+canto de cosecha|jörö́|
+cantor|ksä|
+cantor funerario|ksäklä|
+caña agria|kulík, due páshtä́|
+caña blanca|uká, uká klä́|
+caña brava|uká, uká klä́|
+caña de azúcar|páshtä́|
+caña de Castilla|uká, uká klä́|
+caña de danta|duíbulu|
+caña de indio|na̱í̱ páshtä́|
+cañal|páshtä́ klä́|
+cáñamo|bís, ja̱ma̱|
+cañaveral|páshtä́ klä́|
+caobilla|dachákí|
+capacidad|wíklä|
+capar|kíwä́ biä ja̱mi̱|
+caparazón|kjuä́|
+capataz|tsá̱kú̱i̱, wä́kiri|
+capear|cha̱|
+capitular|jé̱k já̱wa̱|(rendirse)
+capturar|kukä|
+capuchino|jók|(mono)
+capulín|të́swa|(árbol)
+capullo|tsítsía wä́|(de una flor)
+cara|wä́, wä́ ktä́|
+caracol de mar|dúk|
+caracolito de montaña|kipë́, yóksoro|
+carácter|pa|
+carbón|yökö́lbí|
+carbunclo|bikö́|
+cárcel|sä jiäklä juí|
+cardenal|dälí|(du)
+cardosanto|pípíwä́|
+carga|dälí|
+cargar|tsa̱|
+cargar|bukana̱ká̱|(al hombro)
+cargar|cha̱ká̱|(con la cabeza)
+cargar|chicháwa̱|(hacer ~)
+cariblanco|jók|(mono)
+cariblanco|sirbí|(pecarí)
+caricias|pë́iña̱, shká̱líblä|(hacer ~)
+cariño|shká̱lí|
+cariñosamente|shká̱líblë́ wa|
+carnada|ni̱ma̱ kukäklä|
+carne|yaká|
+caro, -a|därë́rë́, säkë́i ta tá̱i̱|(costoso)
+caro, -a|dikä́/rikä́|(querido)
+carpeta|äyë́ kjuä́ tsa̱klä|
+carpinterillo|ta̱né̱né̱wák|(pájaro)
+carpintero|tsáre|(pájaro)
+carrizo de montaña|kabé, pölö́|
+cartera|jilé tsa̱klä|
+cas|shó̱lí̱|
+casa|ju|
+casa alargada|ju aláki|
+casa cónica|ju jäyírí, ju tsi̱ní̱i̱|
+casado, -a|sé̱lë́wa̱|
+casarse|sé̱na̱|
+cascabel|kiklá tkäbíi|(serpiente)
+cascada|yö́l|
+cascajo|ják kó̱lë́|
+cáscara|kjuä́|
+casco|jula ktä́, klä́ ktä́|(de un equino)
+casco|tsá̱kú̱ kí̱tkë́na̱|(para la cabeza)
+casi|élkjë́ ra, tsí̱ne̱ ra, yë́ë́, yë́wa̱|
+caspa|só|
+castigar|wä́duláwa̱, wä́duláné̱wa̱, wä́ma̱lé̱cha̱|
+catarata|yö́l|
+catarro|tjó|
+cauce seco|jái tä́rí|
+caucel|kjo̱nó̱ na̱mé̱i̱|
+caucho|tsi̱ni̱ yaká|
+caudaloso, -a|yö́lí ébä|
+causa|nu̱í̱|(motivo)
+causa de|kí̱/kí̱ka, bata kí̱, kju̱é̱i̱ kí̱|(a ~)
+cautela|jé̱r kí̱, tsá̱na̱, wä́bla wa|(con ~)
+cautelosamente|bítawa, kéé, sásá|
+cavar|biä|
+cavilar|bikë́tsä, jé̱ríkä, ká̱bikë́tsä|
+cazador|yë́ria|
+Cazador de dantas|Jóksala|
+cazar|bälí yulä, ká̱ já̱r yulä, yë́blä|
+cazar|kí̱sä, yë́iwa̱|(acechando)
+cazuela|ú̱|
+cebar|óné̱wa̱|
+cebollín|bís|
+cedazo|shälë́i|
+cedro amargo|tëkälík|
+cedro colorado|ulúk|
+cedro macho|tëkälík|
+ceibo|ku̱lí̱|
+ceja|wä́ kä́|
+celaje|Sulá pápá|
+cele|spá̱na̱|
+celeste|siö́ siö́|
+celo|pabána̱|(ponerse en ~)
+celos|sibí|
+celos|sibí ta|(tener ~)
+celoso, -a|sibína̱|(ponerse ~)
+cementerio|pö́|
+cemento|ják yaká|
+ceniza|mu̱lí̱tä|
+ceniza pegajosa|yökö́ wä́ ñé̱i̱|
+centro|bala|(parte interior)
+centro|mó̱, shá̱á̱|(punto central)
+centro de un árbol|dolói|
+cepillo|wasukana̱|
+cera de abeja|buluñá̱|
+cera del oído|kukä́ ñé̱i̱|
+cerbatana|kal mó̱klë́i|
+cerbatanero|kulá, mó̱r|(árbol)
+cerca|aléma̱na̱|(no lejos)
+cerca|bë́wák kjä́tkäklä, ju kjä́tkäklä|(valla)
+cerca de|kja̱ne̱ka|
+cercar|kjä́tkä|
+cercenar|tiä|
+cercha|shkë́ká̱|
+cerdo, -a|kö́chi|
+cerebro|tsá̱ ñé̱i̱|
+cerezo de montaña|tsibä́rkä|
+cerillo|bërkä|(árbol)
+cerillo|yökö́ wä́káwa̱klä|(fósforo)
+cero|jía̱ni̱|
+cerrado, -a|kjä́shtë́lë́wa̱|
+cerradura|ju kjä́shtäklä|
+cerrar|itana̱, kjä́shtä|
+cerro|bata, ká̱ bata, ká̱ täwä́, ká̱tsä, ká̱tsä bata|
+cesar|wä́shë́wa̱|(interrumpir)
+cesar|é̱wa̱, é̱né̱wa̱|(terminar)
+cesos|tsá̱ ñé̱i̱|
+cesta|kjö́, kokóblä|
+chachalaca|mi̱chó̱k|
+chamán|jawá|
+chamuscar|dälä́wa̱|
+chancho de monte|sirbí|
+chancho, -a|kö́chi|
+chapulín|bitsikí|(insecto)
+charco|dö́|
+charlar|pákä, ká̱pákä|
+charlatán|jérjér|
+charral|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|
+chayote|jár wä́|
+chayotero|chá|(pájaro)
+cherenga|shulë́k|
+chicha|dí|
+chicha ceremonial|dië́i|
+chicha dulce|dí bolóó|
+chicha fuerte|dí shkóó|
+chichada|dië́i yä|(hacer una ~)
+chicharra|yátaré|
+chichera|duku|
+chichimora|dúna̱|
+chico, -a|yaba/yawa|(niño, -a)
+chico, -a|tsí̱ne̱, tsí̱ne̱kla|(pequeño)
+chidra|tka̱má̱|
+chiflar|kakju̱a̱, shuík yuä|
+chilamate|burru, shu̱á̱k|
+chile|shá|
+chile bravo pequeño|të́sh|
+chile dulce|shá bolóna̱|
+chile picante amarillo|báka shá|
+chile picante rojo|shá täkíí|
+chillar|á̱na̱|(gritar)
+chillar|ji̱a̱|(llorar)
+chinche|sháwák|
+chinchinero|tsirúrú dúi|
+chinear|jé̱rpablä, jé̱rshë́wa̱|
+chingo, -a|julíí, julísyë́, payë́lë́|
+chipe trapador|kipë́ dúi|
+chiquero|kö́chi juí|
+chiquillo, -a|yaba/yawa|(niño, -a)
+chiquillo, -a|tsí̱ne̱, tsí̱ne̱kla|(pequeño)
+chiquizá|bichö́l|
+chira|tsítsíi|(del banano)
+chirbala|kirë́kö|
+chiricano, -a|bire|
+Chirripó|Duchí|
+chirriposeño|Duchíwák|
+chispa|wä́ kata|
+chispear|wä́kána̱|
+chistes|kjä́bitä|(decir ~)
+chiza|ku̱na̱|
+chizo|chí̱kó̱|(pájaro)
+chocar|të́na̱|
+chocolate|tsirú riä́|(bebida)
+chocolate|tsirú yaká|(sólido)
+chofer|wä́buträ|
+chompipe|cho̱|
+chonta de palmito amargo|ja̱lá̱|
+chonta de palmito dulce|kúk|
+chorcha negriamarilla|oló rúi|
+chororó|sokorró|
+chorrear|tkä|
+chorro|yö́l|(de agua)
+choza|ju|
+chucear|tkä|
+chucuyo|kätsú|
+chupapiedras|ják ni̱ma̱|
+chupapiedras cabezón|shö́ktë|
+chupar|kúyä|
+chupar flores|tsítsía wä́ruka yä|
+chupar sangre|pí yä|
+churristate|kukä́jkä́|
+cicatriz|tä́rí|
+cielo|Sibö ju ktä́, Siö́r Má̱u̱r|
+ciempiés|ja̱mé̱täwák|
+ciertamente|á̱mi̱kjë́, tsú|
+cierto|yína̱|
+ciervo|mu̱lú̱rbí|
+cigarra|yátaré|
+cima|bata, tsá̱|
+cimarrón|ká̱ni̱kí̱wák|
+cinco|skí̱blä́, skí̱l, skí̱lwä́, skí̱lka, skí̱lwí̱n, skí̱täwä, skí̱tkä, skí̱yäkä|
+cinco días|ské̱i̱kía|(dentro de ~)
+cinco días|ká̱ tkë́ikí̱|(durante ~)
+cinco días|skalí|(hace ~)
+cinco en cinco|skí̱blä́ skí̱blä́, skí̱l skí̱l, skí̱lwä́ skí̱lwä́, skí̱lka skí̱lka, skí̱lwí̱n skí̱lwí̱n, skí̱täwä skí̱täwä, skí̱tkä skí̱tkä, skí̱yäkä skí̱yäkä|(de ~)
+cinta|wamá̱blë́na̱|
+cintura|kipa|
+cinturón|kipa mu̱a̱klä|
+circular|shkä|(andar)
+circular|jákwë́ika, shkiríí, shkirítkë|(redondo)
+clan|ditsë́i wä́|
+clara de huevo|balálí díklë́i|
+claro, -a|yë́ë́|(comprensible)
+claro, -a|olóó|(despejado)
+clase|ma̱né̱shtä|(de qué ~)
+claudicar|jé̱k já̱wa̱|(rendirse)
+clavar|wä́tiä|
+clavo|kal wä́tiäklä|
+clima|ká̱|
+cloaca|ñá̱ mi̱na̱kläwa̱|
+clusia|sulë́rka|
+coagular|kóna̱|
+coatí|sirák|
+cobarde|suáné̱bíl|
+cobija|käpäklä|
+cobijar|pashuä|
+cobrar|nu̱í̱ bäkä, ña̱né̱wa̱|
+cocer|älíwa̱|
+cocido, -a|älílë́|
+cocinado, -a|älílë́|
+cocinar|älíwa̱, ú̱ älíwa̱|
+cocodrilo|tiri|
+cocuyo|bikö́|
+codo|jula ñá̱k|
+codorniz|yölbë|
+coger|kukä|(agarrar)
+coger|ñá̱ tkä|(copular)
+coger|kíta̱na̱, kíta̱né̱wa̱, shtä|(recoger)
+cogollo|jár, täwä́|
+cojeando|já̱sjá̱s|
+cola|ma̱lé̱k|
+cola|ñá̱j kä́|(de un ave)
+colador|tá̱, wä́ju̱a̱klä|
+coladora de chicha|ta̱mi̱|
+colar|wä́ju̱a̱, tuä|
+colchón|käpäklä suína̱|
+colchón tradicional|barár|
+colgado, -a|kalmo̱|(estar ~)
+colgar|kichatkä, ku̱a̱, kú̱né̱wa̱, mu̱a̱|
+colibrí|ma̱tsu̱|
+cólico|ñá̱ butana̱|(sufrir ~)
+colina|yölbë|(ave)
+colina|ká̱ ukä́|(loma)
+colindancia|ká̱ kjä́tkäkläsa̱|
+colisionar|të́na̱|
+collar|kulí mu̱a̱klä, suí wä́|
+collar sagrado|tju̱á̱|
+colmena|bukalá ju|
+colmillo|ka tälík|
+colocado, -a|dälä́na̱|(mal ~)
+colocar|jiä|(en un recipiente)
+colocar|ma̱, sé̱né̱wa̱|(poner)
+colocar|tkä|(situar)
+color|pa|
+coloradilla|kachálíwák|
+colorado, -a|má̱tka|
+columna|ju kachikíi|
+columna vertebral|täkí, tsí̱ wata chichë́i|
+columpiar|ju̱a̱|
+comadreja|jímá̱k|
+comal|jilé psha̱klä|
+combinar|ji̱á̱bikä, ji̱á̱kä, ji̱á̱tiä, shá̱buträ, wä́buträ|
+comején|pjälí|
+comenzar|bána̱, wa̱mi̱|(a hacer)
+comer|bälí shä, yäkä|
+comer|ña̱|(algo blando)
+comer|kätä|(algo duro)
+comer|chä, chë́wa̱|(dar de ~)
+comer de primero|tsá̱ña̱|
+comer en plato aparte|kjä́butsä, kjë́ibutsä|
+comerciar|tju̱á̱blä|
+comercio|jilé tju̱a̱klä juí|(tienda)
+cometer|wákblä, wa̱|
+comezón|burrú|
+comezón|pabolówa̱|(causar ~)
+comezón|pabolóna̱|(tener ~)
+comida|yäkäklä|
+comida|walí|(bocado de ~)
+comida|bälí yulä|(buscar ~)
+comida|dälí tju̱a̱|(comprar ~)
+comida|chä, chë́wa̱|(dar ~)
+comida|wachë́wa̱|(repartir ~)
+cómo|jíshtä́|(descriptivo)
+como|yë́|(en forma de)
+cómo|ma̱í̱kä́i, ma̱né̱kä́i|(explicativo)
+como|kä́i|(igual a)
+como|sú̱ta|(parecido a)
+cómodo, -a|bä́i|(confortable)
+cómodo, -a|kújkúna̱|(de precio)
+compadecer|dälä́na̱|
+compañero, -a|wapë́|
+compartir|kákuma̱|
+competir|má̱blä|
+complacer|jé̱rsë́wa̱, wä́bätsä|(deleitar)
+completamente|pásä, tájá, yë́s|
+completar|parwä|
+completo|pásä, yë́s|(por ~)
+completo, -a|kalabë́|
+complicado, -a|shá̱jië́lë́ká̱|
+componer|bä́iwa̱, bä́iné̱wa̱, parwä, täkíwa̱, wä́tkä|(arreglar)
+comportarse|ká̱sé̱né̱wa̱|
+comprar|tju̱a̱|
+comprar comida|dälí tju̱a̱|
+comprender|jé̱r ku̱a̱|
+comprobar|má̱blä|
+comunicar|jé̱rjá̱wa̱, shä|
+comunidad|ké̱i̱|
+con|da/ra|(de compañía)
+con|wä́së́, wä́së́ka|(de conducir)
+con|wa|(de instrumento)
+con|ta|(de poseción)
+con cuidado|jé̱r kí̱, tsá̱na̱, wä́bla wa|
+conceder|ma̱|
+concha de mar|pshá|
+concluir|é̱wa̱, é̱né̱wa̱|
+concreto|ják yaká|
+condimento|yäkäklä jalawa̱klä|
+conduercir|ju̱a̱, wä́buträ|(manejar)
+conejo|suí|
+conejo doméstico|suí ká̱ étkä|
+confinar|yälíwa̱|
+confundir|shá̱jiä|(enredar)
+confundir|shiríwa̱|(no distinguir)
+confundirse|shirína̱|
+confuso, -a|shá̱jië́lë́ká̱|
+congelado, -a|tsé̱lë́wa̱|
+congelar|tsé̱wa̱, tsé̱né̱wa̱|
+congestionarse la nariz|yík bana̱|
+congo|watimá̱la|(banano)
+congo|na̱ké̱|(mono)
+congolo corazón|kapá|
+conjuntamente|ñá̱ wä́saka|
+conmigo|yís da|
+conmoverse|dälä́na̱|
+conocer|su̱a̱|(haber visto)
+conocer|júña̱|(saber)
+conocimiento|si̱wá̱, túma̱la̱|
+consagrar|chákä|
+conseguir|ku̱a̱|
+consejo|paktä|(dar ~)
+consentir|jé̱rpablä, jé̱rshë́wa̱|(chinear)
+consentir|jä, kiä|(permitir)
+conservar|bälä, ju̱a̱ta̱na̱|
+considerar|bikë́tsä, jé̱ríkä, ká̱bikë́tsä|(pensar)
+considerar|dälä́tsä, olóitsä|(respetar)
+consistir|dä/rä|
+consolar|jé̱rpablä, jé̱rshë́wa̱|
+constelado, -a|kächiríí|
+construir|yuä|
+consultar|chákä|
+consumir|é̱wa̱, é̱né̱wa̱, wä́tuíwa̱|(gastar)
+consumir|wä́tä́biä|(zambullir)
+consumirse|é̱na̱, wä́tuína̱|(gastarse)
+consumirse|tsá̱tkä, wä́tä́bína̱|(zambullirse)
+contar|shtáwa̱|(números)
+contar|pákä, ká̱pákä|(una historia)
+contemplar|su̱a̱|
+contener|wä́kukä|(detener)
+contener|tsó̱|(tener)
+contentar|së́wa̱, së́wa̱ báá, tjíwa̱|
+contentarse|jé̱rbä́ina̱, së́na̱, së́na̱ báá, tjína̱|
+contento, -a|a̱ná̱á̱, jérjér|
+contestar|kúkä|
+contigo|bá ra|
+continuación|kjë́a, kjë́apa, tä́ kapa, ukä́ ska|(a ~)
+continuamente|jírä jírä|
+contra|kí̱/kí̱ka|
+contrayerba|mó̱kälík|
+contribuir|kí̱ma̱|
+convencer|jé̱rkië́wa̱|
+convenientemente|tsú|
+conversar|pákä, ká̱pákä|
+convertir|iáwa̱|
+convertirse|iána̱|
+convidar|kjë́ishä|(compartir)
+convidar|ma̱, kákuma̱|(dar)
+convidar|kiä|(invitar)
+cónyuge|sé̱na̱klä|
+copalchí|ja̱kú̱|
+copete|wä́ kä́|
+copete de un ave|të́bälí|
+copetón|shuík|(pájaro)
+copiar|mé̱i̱ yuä|
+copioso, -a|jolóó|
+copular|ñá̱ tkä|
+coquetear|wä́bätsä|
+coral|bolo tkäbíi|(culebra)
+coralillo|pítsirí|(planta)
+corazón|dolói|(centro duro)
+corazón|me̱wä́, túma̱la̱|(órgano)
+corazón|bala|(parte interior)
+cordel|ksá|
+cordón|ksá|
+cordón umbilical|mó̱ kicha|
+cordoncillo|á̱li̱k|(planta)
+cornizuelo|jökö́k|(escarabajo)
+coronilla|tsá̱ bata|
+corpulento|mu̱lí̱í̱, skolóó, yakáá|
+corral|kalwá jiäklä|
+correcto|bulë́ë́, bulë́wa̱|
+corregir|parwä|
+correr|ju̱a̱|(despedir)
+correr|juluna̱|(dos o más)
+correr|juluwa̱|(echar a varios)
+correr|tu̱a̱|(echar)
+correr|tú̱na̱|(trotar)
+corretear|ma̱lé̱yuä|
+cortar|tiä|
+cortar en pedazos|bikä|
+cortarse|kóna̱|(cuajar)
+cortarse|shká̱na̱|(herirse)
+cortejar|jé̱rkië́wa̱, jé̱rma̱, kjä́rië́kä, tä́jiä|
+cortés|jé̱r báá|
+corteza|kjuä́|
+corto de rabo|chi̱kó̱ó̱|
+corto, -a|tirö́ö́|(de ropa)
+corto, -a|kújkúna̱|(en el tiempo)
+corto, -a|tsí̱ne̱|(pequeño)
+corva|klä́ birró|
+cosa|jilé, wa|
+cosecha|jolóna̱, wä́wa̱|(dar ~)
+cosecha|Sulá wä́|(primera ~)
+cosecha|jolówa̱, wä́wa̱|(recoger la ~)
+coser|bätsä, wä́bätsä|
+cosquillas|kipa|
+cosquillas|biä|(hacer ~)
+costa|kjä́, däyë́ kjä́|
+costado|éktá, kakirë́i, sha̱lé̱|
+costal|dälí jiäklä, jilé jiäklä|
+costar|ña̱né̱wa̱, tju̱a̱|
+costilla|parré|
+costoso, -a|därë́rë́, säkë́i ta tá̱i̱|
+costroso, -a|pshö́ö́|
+cotorra|kjalá|
+coxis|sulúr|
+coyote|chíchilá|
+cráneo|tsá̱kú̱ chichë́i|
+crear|yuä|
+crecer|jé̱na̱, kibína̱, kë́na̱|
+crecido|kata ka|(un río)
+creer|kúkä|(a alguien)
+creer|bikë́tsä, ká̱bikë́tsä|(algo)
+crema|dala dala|(color)
+crema|jaba jaba|(sopa espesa)
+crepúsculo|ká̱mí̱s, ká̱mí̱skla|
+crespo, -a|ma̱chi̱ní̱í̱|
+cresta|darrá|
+cría|yaba/yawa|
+criar|jé̱né̱wa̱, juané̱wa̱|(animales)
+criar|kë́wa̱, kibíwa̱|(personas)
+crisálida|kuakua si̱á̱|
+cristalino, -a|surúú|
+crudo, -a|spá̱na̱|
+cruel|jé̱r yakéi|
+crujir|bulána̱|
+cruzar|shá̱buträ|(mestizar)
+cruzar|bakána̱sa̱, tkäsa̱|(pasar)
+cuac|ják ják|
+cuaderno|äyë́, äyë́ kjuä́|
+cuadra|kalwá juí|(establo)
+cuadrado|arásh, shó|(plátano)
+cuadrado, -a|kjä́tkë́lë́sa̱|
+cuajar|kóna̱|
+cuajar|kóné̱wa̱|(hacer ~)
+cuajiniquil|surí|
+cuál|ma̱né̱|
+cualquier forma|kjë́rmi̱ta|(de ~)
+cualquier lugar|ká̱ bikö́le, ma̱í̱tjä́|(en ~)
+cualquier momento|bë́rbë́rírí, jíshtä́lera, ma̱í̱skale|(en ~)
+cualquiera|yilé|
+cuando|bikö́kjë́, da/ra, mí̱ká̱|
+cuándo|bikö́kjë́, mí̱ká̱|
+cuando|ma̱í̱lera|(de vez en ~)
+cuántos|bíblä́, bíl, bílwä́, bílka, bikö́, bítäwä, bítkä, bíyäkä|
+cuatro|tkíblä́, tkíl, tkílwä́, tkílka, tkílwí̱n, tkítäwä, tkítkä, tkíyäkä|
+cuatro días|tké̱nkía|(dentro de ~)
+cuatro días|ká̱ ma̱ñí̱i̱kí̱|(durante ~)
+cuatro días|kalí|(hace ~)
+cuatro en cuatro|tkíblä́ tkíblä́, tkíl tkíl, tkílwä́ tkílwä́, tkílka tkílka, tkílwí̱n tkílwí̱n, tkítäwä tkítäwä, tkítkä tkítkä, tkíyäkä tkíyäkä|(de ~)
+cubrir|kí̱shuä, kí̱tiä, kjä́tiä, kjä́shtä, pashuä|
+cucaracha|sótkä|
+cucaracha casera|ju sótkë́i|
+cucaracha de montaña|ká̱ sótkë́i|
+cucaracha de tierra|í̱shäkä́ sótkë́i|
+cucarachero|ju dúi, juwák|(soterré)
+cucarachón de la casa|chá̱nchía|
+cucarachón de montaña|sólpa|
+cuchara|wañá̱na̱|
+cucharón|shapátkä|
+cuchichear|ktä sásá|
+cuchillo|tebélí|
+cuclillas|ñá̱jkí̱|(de ~)
+cucurucho|tsá̱ bata|
+cuello|kulí kicha|
+cuenca del río|dochói|
+cuerda|ksá|
+cuerda de pescar|bikölö́ kicha|
+cuerno|dulá|
+cuero|kjuä́|
+cuerpo|pa|
+cuesta|ká̱ kata|
+cueva|ká̱ já̱r|
+cueva|wä́ña̱la̱|(entrada de una ~)
+cuidado|jé̱r kí̱, tsá̱na̱, wä́bla wa|(con ~)
+cuidado|tsá̱na̱, yö́|(interjección)
+cuidador|kjä́ná̱na̱, pasu̱a̱|
+cuidadosamente|jé̱r kí̱, tsá̱na̱, wä́bla wa|
+cuidar|kjä́ná̱na̱, pasu̱a̱|
+cuijen|korróó|
+cuita|ñá̱lí|
+culantro|chikória|
+culebra|tkäbë́|
+culebra comehuevos|tsiö́ tkäbíi|
+culeca|bána̱|(estar ~)
+culo|ñá̱m bata|
+culón|tsi̱ní̱í̱|
+culpa|nu̱í̱|
+culpa de|kí̱/kí̱ka, bata kí̱, kju̱é̱i̱ kí̱|(por ~)
+culpar|yakéi wa̱|
+cultivar|jé̱né̱wa̱|(producir)
+cultivar|tä́biä, tkä, ma̱|(sembrar)
+cultivarse|jé̱k yuä|(educarse)
+cumbre|bata, tsá̱|
+cumplir años|duás dä|
+cundir|jiä|(llenar)
+cuñada|ma̱|(de una mujer)
+cuñado|duá|(de un hombre)
+cuñado, -a|duä́ kutä́|(del sexo opuesto)
+cura|chuí|(sacerdote)
+curar|chákä|(consagrar)
+curar|bä́iwa̱, bä́iné̱wa̱, täkíwa̱|(sanar)
+curare|tirö́|
+curaré|kälbí|(plátano)
+curarse|bä́ina̱, bä́iné̱na̱|
+curioso, -a|júña̱bíl|
+curré|jurés|(tucán)
+curvado, -a|búlë́wa̱, shkú̱lë́wa̱|(doblado)
+curvado, -a|dulë, shkú̱lë́wa̱|(ondulado)
+curvar|buä, shkú̱wa̱, shkú̱lë́né̱wa̱|
+curveado, -a|bächiríí, ku̱lí̱í̱, shkú̱lí shkú̱lí|
+curvo, -a|búlë́wa̱|
+cusingo|ma̱tsí̱k|
+custodiar|kjä́ná̱na̱, pasu̱a̱|(cuidar)
+custodiar|bälä|(guardar)
+custodiar|sé̱né̱wa̱|(tener en la casa)
+cusuco|tsuí|
+cuyeo|shäpä́k|
+daga|tebélí yaba|
+dama|aláklä, ta̱mi̱|
+danta|na̱í̱|
+danzar|yakéi|
+dañar|mé̱wa̱, wë́ikä, yakéi wa̱|(hacer daño)
+dañar|shká̱wa̱, shká̱né̱wa̱|(herir)
+dañino, -a|yakéi|
+dar|ma̱, kákuma̱|(regalar)
+dar cosecha|jolóna̱, wä́wa̱|
+dar de comer|chä, chë́wa̱|
+dar de mamar|tsú ma̱|
+dar forma|ksë́wa̱|
+dar patadas|tiä klä́ wa|
+dar permiso|ká̱ ma̱|
+dar recado|batashä|
+dar vuelta|bolkí yulä, säkë́i yulä|(ser infiel)
+dar vueltas|wä́buträ, wä́shkiríwa̱|
+darse cuenta|júña̱|
+darse por vencido, -a|jé̱k já̱wa̱|
+dátil|ma̱nsá|(banano ~)
+de|ka, ska|(locativo)
+de|cha|(posesivo)
+de acuerdo|bä́i rä, jä́ä́|
+de cualquier forma|kjë́rmi̱ta|
+de cuclillas|ñá̱jkí̱|
+de dónde|ma̱í̱ka, má̱ka|
+de este lado|jí kata|
+de igual forma|ñá̱ébä|
+de lado|éktá yë́|
+de pie|klä́ kí̱ka|
+de pie|kaldu|(estar ~)
+de qué manera|ma̱í̱kä́i, ma̱né̱kä́i|
+de qué tamaño|bikö́, bikö́kla|
+de repente|má̱lísä, paláá, pö́ktë́i|
+de rodillas|köchö́wä́ kí̱|
+de un solo|paláwa̱, yë́bä|
+de viaje|jékjë́, pásä|
+debajo de|ni̱kí̱ ka, ni̱kí̱ na̱|
+deber|ña̱né̱wa̱|(adeudar)
+deber|já̱na̱, ká̱wä́ta, kiana̱|(tener que)
+débil|jälbë́na̱, ja̱ú̱na̱|
+debilitar|ja̱lma̱wa̱|
+decaído, -a|shi̱á̱na̱sí̱|
+decapitar|tsá̱kú̱ tiä|
+decepcionado, -a|dokólë́wa̱, jé̱riálë́wa̱|
+decepcionar|jé̱riáwa̱|
+decidir|bikë́tsä|
+decir|shä|
+decir chistes|kjä́bitä|
+decir falsedades|ku̱lí̱wa̱|
+decir mentiras|ká̱yuä|
+decir vulgaridades|kjä́bitä|
+declarar|shä|
+decretar|ká̱wë́i ma̱|
+dedo de la mano|juláskú|
+dedo del pie|kaláskú|
+defecar|ñá̱ wä|
+defender|kju̱é̱i̱tkë́tsä, tsá̱tkä, wë́tsä|
+definitivamente|jékjë́|
+defraudado, -a|dokólë́wa̱, jé̱riálë́wa̱|
+defraudar|jé̱riáwa̱|
+degollar|kulí kicha tiä|
+dejar|jä, ju̱a̱ta̱na̱|
+dejar en el suelo|bäkälä|
+dejar podrirse|tjabáwa̱|
+dejar sazonando|tälë́wa̱|
+dejarse|ñá̱ jä cha̱|(divorciarse)
+del mismo lado|éktá yë́bä|
+del otro lado|á̱mi̱ kata|
+delante de|wä́tsá̱|
+delatar|kjátiä|
+delgado|parréé, síma̱na̱, sí̱rdáá|
+delicado, -a|shi̱á̱na̱sí̱|(de salud)
+delicado, -a|dulúú|(tierno)
+delicioso, -a|ja̱má̱á̱, kjë́i ta, ma̱lá̱á̱|
+delirar|yulë́ të́na̱, tsá̱kú̱ shë́ná̱wa̱|
+demacrado, -a|kabíí, säbë́ë́|
+demandar|kjátiä|
+demasiado, -a|bë́wa̱, dälä́ä́, é̱na̱, kibíí, tá̱i̱|
+demente|yulë́|
+demoler|butsä tkä|
+demonio|bë́, bë́chí|
+demostrar|si̱wá̱ shä|(enseñar)
+demostrar|káshä|(hacer ver)
+dentado, -a|shälë́ë́|
+dentista|sá ka bä́iwa̱|
+dentro de|já̱r ka, na̱, na̱ka|
+dentro de cinco días|ské̱i̱kía|
+dentro de cuatro días|tké̱nkía|
+dentro de dos días|bóikía|
+dentro de poco|yë́wa̱|
+dentro de tres días|ma̱ñí̱nkía|
+dentro de un rato|jíarë, jíarëra|
+denunciar|kjátiä|
+depositar|ma̱ká̱|
+depredador|na̱mé̱i̱|
+deprimido, -a|jé̱riálë́wa̱|
+deprimirse|jé̱riána̱|
+derecho, -a|wö́mó̱|
+derramar|mi̱a̱, tkä|
+derramarse|tkë́na̱, watjuä|
+derretir|diawa̱, diané̱wa̱|
+derretirse|diana̱|
+derribar|já̱wa̱|
+derrumbar|ká̱ yë́wa̱|(un terreno)
+derrumbarse|ká̱ yë́na̱|(un terreno)
+desabrido, -a|bolo bolo, bolóna̱ bolóna̱|
+desafortunadamente|säli|
+desafortunado, -a|shána̱, jé̱riálë́wa̱|
+desagüe|díklä́ tkäkläsa̱|
+desalmado, -a|yakéi|
+desanimado, -a|dokólë́wa̱, jé̱riálë́wa̱|
+desanimar|dokówa̱, dokóné̱wa̱, jé̱riáwa̱, shi̱á̱wa̱, tkíwa̱|
+desanimarse|dokóna̱, jé̱riána̱, shi̱á̱na̱, tkína̱|
+desanudar|wä́yä|
+desaparecer|shë́na̱|
+desarmar|wä́yä tkä|
+desarreglar|wä́chu̱a̱|
+desarrollar|shä, wákblä, wa̱|(hacer)
+desarrollarse|jé̱na̱, kibína̱|(crecer)
+desatar|wä́yä|
+desbaratado, -o|butsë́lë́ tkë́lë́wa̱|
+desbaratar|butsä tkä|
+desbarrancar|ká̱ yë́wa̱|(un terreno)
+desbarrancarse|ká̱ yë́na̱|(un terreno)
+desbastar|ksha̱|
+desbordarse|tkë́na̱, watjuä|
+descansar|jé̱rä|
+descargar|payä|
+descartar|ksä, tulä|(desechar)
+descascarar|kju̱a̱, kjuä́tkä, kjuä́ kshä|
+descascarar|wä́biä|(a la uña)
+descascarar un árbol|kjuä́ kshä|
+descender|däwa̱, mi̱na̱wa̱|(ir abajo)
+descender|já̱wa̱|(poner abajo)
+descobijar|kí̱tsa̱ ja̱|
+descolgar|yä|
+descomponerse|wä́tuína̱|(de salud)
+descomponerse|äwë́na̱, jäína̱|(malearse)
+desconocido, -a|ká júñé̱lë́ kú̱na̱|
+descortezar|kjuä́ kshä|
+descoserse|kjä́yë́na̱|
+descuartizar|shá̱tkä|
+descubrir|kí̱tsa̱|(destapar)
+descubrir|ku̱a̱|(encontrar)
+descubrir|su̱a̱|(percatarse)
+descuidarse|jé̱rshë́na̱|
+desde|ka, ska|(locativo)
+desde|kana̱|(temporal)
+desdichadamente|säli|
+desdichado, -a|shána̱, jé̱riálë́wa̱|
+desear|kiana̱, shë́na̱|
+desechar|ksä, tulä|
+desembocadura|díklä́ ná̱k|
+desenredar|kjä́yä|
+desenrollar|ji̱á̱yä|
+desenterrar|yä|
+desenvolver|kjä́yä|
+desescamar|pakshä|
+desgajar|kshä|
+desgano|ka̱ní̱|
+desgarrar|kshä|
+desgracia|säli|(por ~)
+desgraciado, -a|yakéi|
+desgranar|wä́ksä|
+deshilachado, -a|shibúú|
+deshinchar|pajá̱wa̱|
+deshincharse|pajá̱na̱|
+deshojar|kä́ tiä|
+desierto, -a|já̱r ébä|
+desinflar|su̱é̱i̱ tkäwa̱sa̱|
+deslizarse|të́na̱|
+desmanar|kshä|
+desmayarse|wä́tuína̱|
+desmejorado, -a|kabíí, säbë́ë́|
+desmembrar|shá̱tkä|(descuartizar)
+desnudar|payä|
+desnudarse|jé̱k payä|
+desnudo, -a|julíí, julísyë́, payë́lë́|
+desocupado, -a|kjë́rmi̱ta|
+desollar|kjuä́biä, kjuä́ yä|
+desordenar|wä́chu̱a̱|
+despacio|jé̱na̱, jé̱na̱ jé̱na̱|
+desparramar|tulä|
+despedazar|shá̱tkä|(descuartizar)
+despedazar|butsä tkä|(destrozar)
+despedir|ju̱a̱|
+despedir un olor|jalana̱|
+despedirse|batashä|
+despegar|wä́yä|(arrancar)
+despejado, -a|jaláá|(sin maleza)
+despejado, -a|olóó|(sin nubes)
+despejar|sikä|
+despejar el camino|ña̱la̱ bata tiä|
+despejarse|sikana̱|
+despellejar|kjuä́biä, kjuä́ yä|
+despertar|shkí̱wa̱|
+despertarse|shkí̱na̱|
+despiadado, -a|yakéi|
+despierto, -a|ksë́, ksë́ka, shkí̱lë́ká̱|
+despiezar|shá̱tkä|(un animal)
+despiezar|wä́butsä|(un racimo)
+desplazar|dälíwa̱, wä́dälíwa̱|(mover)
+desplazarse|jé̱k dälíwa̱, jé̱k wä́dälíwa̱|
+desplegar|ji̱á̱tkä, shuä|
+desplumar|kä́ yä|
+despojar|bäkä|
+despreciable|jé̱r yakéi|
+despreciar|dokóitsä|
+después|kjë́a, kjë́apa, tä́ kapa, ukä́ ska|
+desquitar|tsa̱ ja̱mi̱|
+desquite|nu̱í̱|
+destapado, -a|kí̱tsé̱lë́|
+destapar|kí̱tsa̱, kjä́tsa̱|
+destazar|yaká sikä|
+destello|olói, shkabë́i|
+destrozado, -o|butsë́lë́ tkë́lë́wa̱|
+destrozar|butsä tkä|
+destruido, -a|butsë́lë́ tkë́lë́wa̱, wë́ikálë́wa̱|
+destruir|butsä tkä, wë́ikä|
+destusar|wä́ kshä, kjuä́ kshä|
+desvanecerse|wä́tuína̱|
+desvestir|payä|
+desviarse|mi̱na̱ kjó̱a̱|
+detener|wä́kukä|(atajar)
+detener|jiä|(poner preso)
+detenerse|wä́kolona̱|
+deteriorado, -o|butsë́lë́ tkë́lë́wa̱|
+deteriorar|butsä tkä|
+detestar|dokóitsä|
+detrás de|shäbë́ ka, tä́ kí̱, tä́ wa|
+deuda|nu̱í̱|
+devolución|nu̱í̱|
+devolver|cha̱ni̱|
+devolverse|bitäni̱, mi̱na̱ni̱|
+devorar|kätä|
+día|ká̱|(jornada)
+día|ká̱ ñé̱r wa, ká̱ piána̱|(durante el ~)
+día|ká̱ ñé̱na̱|(ser de ~)
+día siguiente|bulílí shtë́i|(al ~)
+diablo|bë́, bë́chí|
+dialogar|pákä, ká̱pákä|
+diálogo|pákë́, ká̱pákë́|
+diariamente|bulílí bulílí|
+diario|bulílí bulílí|(a ~)
+diario|dälí, ñá̱na̱|(víveres)
+diarrea|kjúwa̱|(causar ~)
+diarrea|kjúna̱|(tener ~)
+días|jé̱na̱ ra, jé̱na̱na̱ ra|(a los ~)
+días|ské̱i̱kía|(dentro de cinco ~)
+días|tké̱nkía|(dentro de cuatro ~)
+días|bóikía|(dentro de dos ~)
+días|ma̱ñí̱nkía|(dentro de tres ~)
+días|ká̱ tkë́ikí̱|(durante cinco ~)
+días|ká̱ ma̱ñí̱i̱kí̱|(durante cuatro ~)
+días|ká̱ shké̱i̱kí̱|(durante seis ~)
+días|ká̱ bóikí̱|(durante tres ~)
+días|skalí|(hace cinco ~)
+días|kalí|(hace cuatro ~)
+días|bö́lí|(hace dos ~)
+días|ma̱ñá̱lí|(hace tres ~)
+días|bulílí bulílí|(todos ~)
+dibujar|mé̱i̱ yuä, yuä tkä|
+dibujo|mé̱i̱|
+diccionario|ktë́ chu̱lí̱í̱ äyë́ kjuä́|
+dicho, -a|yílë́|
+diente|ka|
+dieta|bätsä|(tener ~)
+diferente|kjó̱a̱, kjó̱a̱ kjó̱a̱|
+difícil|därë́rë́|
+difunto, -a|bälë́lë́wa̱, dúlë́wa̱|
+diminuto, -a|tsí̱ne̱sí̱|
+dinero|i̱na̱klä|
+dios|Sibö, sä kë́klä|
+directo|bulë́ë́|
+director|tsá̱kú̱i̱, wä́kiri|
+dirigente|tsá̱kú̱i̱, wä́kiri|
+dirigirse|dä, mi̱na̱|
+discriminar|wä́é̱wa̱/wä́é̱né̱wa̱|
+disculpas|ká̱ kiä|(pedir ~)
+discutir|ktä papa|
+diseminar|tulä|
+disentería|kjúna̱|(padecer ~)
+disfrutar|së́na̱ báá|
+disgustarse|kju̱á̱tkä, ulúna̱|
+disimular|iáwa̱|
+disolver|skuä tkä|
+disparar|tsikíwa̱, watiä|
+disputar|kjä́téna̱, kju̱á̱tkä, ñá̱ kpä|
+distancia|ma̱tsí̱lí|
+distante|ká̱mí̱í̱|(lejos)
+distinguir|juë́na̱|(ver)
+distinto, -a|kjó̱a̱, kjó̱a̱ kjó̱a̱|
+distribuir|balatiä|
+divertido, -a|ja̱ñe̱ ja̱ñe̱|
+dividir|balapja̱, balatiä|
+divieso|ku̱á̱|
+divisar|su̱a̱|
+divisar|juë́na̱|(ver)
+divisas|i̱na̱klä|
+divorciarse|ñá̱ jä cha̱|
+doblado, -a|búlë́wa̱, shkú̱lë́wa̱|
+doblar|buä, shkú̱wa̱, shkú̱lë́né̱wa̱|
+doblar ropa|pja̱|
+dócil|júrbä|
+doctor, -a|sä bä́iwa̱, yökö́saba jäwë́i|
+doler|dälä́na̱|
+domar|jú̱rbä të́wa̱|
+domeñar|jú̱rbä të́wa̱|
+domesticar|duláwa̱, júrbä të́wa̱|
+dominar|júña̱ bä́isí̱|(comprender)
+dominar|jú̱rbä të́wa̱|(domar)
+don|wíklä|(capacidad)
+donar|ma̱, kákuma̱|
+doncella|busí|
+donde|ka, ska|
+dónde|ma̱í̱|
+dónde|ma̱í̱, ma̱í̱ka, má̱ka|(de ~)
+dónde|ma̱í̱ska|(en ~)
+dónde|ma̱í̱ka, má̱ka|(hacia ~)
+dónde|ma̱í̱ka, má̱ka|(para ~)
+dónde|ma̱í̱wa|(por ~)
+dondequiera|ká̱ bikö́le, ma̱í̱tjä́|
+dorado, -a|daláá|
+dormida|käpë́wa̱|(dar ~)
+dormido, -a|käpë́lë́wa̱|
+dormilón, -a|käpë́bíl|
+dormilona|jälbë́, jälbë́kälík|(planta)
+dormir|käpä|
+dormir|käpë́wa̱|(hacer ~)
+dormir|käpë́tsä|(quedarse a ~)
+dormitorio|käpäklä juí|
+dorso|tsí̱ bata/tsí̱ wata|
+dos|bóblä́, ból, bólwä́, bólka, bólwí̱n, bótäwä, bótkä, bóyäkä|
+dos días|bóikía|(dentro de ~)
+dos días|bö́lí|(hace ~)
+dos en dos|bóblä́ bóblä́, ból ból, bólwä́ bólwä́, bólka bólka, bólwí̱n bólwí̱n, bótäwä bótäwä, bótkä bótkä, bóyäkä bóyäkä|(de ~)
+duda|á̱mi̱kjë́, tsú|(sin ~)
+Dueña del monte|Ta̱mi̱|
+Dueño de la montaña|Itsó|
+Dueño de los árboles|Jókna̱ma̱|
+Dueño del monte|Duálkä|
+dueño, -a|wákë́i|
+dulce|bolóó|
+dulcemente|shká̱líblë́ wa|
+dulcificar|bolówa̱|
+dulzudo, -a|bolóósí̱|
+durante|ka, ska|
+durante cinco días|ká̱ tkë́ikí̱|
+durante cuatro días|ká̱ ma̱ñí̱i̱kí̱|
+durante el día|ká̱ ñé̱r wa, ká̱ piána̱|
+durante la noche|tuína̱ ka|
+durante tres días|ká̱ bóikí̱|
+durante un momento|bë́rbë́na̱|
+duro, -a|därë́rë́|
+ebrio, -a|jë́ë́|
+echar|já̱wa̱, ju̱a̱|(arrojar)
+echar|ju̱a̱|(despedir)
+echar|ju̱a̱|(expulsar)
+echar|jiä, mi̱a̱, tiä|(verter)
+echar a perder|wë́ikä|
+echar chispas|wä́kána̱|
+echarse|jé̱k bäkälä|
+eco|olói|
+edificar|yuä|
+educar|paktä, yuä|
+efectivamente|jó̱ó̱, tá|
+efecto|jó̱ó̱, tá|(en ~)
+efectuar|shä, wákblä, wa̱|
+efímero, -a|mé̱rä|
+ejecutar|shä, wákblä, wa̱|(hacer)
+ejecutar|ktä|(matar)
+él, ella|i, ijé|
+elaborar|yuä|
+elanio tijereta|tsäí|
+elástico|ji̱á̱yë́na̱|(objeto ~)
+elegante|báá|
+elegir|ju̱a̱ká̱, kukäká̱|
+elevado, -a|júú|
+elevar|butsäká̱, käká̱|
+elevarse|jú̱na̱|
+eliminar|ksä|(desechar)
+eliminar|wä́cha̱|(suprimir)
+ellos, -as|ijéwá|
+elote|kuä́ wä́|
+elucubrar|bikë́tsä, jé̱ríkä, ká̱bikë́tsä|
+eludir|cha̱|
+embarazada|bóbäkë́i|(animal)
+embarazada|kjä́|(mujer)
+embarazada|bukulú|(primera vez)
+embarazada|kjä́na̱|(quedar ~)
+embarazar|kjä́wa̱|
+embarrar|pacha̱|
+embrollar|shá̱jiä|
+embrujado, -a|wë́ikálë́wa̱|
+embrujar|wë́ikä|
+embustero, -a|ká̱yuë́bíl|
+emerger|tsikína̱|
+emocionar|wä́ ji̱á̱tkä|(asombrar)
+emocionarse|dälä́na̱|(conmoverse)
+empacar|dälí bälä, dälí yuä|
+empachar|kjúna̱|
+empacharse|kjúna̱|
+empapar|nu̱a̱, nú̱né̱wa̱|
+empaquetar|dälí bälä, dälí yuä|
+empatar|däká̱ ñá̱ wä́saka|(igualar)
+empatar|wä́jiä|(unir)
+empecinarse|bána̱, yalána̱|
+empeine|klä́ tsí̱ wata, klä́ shpátkë|
+empequeñecer|iáwa̱ tsí̱ne̱|
+empezar|bána̱, wa̱mi̱|(a hacer)
+empleado, -a|shká̱blä|
+emplear|kiana̱, wawa̱|
+empollando|bána̱|(estar ~)
+empollar|pabáwa̱|
+empollar|ma̱wa̱|(poner a ~)
+emprender|bána̱|
+empujar|tiä ju̱a̱mi̱|
+empuñadura|tsá̱kú̱|
+empuñar|kukä|
+en|ka, ska|(locativo)
+en|ka, ska, wa|(temporal)
+en fila|ñá̱ kata ka, ñá̱ tä́ kí̱, ñá̱ ukä́ kí̱ka, yärë́ë́|
+en forma de|yë́|
+en frente de|wä́ ja̱mi̱, wä́ kí̱|
+en lugar de|tä́rí wa|
+en medio de|mó̱ ska, shá̱á̱ ska|
+en racimo|klä́ ka|
+enagua|dätsí|
+enamorar|jé̱rkië́wa̱, jé̱rma̱, kjä́rië́kä|
+enano, -a|tsí̱ne̱|
+encabezar|mi̱na̱ säkätä́ba|
+encajar|patkä|
+encanecerse|mu̱lú̱na̱|
+encaramar|käká̱, ma̱ká̱|
+encaramarse|däká̱, mi̱na̱ká̱|
+encarcelar|wä́tiä|
+encargado, -a|tsá̱kú̱i̱, wä́kiri|
+encender|wä́káwa̱, wä́káné̱wa̱|(el fuego)
+encender|shkí̱wa̱|(un aparato)
+encerrar|kjä́shtä, kjä́tiä|
+enchilar|shtáwa̱|
+encía|ka klä́|
+encima de|kí̱/kí̱ka, bata kí̱, tsá̱ ka|
+encinta|kjä́|
+encinta|bukulú|(por primera vez)
+enclenque|bishéé, sharrë́ë́|
+encomendar|pátkä|
+enconarse|tjabána̱|
+encontrar|ku̱a̱|(hallar)
+encontrar|ña̱lé̱i̱ tsa̱|(topar)
+encontrarse|sé̱na̱|(ubicarse)
+encontrarse|ñá̱ su̱a̱|(verse)
+encorralar|kjä́shtä|
+encorvar|buä|
+encorvarse|búna̱|
+encubrirse|ñá̱ bälä|
+enderezar|parwä|
+endeudarse|jé̱k ña̱né̱wa̱|
+endulzar|bolówa̱|
+endurecerse|därë́na̱|
+enemigo, -a|bolkí|
+enemistarse|kju̱á̱tkä|
+energía|täkílí|
+enfadar|kju̱á̱tkä, ulúwa̱|
+enfermar|kiríwa̱, ktä|
+enfermarse|duä, kirína̱|
+enfermedad|dälí, duë́|
+enfermedad de la danta|na̱í̱ dälí, na̱í̱ duë́i|
+enfermedad del tigre|na̱má̱ dälí|
+enfermo, -a|duä ta, säliéé|
+enflaquecer|sí̱wa̱|
+enflaquecerse|sí̱na̱|
+enfriar|tsé̱wa̱, tsé̱né̱wa̱|
+enfurecer|kju̱á̱tkä, ulúwa̱|
+engañado, -a|wä́yö́lë́wa̱|
+engañar|wä́yuä|
+engordar|óna̱|
+engordar|óné̱wa̱|(hacer ~)
+engrosar|óna̱|
+engullir|ma̱la̱|
+enigmático, -a|ká júñé̱lë́ kú̱na̱|
+enjabonar|pacha̱ juyë́ë́ wa|
+enjachar|wä́ sikä|
+enjaular|kjä́shtä, kjä́tiä|
+enjuagar|diä́butärä|(la ropa)
+enloquecer|yulë́ të́wa̱, ká̱ shë́wa̱|
+enloquecerse|yulë́ të́na̱, tsá̱kú̱ shë́ná̱wa̱|
+enmarañar|butärä/buträ, wä́chá̱wa̱|
+enmendar|parwä|
+enmohecerse|bukë́na̱|
+enojar|kju̱á̱tkä, ulúwa̱|
+enorme|bälíí, bë́wa̱, dälä́ä́, é̱na̱, shabóó, tá̱i̱|
+enraizar|ñá̱k shi̱mé̱i̱ jé̱na̱|
+enredadera|ksá kicha|(planta)
+enredado, -a|shá̱jië́lë́ká̱|(confuso)
+enredado, -a|bächiríí|(enmarañado)
+enredar|shá̱jiä|(embrollar)
+enredar|butärä/buträ, wä́chá̱wa̱|(enmarañar)
+enredarse|butana̱, wä́butana̱|
+enrevesado, -a|shá̱jië́lë́ká̱|
+enriquecerse|bulúna̱|
+enrojecerse|iána̱wa̱ bätsë́ë́|
+enrollar|butärä/buträ, wä́buträ|
+enroncharse|tjabána̱, wä́lína̱|
+ensartar|tkä, patkä|
+enseñar|paktä, yuä|(instruir)
+enseñar|mé̱i̱ má̱blä, káshä|(mostrar)
+ensillar|kí̱jiä|
+ensuciar|pacha̱|
+entender|jé̱r ku̱a̱|
+entendible|yë́ë́|
+enteramente|tájá|
+enterar|jé̱rjá̱wa̱|
+entero, -a|kalabë́|
+enterrador|jó, kirë́|
+enterrador|jóta̱mi̱|(ayudante del ~)
+enterrar|tä́biä|
+entiesar|karáwa̱|
+entiesarse|karána̱|
+entonces|jéra, jé né̱ ra, ñé̱ra, ñé̱rä|
+entorpecer|yakéi të́wa̱|
+entrada|sä tkäkläwa̱|
+entrada|ju kjä́|(puerta)
+entrada de una cueva|wä́ña̱la̱|
+entrañas|ñá̱, ñá̱ bächiríí|
+entrar|däwa̱, kjäwa̱, mi̱na̱wa̱, tkäwa̱|
+entregar|cha̱|
+entrenar|wä́sikä|(a un animal)
+entrenar|i̱né̱wa̱|(a una persona)
+entretenerse|ká̱wä́ tkë́wa̱|
+entrevistar|wä́chákë́wa̱|
+entristecer|jé̱riáwa̱|
+entrometerse|jé̱k patkä|
+entrometido, -a|jé̱k patkë́bíl|
+entumecerse|butana̱, karána̱|
+enturbiarse|iána̱wa̱ bacháá|
+envalentonar|täkíwa̱|
+envalentonarse|täkína̱|
+envejecer|kë́na̱|
+envés|ktä́|
+enviado, -a|pátkë́lë́mi̱|
+enviar|cha̱, pátkä|
+enviudar|chichö́na̱|
+envolver|pabuträ/pauträ|
+envolver con hojas|tsá̱tiä|
+envolver y amarrar|pabäkä|
+época|ké̱i̱|
+época lluviosa|ka̱lí̱ ké̱i̱|
+época seca|duás|
+equipaje|dälí|
+equipo|shká̱bläkläwá|
+equivocado, -a|shirílë́wa̱|
+equivocarse|shirína̱, ku̱lí̱na̱|
+era|ké̱i̱|(periodo de tiempo)
+era|ká̱ já̱r|(surco)
+erguir|duä, jäkälä|
+erguirse|jé̱k käká̱|
+erizado, -a|shë́ë́|
+erizar|kä́ shë́wa̱ká̱, wä́juluwa̱ká̱|
+erizo|sú|
+ermitaño enano|kól ma̱tsu̱|
+ermitaño verde|ku̱lé̱r ma̱tsu̱|
+eructar|ä́ka̱na̱, ä́tsá̱na̱|
+eructar|ä́ka̱wa̱|(hacer ~)
+esbirro, -a|yakéi|
+escabullirse|tku̱a̱ ja̱mi̱, tku̱a̱ ju̱a̱mi̱|
+escalera|sá däkläká̱, sá mi̱na̱kläká̱|
+escamas|kjuä́|
+escampar|wä́sikana̱|
+escaparse|tkä, tku̱a̱ ja̱mi̱, tku̱a̱ ju̱a̱mi̱, yä|
+escarabajo|dobiká|
+escarabajo barrenador|yöbi|
+escarabajo cornizuelo|jökö́k|
+escarabajo dorado|dalábäkä́|
+escarabajo estercolero|ñá̱tkuru|
+escarabajo rey|kutí mí̱kö|
+escarbar|biä|
+escarlata|bätsë́ë́|
+escaso, -a|élkjë́, élkjë́bä|
+esclarecer|wapákä, wapaktä|
+escoba|ju já̱r sikäklä|
+escocer|bolówa̱|
+escoger|shtä|
+escoltar|wapë́blä|
+esconder|bälä|
+esconderse|jé̱k bälä|
+escondidas|jakí|(a ~)
+escondido, -a|jé̱k bälë́lë́wa̱|
+escopeta|mó̱klä|
+escorpión|bächí|
+escribir|äyë́ shtä, yuä|
+escubilla|kuál|
+escuchado, -a|së́lë́|
+escuchar|sä|
+escuchar casualmente|kukä́na̱|
+escudo de guerra|sóklä|
+escuela|ñá̱ yuäklä juí, sá yö́na̱klä juí|
+escuela primaria|yabalá yö́na̱klä juí|
+escupir|kjalí tjuä, tjuä|
+escurrir|diä́ tkäsa̱|
+ese de abajo|dië́|
+ese que se oye|ñé̱|
+ese, -a|jé|
+esférico, -a|jákwë́ika, shkiríí, wä́yá|
+esforzarse|chichána̱|
+esmirriado, -a|bishéé, sharrë́ë́|
+espabilado, -a|jé̱r ta|(astuto)
+espabilado, -a|ksë́, ksë́ka, shkí̱lë́ká̱|(despierto)
+espaciadamente|bala ta|
+espada|tebélí|
+espalda|tsí̱, tsí̱ bata/tsí̱ wata|
+espaldas|tsí̱ ka|(de ~)
+espantar|juluwa̱, kjä́jiä, kpä, tu̱a̱|
+espantoso, -a|dokóna̱sí̱|
+español|ktä yökö́sabaí|(hablar ~)
+español|yökö́saba ktë́i|(idioma)
+esparcir|tulä|
+espata|yuá|(de una palmera)
+espata|tsítsíi|(del banano)
+espejo|jé̱k su̱a̱klä|
+esperar|kí̱sä|
+espesar|jabáwa̱|
+espeso, -a|jabáá, ma̱lá̱á̱, tja̱má̱á̱|(denso)
+espeso, -a|burríí|(tupido)
+espiga|wä́|
+espina|diká|
+espinazo|tsí̱ wata chichë́i|
+espinilla|dulbä|(grano)
+espinilla|saré|(parte del pie)
+espinoso, -a|diká ébä, shölö́ö́|
+espinudo|kuyë́r|(árbol)
+espíritu|suíbulu, wíbulu|
+espíritu malo|bë́, bë́chí, jákna̱ma̱|
+espíritu malo|Kirítäwä, sá nu̱lé̱i̱, sé̱na̱klä|(como niño)
+esponjoso, -a|suíí|
+esposa|aláklä, sá nu̱lé̱i̱, sé̱na̱klä|
+esposo|jäyí, sá kë́kë́wa, sé̱na̱klä|
+espuela|tälík|
+espuma|juyë́lí|
+espumoso, -a|juyáá, juyë́ë́|
+esquina|ju ñá̱k|(de la casa)
+esquina|ká̱ ñá̱k|(de un terreno)
+esquinco|julík|
+esquivar|cha̱|
+está bien|bä́i rä, jä́ä́|
+establecer|yälíwa̱|(instalar)
+establecer|ká̱wë́i ma̱|(ordenar)
+establecerse|yälína̱|
+establo|kalwá juí|
+estaca|kal wä́kuchíi|
+estación lluviosa|ka̱lí̱ ké̱i̱|
+estación seca|duás|
+estado|jíshtä́|(en qué ~)
+estado|báklë́|(haber ~)
+estanque|tipä́|
+estar|tsó̱|
+estar|kajalí|(dos o más)
+estar|kú̱na̱|(no ~)
+estar acostado|kuálí|
+estar acostado|tkë́te|(dos o más)
+estar colgado|kalmo̱|
+estar de cuatro patas|káte|
+estar metido en algo|káte|
+estar obligado|ká̱wä́ta|
+estar parado|kaldu, kärwä|
+estar sentado|kátkë|
+estar sobre algo|kalme̱|
+estar sostenido|kala|
+este, -a|jí|
+estiércol|ñá̱|
+estimar|bikë́tsä|(calcular)
+estimar|kiana̱|(querer)
+estirado, -a|ti̱ní̱í̱|
+estirar|ji̱á̱yä|
+estómago|ñá̱ bälí|(abdomen)
+estómago|ñá̱, ñá̱wí̱í̱|(órgano)
+estorbar|yakéi të́wa̱|
+estornudar|tséna̱|
+estornudar|tséwa̱|(hacer ~)
+estrella|bë́iwä́|
+Estrella del niño|Bë́iwä́ bälí, Yälí|
+estrellado, -a|të́lë́|(chocado)
+estrellado, -a|kächiríí|(con estrellas)
+estrellarse|të́na̱|
+estripar|tuä|(exprimir)
+estripar|shutaráwa̱|(pisar)
+estrujar|shutaráwa̱|
+estuche|jilé jiäklä|
+estudiante|jé̱k yuä, yö́na̱|
+estudiar|jé̱k yuä|
+eterno, -a|suláyö́bí, yö́bíí|
+evaluar|má̱blä|
+evidentemente|da/ra|
+evitar|cha̱|
+evocar|jé̱rjá̱wa̱|
+examinar|má̱blä|(hacer un examen)
+examinar|su̱a̱|(revisar)
+excavar|biä|
+excelente|báásí̱wa̱, báárama̱|
+exclamar|á̱na̱, shä täkíí|
+excremento|ñá̱|
+excretar heces|ñá̱ wä|
+excretar orina|kjuä|
+excusado|ñá̱ juí, ña̱la̱ bata, shkäklä bata|
+exhausto, -a|jälbë́na̱, ja̱ní̱syë́, shtirílë́wa̱|
+existir|tsó̱|
+experimentar|së́wa̱|(hacer ~)
+experimentar|má̱blä|(probar)
+experimentar|ké̱i̱sä, sä, së́na̱|(sentir)
+expirar|bälë́na̱, butsana̱ jú̱na̱, duä, shë́na̱, yälína̱|
+explicar|paktä, si̱wá̱ shä, wapákä, wapaktä|
+explotar|tsikína̱|
+expresar|shä|
+exprimir|tuä|
+expulsar|ju̱a̱|(echar)
+expulsar|tjuä|(por la boca)
+extender|ji̱á̱yä|(desenrrollar)
+extender|ji̱á̱tkä, shuä|(desplegar)
+extenuado, -a|jälbë́na̱, ja̱ní̱syë́, shtirílë́wa̱|
+extenuar|shtiríwa̱|
+extenuarse|shtirína̱|
+exterminar|tuáwa̱|
+extinguir|tuáwa̱|
+extirpar|tú̱né̱wa̱, yä|
+extraer|kju̱a̱, tsa̱, tú̱né̱wa̱, yä|
+extranjero|kirë́na̱ma̱|(gringo)
+extraño, -a|jáulë́|(raro)
+extremidad inferior|klä́|
+extremidad superior|jula|
+extremo inferior|ñá̱k|
+extremo superior|bata|
+ey|ä́ä́, shä́ä́|
+fábrica|yuäklä juí|
+fabricar|yuä|
+fácil|tjabána̱|
+faja|kipa mu̱a̱klä|
+fajado, -a|dätsí|(bandado)
+falda|dätsí|
+fallar|shirína̱, ku̱lí̱na̱|(equivocarse)
+fallecer|bälë́na̱, butsana̱ jú̱na̱, duä, shë́na̱, yälína̱|
+fallecido, -a|bälë́lë́wa̱, dúlë́wa̱|
+falo|jö́shkí, ma̱lé̱k, ma̱tsu̱, sokorró|
+falsear|ku̱lí̱wa̱|(adulterar)
+falsificar|ku̱lí̱wa̱|
+faltar|wä́shë́wa̱|(ausentarse)
+faltar|shë́na̱|(no haber)
+familia|sakáwá|
+familiar|bacha, jékë́ta, kala, saká, yámi̱, yë́shtä́|
+familiar lejano|salibä|
+fanfarronear|jé̱k kjë́ishä|
+fango|dö́ yaká|
+fardo|dälí|
+faringe|pölö|
+farmacia|päpälí mé̱na̱klä juí|
+farol|tsi̱ni̱|
+farsante|ká̱yuë́bíl|
+fastidiar|kju̱á̱tkä, ulúwa̱, yáwa̱|
+fatigado, -a|shtirílë́wa̱|
+fatigar|shtiríwa̱|
+fatigarse|shtirína̱|
+favor|Sibö kí̱ka|(por ~)
+fecundar|kjä́wa̱|
+fecundo, -a|borróó|(de mucha cosecha)
+felino|wíshka|
+feliz|a̱ná̱á̱, jérjér|
+feliz|së́wa̱, së́wa̱ báá, tjíwa̱|(poner ~)
+feliz|së́na̱ báá, tjína̱|(ponerse ~)
+fémur|pjá̱ chichë́i|
+fenecer|bälë́na̱, butsana̱ jú̱na̱, duä, shë́na̱, yälína̱|
+feo, -a|dokóna̱|
+fermentado, -a|shkóó, shkólë́wa̱, shkóta|
+fermentar|shkówa̱|
+férreo, -a|därë́rë́|
+festejar|dí yä|
+fétido, -a|nú̱ú̱, säliéé|
+feto|wa kjuä́|
+fibra|shímé̱i̱|
+fibroso, -a|shímé̱i̱ ébä|
+fiebre|júlkä|(aficionado)
+fiebre|juë́r|(calentura)
+fiebre|kolowa̱|(causar ~)
+fiebre|kolona̱|(tener ~)
+fiera|bë́wák|
+fierro|tebélí yaká|
+figura|mé̱i̱|
+figurarse|bikë́tsä|
+fijar|tkä|(colocar)
+fijarse|su̱a̱|
+fila|ñá̱ kata ka, ñá̱ tä́ kí̱, ñá̱ ukä́ kí̱ka, yärë́ë́|(en ~)
+fila de tierra|kichë́i|
+filo|ka|
+filoso, -a|sibúú|
+fin|bata|
+fin|pájá|(al ~)
+final|bata|
+finalizar|é̱wa̱, é̱né̱wa̱|
+finca|ká̱|
+fingir|jé̱k iáwa̱|
+fino, -a|si̱má̱á̱|(agudo)
+fino, -a|shé̱na̱|(delgado)
+fino, -a|pju̱ná̱á̱, su̱í̱í̱|(hecho polvo)
+firmar|kië́ yuä ma̱|
+flácido|ja̱ní̱í̱|
+flaco, -a|parréé, síma̱na̱, sí̱rdáá|(delgado)
+flaco, -a|bishéé, sharrë́ë́|(raquítico)
+flama|wä́, yökö́ wä́, yökö́ wä́ kata|
+flecha|súlë́, shpó, uká bata/uká wata, uká wä́, yälë|
+flechar|tkä|
+flexible|ja̱ní̱í̱|
+flirtear|wä́bätsä|
+flojo, -a|jälë́na̱|(débil)
+flojo, -a|tokolóó|(holgado)
+flojo, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|(inactivo)
+flor|tsítsía wä́ruka, wä́ruka|
+flor blanca|kakälík|(planta)
+flor en capullo|tsítsía wä́|
+florecer|wä́ruka tkë́na̱|
+fluido|diä́/riä́|(líquido)
+fogata|yökö́|
+fogón|yökö́|
+forma|pa|
+forma|ksë́wa̱|(dar ~)
+forma|kjë́rmi̱ta|(de cualquier ~)
+forma|jékä́i, jíkä́i, ñé̱kä́i|(de esta ~)
+forma|ñá̱ébä|(de igual ~)
+forma de|yë́|(en ~)
+formar|yuä|
+fornicar|ñá̱ tkä|
+fornido, -a|skolóó|
+forrar|kjä́shtä|
+fortalecer|täkíwa̱|
+fortalecerse|täkína̱|
+fortuitamente|kjë́a̱na̱|
+fortuna|i̱na̱klä tá̱i̱|
+forúnculo|ku̱á̱|
+forzar|pákä|
+fosas nasales|yík já̱r|
+fósforo|yökö́ wä́káwa̱klä|
+fotografía|mé̱i̱|
+fotografiar|mé̱i̱ kukä|
+fracasar|shiríwa̱|
+fraccionar|balapja̱, balatiä, bikä|
+fracturado, -a|pjá̱lë́wa̱, wä́yë́lë́|
+fracturar|pja̱|
+frágil|dulúú, jarána̱|
+fragmentado, -a|jolójó|
+fragmentar|balapja̱, balatiä, bikä|
+fragmento|táklä, wä́kuchí|
+fraile|chuí|
+franjas|korróó|(con ~)
+frase|ktë́|
+frazada|käpäklä|
+frecuentemente|paláá paláá|
+fregar|paskuä|(limpiar)
+fregar|kju̱á̱tkä, ulúwa̱, yáwa̱|(molestar)
+freír|psha̱|
+frenar|wä́kukä|
+freno|wä́kukäklä|
+frente|wä́ tsá̱|
+frente a|wä́saka|
+frente de|wä́ ja̱mi̱, wä́ kí̱|(al ~)
+fresco|diä́/riä́|(bebida)
+fresco|tsé̱na̱ tsé̱na̱|(medio frío)
+frijol|kja̱ní̱|
+frío|tsé̱na̱|(tener ~)
+frío, -a|tsé̱é̱|
+frito, -a|pí̱lë́|
+frondoso|ká̱kä́ ébä|
+frontera|kjä́|
+frotar|pasikä|
+fruta|kal wä́, wä́|
+fruta dorada|bolók|(árbol)
+fruta madura|wä́lí|
+frutero copetón|bíbík dúi|
+fruto|kal wä́, wä́|
+fuego|yökö́|
+fuera|ushë́ë́ka|
+fuerte|shkóó|(con alcohol)
+fuerte|täkíí|(poderoso)
+fuerte|därë́rë́|(resistente)
+fuerza|täkílí|
+fuerza|chichána̱|(hacer ~)
+fugaz|bétjí, jú̱lë́ë́, mé̱rä|
+fulano|yilé|
+fulgor|olói, shkabë́i|
+fumar|suä|
+fundir|diawa̱, diané̱wa̱|
+funeral|ñá̱ dië́i yä|(hacer ~)
+furioso, -a|kju̱á̱tkë́lë́wa̱, sälwíí, ulúlë́wa̱|
+fusil|mó̱klä|
+fútbol|kjuä́ tiä|(jugar ~)
+gabinete|jilé bäläklä|
+gafas|ká̱ su̱a̱klä|
+galán|bááwa̱|
+galantear|jé̱rkië́wa̱, jé̱rma̱, kjä́rië́kä, tä́jiä|
+galerón|jilé bäläklä juí|
+galillo|pölö|
+gallardo|bááwa̱|
+gallego|jakák|(reptil)
+gallina|óshkoro|
+gallina cuijen|óshkoro korróó|
+gallina de monte|ö́kölölö, u̱lá̱k|
+gallinaza|óshkoro ñá̱lí|
+gallinazo|oló|
+gallinero|óshkoro juí|
+gallinillo|sulílák|(caparácea)
+gallinillo|na̱má̱ bolo|(fabácea)
+gallinita de monte|shuírë́rë́|
+gallo|kátërë́i, óshkoro jäyírí|(ave)
+gallo|walí|(de comida)
+galopar|tú̱na̱|
+ganadero|tsalá wákë́i|
+ganado|tsalá|
+ganar|tú̱na̱ká̱|
+gancho|kjä́rika|
+garabato|kjä́rika|
+garganta|pölö|
+garra|juláskú, klä́|
+garrapata grande|káswák|
+garrapata pequeña|súrwák|
+garrapatero|oló tsá̱kú̱|
+garrobillo|jakák|
+garrobo|shë|
+garrocho|jö́shkí|
+garrote|kal bata, kal wä́kuchíi|
+garrotear|kpä|
+garúa|ka̱lí̱ mu̱lá̱á̱, ka̱lí̱ pju̱ná̱á̱, ka̱lí̱ yulë́i, mu̱lé̱i̱|
+garza del ganado|pulá|
+garza real|käís|
+gastado|ché̱i̱|(usado)
+gastar|é̱wa̱, é̱né̱wa̱, wä́tuíwa̱|
+gastarse|é̱na̱, wä́tuína̱|
+gata|wíshka aláki|
+gatear|shkä jula ktä́ wa|
+gato|wíshka|
+gavilán|shikalár|(árbol)
+gavilán|pjú̱|(ave)
+gavilán aliancho|é̱o̱k|
+gavilán blanco|shá̱líë|
+gavilán blanquinegro|jók pjú̱|
+gavilán cangrejero|jákkuë́lö|
+gavilán careto|jók pjú̱|
+gavilán comemonos|sal pjú̱|
+gavilán culebrero|tkäbë́ pjú̱|
+gavilán gris|tsúkúk|
+gavilán mensajero|kö́kö́bí|
+gavilán norteño|jirö́, jirö́ pjú̱|
+gavilán pechinegro|ják pjú̱|
+gavilán peregrino|jirö́, jirö́ pjú̱|
+gavilán pescador|sí̱kata|
+gavilán pollero|du pjú̱|
+gavilán tijereta|tsäí|
+gavilán tijerilla|tsäí|
+gavilana|wáskä́|
+gemelo, -a|ko̱lo̱|
+gemir|ú̱na̱|
+generalmente|dë́l, ká̱ráá|
+generoso, -a|jé̱r báá|
+genial|bááwa̱|
+gente|pë́|
+gente|jé̱r báá|(buena ~)
+gente|jé̱r yakéi|(mala ~)
+gentil|jé̱r báá|
+gentillal|ditsä́klä yäkä́|
+gentío|ditsä́klä yäkä́|
+germinar|jolóna̱, shölö́na̱, tsikína̱|
+gigante|é̱na̱sí̱, tá̱i̱wa̱|
+girar|wä́butana̱, wä́shkirína̱|
+girar|wä́buträ, wä́shkiríwa̱|(hacer ~)
+glotón|yäkë́lbí|
+glúteo|ñá̱ñ yaká|
+golondrina|bächís, jabós|
+golpeado|bukälë́, shká̱lë́|
+golpear|kpä, pakpä, shká̱wa̱, shká̱né̱wa̱, tiä|
+goma|tsi̱ni̱ yaká|(hule)
+goma|äyë́ kjuä́ bawa̱klä|(pegamento)
+goma de mascar|wä́yína̱|
+gongolona|shuírë́rë́|
+gordo|ól|(tocino)
+gordo, -a|ólë́ë́|
+gorgojo del maíz|joó|
+gorra|tsá̱kú̱ kí̱tkë́na̱|
+gorrión|yös|
+gorro|tsá̱kú̱ kí̱tkë́na̱|
+gota|wä́ riä́|
+gotear|tkë́na̱|
+gotita|mu̱lé̱i̱|
+gozo|jé̱rsë́wa̱|(causar ~)
+grabado|kololë́|
+grabar|kukä|
+gracias|wë́stë|
+gradas|sá däkläká̱, sá mi̱na̱kläká̱|
+grande|bälíí, bë́wa̱, dälä́ä́, é̱na̱, shabóó, tá̱i̱|
+grano|dulbä, wä́lí|(roncha)
+grano|wä́|(semilla)
+Grano de Oro|Shára|
+granulado|pju̱ná̱á̱, su̱í̱í̱|
+grasa|kiä́|
+grasoso, -a|ól ébä|(seboso)
+gratis|kjë́rmi̱ta|
+grifo|díklä́ kjä́shtäklä|
+grillo camello|yë́sikö́|
+grillo tepezcuinte|kjo̱nó̱wák|
+grillo|shëlër, shölör|
+gringo|kirë́na̱ma̱|
+gripe|tjó|
+gripe|mu̱lá̱ kicha|(con tos seca)
+gris|bukulúú|
+grisáceo|bukulúsh|
+grises|kolió kolió|(con rayas ~)
+gritar|á̱na̱|
+gritar|á̱né̱wa̱|(hacer ~)
+groserías|kjä́bitä|(decir ~)
+grueso|burríí, kipáá, shkö́ö́, yakáá|
+grupo|älwíí, chu̱lí̱í̱|(en ~)
+grupos|éyaká éyaká|(en ~)
+guaba chilillo|tsírbä|
+guaba enana|pjúl|
+guaba grande|suë́k|
+guaba machete|tsírbä|
+guaba peluda|tja̱na̱|
+guaba redonda|surí|
+guacal|tká̱|
+guacamayo|chichálítä|(planta)
+guacamayo rojo|ku̱ká̱|
+guacamayo verde|pá|
+guácimo|kachál|
+guaco|tkäbë́kälík|(planta)
+guanábana|ksa̱|
+guapo|báá|
+guapote|psho|(pez)
+guaraguao|tsirúrkä|
+guarda|kjä́ná̱na̱, pasu̱a̱|
+guardado|bälë́lë́|
+guardar|bälä|
+guardiana|si̱á̱ta̱mi̱|(de las piedras)
+guaro|dí surúrú|
+guarumo|kjö́l|
+guarumo blanco|skír|
+guarumo de lija|mi̱tá̱k|
+guatusa|shulë́k|
+guatusillo|doko|(árbol)
+guatuso|ku̱né̱lbä|(árbol)
+guau|jö́u jö́u|
+guayaba|shó̱lí̱ wä́|
+guayabo|shó̱lí̱|
+guerrear|kju̱á̱tkä|
+guía|wä́kiri|
+guiar|wä́tkä|
+güila|yaba/yawa|
+guindar|mu̱a̱|
+guindo|ká̱ átjä́, ká̱ yë́na̱|
+guineo morado|chi̱mo̱ má̱tka|
+guineo negro|chi̱mo̱sí̱, sa̱ ká̱ chi̱mo̱|
+guiñar|wä́bla wä́tiä|
+guisar|älíwa̱, ú̱ älíwa̱|
+gusanera|chichö́ ñá̱|
+gusanillo|já|(enfermedad)
+gusano|jí̱mbäkä́|(tipo oruga)
+gusano|jí̱|(tipo tórsalo)
+gusano ardilla|ku̱na̱wák|
+gusano burro|dokó|
+gusano de agua|kutí|
+gusano de la yuca|shkö́ jí̱mbäkë́i|
+gusano del banano|ulë́|
+gusano del burío|ipë́|
+gusano jogoto|yö́yö́|
+gusano perico|dokó|
+gustar|jé̱rsë́wa̱, wä́bätsä|(deleitar)
+gustar|tkë́na̱, wä́bätsä|(sentir atracción)
+gusto|jé̱r wa|(por ~)
+gustosamente|jé̱r wa|
+haber|tsó̱|
+haber|kú̱na̱|(no ~)
+haber estado|báklë́|
+haber habido|báklë́|
+habichuela|kja̱ní̱|
+habilidad|wíklä|
+habitación|käpäklä juí|
+habitar|sé̱na̱|
+habitualmente|paláá paláá|
+habla|ktë́i|
+hablador|ktäbíl, ktë́lbí|
+hablar|ktä|
+hablar dormido|kjä́shä|
+hablar mal|kjä́téna̱|(de alguien)
+hablar por hablar|ktä kjë́rmi̱ta|
+hace cinco días|skalí|
+hace cuatro días|kalí|
+hace dos días|bö́lí|
+hace poco|aléji̱a̱na̱|
+hace rato|aléji̱a̱, aléju̱|
+hace tiempo|bajakjë́, ji̱a̱ji̱a̱, mí̱i̱le, mí̱i̱lera, ká̱mí̱k, ká̱mí̱i̱le|
+hace tres días|ma̱ñá̱lí|
+hace un día|yikí|
+hacer|shä, wákblä, wa̱|(efectuar)
+hacer|yuä|(fabricar)
+hacer|pákä|(obligar)
+hacer amistad|ña̱rië́kä|
+hacer ampollas|jorrówa̱|
+hacer ayuno ritual|bätsä|
+hacer bolas de arcilla|wä́buträ|
+hacer bostezar|ka já̱tkä|
+hacer bulla|á̱na̱, kjóyína̱|
+hacer caer|já̱wa̱|
+hacer caer|jolówa̱|(dos o más)
+hacer cantar|ksë́wa̱|
+hacer cargar|chicháwa̱|
+hacer caso|ktë́ sä|
+hacer comida|älíwa̱, ú̱ älíwa̱|
+hacer cosquillas|biä|
+hacer daño|mé̱wa̱, wë́ikä, yakéi wa̱|
+hacer diabluras|wä́lína̱|
+hacer dieta ritual|bätsä|
+hacer engordar|óné̱wa̱|
+hacer enojar|ulúwa̱|
+hacer eructar|ä́ka̱wa̱|
+hacer estornudar|tséwa̱|
+hacer fuerza|chichána̱|
+hacer gritar|á̱né̱wa̱|
+hacer jadear|já̱ka̱wa̱, já̱ka̱né̱wa̱|
+hacer la picada|ña̱la̱ bata tiä|
+hacer llorar|ji̱é̱wa̱|
+hacer mala cara|wä́ sikä|
+hacer maldad|kalana̱, wä́ju̱a̱, yakéi wa̱|
+hacer oficio|jilé wa̱|
+hacer perder el control|ká̱ shë́wa̱|
+hacer perder peso|kala já̱wa̱|
+hacer que|pákä|(obligar)
+hacer rayería|ká̱wä́ jú̱na̱, tala wä́jú̱na̱|
+hacer reír|ja̱ñé̱wa̱|
+hacer ritual|tsá̱kpä|(de cosecha)
+hacer ritual|bikä|(el bikákla)
+hacer ritual|tsá̱tiä|(funerario)
+hacer ruido|á̱na̱, kjóyína̱|
+hacer sonar|buláwa̱, buláné̱wa̱|
+hacer temblar|paju̱a̱|
+hacer toser|kjól bolówa̱|
+hacer trato|tju̱á̱blä|
+hacer un nudo|wä́mu̱a̱|
+hacer valiente|täkíwa̱|
+hacer velorio|kja̱né̱blä, kja̱né̱ wa̱|
+hacer verano|ká̱wä́ já̱na̱|
+hacerse|jé̱k iáwa̱|(fingir)
+hacerse la barba|kalku sikä|
+hacha|bák, kal tiäklä|
+hacia|ka, kja̱ne̱, ska|
+hacia abajo|pójó, tsá̱ bata ka, wáwä́ta|
+hacia adelante|wä́ kja̱ne̱|
+hacia arriba|juä́iwä́ta|
+hacia atrás|ñá̱jka, shäbë́ ka, tsí̱ ka|
+halcón|pjú̱|
+halcón montés|kó̱ pjú̱|
+halcón peregrino|jirö́, jirö́ pjú̱|
+hallar|ku̱a̱|
+hamaca|kipö|
+hambre|bälí|
+hambre|ktä bälí te, bälí tsó̱|(tener ~)
+hambriento|bälí júlkä|
+haragán|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+harapiento|borróó|
+harina|pjói|
+hartar|yäkä tá̱i̱|(comer)
+hartar|dokówa̱, shi̱á̱wa̱|(exasperar)
+hartarse|dokóna̱, shi̱á̱na̱|
+hasta|ka, ska bä|(locativo)
+hasta|kana̱|(temporal)
+hasta luego|s’ mé̱pa|
+hastiar|dokówa̱, shi̱á̱wa̱|
+hastiarse|dokóna̱, shi̱á̱na̱|
+hebra|shé̱i̱, shi̱mé̱i̱|
+hechicero|ká̱ka̱ma̱|
+hecho|i wa ja̱mi̱|(bien ~)
+hecho, -a|ó̱lë́|(efectuado)
+hecho, -a|yö́lë́|(fabricado)
+hediondo, -a|nú̱ú̱, säliéé|
+helado|kúyána̱|
+helado, -a|tsé̱é̱|
+helar|tsé̱wa̱, tsé̱né̱wa̱|
+helarse|tsé̱na̱|
+helecho|së́kälík|
+heliconia|pó̱, sipák, tsipí, tsi̱ma̱|
+hematoma|tiä yéé|(hacer un ~)
+hembra|aláki|
+herido, -a|shká̱lë́wa̱|
+herir|shká̱wa̱, shká̱né̱wa̱|
+herirse|shká̱na̱|
+hermana|kuta|(de un hombre)
+hermana|él|(de una mujer)
+hermana de en medio|kuta shá̱á̱ ska, shá̱á̱|
+hermana mayor|él nu̱lé̱i̱, kuta nu̱lé̱i̱, nu̱lé̱i̱|
+hermana menor|bata, él bata, kuta bata|
+hermano|él|(de un hombre)
+hermano|jäkë́|(de una mujer)
+hermano de en medio|jäkë́ shá̱á̱ ska, shá̱á̱|
+hermano mayor|él kibí, jäkë́ kibí, kibí|
+hermano menor|bata, bata jékjë́, bata yë́na̱, él bata, jäkë́ bata, tsí̱tsé̱k, tsí̱tsé̱k bata|
+hermético, -a|siréé|
+hermoso, -a|báárrama̱, bááwa̱sí̱|
+herramienta|shká̱bläklä, tebélí yaká|
+herrumbrarse|kól ñá̱ jú̱na̱|
+herrumbre|kól ñá̱|
+hervido|pópólë́|
+hervir|mu̱lú̱wa̱, mu̱lú̱né̱wa̱, pópówa̱, pópóné̱wa̱|
+híbrido, -a|shá̱butrë́lë́ká̱|
+hiel|kjë́|
+hielo|si̱wá̱ yaká|
+hierba|ká̱ yäkä́|(maleza)
+hierba|talá, tátsí|(zacate)
+hierba mora|plúplú|
+hierba olorosa|shútä|
+hierba sosa|mu̱tútú|
+hierro|tebélí yaká|
+hígado|jé̱r|
+higuerón|burru, duchá|
+hija|yaba aláklä|
+hijastro, -a|yabashtä́|
+hijo|yaba jäyí|
+hijo, -a|yaba/yawa|
+hilar|shi̱mé̱i̱ yä|
+hilera|ñá̱ kata ka, ñá̱ tä́ kí̱, ñá̱ ukä́ kí̱ka|(en ~)
+hilo|suá wä́bätsäklä, shé̱i̱, shi̱mé̱i̱|
+hilvanar|wä́bätsä|
+hincado|köchö́wä́ kí̱|
+hinchado, -a|jië́lë́ká̱, sabóó, talalë́ká̱|
+hinchador|yirá|
+hinchar|jië́wa̱, talawa̱|
+hincharse|jië́na̱, ósá̱na̱, sabóna̱, talana̱|
+hincharse|pjúna̱|(un cadáver)
+hinojillo|pírkä|
+hipo|ä́tsá̱na̱|(tener ~)
+hispano|yökö́saba|
+historia|pákë́, ká̱pákë́|(relato)
+hocico|yík|
+hogar|ju|
+hoja|kä́, ká̱kä́|
+hoja de lapa|bichö́k|
+hoja de lija|mi̱tá̱k|
+hoja de viento|si̱wá̱kälík|
+hoja estrella|pírkä|
+hola|shä́ä́|
+holgado|tokolóó|
+holgazán, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+holgazanería|ka̱ní̱|
+hollín|shka̱lá̱ ñá̱|
+hombre|jäyí|
+hombro|bák|
+homogéneamente|ñá̱kjë́ë́|
+hondo, -a|tá̱i̱|
+hondonada|ká̱ átjä́, ká̱ yë́na̱|
+hongo comestible|dara|
+hongo oreja de palo|shotorró|
+hongo ostra|shotorró|
+hongo tipo oreja|kukä́|
+hongos del pie|jälír|
+honrar|dälä́tsä, olóitsä|(respetar)
+hora|ká̱wä́|
+horadar|já̱tkä|
+horcón|ju kachikíi, ju kata|
+horizontal|kipa ka|
+hormiga|sáwák|
+hormiga agria|shipë|
+hormiga amarilla|kuä́líwák|
+hormiga arriera|kísh|
+hormiga bala|siámu̱ñá̱|
+hormiga colorada|ñá̱shuák|
+hormiga de fuego|bälír|
+hormiga del guarumo|kjö́lwák|
+hormigón|ják yaká|
+hormiguero|sáwák juí|
+hornear|kukä|
+horrible|dokóna̱ dokóna̱|
+hospedar|käpë́wa̱|
+hospedarse|käpë́tsä|
+hospital|sä bä́iwa̱klä juí, sä bä́iné̱wa̱klä juí|
+hotel|käpäklä juí|
+hoy|jír, jíra, jírä|
+hoyo|já̱r|
+hu de león|köö́|
+hueco|já̱r|
+huella|tä́, tä́rí|
+huequear|já̱r biä, já̱tkä|
+huequear|ká̱ já̱r biä|(la tierra)
+huérfano, -a|chúl|
+hueso|chichá|
+huevo|si̱á̱|
+huevo|balálí díklë́i|(clara de ~)
+huevo|ju̱a̱|(poner un ~)
+huevo|balálí|(yema de ~)
+huir|mi̱na̱ju̱|
+huiscoyol|sará|
+hule|tsi̱ni̱ yaká|
+hule|tsi̱ni̱|(árbol de ~)
+humanidad primitiva|ká̱bla|
+humano|ditsä́|(ser ~)
+humedecer|nu̱a̱, nú̱né̱wa̱|
+húmedo, -a|chí̱í̱|
+humillar|wä́é̱wa̱/wä́é̱né̱wa̱|
+humo|shka̱lá̱|
+hundido|wä́tä́bílë́wa̱|
+hundir|wä́tä́biä|
+hundirse|wä́tä́bína̱|
+huracán|si̱wá̱ kë́klä|
+Huracanes|Së́rikë́|(Niños ~)
+hurtar|jakblä, jakíblä|
+hurto|jak|
+ícono|mé̱i̱|
+idear|bikë́tsä|
+identificar|káshä|
+idioma|ktë́i|
+ídolo|mé̱i̱|
+iglesia|ñá̱ tapáwa̱klä juí, Sibö juí|
+ignorar|ká júña̱|
+igual|ñá̱ébä, ñá̱kjë́ë́|
+igual que|kä́i|
+iguana|mu̱a̱|
+iguana de casco|shë|
+iguana rayada|shë|
+iluminado|olóó|
+iluminar|wä́káwa̱, wä́káné̱wa̱|
+iluminar|ña̱né̱wa̱|(ritualmente)
+imagen|mé̱i̱|
+imaginar|bikë́tsä, ká̱bikë́tsä|
+imitar|má̱blä|
+impedir|ká jä, yakéi të́wa̱|
+imperecedero, -a|suláyö́bí, yö́bíí|
+implorar|kjána̱|
+importante|kiana̱ tá̱i̱|(ser ~)
+imposible|ká juë́na̱|(ser ~)
+impreso|äyë́ yö́lë́|
+improviso|má̱lísä, pö́ktë́i|(de ~)
+impureza|ñá̱, ñá̱ chálí|
+impureza de la casa|bukulú|
+inaccesible|siréé|
+incendiar|dälä́wa̱, wä́káwa̱, wä́káné̱wa̱|
+inclinado, -a|búlë́wa̱, shuléé|(ladeado)
+inclinar|buä|(doblar)
+incluir|patkä|
+incómodo, -a|shi̱á̱na̱|(inconfortable)
+inconsciente|wä́tuína̱|(quedar ~)
+incorporar|duä|(parar)
+incorporarse|jé̱k duä|(pararse)
+incorrecto|shirílë́wa̱|
+incrustado, -a|tkë́lë́wa̱|
+incrustar|tkä|
+indicar|shä, káshä|
+indígena|ditsä́|
+indígena|kirë́na̱ma̱, yökö́saba|(no ~)
+indigestarse|bë́na̱|
+indignado, -a|kju̱á̱tkë́lë́wa̱, sälwíí|
+indio pelado|ká̱ké̱l, na̱ké̱l|
+indudablemente|á̱mi̱kjë́, tsú|
+inesperadamente|kjë́a̱na̱|
+inestable|dälí dälí|
+infante|yaba/yawa|
+infeccionarse|tjabána̱|
+infiel|bolkí yulä, säkë́i yulä|(ser ~)
+inflamado, -a|jië́lë́ká̱, sabóó|
+inflamar|jië́wa̱|(hinchar)
+inflamar|dälä́wa̱|(quemar)
+inflamarse|jië́na̱, sabóna̱|(hincharse)
+inflamarse|dälä́na̱|(quemarse)
+inflar|talawa̱, talané̱wa̱|
+influir|duláwa̱, wä́sikä|
+informar|jé̱rjá̱wa̱|
+inframundo|ká̱ diár|
+ingerir|kätä, ña̱, yäkä|
+ingresar|däwa̱, kjäwa̱, mi̱na̱wa̱, tkäwa̱|
+inicio|säkätä́ba|(al ~)
+ininteligible|shá̱jië́lë́ká̱|
+injusticia|yakéi|(maldad)
+injusto|jé̱r yakéi|(persona ruin)
+inmediatamente|jíkjë́, ñé̱jka, paláá|
+inmenso, -a|bälííwa̱, tá̱i̱wa̱|
+inmortal|suláyö́bí, yö́bíí|
+inmueble|juí|
+inquieto, -a|dälí dälí, kala kala|
+insecto|jiléwák, ká̱wák|
+insecto hoja seca|ká̱kä́ sí̱l bitsikíi|
+insecto hoja verde|si̱na̱ bitsikíi|
+insertar|patkä|
+inservible|ché̱i̱|
+insignificante|yulë́i|
+insípido, -a|ká kjë́i ta|
+inspeccionar|su̱a̱|
+inspector|sa su̱a̱|
+instalar|yälíwa̱|(afincar)
+instante|ñé̱jka|(al ~)
+instruir|paktä, yuä|
+instrumento|waó̱na̱klä|
+instrumento musical|bulána̱klä|
+íntegro, -a|kalabë́|(completo)
+íntegro, -a|jé̱r báá|(honesto)
+inteligente|kukä tjabána̱|(ser ~)
+intencionalmente|wä́bla wa, wä́sí̱ wa|
+intensamente|pjóó|
+intercambiar|ma̱né̱wa̱|
+interior|bala, já̱r|
+intermedio|berékla, beré beré|(de tamaño ~)
+interrogar|chákä, wä́chákë́wa̱|
+interrumpir|tsa̱ ja̱mi̱, shá̱butsä ja̱mi̱, wä́shë́wa̱|
+intestinos|ñá̱ bächiríí|
+introducir|tkä, patkä|
+inundar|kí̱tiä|
+inútil|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+invierno|ka̱lí̱ ké̱i̱|
+invitar|kiä|
+invocar|shä|
+inyección|sä tkäklä|
+inyectar|tkä|
+ir|mi̱na̱|
+ira colorado|pö́kí̱|
+ira marañón|ulútkä|
+iris|wä́bla dolói|
+irrigar|nu̱a̱, nú̱né̱wa̱|
+irritar|kju̱á̱tkä, ulúwa̱|(enojar)
+irritar|bolówa̱|(picar)
+irse|mi̱na̱ju̱|
+isla|däyë́ bala|
+islote de un río|díklä́ wä́bla|
+izquierdo, -a|shulé|
+jaba|jába|(canasta)
+jaba|óshkoro kjä́tiäklä|(encierro)
+jabillo delgado|shibír|
+jabillo grueso|bichö́l, kikalá/kiklá|
+jabón|wasukána̱|
+jaboncillo|bábá|
+jactarse|jé̱k kjë́ishä|
+jadear|já̱ka̱na̱|
+jadear|já̱ka̱wa̱, já̱ka̱né̱wa̱|(hacer ~)
+jaguar|na̱má̱|
+jalar|sikä|(arrastrar)
+jalar|jä, tsa̱|(llevar)
+jale|kië́t|(no moleste)
+jamás|yë́wa̱|
+jarabe|päpälí diä́|
+jarana|nu̱í̱|
+jardín|tsítsía yäkä́|
+jaula|kjä́shtäklä, kjä́tiäklä|
+jefe|tsá̱kú̱i̱, wä́kiri|
+jengibre|darrá shá|
+jícara|me̱|
+Jicotea|Kuërí|
+jilguerillo|ksäklä dúi|
+jilguero|na̱í̱ dúi|
+jiñocuave|ká̱ké̱l, na̱ké̱l|
+jobito|yirárkä́|
+jobo|balá|
+jobo verde|yirárkä́|
+jocoso|jérjér|
+jocote|balá|
+jocotillo|kó balá|
+joder|mé̱wa̱, wë́ikä|(dañar)
+joder|kju̱á̱tkä, ulúwa̱, yáwa̱|(molestar)
+jogoto|yö́yö́|
+jornalero|shká̱blä|
+joroba|ú̱|
+jorobado|ja̱kú̱ú̱|
+joven|busí|(muchacha)
+joven|duláklë́i|(muchacho)
+joven|púpú|(no adulto)
+jugar|i̱na̱|
+jugar fútbol|kjuä́ tiä|
+jugo|diä́/riä́|
+jugoso|diä́ ébä|
+juguete|i̱na̱klä, tsítsía|
+juguetón|i̱né̱lbí, i̱né̱ júlkä|
+junco|tjúnú̱k|
+jungla|ká̱ ni̱kí̱|
+juntamente|pájá|(muy ~)
+juntar|kíta̱na̱, kíta̱né̱wa̱, shtä|(recoger)
+juntar|tapáwa̱, tapáné̱wa̱|(reunir)
+juntarse|sé̱na̱|
+junto a|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, pa ja̱mi̱, säkätä́ ja̱mi̱|
+juntos, -as|ñá̱ ra|
+juzgado|sä wä́duláné̱wa̱klä juí|(tribunales)
+juzgar|bikë́tsä|(creer)
+juzgar|parwä|(sentenciar)
+kayak|ko̱no̱|
+kínder|yabalá tsí̱lá yö́na̱klä juí|
+la|i, ijé|
+labio|kjä́ bata|(de la boca)
+labio|ka kjuä́|(del hocico)
+labor|shká̱blë́|
+labor de parto|ushë́ë́ tá̱i̱|(en ~)
+laborar|shká̱blä|
+labranza|të|(campo de ~)
+labrar|ké̱i̱ tiä, ni̱kí̱ tiä|
+lacerar|shká̱wa̱, shká̱né̱wa̱|
+lacio|julíí, ñí̱í̱|
+ladeado, -a|búlë́wa̱, shuléé|
+ladear|buä|
+ladera|ká̱ kichë́i, ká̱ ktä́|
+ladino|yökö́saba|
+lado|á̱mi̱ kata|(al otro ~)
+lado|éktá, kakirë́i, sha̱lé̱|(costado)
+lado|éktá yë́|(de ~)
+lado|jí kata|(de este ~)
+lado|éktá yë́bä|(del mismo ~)
+lado|ma̱í̱le|(en algún ~)
+lado|ká̱|(lugar)
+lado|kjä́|(orilla)
+lado|ká̱ bikö́le|(por todo ~)
+lado a lado|pás pás pás|(de ~)
+lado abajo de|katä́wä́, ni̱kí̱|(al ~)
+lado de|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, säkätä́ ja̱mi̱|(al ~)
+lado de|kja̱ne̱, wa|(por el ~)
+ladrar|á̱na̱|
+ladrón|jakbläbíl|
+lagaña|wä́ ñé̱i̱|
+lagartija de montaña|julík|
+lagartija metálica|kirë́kö|
+lagartija nocturna|jákë́kë́|
+lagartija terrestre|yä́sälík|
+lagartija verde|mu̱a̱tala, sikalbá|
+lagartillo|shibír|
+lagarto|tolók|
+lago|tipä́|
+lágrima|wä́ riä́|
+laguna|tipä́|
+laja grande|ják shkuë́r|
+laja pequeña|ják kjuä́|
+lajilla|ják táklä|(lasca)
+lamentablemente|säli|
+lamentar|dälä́na̱|
+lamer|kúyä|
+lamido|kúyálë́|
+lámpara|tsi̱ni̱|
+lampiño, -a|ja̱lí̱syë́|
+lana|itó|(de árbol)
+lancha|ko̱no̱|
+langosta|bitsikí|(insecto)
+lanza|súlë́, shpó, uká bata/uká wata, uká wä́, yälë|
+lanzar|ju̱a̱, tulä|
+lapa roja|ku̱ká̱|
+lapa verde|pá|
+lapicero|äyë́ kjuä́ yuäklä, wayö́na̱|
+lápiz|äyë́ kjuä́ yuäklä, wayö́na̱|
+lapso|dälë́i|
+largo|ká̱mí̱í̱|(lejos)
+largo, -a|ma̱tsí̱í̱, yorróó|(alargado)
+laringe|dúk ña̱la̱|
+larva|jí̱, jí̱mbäkä́|
+las|ijéwá|(pronombre)
+lasca|ják táklä|
+lástima|säli|(desdichadamente)
+lástima|wë́stëla|(qué ~)
+lástima|dälä́na̱|(tener ~)
+lastimar|shká̱wa̱, shká̱né̱wa̱, wä́shká̱wa̱|
+lastimosamente|säli|
+latifundio|ká̱ tá̱i̱|
+latir|á̱na̱|(ladrar)
+latir|pajú̱na̱|(sonar el corazón)
+latón|tebélí yaká|
+laurel|yuë|
+lavar|skuä, skuë́wa̱, paskuä|
+lazo|wä́mu̱a̱|(hacer un ~)
+le|i i̱a̱, ijé i̱a̱|
+leche|tsú riä́|
+lecho|ja̱ká̱, käpäklä|
+lecho del río|dochói|
+lechón|kö́chi yaba|
+lechuza|mó̱kú̱|
+lechuza armadillo|tsuí mó̱kú̱i̱|
+lechuza blanca|shukë́ mó̱kú̱i̱|
+lechuza café|köö́|
+lechuza de caña brava|juká mó̱kú̱i̱|
+lechuza grande|tsuíkúkú|
+lechuza penachuda|buturu, buturu mó̱kú̱i̱|
+lechuza saíno|kasirí mó̱kú̱i̱, kasiríwák|
+lechuza urutaú|súlák|
+leer|washä|
+legar|cha̱|
+legítimo, -a|chä́klë́, sí̱wa̱|
+leishmaniasis|sha̱mé̱|
+lejano, -a|ká̱mí̱í̱|
+lejos|ká̱mí̱í̱|
+lengua|ktë́i|(idioma)
+lengua|kjä́ ktä́|(órgano bucal)
+lengua de vaca|tsalá kjä́ ktä́ kicha|(bejuco)
+lentamente|jé̱na̱, jé̱na̱ jé̱na̱|
+lento, -a|jé̱na̱, jé̱na̱ jé̱na̱|
+leña|yökö́|
+leñador|yökö́ bikë́bíl|
+leño|kal bata, kal wä́kuchíi|
+leñoso, -a|wä́kuchí ébä|
+león breñero|na̱má̱ dolóna̱|
+lerdo, -a|jé̱na̱|
+les|ijéwá i̱a̱|(pronombre)
+lesionar|shká̱wa̱, shká̱né̱wa̱, wä́shká̱wa̱, wä́yä|
+letrina|ñá̱ juí, ña̱la̱ bata, shkäklä bata|
+levantado, -a|jakalë́lë́ká̱, kálë́ká̱|
+levantar|duä, jäkälä|(erguir)
+levantar|butsäká̱, käká̱|(subir)
+levantarse|jé̱k käká̱|
+leyenda|pákë́, ká̱pákë́|
+liar|mu̱a̱, pamu̱a̱, wä́mu̱a̱|
+liarse|wä́butana̱|
+libélula|kibë́|
+liberar|yä ju̱a̱mi̱, yä ja̱mi̱|(soltar)
+libre|kjë́rmi̱ta|(desocupado)
+libreta|äyë́ kjuä́|
+libro|äyë́, äyë́ kjuä́, äyë́ yö́lë́|
+licor|dí surúrú|
+líder|tsá̱kú̱i̱, wä́kiri|
+lidiar|katablä|
+liebre|suí|
+ligar|tapáwa̱, tapáné̱wa̱|(juntar)
+ligar|bawa̱, bané̱wa̱|(pegar)
+ligeramente|yë́na̱|
+ligero|bétjí, búú, jälä́sí̱, jú̱lë́ë́, ma̱né̱né̱, paláá, pjóó, si̱má̱á̱, shka̱lá̱á̱|(rápido)
+ligero, -a|jabóó|(liviano)
+lija|mi̱tá̱k|(hoja de ~)
+lijar|ksha̱, paksha̱, pasikä|
+lila|batúrama̱|
+liláceo, -a|ma̱lma̱l|
+limitación|kju̱é̱i̱|
+límite|ká̱ kjä́tkäkläsa̱|
+limón|jásh|(árbol)
+limón|jásh wä́|(fruto)
+Limón|Ká̱ Bár|(región)
+limón dulce|lína̱|
+limpiar|sikä, pasikä|(asear)
+limpiar|patiä|(desencharralar)
+limpio, -a|ma̱né̱é̱, sikälë́, yë́ë́|(aseado)
+limpio, -a|jaláá, ma̱né̱é̱, patë́lë́|(sin maleza)
+linchar|ktä|
+lindo, -a|báá|
+línea|ña̱lé̱i̱|
+línea férrea|kóbäkä́ ña̱la̱|
+linterna|tsi̱ni̱|
+lipoma|jálibá wä́|
+líquido|diä́/riä́|
+líquido, -a|díklë́ika|
+lirio araña|bís|
+lisa|mu̱lú̱wák|(pez)
+liso, -a|tárbë́|(llano)
+liso, -a|ja̱lí̱í̱, julíí, ñí̱í̱|(sin asperezas)
+listo, -a|ó̱lë́|(hecho)
+listo, -a|é̱lë́wa̱|(terminado)
+litera|ja̱ká̱, käpäklä|
+liviano|jabóó|
+lívido, -a|kabíí, säbë́ë́|
+llaga|sha̱mé̱|
+llaga|sha̱mé̱ jé̱na̱|(salir una ~)
+llama|wä́, yökö́ wä́, yökö́ wä́ kata|
+llamado|kílë́|
+llamar|kiä|
+llamar|shä|(invocar)
+llamarada|wä́, yökö́ wä́, yökö́ wä́ kata|
+llamarse|kiä|
+llano|ká̱kjä́tä́, ká̱ kjé̱i̱|
+llano, -a|tárbë́|
+llanta|klä́|
+llanura|ká̱kjä́tä́, ká̱ kjé̱i̱|
+llave|ju kjä́yäklä|
+llave|díklä́ kjä́shtäklä|(del agua)
+llegar|dä/rä|
+llenar|pshíwa̱, talawa̱|
+llenar|jiä|(cundir)
+llenar de llagas|tjabáwa̱|
+llenarse|pshína̱, talana̱|
+llenarse|ñá̱ bälí pshína̱, së́na̱|(de comida)
+llenarse de|jé̱na̱|(salirle)
+llenarse de moho|bukë́na̱|
+llenarse de moretes|ósá̱na̱|
+llenarse de ronchas|tjabána̱, wä́lína̱|
+lleno, -a|pshíí, pshílë́, wa ta|
+lleno, -a de ronchas|ju̱lú̱ú̱|
+llevar|jä, mi̱na̱, tsa̱mi̱|
+llevar a cabo|shä, wákblä, wa̱|
+llevar a jugar|i̱né̱wa̱|
+llevar a pasear|ña̱yulë́wa̱|
+llevar un recado|batashä|
+llorar|ji̱a̱|
+llorar|ji̱a̱|(hacer ~)
+llorar a alguien|ji̱é̱tsä|
+llorón, -a|ji̱é̱bíl|
+llover|ka̱lí̱ já̱na̱|
+llovizna|ka̱lí̱ mu̱lá̱á̱, ka̱lí̱ pju̱ná̱á̱, ka̱lí̱ yulë́i, mu̱lé̱i̱|
+lluvia|ka̱lí̱|
+lluvioso, -a|ka̱lí̱ ébä|
+lo|i, ijé|
+local|juí|(establecimiento)
+localidad|ké̱i̱|
+localizar|ku̱a̱|
+loco, -a|yulë́|
+lodazal|dö́|
+lodo|dö́lí|
+loma|ká̱ ukä́|(colina)
+loma|ká̱ kichë́i, ká̱ ktä́|(ladera)
+lombriz collajera|ñá̱skirö|
+lombriz de tierra|sípolo|
+lombriz intestinal|sítala|
+lomo|tsí̱ wata/tsí̱ bata|
+lomo del cuchillo|shpë́i|
+lora café|tsirú tkäbíi|(serpiente)
+lora verde|spá̱ tkäbíi|(serpiente)
+loro coroniblanco|kätsú|
+loro, -a|pá|(ave)
+los|ijéwá|(pronombre)
+lote|ké̱i̱|(terreno)
+lotería|buë́ kä́|(planta)
+Lucero del alba|Bë́iwä́ bälí, Yälí|
+luchar|kju̱á̱tkä, ñá̱ kpä|
+lúcido, -a|jé̱r ta|
+luciérnaga|duawák|
+luego|kjë́a, kjë́apa, tä́ kapa, ukä́ ska|
+lugar|ká̱|
+lugar de|tä́rí wa|(en ~)
+lujoso, -a|bááwa̱|
+lumbre|yökö́|
+luna|tulu|
+Luna|Síita̱mi̱|(abuela ~)
+luna|tulu tsikírdáká̱|(cachito de ~)
+luna creciente|tulu mó̱kí̱í̱|
+luna llena|tulu bala|
+luna menguante|tulu mó̱kí̱í̱|
+luna naciente|tulu tsikírdáká̱|
+luna negra|tulu tuír|
+luna nueva|tulu má̱tka|
+luna oscura|tulu tuír|
+lunar café|sulá má̱tka|
+lunar negro|sulá dolóna̱|
+lunar plano|sulá|
+lunar verrugoso|kúsh ñá̱k|
+luxarse|wä́tú̱na̱|
+luz|olói|(claridad)
+luz|tsi̱ni̱|(iluminación)
+macana|jilé tkäklä|
+machaca|waták|
+machacar|ñá̱tkä, wä́tuä|
+machete|tebélí|
+macho|jäyírí|(masculino)
+machucar|ñá̱tkä, wä́tuä|
+madera|kal|
+madrastra|mí̱na̱shtä́|
+madre|a̱mí̱, kicha, mí̱na̱|
+madre de Sibú|Köíta̱mi̱|
+madriguera|ju|
+madrugada|sá ñé̱r ébä|
+madurar|kë́na̱|(hacerse viejo)
+madurar|älína̱|(una fruta)
+maduro, -a|älí|
+maestro de ceremonias|bikákla|
+maestro de escuela|yabalá yuä|
+maestro, -a|yuä|
+magnífico, -a|báárrama̱, bááwa̱sí̱|
+maíz|ikuä́/kuä́|
+maíz|kuä́ riä́|(chicha de ~)
+maíz|kuä́ yaká|(masa de ~)
+maíz amarillo|daláibä|
+maíz blanco|surúibä|
+maíz de rayas rojas|yärë́ibä|
+maíz de vetas marrones|mu̱lú̱i̱bä|
+maíz medio amarillo|jalbáibä|
+maíz morado|sië́ibä|
+maizal|kuä́ yäkä́|
+majagua|ñó̱|
+majar|ñá̱tkä, wä́tuä|(machacar)
+majar|shutaráwa̱|(pisar)
+mal|yakéi|
+mal|tjína̱|(oler ~)
+mal|kirína̱|(sentirse ~)
+mal de estómago|kjúna̱|(tener ~)
+mal desarrollado, -a|yulë́, yulë́i|
+mal estado|dara|(en ~)
+mal olor|nú̱ú̱, säliéé|(con ~)
+mal puesto, -a|dälä́na̱|
+malanga|ñá̱nsí̱|
+malaria|ták|
+maldad|wä́ju̱a̱, yakéi wa̱|(hacer ~)
+maleante|ditsä́ yakéi|
+maleficio|wä́ju̱a̱, yakéi wa̱|(hacer ~)
+maleta|dälí jiäklä, dälí tsa̱klä|
+maletín|dälí jiäklä, dälí tsa̱klä|
+maleza|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|
+malo, -a|yakéi|
+maloliente|nú̱ú̱, säliéé|
+maltratar|wë́ikä|
+malvado, -a|yakéi|
+mamá|a̱mí̱, kicha, mí̱na̱|
+mamar|tsú yä|
+mamar|tsú ma̱|(dar de ~)
+mamey|kolóbä́|
+mamita|mí̱na̱ rikä́|
+mamulón, -a|tá̱i̱|
+manantial|bälë, díklä́ täwä́, ishirí|
+mancha|walí|
+mancha de la piel|sulá|
+manchado, -a|korróó|(con pintas)
+manchado, -a|paté̱lë́|(sucio)
+manchar|pacha̱|
+manchoso, -a|butarréé|
+mandar|cha̱, pátkä|(enviar)
+mandar|ká̱wë́i ma̱|(ordenar)
+mandíbula|ka ñá̱k|
+manejar|ju̱a̱, wä́buträ|(conducir)
+manejar|pasä|(manipular)
+manera|kicha|
+manera|jékä́i, jíkä́i, ñé̱kä́i|(de esta ~)
+manera|ñá̱ébä, ñá̱kä́i, ñá̱né̱kä́i|(de la misma ~)
+manera|ma̱í̱kä́i, ma̱né̱kä́i|(de qué ~)
+mango|tsá̱kú̱|(empuñadura)
+manguera|díklä́ ña̱la̱|
+manigordo|óshkoro na̱mé̱i̱|
+manipular|pasä|
+mano|jula|
+mano|jula ktä́|(palma de la ~)
+mano de piedra|kö́chi tkäbíi|(culebra)
+mano derecha|jula wö́mó̱|
+mano izquierda|jula shulé|
+manosear|pasä|
+manso, -a|ja̱ú̱na̱, júrbä|
+manta|suá|
+manteca|kiä́|
+mantecoso, -a|ól ébä|
+mantel|kí̱shuäklä|
+mantener|sé̱né̱wa̱|(custodiar)
+mantener|kjä́shtä, wä́kukä|(retener)
+mantener|sé̱né̱wa̱|(tener ubicado)
+mantener|pasu̱a̱|(velar)
+mantis religiosa|kö́ba|
+manú|spá̱tsí̱|
+manzana de Adán|dúk|
+mañana|bulía|(día siguiente)
+mañana|sa̱ñé̱réé|(inicio del día)
+mañana|bóikía, ká̱ bóikí̱|(pasado ~)
+mapa|ká̱ ku̱a̱klä|
+mapache|papachín|
+maquenque|ja̱lá̱|
+máquina|tebélí yaká|
+mar|däyë́|
+maravillar|wä́ ji̱á̱tkä|
+maravilloso, -a|báárrama̱, bááwa̱sí̱|
+marca|mé̱i̱|
+marcar|yuä tkä|
+marcharse|mi̱na̱ju̱|
+marchitarse|sí̱na̱|
+mareado, -a|jë́ë́, jë́k jë́k jë́k, wä́shkirílë́|
+marear|wä́shkiríwa̱|
+marearse|wä́shkirína̱|
+marido|jäyí, sá kë́kë́wa, sé̱na̱klä|
+mariola|má̱líwák|
+mariposa|kuakua|
+marrano|kö́chi|
+marrón|bätsë́na̱, bätsë́ bätsë́, yökö́ö́|
+martilla|kächúk|
+martilla del bejuco|ksá kächúkä́i|
+martilla del burío|ulu kächúkä́i|
+martín peña|tjarak|
+martín pescador|tjarak|
+martín pescador enano|dísärë́rë́|
+más o menos|bë́rbë́r|(no del todo)
+más o menos bien|bä́i yë́na̱|
+más que|kí̱/kí̱ka, tsá̱ ta|
+más tardar|kjë́la|(a ~)
+masa|yaká|
+masajear|wä́tuä|
+mascar|chichä|
+máscara|wä́ ktä́ yö́lë́|
+masculino|jäyírí|
+mastate|dätsí|
+masticar|chichä|
+mata|tsítsía|
+mata tierna|pë́rí|
+matacaballo|bítsiri|
+matado, -a|kotälë́wa̱|
+matapalo|së́ñá̱ dälí|
+matar|ktä|
+materia|yaká|
+matorral|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|
+maullar|á̱na̱|
+maxilar|ka ñá̱k|
+mayor|mí̱yaké, sá nu̱lé̱i̱, sa̱wa̱la|(anciana)
+mayor|kë́yaké, sä kë́kë́wa, sä kibíí|(anciano)
+mayor|kibíí|(de más edad)
+mayor|tá̱i̱wa̱|(más grande)
+mayor|kë́kë́pa|(título de respeto)
+mazorca|kuä́ wä́|
+mear|chálí kjuä|
+mecate|ksá|
+mecer|ju̱a̱|
+mecha|shi̱mé̱i̱|
+mechudo, -a|borróó, chá̱á̱, yóó|
+meciéndose|shá̱tshá̱t|
+media|klä́ ktä́ pajiäklä|(de vestir)
+medianamente|bë́rbë́r, yë́na̱|
+mediano, -a|berékla, beré beré|
+medianoche|ká̱ shá̱shá̱á̱, ká̱ tuír mó̱kí̱í̱|
+medias|bë́rbë́r|(a ~)
+medicamento|käpë́i, päpälí|
+medicina|käpë́i, päpälí|
+médico indígena|jawá|
+médico no indígena|sä bä́iwa̱, yökö́saba jäwë́i|
+medio|mó̱, shá̱á̱|(centro)
+medio|bë́rbë́r, yë́na̱|(más o menos)
+medio de|mó̱ ska, shá̱á̱ ska|(en ~)
+medio, -a|mó̱shá̱á̱, mó̱wö́mó̱|(mitad)
+mediodía|ká̱ mó̱kí̱í̱, ká̱wä́ mó̱kí̱í̱|
+medir|má̱blä|
+meditar|bikë́tsä, jé̱ríkä|
+mejilla|já̱kätä́|
+mejillón|pshá|
+mejor|jíni̱ra, jíshtä́ra, shi̱á̱na̱ yë́na̱, lé|(a lo ~)
+mejor|bááwa̱sí̱|(más bueno)
+mejor|tsú|(más conveniente)
+mejorar|bä́ina̱, bä́iné̱na̱|
+melenudo, -a|borróó, chá̱á̱, yóó|
+mellizo, -a|ko̱lo̱|
+menarquia|tsúlá|
+mencionar|shä|
+menear|dälíwa̱|
+menearse|dälína̱|
+menor|bata, kuta bata|(hermana ~)
+menor|bata, bata jékjë́, bata yë́na̱, tsí̱tsé̱k, tsí̱tsé̱k bata|(hermano ~)
+menor|yaba bata|(hijo, -a ~)
+menor|yaba/yawa|(niño, -a)
+menor|tsí̱ne̱, tsí̱ne̱kla|(pequeño, -a)
+menor que|já̱lë́wa̱|
+menos que|já̱lë́wa̱|
+mensaje|batashä|(dar un ~)
+mensajero del usécar|bäkälí|
+menstruación|kjä́ ñá̱|
+menstruación|tulu wa, ushë́ë́ tsí̱ne̱|(con la ~)
+menstruación|si̱nó̱ta, takalák|(planta de la ~)
+menstruación|tsúlá|(primera ~)
+menstruante|tulu wa, ushë́ë́ tsí̱ne̱|
+menstruante|ñá̱ chálí|(mujer ~)
+mente|jé̱r|
+mentir|ká̱yuä|
+mentiroso, -a|ká̱yuë́bíl|
+mentón|ka ñá̱k|
+menudo|paláá paláá|(a ~)
+menudo|i̱na̱klä wä́ yulë́ilá|(monedillas)
+menudo, -a|tsí̱ne̱, tsí̱ne̱kla|
+merienda|walí|
+mes|tulu|
+mesa|ja̱ká̱, kalwá|
+mestizo, -a|shá̱butrë́lë́ká̱|
+metal|tebélí yaká|
+meter|tkä, patkä|
+meterse|däwa̱, mi̱na̱wa̱, tkäwa̱|
+metido|káte|(estar ~)
+metido, -a|patkë́lë́wa̱|
+mezclar|ji̱á̱bikä, ji̱á̱kä, ji̱á̱tiä, shá̱buträ, wä́buträ|
+mezquino|kjë́lbí, kjë́wa̱bíl|(avaro)
+mezquino|kjë́wa̱|(ser ~)
+mezquino|bítsiri|(verruga)
+mí|s’ i̱a̱, yís i̱a̱|(para ~)
+mi|s’, yís|(posesivo)
+miau|ñá̱u̱ ñá̱u̱|
+mica|karár tkäbíi|(culebra)
+miedo|suáné̱wa̱, suáwa̱|(causar ~)
+miedo|suána̱|(tener ~)
+miedoso, -a|suáné̱bíl|
+miel|buluñá̱ diä́, ku̱kú̱ diä́|
+mielero patirrojo|doló|
+miembro viril|jö́shkí, ma̱lé̱k, ma̱tsu̱, sokorró|
+mientras|da/ra, dälë́i ja̱mi̱|
+mierda|ñá̱|
+milpiés|kóbäkä́|
+mimar|jé̱rpablä, jé̱rshë́wa̱|
+mimbre|na̱la̱|
+minúsculo, -a|tsí̱ne̱sí̱|
+mío, -a|yís cha|
+mirar|su̱a̱|
+mirar fijamente|su̱a̱ kär wä|
+mirón|su̱a̱bíl|
+miserable|kjë́lbí, kjë́wa̱bíl|(avaro)
+miserable|jé̱r yakéi, yakéi|(perverso)
+mismo, -a|wákë́i|(de énfasis)
+mismo, -a|ébä, jébä|(no otro)
+misquito, -a|má̱shkita/má̱shkitö|
+misterioso, -a|ká júñé̱lë́ kú̱na̱|
+mitad|mó̱shá̱á̱, mó̱wö́mó̱|
+mitad|mó̱ ska|(a la ~)
+mitad|mó̱ kí̱|(por la ~)
+mochila|dälí jiäklä, dälí tsa̱klä, ja̱mé̱tä, jilé jiäklä|
+mocho, -a|julírbë́|
+mochuelo|mó̱kú̱|
+moco|yík ñé̱i̱|
+moco del chompipe|dulbä|
+modo|jékä́i, jíkä́i, ñé̱kä́i|(de este ~)
+mofeta|juá|
+moho|bukë́na̱|(llenarse de ~)
+mojado, -a|chí̱í̱, nú̱lë́wa̱|
+mojar|nu̱a̱, nú̱né̱wa̱|
+mojarra|suë́wä́|
+moldear|wablä|
+molejón|yá|
+moler brocho|pawä|
+moler|wä|
+molestar|kju̱á̱tkä, ulúwa̱, yáwa̱|
+molido muy fino|mu̱lá̱á̱|
+molido, -a|úlë́|
+molinillo|jö́shkí|
+mollera|tóstós|
+momento|dälë́i|
+momento|bë́rbë́na̱|(durante un ~)
+momento|jíshtä́lera, ma̱í̱skale|(en algún ~)
+momento|jéska|(en ese ~)
+momento|jíkjë́, ñé̱jka, paláá|(en este ~)
+momoto|jitík|
+momoto enano|tuáksala|
+mondongo|tsalá ñá̱ kjuä́|
+moneda|i̱na̱klä wä́ka|
+mono araña|sal|
+mono aullador|na̱ké̱|
+mono cariblanco|jók|
+mono colorado|sal|
+mono congo|na̱ké̱|
+montaña|kal yäkä́, ká̱ ni̱kí̱|
+montar|käká̱, kichatkä|(subir)
+montarse|jé̱k käká̱, jé̱k kichatkä|
+montazal|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|
+monte|bata, ká̱ bata, ká̱ täwä́, ká̱tsä, ká̱tsä bata|(cerro)
+monte|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|(maleza)
+montear|bälí yulä, ká̱ já̱r yulä, yë́blä|
+montón|bë́wa̱, dälä́ä́, é̱na̱, kibíí, tá̱i̱|(mucho)
+montón|älwíí, chu̱lí̱í̱, dolóó, shká̱á̱|(numeroso)
+morado, -a|batúrama̱|
+morder|kuä|
+moreno, -a|dolóna̱ dolóna̱|
+moretear|tiä yéé|
+moretearse|ósá̱na̱|
+morir|bälë́na̱, butsana̱ jú̱na̱, duä, shë́na̱, yälína̱|
+morral|ja̱mé̱tä|
+mosca|shibö|
+mosca de la gusanera|chichö́|
+moscón|shibö|
+mosquerito guardarríos|siö́bälí|
+mosquero moñudo|sikalbá dúi|
+mosquito|säyä́, shikálë́, shikálë́wák|
+mostrar|káshä|
+moteado, -a|korróó|
+motivo|nu̱í̱|(causa)
+motivo|kjë́|(sin ~)
+movedizo, -a|dälí dälí|
+mover|dälíwa̱, wä́dälíwa̱|
+moverse|jé̱k dälíwa̱, jé̱k wä́dälíwa̱|
+moviéndose con rapidez|píspís|
+muchacha|busí|
+muchacho|duláklë́i|
+muchas gracias|wë́stë|
+muchedumbre|pë́ chu̱lí̱í̱, ditsä́ chu̱lí̱í̱|
+mucho|bë́wa̱, dälä́ä́, é̱na̱, kibíí, tá̱i̱|
+mucho rato|béshyë́ë́, jaréé, ñí̱í̱, shááwa̱|
+mucho tiempo|béshyë́ë́, jaréé, ñí̱í̱, shááwa̱|
+muchos, -as|älwíí, chu̱lí̱í̱, dolóó, shká̱á̱|
+mucosidad nasal|yík ñé̱i̱|
+mudar|jiä|(vestir)
+mudarse|jé̱k pajiä|(vestirse)
+muerto, -a|dúlë́wa̱|
+mugir|á̱na̱|
+mugre|ñá̱|
+mujer|aláklä|
+Mujer mar|Dulúita̱mi̱|
+mujer menstruante|ñá̱ chálí|
+mula|kalwá|
+mula del diablo|jálibáwák|
+muleta|shkäklä|
+mundo|ká̱|
+mundo|ká̱ jí kí̱, Táur Má̱u̱r|(este ~)
+mundo de abajo|ká̱ diár|
+mundo de arriba|ká̱ juë́r|
+munición|mó̱klä wä́|
+muñeca|jula ktä́ ñá̱k|(de la mano)
+murciélago|dukúr|
+murciélago armadillo|tsuí dukúr|
+murciélago caballo|kalwá dukúr|
+murciélago de la anona|si̱mí̱ dukúr|
+murciélago de la espuela|tälí dukúr|
+murciélago de la gallina|óshkoro dukúr|
+murciélago del burío|ksálí dukúr|
+murciélago del guarumo|kjö́l dukúr|
+murciélago nectarívoro|kók dukúr|
+murciélago perro|chíchi dukúr|
+muro|ju kjä́tkäklä|
+musaraña|díshkuë́k, ko̱ñó̱ skulá|
+músculo|yaká|
+musculoso, -a|skolóó|
+musgo|itó|
+música|buláwa̱|(tocar ~)
+muslo|pjá̱|
+mutar|iána̱, ma̱né̱wa̱|
+mutuamente|á̱mi̱ji̱a̱|
+nacer|jé̱na̱|(aflorar)
+nacer|kó̱na̱, tsikína̱, tsö́na̱|(venir al mundo)
+nacido|yaba dulúna̱|(recién ~)
+nacido|kó̱lë́, tsikílë́|
+naciente|bälë, díklä́ täwä́, ishirí|
+nada|jía̱ni̱|
+nada|jérwa, kjë́, kjë́rmi̱ta|(de la ~)
+nada|yë́wa̱|(en ~)
+nada|a̱ni̱, yë́s|(para ~)
+nada|jérwa, kjë́, kjë́rmi̱ta|(por ~)
+nada|julísyë́|(sin ~)
+nada más|jébä, kjë́la|
+nada que ver|jë́shkuiráo|
+nadar|ukä|
+nadie|yía̱ni̱|
+nalga|ñá̱ñ yaká|
+nana|júyäkä́, mí̱kö|
+naranja|chína̱ wä́|
+naranja agria|no̱mó̱l|
+naranja madura|chína̱lí|
+naranjal|chína̱ yäkä́|
+naranjo|chína̱|(árbol)
+nariz|yík|
+nariz|yík bana̱|(congestionarse la ~)
+nariz|jorró sikä|(jalarse la ~)
+nariz|tjó ju̱a̱|(sacudirse la ~)
+narración|pákë́, ká̱pákë́|
+narrar|pákä, ká̱pákä|
+navaja|tebélí yaba|
+navajuela|täpä́k|
+navegar|jú̱na̱|
+navío|jú̱na̱ däyë́ kí̱|
+necesario|kiana̱, shë́na̱|(ser ~)
+necesitar|kiana̱, shë́na̱|
+necesitarse|kiana̱, shë́na̱|
+necio|bána̱, yalána̱|(ponerse ~)
+necio, -a|yaláné̱bíl|
+nefasto, -a|yakéi|
+negar|shä "kái" ni̱|
+negociar|tju̱á̱blä|
+negocio|jilé tju̱a̱klä juí|(establecimiento)
+negro, -a|dolóna̱, yéé|
+negruzco, -a|dolo dolo|
+nene, -a|yaba/yawa|
+nervioso, -a|suáné̱bíl|
+nervioso, -a|paju̱a̱, suáwa̱|(poner ~)
+nervioso, -a|pajú̱na̱, suána̱|(ponerse ~)
+nido|ju|
+nieto, -a|táchí|(de un hombre)
+nieto, -a|júyäkä́, mí̱kö|(de una mujer)
+nigua|tkí|
+ninguno, -a|yía̱ni̱|
+niño, -a|yaba/yawa|
+Niños Huracanes|Së́rikë́|
+níspero|kolóbä́|
+nivelar|ká̱ kjé̱i̱ yuä, ká̱ kjé̱i̱ biä|(allanar)
+nivelar|parwä|(asemejar)
+no|kái|(contestativo)
+no|na̱|(interrogativo)
+no|ká, kë́|(oracional)
+no estar|kú̱na̱|
+no haber|kú̱na̱|
+no moleste|kië́t|
+no obstante|atá, atára, tára|
+noble|jé̱r báá|(bondadoso)
+noche|Bë́ibulu, tuína̱|
+noche|tuína̱ ka|(de ~)
+noche|ká̱ shá̱shá̱á̱, ká̱ tuír mó̱kí̱í̱|(media ~)
+nombrar|kië́ yuä|(poner nombre)
+nombre|kjá, kië́|
+nos|sá, séjé|(obj. directo)
+nos|sá i̱a̱, séjé i̱a̱|(obj. indirecto)
+nos|ñá̱|(reflexivo)
+nosotros, -as|sá, sáwá|(exclusivo)
+nosotros, -as|séjé, séjéwá|(inclusivo)
+nota|má̱blä|(poner ~)
+notar|sä, su̱a̱|
+noticia|biyö́|
+notificar|jé̱rjá̱wa̱|
+novillo|tsalá púpú|
+nube|mo̱|
+nublado, -a|mo̱ ébä|
+nuca|kulí, tsá̱kú̱ ñá̱k|
+núcleo|bala|
+nudo|ksá wä́|
+nudo|wä́mu̱a̱|(hacer un ~)
+nudoso, -a|wä́kuchí ébä|
+nuera|tipä́|
+nuera|yak|
+nuestro, -a|sá, séjé|(adjetivo)
+nuestro, -a|sá cha, séjé cha|(pronombre)
+nuevamente|étäwä kicha|
+nuevo, -a|spá̱na̱|
+nuez de Adán|dúk|
+numerar|shtáwa̱|
+numeroso, -a|älwíí, chu̱lí̱í̱, dolóó, shká̱á̱|
+nunca|yë́wa̱|
+nutria|awa|
+nutrir|chä|
+ñame blanco|sälírba|
+ñame morado|tú|
+ñame negro|tolók sälírba|
+ñampí|ñá̱nsí̱|
+ño|wuë́|
+o|irä lé|
+obcecarse|bána̱, yalána̱|
+obedecer|ktë́ sä|
+obeso, -a|ólë́ë́|
+objeto|jilé|
+obligación|ká̱wë́i|
+obligado a|ká̱wä́ta|(estar ~)
+obligar a sentarse|jé̱tkë́wa̱|
+obligar|pákä|
+obrar|ñá̱ wä|(defecar)
+obrar|wa̱, jilé wa̱|(hacer algo)
+obrero|shká̱blë́|
+obsequiar|ma̱, kákuma̱|
+observar|su̱a̱, waná̱na̱|
+obstinar|dokówa̱, dokóné̱wa̱, shi̱á̱wa̱|
+obstinarse|dokóna̱, shi̱á̱na̱|
+obstruir|kí̱tiä, wä́tiä|
+obtener|kukä, tsa̱|
+ocasión|kicha|
+ocasionalmente|ma̱í̱lera|
+ocasiones|ma̱í̱lera|(en ~)
+océano|däyë́|
+ocelote|óshkoro na̱mé̱i̱|
+ocio|ka̱ní̱|
+ocultamente|jakí|
+ocultar|bälä|
+oculto, -a|bälë́lë́|
+ocupar|kiana̱, shë́na̱|(necesitar)
+ocuparse|jilé wa̱|
+ocurrir|tkä, tsö́na̱, wa̱|
+odiar|dokóitsä|
+odio|dokói|
+oficiante ceremonial|bulúi|
+oficiante funerario|sätë́bla|
+oficina|äyë́ yuäklä juí|
+oficio|jilé wa̱|(hacer ~)
+oficio|shká̱blë́|(trabajo)
+ofidio|tkäbë́|
+ofrecer|washä|
+ofuscar|dokówa̱, dokóné̱wa̱, shi̱á̱wa̱|
+ofuscarse|dokóna̱, shi̱á̱na̱|
+oído|kukä́ já̱r|
+oír|sä|
+oír casualmente|kukä́na̱|
+ojalá|säli|
+ojo|jö́ma̱la̱, wä́bla|
+ojo de agua|bälë, díklä́ täwä́, ishirí|
+ojo de buey|si̱na̱ kakätä́, tsákabár|
+ojoche|bë|
+ojudo, -a|dibö́ö́|
+okey|bä́i rä, jä́ä́|
+ola|tjuä́|
+oler|jalana̱|(despedir un olor)
+oler|jalar sä|(sentir un olor)
+oler mal|tjína̱|
+olingo|árik|
+olla|ú̱|
+olor|jala|
+olvidar|jé̱rshë́na̱|
+ombligar|ké̱i̱sä|
+ombligo|mó̱wä́|
+omoplato|bák, bák chichë́i|
+ondulación|tjuä́|
+ondulado, -a|dulë, shkú̱lë́wa̱|
+ondular|shkú̱wa̱, shkú̱lë́né̱wa̱|
+oneroso, -a|därë́rë́, säkë́i ta tá̱i̱|
+operar|biä|(hacer cirugía)
+oquedad|já̱r|
+oración|ktë́|(cláusula)
+orar|Sibö kiä|
+orden|i wa ja̱mi̱|(con ~)
+orden|ká̱wë́i|(mandato)
+ordenadamente|i wa ja̱mi̱|
+ordenado, -a|yë́ë́|
+ordenar|ká̱wë́i ma̱|(mandar)
+ordeñar|tsú tuä|
+oreja|kukä́|
+oreja de conejo|tirö́|(planta)
+oreja de palo|shotorró|(hongo)
+oreja de ratón|kö́kälík|(planta)
+orejón|yotoróó|
+organizar|kju̱é̱i̱ kä|
+orilla|kjä́, ukä́|
+orilla de|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, säkätä́ ja̱mi̱|(a la ~)
+orinar|chálí kjuä|
+orines|chálí|
+oropel|kichö́ tkäbíi|(serpiente)
+oropéndola|tsuä́|
+oropéndola enana|tkölö́|
+orquídea de montaña|tjí̱s|
+ortiga blanca|kuák surúna̱|
+ortiga brava|kuáj kä́|
+ortiga de monte|dikë́j kä́|
+ortiga mansa|si̱ná̱l kä́|
+ortiga mansa de monte|ká̱ si̱ná̱l kä́|
+ortiga roja|kuák má̱tka|
+orzuelo|du yaba|
+oscilar|jú̱na̱|
+oscurecer|ká̱ tuína̱|
+oscurecerse|wä́tuína̱|
+oscuro, -a|dolóna̱, yéé|(negro)
+oscuro, -a|tuí|(sin luz)
+oso caballo|urrí|
+oso hormiguero|butsútsú|
+ostentar|jé̱k kjë́ishä|
+ostra|shotorró|(hongo ~)
+ostra|pshá|(molusco)
+otorgar|ma̱|
+otro, -a|saká|(uno diferente)
+otro, -a|ébälä́/éblä́, él, élkä, étäwä, étkä, éyäkä|(uno más)
+óxido|kól ñá̱|
+pacaya|jäyúk|
+pacer|ká̱kätä|
+Pacuare|Jäkuí|
+padecer|dälä́r sä|(sufrir)
+padecer|ktä|(una enfermedad)
+padrastro|káshtä́|
+padre|ká, táta|(progenitor)
+padre|chuí|(sacerdote)
+padre de Sibú|Siböka̱ma̱|
+pagar|tju̱a̱, patju̱a̱|
+pajarero|dukira|
+pajarito|du yaba|
+pájaro|du|
+pájaro ardilla|chí̱kó̱|
+pájaro blanco|shukë́ dúi|
+pájaro bobo enano|tuáksala|
+pájaro bobo grande|jitík|
+pájaro cacique|já̱shkú̱|
+pájaro carpintero|tsáre|
+pájaro chancho|kukë́s|
+pájaro de Duálkä|Duálkä dúi|
+pájaro del bikákla|dísärë́rë́|
+pájaro estaca|súlák|
+pájaro sangre de toro|já̱shkú̱|
+pájaro trepador|yuë́|
+pala|ká̱ biäklä|
+palabra|ktë́|
+paladar|ka ktä́|
+palenque|ju|
+pálido, -a|kabíí, säbë́ë́, surújú|
+palma|jula ktä́|(de la mano)
+palma de culebra|karár|
+palma de montaña|sí̱k|
+palma de sombrero|tka̱má̱|
+palma real|ölö|
+palma zancona|ja̱lá̱|
+palmera curativa|tsirík|
+palmera escoba|shkuá|
+palmerita de montaña|kiö́l|
+palmito|täwä́|
+palmito amargo|ja̱lá̱|(chonta)
+palmito amarillo|kuá|(palma)
+palmito dulce|kúk|(chonta)
+palmito mantequilla|sí̱k|(palma)
+palmito morado|tapál|(palma)
+palo|kal|(árbol)
+palo|kal bata|(garrote)
+palo cacique|kjë́kälík|
+palo de chancho|bë́k|
+paloma|dók, na̱ma̱la̱|
+paloma de montaña|ká̱tsä na̱ma̱la̱|
+paloma del achiote|kachá na̱ma̱la̱|
+paloma del camino|ña̱la̱ na̱ma̱la̱|
+paloma escamosa|jö́ktö́kölí|
+paloma picazuró|jö́tkö́kö́|
+palpar|pasä|
+palpitar|dälína̱, pajú̱na̱|
+palta|ja̱mó̱|
+panal|bukalá ju|
+páncreas|ták|
+pantalón|klë́iklä|
+pantanoso, -a|dö́lí ébä|
+panteón|pö́|
+panza|ñá̱ bälí|
+panzón, -a|shipölö́ö́|
+paño|jé̱k pasí̱né̱wa̱klä|(toalla)
+papá|ká, táta|
+papada|darrá|
+papalomoyo|sha̱mé̱|
+papaya|kichö́|
+papaya de montaña|kichö́ tä́lí|
+papel|äyë́ kjuä́|
+paquete|dälí|
+par de|ja̱mi̱, kakirë́i ja̱mi̱, kakirë́i ka, kjä́ ja̱mi̱, säkätä́ ja̱mi̱|(a la ~)
+para|ka, kja̱ne̱, ska|(locativo)
+para|i̱a̱|(objeto indirecto)
+para|i̱a̱ra|(presuntivo)
+para nada|a̱ni̱, yë́s|(en lo absoluto)
+para nada|jë́shkuiráo|(nada que ver)
+para nada|jía̱ni̱ yë́|(sin utilidad)
+para qué|jíyë́|
+parado, -a|kaldu|(estar ~)
+paraguas|dukúr pík|
+parar|kjä́shtä, wä́kukä|(detener)
+parar|duä, jäkälä|(poner de pie)
+pararse|jé̱k duä|
+pararse firme|chátkä|
+parásitos instestinales|sítala|
+parasitosis|kjú|
+parcela|ké̱i̱|
+pardo, -a|bacháá|
+parecido, -a|kä́i, sú̱ta|
+pared|ju kakirë́i|
+pareja|sé̱na̱klä|(cónyuge)
+parentela|sakáwá|
+pariente|bacha, jékë́ta, kala, saká, yámi̱, yë́shtä́|
+parir|já̱na̱ tkä, jolóna̱, tsikína̱|(un animal)
+parir|ku̱a̱|(una mujer)
+párpado|wä́ kjuä́|
+parque|sá jé̱räklä|
+parrilla|ja̱ké̱i̱|
+parte|táklä|(sección)
+parte de abajo|katä́wä́, ni̱kí̱|
+parte de adelante|wä́ tsá̱|
+parte de arriba|tsá̱|
+parte de atrás|ñá̱k, tsí̱ wata|
+parte exterior|pa|
+parte interior|bala, já̱r|
+partir|mi̱na̱ju̱|(irse)
+partir|ku̱a̱, kshä|(trozar)
+pasado|tú|(banano ~)
+pasado mañana|bóikía, ká̱ bóikí̱|
+pasado, -a|dara|(casi podrido)
+pasar|bakána̱sa̱, tkäsa̱|(cruzar)
+pasar|bakána̱sa̱|(el año escolar)
+pasar|tkä, tsö́na̱, wa̱|(ocurrir)
+pasar|cha̱, pátkä|(transferir)
+pasar el rato|ká̱wä́ tkë́wa̱|
+pasco, -a|bolo bolo, bolóna̱ bolóna̱, tsé̱é̱|
+pasear|ña̱yulä|
+pasear|ña̱yulë́wa̱|(llevar a ~)
+pasta|yaká|(masa)
+pastar|ká̱kätä|
+pastilla|päpälí wä́|
+pasto|talá|
+pasto ratana|tsuí talá|
+pata|klä́|(pie)
+pataste|sapálbä|
+patear|tiä klä́ wa|
+patio|juí tä́|
+pato aguja|tó̱klä|
+pato de agua|tó̱klä|
+pato doméstico|ka̱lí̱wák|
+pato silbador|díklä́wák|
+patrón|tsá̱kú̱i̱, wä́kiri|
+pava crestada|köí|
+pava negra|du si̱á̱lí|
+pavo|cho̱|
+pavón|shu̱nu̱k|(hembra)
+pavón|ka̱ñú̱k|(macho)
+pazcón|tá̱|
+peca|sulá|
+pecarí|sirbí|
+pecho|jé̱r bata|(tórax)
+pecho amarillo|juká wä́ruka dúi, Tsirúrúwák dúi, yíkchikí dúi|(pájaro)
+pechos|tsú|(de mujer)
+pedazo|táklä, wä́kuchí|
+pedazo|kukä́|(de una tela)
+pedernal|yökö́ të́na̱|
+pedir|kiä, kákukiä, kjána̱, kjáné̱tsä|
+pedir ayuda|jula péitä|
+pedir permiso|ká̱wë́i kiä, ké̱i̱kiä|
+pedo|ki̱á̱|
+pedo|ki̱á̱ ju̱a̱|(tirarse un ~)
+pedregal|ják kiri|
+pedregoso, -a|ják ébä|
+pega|kjúna̱|(tener ~)
+pegajoso, -a|ka̱tá̱á̱|
+pegamento|bawa̱klä|
+pegar|kpä, pakpä, shká̱wa̱, shká̱né̱wa̱, tiä|(golpear)
+pegar|wä́jiä|(soldar)
+pegar|bawa̱, bané̱wa̱|(unir)
+peinar|tsá̱kú̱ kä́ sikä|
+pejibaye|diká|
+pelar|tsá̱kú̱ kä́ tiä|(cortar el pelo)
+pelar|kju̱a̱, kjuä́tkä|(descascarar)
+pelar|kjuä́biä, kjuä́ yä|(despellejar)
+pelar a la uña|wä́biä|
+pelearse|kju̱á̱tkä, ñá̱ kpä|
+pelearse|kjä́téna̱|(oralmente)
+peleón, -a|ñá̱ kpë́lbí|
+pelícano pardo|jóak|
+peligroso, -a|dälä́na̱|
+pellejo|kjuä́|
+pellizcar|butsä|
+pelo|kä́|
+pelo|tsá̱kú̱ kä́|(de la cabeza)
+pelo|julírbë́, ká kä́ ta|(sin ~)
+pelón|julírbë́|
+peludo, -a|borróó, chá̱á̱, yóó|
+pena|ä́iwa̱|(causar ~)
+pena|wë́stëla|(qué ~)
+pendejo, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+pene|jö́shkí, ma̱lé̱k, ma̱tsu̱, sokorró|
+penetrar|patkä, tkä|
+pensamiento|jé̱r|
+pensar|bikë́tsä, jé̱ríkä, ká̱bikë́tsä|
+pensar|wabikë́tsä|(con detenimiento)
+pentagonia|botók|
+peñasco|ká̱ átjä́, ká̱ yë́na̱|
+peón|shká̱blä|
+pequeño, -a|tsí̱ne̱, tsí̱ne̱kla|(de poco tamaño)
+pequeño, -a|yaba/yawa|(niño)
+percatarse|jé̱rjá̱na̱|
+percibir|ké̱i̱sä, sä|
+percibirse|juë́na̱|
+percudirse|äwë́na̱|
+percutir|tiä|
+perder|shë́wa̱|(extraviar)
+perder|já̱na̱|(ser derrotado)
+perder peso|kala já̱na̱|
+perderse|shë́na̱|(extraviarse)
+perderse|wë́ikána̱|(malograrse)
+perderse|wä́shë́wa̱|(un evento)
+perdido, -a|shë́lë́wa̱|
+perdiz|ká̱tsä na̱ma̱la̱|
+perecedero, -a|mé̱rä|
+perecer|bälë́na̱, butsana̱ jú̱na̱, duä, shë́na̱, yälína̱|
+perenne|dë́l, ká̱ráá|
+pereza|ka̱ní̱|
+perezoso|si̱na̱|(de dos dedos)
+perezoso|së́lia|(de tres dedos)
+perezoso, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+perforar|já̱tkä|
+perfurmar|jalawa̱|
+perica ligera|së́lia, si̱na̱|
+perico chucuyo|kätsú|
+perico frentinaranja|kjalá|
+perico rayado|tu̱lí̱s|
+perico verde|shalákshälë́|
+perico zapoyol|järë́r|
+perjudicar|jé̱rsu̱a̱|
+permanecer|á̱ta̱na̱|
+permiso|ká̱wä́, ká̱wë́i|
+permiso|ká̱ ma̱|(dar ~)
+permiso|ká̱wë́i kiä, ké̱i̱kiä|(pedir ~)
+permitir|jä, kiä|
+permutar|ma̱né̱wa̱|
+pernicioso, -a|yakéi|
+pero|atá, atára, tára|
+perrera|chíchi juí|
+perro|chíchi|
+perseguir|ma̱lé̱yuä|
+persona|jé̱r báá|(buena ~)
+persona|ditsä́|(genérico)
+persona|jé̱r yakéi|(mala ~)
+persona adinerada|bulú|
+persona indígena|ditsä́|
+persona no indígena|kirë́na̱ma̱, yökö́saba|
+persona que ha abortado|chichö́|
+persona sin formación|ká̱kla|
+perturbar|wë́ikä, yáwa̱|
+perverso, -a|yakéi|
+pesado, -a|kala ta, kiríí|
+pesar|kala má̱blä|
+pescado|ni̱ma̱|
+pescar|ni̱ma̱ kukä|
+pescuezo|kulí|
+peso|kala|
+pestaña|wä́bla kä́|
+pestañeando|píshpísh|
+petulante|jé̱k kjë́ishä|(ser ~)
+pez|ni̱ma̱|
+pez barbudo|kälë́wä́|
+pez bobo|ni̱ma̱sí̱|
+pez chupapiedras|ják ni̱ma̱|
+pez machaca|waták|
+pez mojarra|suë́wä́|
+pez tepemechín|mu̱lú̱wák|
+pezón|tsú bata|
+pezuña|juláskú, kaláskú|
+piapia|pi̱á̱|
+picacaballo|í̱shäkä́ salkolói|
+picada|ña̱la̱ bata tiä|(hacer la ~)
+picante|shtáá|
+picar|kuä, kätä|(morder)
+picar|bolówa̱|(provocar picor)
+picar|bolóna̱|(sentir picor)
+picar|bikä, wä́bikä|(trozar)
+picar|kukä|(un gusano)
+picar|tkä|(una avispa)
+picar leña|yökö́ bikä|
+picazón|burrú|
+picazón|pabolówa̱|(causar ~)
+picazón|pabolóna̱|(tener ~)
+pico|ka|
+picogrueso|të́s|(pájaro)
+picoso, -a|já̱á̱|
+pie|klä́|
+pie|kaldu|(estar de ~)
+pie de atleta|jälír|
+piedra|ják|
+piedra curativa|jalba|
+piedra sagrada|ják wä́, kérwá, si̱á̱|
+piel|kjuä́|
+pierna|klä́|
+pijije|díklä́wák|
+píldora|päpälí wä́|
+pimiento|shá bolóna̱|
+pincel|pacha̱klä|
+pinchar|tkä|
+pintado, -a|paté̱lë́|
+pintado, -a|kolió kolió|(con líneas)
+pintado, -a|korróó|(moteado)
+pintar|pacha̱|
+pinzón piquinaranja|sipák dúi|
+piñuela|ja̱ma̱|
+piojo|kú̱|
+pipa|ú̱ yaba|
+piragua|ko̱no̱|
+piropear|kjä́bitä|
+pisar|shutaráwa̱|
+piscar|wä́butsä|
+piso de la casa|ju ni̱kí̱|
+pita|ja̱ma̱|
+pitar|buláné̱tsä|(un partido)
+pito|bulána̱klä|
+pius|piö́s|
+pizote|sirák|
+pizote solo|mé̱ksí̱|
+placenta|pár|
+placer|jé̱r wa|(por ~)
+placer|jé̱rsë́na̱|(sentir ~)
+planicie|ká̱kjä́tä́, ká̱ kjé̱i̱|
+plano, -a|tárbë́|(llano)
+plano, -a|shpátkë|(y alongado)
+plano, -a|tákärbë́|(y ensanchado)
+planta de la menstruación|si̱nó̱ta, takalák|
+planta del pie|klä́ ktä́|
+planta medicinal|päpälí, tsirík|
+planta ornamental|tsítsía|
+plantar|ma̱, tkä|(colocar)
+plantar|tä́biä, tkä, ma̱|(sembrar)
+plantarse|chátkä|
+plata|i̱na̱klä|(dinero)
+platanar|tsalá yäkä́|
+platanilla|tá̱r|
+platanillo|pó̱, sipák, tsipí, tsi̱ma̱|
+Platanillo|Shalái|
+plátano|tsalá|
+plátano criollo|buturu|
+plátano cuadrado|arásh, shó|
+plátano curaré|kälbí|
+platicar|pákä, ká̱pákä|
+playa|däyë́ kjä́|
+playón|jái tä́|
+plaza|talá|
+pleitero, -a|ñá̱ kpë́lbí|
+pletórico, -a|pshíí, pshílë́, wa ta|
+Pléyades|Báklä|
+pluma|kä́|
+pobre|julísyë́, shána̱|
+poco|élkjë́ ra, tsí̱ne̱ ra, yë́ë́, yë́wa̱|(por ~)
+poco a poco|élkjë́ élkjë́|
+poco tiempo|kújkúna̱|(por ~)
+poco, -a|élkjë́, élkjë́bä|(escaso)
+poco, -a|pjói, ukä́|(porción pequeña)
+poco, -a|kújkúna̱|(tiempo reducido)
+poder|olói, täkílí|(capacidad)
+podrido|té̱i̱|(huevo ~)
+podrido, -a|tjabálë́|
+podrir|tjabáwa̱|(dejar ~)
+podrirse|tjabána̱|
+policía|sä kukä|
+pollito|óshkoro yaba|
+pollo|óshkoro púpú|
+pollo|óshkoro yaká|(carne de ~)
+pollo|óshkoro riä́|(sopa de ~)
+polvo|pjói, ká̱ pjói|
+pómulo|já̱kätä́|
+poner|ma̱, sé̱né̱wa̱, tkä|(colocar)
+poner|ju̱a̱|(un huevo)
+poner de pie|duä, jäkälä|
+poner en el suelo|bäkälä|
+poner en su lugar|yälíwa̱|
+poner en un recipiente|jiä|
+poner feliz|së́wa̱, së́wa̱ báá, tjíwa̱|
+poner nervioso|paju̱a̱|
+poner preso|jiä|
+poner una trampa|ja̱ma̱ jiä|
+ponerse|jiä|(ropa)
+ponerse|iána̱, së́na̱|(volverse)
+ponerse celoso|sibína̱|
+ponerse de pie|jé̱k käká̱|
+ponerse en celo|pabána̱|
+ponerse feliz|së́na̱ báá, tjína̱|
+ponerse necio|bána̱, yalána̱|
+ponerse nervioso|pajú̱na̱|
+ponerse rancio|äwë́na̱|
+ponerse robusto|mu̱lí̱na̱|
+poquito, -a|mu̱la̱ mu̱la̱|
+por|kí̱/kí̱ka, bata kí̱, kju̱é̱i̱ kí̱|(causativo)
+por|kja̱ne̱/kja̱ne̱ka, wa|(locativo)
+por ahí|jéwa|
+por ahí abajo|dië́wa|
+por allá|á̱mi̱wa|
+por allá abajo|diáwa|
+por allá arriba|juä́iwa|
+por aquí|jíwa|
+por desgracia|säli|
+por dónde|ma̱í̱wa|
+por eso|jé kí̱/jé kí̱ka, jé né̱ kí̱/jé né̱ kí̱ka, jé kju̱é̱i̱ kí̱/jé kju̱é̱i̱ kí̱ka|
+por gusto|jé̱r wa|
+por nada|kjë́rmi̱ta|(sin costo)
+por nada|jérwa, kjë́|(sin motivo)
+por qué|jíyë́|
+por si acaso|jíni̱ra|
+por sorpresa|má̱lísä, pö́ktë́i|
+porción|táklä|
+poró|bolo|
+porque|kí̱/kí̱ka, kju̱é̱i̱ kí̱|
+porquería|ñá̱|
+portafolio|äyë́ kjuä́ tsa̱klä|
+portar|dälíwa̱, tsa̱, wä́dälíwa̱|
+portarse|ká̱sé̱né̱wa̱|
+posada|käpäklä juí|
+poseer|sé̱né̱wa̱, tsó̱, ta|
+posiblemente|jíni̱ra, jíshtä́ra, lé, shi̱á̱na̱ yë́na̱, yö́|
+poste|ju kachikíi, ju kata, ju klä́|(de la casa)
+poste|kal wä́kuchíi|(de la cerca)
+posterior|ñá̱k|(parte ~)
+posteriormente|jé kjë́a, jé kjë́apa, ukä́ ska|
+potrero|talá|
+poza|tipä́|
+precaución|jé̱r kí̱, tsá̱na̱, wä́bla wa|(con ~)
+precavido, -a|suána̱|(ser ~)
+precio|säkë́i|
+precio cómodo|kújkúna̱|(de ~)
+precioso, -a|báárrama̱, bááwa̱sí̱|
+precipicio|ká̱ átjä́, ká̱ yë́na̱|
+predicción|ju̱á̱yäkä́|
+preguntar|chákä, wä́chákë́wa̱|
+prematuro, -a|yulë́ski|
+prender|kukä|(atrapar)
+prender|wä́káwa̱, wä́káné̱wa̱|(el fuego)
+prender|shkí̱wa̱|(un aparato)
+prensa de ropa|suá wä́tiäklä|
+prensar|shutaráwa̱|
+preñada|bóbäkë́i|(animal)
+preñada|bukulú, kjä́|(mujer)
+preñar|kjä́wa̱|
+preocuparse|bikë́tsä|
+preparar|kukáné̱wa̱|
+prepararse|kukána̱|
+presa|tkér|
+presa|díklä́ kjä́tkä|(hacer una ~)
+presagio|ju̱á̱yäkä́|
+presenciar|su̱a̱|
+prestar|péitä|
+presumir|jé̱k kjë́ishä|
+primer embarazo|bukulú|
+primera cosecha|Sulá wä́|
+primera menstruación|tsúlá|
+primeramente|säkätä́|
+primero, -a|säkätä́|
+primo, -a|duä́|
+principio|säkätä́ba, ukë́ta|(al ~)
+pringar|tulä|
+probablemente|jíni̱ra, jíshtä́ra, shi̱á̱na̱ yë́na̱, lé|
+probar|tsá̱kuä|(algo líquido)
+probar|tsá̱ña̱ sä|(algo sólido)
+probar|má̱blä|(tantear)
+procesar|wayuä|
+producir|jé̱né̱wa̱|(cultivar)
+producir|yuä|(fabricar)
+profesor, -a|yuä|
+profundo, -a|tá̱i̱|
+progresar|täkína̱|
+prohibición|kju̱é̱i̱|
+prole|yabalá|
+pronto|kújkúna̱|
+pronto|paláá|(de ~)
+propietario, -a|wákë́i|
+propio|wä́bla wa, wä́sí̱ wa|(al ~)
+prosperar|täkína̱|
+proteger|kjä́ná̱na̱, pasu̱a̱|
+próximo a|kja̱ne̱|
+próximo, -a|aléma̱na̱|(cercano)
+púa|dikë́i, ka|
+pudiente|bulú|
+pueblo|ké̱i̱|(comunidad)
+puerco|kö́chi|
+puercoespín|sú|
+puerta|ju kjä́|(entrada)
+puerta|ju kjä́ kjä́shtäklä|(pieza de madera)
+puesto, -a|dälä́na̱|(mal ~)
+pujar|ú̱na̱|
+pulga|tkí|
+pulgar|juláskú mí̱kö|
+pulmón|yos|
+pulpería|dälí juí|
+pulsera|jula mu̱a̱klä|
+puma|na̱má̱ má̱tka|
+punta|bata, tsá̱|
+puntapié|tiä klä́ wa|(dar un ~)
+puntiagudo, -a|ja̱né̱é̱, súlë́ë́|
+punzar|tkä|
+puñado|jula ktä́, pjói, ukä́|
+puñal|tebélí yaba|
+puño|jula tsi̱ni̱|(mano cerrada)
+puño|pjói, ukä́|(porción pequeña)
+purgante|sá kjúwa̱klä|
+purificar|tsá̱kuä|(en un velorio)
+purificar|tjíwa̱|(un objeto)
+purificar|sikí ktë́wa̱, ukë́tsä|(una persona)
+púrpura|batúrama̱|
+purruja|mu̱lú̱swák|
+pus|wä́ óna̱|(segregar ~)
+qué|jí, jíbä, jíbä́ni̱, jíni̱|
+qué clase|ma̱né̱shtä|(de ~)
+quebrada|dí/rí, díklä́, díklä́ yaba/díklä́ yawa|
+quebradizo|jarána̱|
+quebrado, -a|pjá̱lë́wa̱|
+quebrar|ku̱a̱, pja̱|
+quedar lleno|ñá̱ bälí pshína̱, së́na̱|(de comida)
+quedarse|á̱ta̱na̱|
+quedito, -a|bíí, bítawa|
+quejarse|ú̱na̱|(gemir)
+quejarse|shä|(reclamar)
+quelite|jár|
+quelite cocinado|járlí|
+quemado, -a|dälä́lë́wa̱|
+quemar|dälä́wa̱|
+querer|kiana̱, shë́na̱|
+querido, -a|dikä́/rikä́|
+queso|tsalá tsú kólë́|
+quetzal|kabé|
+Quetzal|Kabé Bata|
+quién|yí, yíbä́|
+quieto, -a|bíí, bítawa|
+quijada|ka ñá̱k|
+quina|káshkala|
+quioro|tsiö́|
+quitar|bäkä|(arrebatar)
+quitar|tsa̱ ja̱mi̱|(remover)
+quizarrá quina|sarátsí̱|
+quizás|jíni̱ra, jíshtä́ra, shi̱á̱na̱ yë́na̱, lé|
+rabadilla|sulúr|
+rabioso, -a|kju̱á̱tkë́lë́wa̱, sälwíí, ulúlë́wa̱|
+rabo|ma̱lé̱k|
+rabo de mico|së́|(helecho)
+racimo|kicha|
+racimo|klä́ ka|(en ~)
+racionar|balapja̱, balatiä, wachë́wa̱, watiä|
+radicar|sé̱na̱|(vivir)
+raer|kshä|
+raíz|kicha, ñá̱k kicha|
+rajar|jé̱k kjë́ishä|(fanfarronear)
+rajar|ku̱a̱|(partir)
+rajar|kshä|(rasgar)
+rallar|sikä, balasikä|
+rama|jula, kal jula|
+rana|bukë́|
+rana blue jeans|kachá bukë́|
+rana de montaña|kö́lbí|
+rana roja|däyë́ bukë́|
+rana veranera|bukë́ kabó|
+rana verde|katálí bukë́|
+rancho|ju, kokóblä|
+rancho alargado|ju aláki|
+rancho cónico|ju jäyírí, ju tsi̱ní̱i̱|
+rancio|äwëë́ë́|
+rápidamente|bétjí, búú, jälä́sí̱, jú̱lë́ë́, ma̱né̱né̱, paláá, pjóó, si̱má̱á̱, shka̱lá̱á̱|
+rápido, -a|bétjí, búú, jälä́sí̱, jú̱lë́ë́, ma̱né̱né̱, paláá, pjóó, si̱má̱á̱, shka̱lá̱á̱|
+raquítico, -a|bishéé, sharrë́ë́|
+raro, -a|jáulë́|
+rascadera|nu̱ché̱l|(planta)
+rascar|pabiä|
+rascarse|jé̱k pabiä|
+rasgar|kshä|(rajar una tela)
+rasgar|butsä|(romper una soga)
+raspar|pasikä|
+raspar|pakshä|(desescamar)
+raspar un terreno|ni̱kí̱ tiä|
+rasposo, -a|korósh korósh|
+rastrear|tä́ju̱a̱, tä́tkä|
+rastro|tä́, tä́rí|
+rasurar|kalku sikä|
+rata|ko̱ñó̱|
+rata|salé|(espíritu)
+rata de montaña|ko̱ñó̱ skulá|
+rata de río|díshkuë́k|
+rato|jírä jírä|(a cada ~)
+rato|bë́rbë́na̱|(al ~)
+rato|jíarë, jíarëra|(dentro de un ~)
+rato|bë́rbë́na̱|(durante un ~)
+rato|aléji̱a̱, aléju̱|(hace ~)
+rato|béshyë́ë́, jaréé, ñí̱í̱, shááwa̱|(mucho ~)
+rato|ká̱wä́ tkë́wa̱|(pasar el ~)
+rato|béshyë́ë́, jaréé, ñí̱í̱, sháá|(tamaño ~)
+ratón|ko̱ñó̱|
+rayado, -a|balasiklë́, korróó|
+rayar|balasikä|
+rayería|ká̱wä́ jú̱na̱, tala wä́jú̱na̱|(hacer ~)
+rayo|olói|(de sol)
+rayo|tala|(del trueno)
+razón|nu̱í̱|(motivo)
+razonar|bikë́tsä|
+realizar|wákblä, wa̱|
+realmente|sí̱wa̱|
+reanimar|täkíwa̱|
+reanudar|wa̱ni̱|
+rebajar|wä́já̱wa̱|
+rebalsarse|watjuä|
+rebanada|táklä|
+rebanar|tiä, wä́tiä|
+rebotar|tú̱na̱ sútsút|
+recado|batashä|(llevar ~)
+recapacitar|bikë́tsä|
+recaudar|tapáwa̱, tapáné̱wa̱|(juntar)
+recaudar|kíta̱na̱, kíta̱né̱wa̱, shtä|(recoger)
+recibir|kië́wa̱|(acoger)
+recibir|kukä|(tomar)
+recién|jírä jírä|
+recién nacido|yaba dulúna̱|
+reciente|spá̱na̱|
+recientemente|jírä|
+reclamar|shä|
+reclinar|kú̱wa̱, kú̱né̱wa̱|
+reclinarse|jé̱k kú̱wa̱|
+recoger|kíta̱na̱, kíta̱né̱wa̱, shtä|
+recoger la cosecha|jolówa̱, wä́wa̱|
+recolectar|jolówa̱, wä́wa̱|(cosechar)
+recolectar|kíta̱na̱, kíta̱né̱wa̱, shtä|(recoger)
+reconciliarse|jé̱rbä́ina̱|
+reconfontar|pablä, jé̱rpablä|
+reconocer|juë́na̱|
+recopilar|tapáwa̱, tapáné̱wa̱|
+recordar|jé̱rjá̱wa̱|
+recorrer|dä|
+recortar|kjä́tiä|
+recostar|kú̱wa̱, kú̱né̱wa̱|
+recostarse|jé̱k kú̱wa̱|
+rectificar|parwä|
+recto|ñá̱ bata|(ano)
+recto, -a|bulë́ë́|(sin curvas)
+recuperarse|bä́ina̱, bä́iné̱na̱|(sanar)
+red|kjalá|
+redactar|äyë́ shtä, äyë́ yuä|
+redondo, -a|jákwë́ika, shkiríí, shkirítkë|
+reducido, -a|élkjë́, élkjë́bä|
+reducir|já̱wa̱|
+reemplazar|ma̱né̱wa̱|
+reemplazo|säkë́i|
+referir|pákä, ká̱pákä|
+refinado, -a|pju̱ná̱á̱, su̱í̱í̱|(hecho polvo)
+reflejo|olói|
+reflexionar|bikë́tsä, ká̱bikë́tsä|
+refrescar|tsé̱wa̱|
+refresco|diä́/riä́|(bebida)
+refrigerio|walí|
+regalar|ma̱, kákuma̱|
+regañar|u̱ña̱|
+regar|tkä|(derramar)
+regar|tulä|(esparcir)
+regar|nu̱a̱, nú̱né̱wa̱|(mojar)
+regarse|tkë́na̱, watjuä|(desbordarse)
+región|ká̱|
+regir|ká̱wë́i ma̱|
+regla|tulu wa, ushë́ë́ tsí̱ne̱|(con la ~)
+regla|kal táklä|(de madera)
+regla|kjä́ ñá̱|(menstruación)
+regla|ká̱wë́i|(orden)
+regresar|cha̱ni̱|(devolver)
+regresarse|bitäni̱, däni̱, mi̱na̱ni̱|(devolverse)
+regular|báásí̱ yë́na̱, bä́i yë́na̱|(medio bien)
+regular|berékla|(medio grande)
+regular|ká̱wë́i ma̱|(ordenar)
+regularmente|yë́na̱|
+reinita castaña|mu̱lú̱lú̱|
+reinita ribereña|chö́tkä|
+reír|ja̱ña̱|
+reír|ja̱ñé̱wa̱|(hacer ~)
+reírse de|ja̱ñé̱tsä|
+reja|ju kjä́tkäklä|
+relaciones sex.|ñá̱ tkä|(tener ~)
+relaciones sexuales|ku̱lú̱kák|
+relámpago|tala|
+relampaguear|ká̱wä́ jú̱na̱, tala wä́jú̱na̱|
+relatar|pákä, ká̱pákä|
+relativo, -a|kjó̱a̱ kjó̱a̱|
+relato|pákë́, ká̱pákë́|
+relinchar|á̱na̱|
+rellenar|já̱r pshíwa̱|
+reloj|ká̱wä́ su̱a̱klä|
+relumbrar|wä́ñé̱na̱|
+remedar|má̱blä|
+remediar|bä́iwa̱, bä́iné̱wa̱, parwä, wä́tkä|(arreglar)
+remedio|käpë́i, päpälí|
+remendar|bätsä, wä́bätsä|
+remitir|cha̱, pátkä|
+remojar|nu̱a̱, nú̱né̱wa̱|
+remolcar|sikä|
+remolino|ma̱né̱|
+remover|tsa̱ ja̱mi̱|(quitar)
+remover|ji̱á̱bikä, ji̱á̱cha̱, ji̱á̱kä, ji̱á̱tiä|(revolver)
+remover|dälíwa̱, wä́dälíwa̱|(trasladar)
+remunerar|patju̱a̱|
+rencor|dokói|
+rendido, -a|jälbë́na̱, shtirílë́wa̱|(cansado)
+rendirse|shtirína̱|(cansarse)
+rendirse|jé̱k já̱wa̱|(capitular)
+renqueando|já̱sjá̱s|
+renunciar|jé̱k tsa̱sa̱, jé̱k yäsa̱|
+reñir|kjä́téna̱, kju̱á̱tkä, ñá̱ kpä|
+reparar|bä́iwa̱, bä́iné̱wa̱, parwä, wä́tkä|
+repartir|balapja̱, balatiä, wachë́wa̱, watiä|(dividir)
+repartir|ma̱|(regalar)
+repente|má̱lísä, paláá, pö́ktë́i|(de ~)
+repentinamente|má̱lísä, pö́ktë́i|
+repetir|shäni̱|
+repleto, -a|pshíí, pshílë́, wa ta|
+reposar|jé̱rä|
+reprender|u̱ña̱|
+reprimir|wä́ma̱lé̱cha̱|
+repugnar|dokóna̱|
+res|tsalá|
+resbalarse|të́na̱|
+resbaloso, -a|ikolóó, ja̱lí̱í̱|
+resembrar|shá̱tkä|
+resfrío|tjó|
+residencia|ju|
+residir|sé̱na̱|
+residuo|jilé yakéilá, ká̱ borrói, ká̱ pjói|(basura)
+residuo|borrói, éktá, káku, ukä́|(sobro)
+resistente|därë́rë́|(duro)
+resistente|täkíí|(valeroso)
+resistir|chátkä, katablä, katatkä, pakukä|
+resolver un problema|parwä|
+respetar|dälä́tsä, olóitsä|
+respeto|olói|
+respiración|su̱é̱i̱|
+respirar|su̱é̱i̱ sikä|
+resplandeciente|olóó, olókjä́, piö́ö́, shkabë́ë́, yakuë́ë́|
+resplandor|olói, shkabë́i|
+resplandor del fuego|yökö́ olói|
+responder|kúkä|
+restaurante|yäkäklä juí|
+resto|borrói, éktá, káku, ukä́|(sobro)
+restos|jilé yakéilá, ká̱ borrói, ká̱ pjói|(basura)
+restregar|pasikä|(frotar)
+restregar|diä́butärä|(lavar ropa)
+restricción|kju̱é̱i̱|
+retazo|kukä́, suá táklä|
+retirada|ushë́ë́|(de la casa)
+retirado, -a|ká̱mí̱í̱|(lejos)
+retirar|tsa̱|
+retirarse|mi̱na̱ju̱|
+retoñar|jolóna̱, shölö́na̱, tsikína̱|
+retoño|pë́rí, shölö|
+retorcer|diä́butärä|(la ropa)
+retornar|däni̱|
+retrasarse|á̱ta̱na̱|
+retratar|mé̱i̱ kukä|
+retrato|mé̱i̱|
+retroceder|mi̱na̱ shäbë́ ka|
+reumatismo|alár, jálibá|
+reumatismo|butana̱, karána̱|(sufrir ~)
+reunido, -a|ñá̱ tapálë́|
+reunir|tapáwa̱, tapáné̱wa̱|
+reunirse|ñá̱ tapáwa̱|
+reventar|tsikíwa̱|
+reventarse|tsikína̱|
+Reventazón|Sö́irí|
+reversa|ñá̱jka, shäbë́ ka, tsí̱ ka|(en ~)
+reverso|ktä́|
+revés|tä́ ka|(al ~)
+revestir con hojas|tä́jiä|
+revolcar|cha̱|
+revólver|mó̱klä|
+revolver|wä́chu̱a̱|(desordenar)
+revolver|ji̱á̱bikä, ji̱á̱cha̱, ji̱á̱kä, ji̱á̱tiä|(mezclar)
+revuelto, -a|ji̱á̱kálë́|(batido)
+revuelto, -a|wä́chá̱lë́ká̱|(enredado)
+revuelto, -a|ñá̱ já̱r ka|(junto)
+rezar|Sibö kiä|
+riachuelo|díklä́ tsí̱ne̱, díklä́ yaba/díklä́ yawa|
+riada|kata ka|(en ~)
+ribera|díklä́ kjä́|
+rica|ta̱mi̱|(adinerada)
+rico, -a|bulú|(adinerado)
+rico, -a|bulúna̱|(hacerse ~)
+rico, -a|ja̱má̱á̱, kjë́i ta, ma̱lá̱á̱|(sabroso)
+riesgoso, -a|dälä́na̱|
+rifle|mó̱klä|
+rígido, -a|därë́rë́|
+rincón|ju ñá̱k|
+riñón|kó, kó wä́|
+río|dí/rí, díklä́|
+risa|ja̱ñé̱|
+rizado, -a|ma̱chi̱ní̱í̱|(crespo)
+robar|jakblä, jakíblä|
+roble|kjóskälík|(bejuco del ~)
+roble amarillo|yalá|
+roble blanco|jö́rak|
+roble negro|kjós|
+robo|jak|
+robustecer|täkíwa̱|
+robusto, -a|skolóó|(fornido)
+robusto, -a|mu̱lí̱í̱|(saludable)
+roca|ják kér|
+roca|sha̱ké̱|(con huecos)
+rociar|panú̱wa̱|
+rodaja|táklä|
+rodar|búlë́wa̱|
+rodear|wä́buträ|
+rodilla|köchö́wä́|
+rodillas|köchö́wä́ kí̱|(de ~)
+roer|wä́tiä|
+rojizo, -a|bätsë́na̱, bätsë́tsë́, bätsë́ bätsë́|
+rojo colorado|má̱tka|
+rojo fucsia claro|ma̱lma̱l|
+rojo oscuro|batúú, má̱tka|
+rojo terracota|yökö́ö́|
+rojo violáceo|batúú|
+rojo, -a|bätsë́ë́|
+rollizo, -a|wä́bulë́ika, wä́lbë́ka|
+romper|wë́ikä|(dañar)
+romper|ku̱a̱, pja̱|(quebrar)
+romper|kshä|(rajar)
+romper|butsä|(rasgar una soga)
+roncar|jorró bulána̱|
+roncha|burrú, dulbä, wä́lí|
+ronchas|tjabána̱, wä́lína̱|(llenarse de ~)
+ronchas|ju̱lú̱ú̱|(lleno de ~)
+ronco, -a|borro borro|
+ronquido|jorró|
+ropa|dätsí, suá|
+ropero|dätsí bäläklä, suá bäläklä|
+rosáceo, -a|ma̱lma̱l|
+rosado, -a|bätsë́na̱, bätsë́tsë́, bätsë́ bätsë́|
+rostro|wä́, wä́ ktä́|
+rotar|wä́shkiríwa̱|
+roto, -a|butsälë́wa̱|
+rozar|pasikä|(frotar)
+rozar un terreno|ni̱kí̱ tiä|
+rualdo|ksa̱ dúi|
+rubio, -a|daláá|
+ruborizar|ma̱wa̱|
+ruedacaca|ñá̱tkuru|(escarabajo)
+ruedo|klä́ kjuä́|(del pantalón)
+rugir|á̱na̱|
+rugoso, -a|ta̱lá̱á̱|
+ruido|á̱na̱, bulána̱, kjóyína̱|(hacer ~)
+ruin|jé̱r yakéi|
+ruta|ña̱la̱, shkäklä|
+sábalo|waták|
+sabana|sö́k|
+sábana|kí̱shuäklä|
+Sabana|Sólbulu|(Señor de la ~)
+sabanera|mu̱lú̱rbí tkäbíi|(culebra)
+saber|júña̱|(conocer)
+sable|tebélí|
+sabor|kjë́i|
+sabroso, -a|ja̱má̱á̱, kjë́i ta, ma̱lá̱á̱|
+sacar|jä, kju̱a̱, tsa̱, tú̱né̱wa̱, yä|(extraer)
+sacar|tsa̱|(obtener)
+sacar|jäsa̱, sikäsa̱, tsa̱sa̱|(poner fuera)
+sacar el jugo|tuä|
+sacar escamas|ksha̱|
+sacar virutas|ksha̱|
+sacerdote|chuí|
+saciarse|ñá̱ bälí pshína̱|(de comida)
+saco|dälí jiäklä, jilé jiäklä|
+sacralizar|chákä|
+sacro, -a|sikíí|
+sacudir|pakpä, wä́kpä|
+sacudirse la nariz|tjó ju̱a̱|
+sagrado, -a|sikíí|
+saíno|kasirí|
+sajinillo|buë́ kä́|
+sal|däyë́|
+salado|däyë́ ta, däyë́ ébä|
+salamandra|kë́tälík|
+salida|sä däkläsa̱|
+salir|däsa̱, mi̱na̱sa̱|
+salir adelante|täkína̱|
+saliva|ka riä́, kjalí|
+salobre|däyë́ ta|
+salpicar|tjuä, tulä|
+saltamontes|bitsikí|
+saltar|tú̱na̱ sútsút|
+saludable|mu̱lí̱í̱|(de aspecto ~)
+saludar|chákä|
+salvaje|ká̱ni̱kí̱wák|(silvestre)
+salvar|tsá̱tkä, wë́tsa̱|
+San José Cabécar|Sá Ká̱ ska|
+sanar|bä́iwa̱, bä́iné̱wa̱, täkíwa̱|(curar)
+sanar|bä́ina̱, bä́iné̱na̱|(curarse)
+sancionar|wä́duláwa̱, wä́duláné̱wa̱, wä́ma̱lé̱cha̱|
+sancochar|mu̱lú̱wa̱, mu̱lú̱né̱wa̱|
+sangrar|pí däsa̱, pí tkë́na̱, pí yë́na̱|
+sangre|pí|
+sangre de toro|já̱shkú̱|(pájaro)
+sangrillo|kabé|
+sanguijuela|chítkä, ták|
+sapito del verano|kölö|
+sapo|bukë́|
+sapo de patio|ju kjä́ bukë́|
+sapo del verano|bukë́ kabó|
+sardina|salarwák|
+sargento|já̱shkú̱|(pájaro)
+sarna|pshö́|
+sarpullido|burrú|
+sarpullido|bolówa̱, pabolówa̱|(causar ~)
+sarpullido|ju̱lú̱ú̱|(con ~)
+sarpullido|bolóna̱, pabolóna̱|(tener ~)
+sartén|jilé psha̱klä|
+satisfacer|jé̱rsë́wa̱, wä́bätsä|(deleitar)
+satisfacerse|ñá̱ bälí pshína̱, së́na̱|(de comida)
+savia|kal diä́|
+sazón, -a|tälë́ë́, tsá̱lí|(medio maduro)
+sazonar|tälë́wa̱|(poner a ~)
+se|bá i̱a̱|(objeto indirecto)
+se|ñá̱|(recíproco)
+se|jé̱k|(reflexivo)
+sebo|ól|
+secar|pasí̱wa̱, pjóné̱wa̱, sí̱né̱wa̱, sí̱wa̱|
+secarse|pasí̱na̱, pjóna̱, sí̱né̱na̱, sí̱na̱|
+sección|táklä|
+seccionar|balapja̱, balatiä, bikä|
+seco, -a|mu̱é̱s mu̱é̱s, pjóna̱ pjóna̱|(medio ~)
+seco, -o|pjóó, sí̱l, sí̱lë́|
+secretaria|äyë́i yuä, äyë́ kjuä́ yuä|
+secreto|jakí|(en ~)
+sed|jé̱r bána̱, jé̱r sí̱na̱|(tener ~)
+seducir|jé̱rkië́wa̱, jé̱rma̱, kjä́rië́kä|(enamorar)
+seguido|paláá paláá|(a menudo)
+seguir|ma̱lé̱yuä, tä́jiä, tä́tkä|
+según|i̱a̱ra|
+seguramente|jíni̱ra, jíshtä́ra, shi̱á̱na̱ yë́na̱, lé|
+seguridad|á̱mi̱kjë́, tsú|(con ~)
+seguro, -a|bä́i|(a salvo)
+selva|ká̱ ni̱kí̱, kal yäkä́|
+sembrar|tä́biä, tkä, ma̱|
+semejante a|kä́i, sú̱ta|
+semilla|ditsä́ wä́, wä́|
+semillero|yös|
+sencillo, -a|tjabána̱|(fácil)
+senda|ña̱la̱, shkäklä|
+sendero|ña̱la̱, shkäklä|
+senos|tsú|
+sentado, -a|jé̱tkë́lë́wa̱|
+sentado, -a|kátkë|(estar ~)
+sentar|jäkälä, tkä|
+sentarse|jé̱ tkä, ñá̱ jäkälä|
+sentir|ké̱i̱sä, sä, së́na̱|
+sentir|së́wa̱|(hacer ~)
+sentirse mal|kirína̱|
+señalar|mé̱i̱ má̱blä, káshä|
+señor|kë́kë́pa, sä kë́kë́wa|
+Señor de la montaña|Itsó, Mí̱kö Yakéla|
+Señor de la sabana|Sólbulu|
+Señor de las culebras|Shuláka̱ma̱|
+Señor de las lombrices|Yábulu|
+Señor de los animales|Duálkä|
+Señor del rayo|Tala Yaké|
+señor Trueno|Tala Yaké|
+señora|ta̱mi̱|
+Señora de los animales|Ta̱mi̱|
+señora Luna|Síita̱mi̱|
+separada|tsalbéé|(de cola ~)
+separar|tapáné̱wa̱ kjó̱a̱ kjó̱a̱|
+separar|kjä́bälä|(las cosas de comer)
+separarse|ñá̱ jä cha̱|(divorciarse)
+sepulcro|ka̱má̱, pö́|
+sepultar|tä́biä|
+sepultura|ka̱má̱, pö́|
+sepulturero|jó|
+ser|dä/rä|
+ser primordial|kë́klä|
+ser tutelar|kë́klä|
+serafín del platanar|si̱wá̱wák|
+serio|sí̱wa̱ na̱|(en ~)
+serio, -a|sälwíí|
+serpenteado, -a|bächiríí, ku̱lí̱í̱, shkú̱lí shkú̱lí|
+serpiente|tkäbë́|
+Serpiente de agua|Tkäbë́klä|
+Serpiente no venenosa|ká̱ tkäbíi|
+serrado, -a|shälë́ë́|(con dientes)
+serrucho|kal tiäklä|
+servicio sanitario|ñá̱ juí, ña̱la̱ bata, shkäklä bata|
+servir|kiana̱|(ser útil)
+servir bebidas|watiä|
+servir comida|balapja̱, wachë́wa̱|
+sesos|tsá̱ ñé̱i̱|
+setillero|talá dúi|
+severo, -a|sälwíí|
+si|da/ra|
+si (de afirmación)|jó̱ó̱, tá|
+si (de afirmación)|jé, né̱|
+Sibú|Sibö|
+siempre|dë́l, ká̱ráá|
+siempre|jékjë́|(para ~)
+Siete cabritas|Báklä|
+sigilosamente|bítawa, kéé, sásá|
+significar|shä|
+silbar|kakju̱a̱, shuík yuä|
+silbato|bulána̱klä|
+silencio|bítawa, kéé, sásá|(en ~)
+silencio|si̱wá̱ tiä|(hacer ~)
+silenciosamente|bítawa, kéé, sásá|
+silencioso, -a|bíí|
+silla|jé̱tkäklä|
+silvestre|ká̱ni̱kí̱wák|
+simpático, -a|jé̱r báá|
+simple|tjabána̱|(fácil)
+simple|bolo bolo, bolóna̱ bolóna̱, tsé̱é̱|(sin sabor)
+simular|iáwa̱, má̱blä|
+sin duda|á̱mi̱kjë́, da/ra, tsú|
+sin embargo|atá, atára, tára|
+sitio|ká̱|
+Sitio Hilda|Ja̱mó̱|
+situado, -a|kaldu|(estar ~)
+situar|ma̱, sé̱né̱wa̱|
+soazar|ja̱lí̱wa̱|
+sobaco|jula ni̱kí̱, ko̱ñó̱|
+sobar|pasikä|
+sobrante|borrói, éktá, káku, ukä́|
+sobre|kí̱/kí̱ka, bata kí̱, tsá̱ ka|(encima de)
+sobrina|dabái, ma̱í̱bä|(de un hombre)
+sobrino|dabái, nu̱í̱bä|(de un hombre)
+sobrino nieto|tala|
+sobrino, -a|káyeké, yaba|(de una mujer)
+sobro|borrói, éktá, káku, ukä́|
+socado, -a|tiä|(quedar ~)
+socorrer|kí̱ma̱, tsá̱tkä|
+soda|yäkäklä juí|
+sofocarse|já̱ka̱na̱|(un animal)
+sofocarse|su̱é̱i̱ bukana̱|(una persona)
+soga|ksá|
+soguear|kukä ksá wa|
+sol|ká̱wä́|
+Sol|Dalábulu|(señor ~)
+solamente|bä, ébä, kjë́la|
+solar|ké̱i̱|(terreno)
+soldar|wä́jiä|
+soler|dulána̱|(acostumbrar)
+solicitar|kákukiä, kjána̱, kjáné̱tsä|
+solicitar ayuda|jula péitä|
+solicitar permiso|ká̱wë́i kiä, ké̱i̱kiä|
+sólido, -a|därë́rë́|
+sólo|bä, ébä, kjë́la|
+solo|paláwa̱, yë́bä|(de un ~)
+solo, -a|éblábä, éklabä, éklawä́bä, élkabä, étababä, étkabä, éyakábä|
+soltar|wä́yä|(desatar)
+soltar|yä ju̱a̱mi̱, yä ja̱mi̱|(liberar)
+soltero, -a|éklabä|
+sombra|olói|
+sombrero|tsá̱kú̱ kí̱tkë́na̱|
+sombrilla|dukúr pík|
+sonar|bulána̱|
+sonar|buláwa̱, buláné̱wa̱|(hacer ~)
+sonarse la nariz|tjó ju̱a̱|
+sonreír|ja̱ña̱|
+sonriente|jérjér|
+sonrojar|ma̱wa̱|
+soñar|ká̱u̱su̱a̱|
+soñar con|kabísu̱é̱tsä|
+sopa espesa|jaba jaba|
+sopa líquida|diä́/riä́|
+soplar|wä́kpä, wä́kju̱a̱|
+soportar|katablä, katatkä, pakukä|(aguantar)
+soportar|dälä́r sä|(el dolor)
+soportar|wä́kukä|(problemas)
+sorbón|bulu, bulu sikë́|
+sorbón|bulu sikä|(bailar ~)
+sorbón con tambor|dö́lë́ tië́|
+sorbón femenino|wë́sikë́, wë́tsuë́|
+sordo|kukä́ bana̱|(quedarse ~)
+sorprender|wä́ ji̱á̱tkä|(asombrar)
+sorprender|ku̱a̱|(encontrar)
+sorprenderse|wä́ já̱tkä|
+sorpresivamente|má̱lísä, pö́ktë́i|
+sosegarse|sé̱na̱ bítawa|
+sostén|tsú jiäklä|
+sostener|katablä, katatkä, pakukä|
+sostenido|kala|(estar ~)
+sotacaballo|kitá|
+soterré cariblanco|jókíbë́ dúi, klë́ibë́ka|
+soterré cucarachero|ju dúi, juwák|
+soterré pechirrayado|chä́kä́k|
+su|i, ijé|(de él, ella)
+su|ijéwá|(de ellos, ellas)
+su|bá|(de usted)
+su|bás|(de ustedes)
+suave|suíí, suína̱|(blando)
+suave|ja̱ní̱í̱|(flácido)
+suavizar|suíné̱wa̱|
+suavizarse|suína̱|
+subir|däká̱, mi̱na̱ká̱|(ir arriba)
+subir|käká̱|(levantar)
+subir el volumen|täkílí käká̱|
+súbitamente|má̱lísä, pö́ktë́i|
+suceder|tkä, tsö́na̱|
+sucio, -a|tja̱má̱á̱|
+sudar|parína̱, parí jú̱na̱|
+sudor|parí|
+suegra|yak|
+suegro|nu̱á̱jkí̱|
+suelo|í̱skí̱, í̱skí̱ka|(a nivel del ~)
+suelo|í̱shäkä́|(tierra)
+suelto, -a|yë́lë́ jú̱lë́mi̱|
+suficiente|shká̱já̱|
+sufrir|ktä|(estar enfermo)
+sufrir|dälä́r sä|(soportar dolor)
+sufrir agruras|jé̱rwä́shtána̱|
+sufrir reumatismo|butana̱, karána̱|
+sufrir un aborto|chichö́na̱|
+suicidarse|jé̱ ktä|
+suita|ju kä́|
+sujetado|kala|(estar ~)
+sujetar|katablä, katatkä, pakukä|
+sujeto|ditsä́|(persona)
+sumar|shtáwa̱|
+sumergir|wä́tä́biä|
+sumergirse|tsá̱tkä, wä́tä́bína̱|
+superficialmente|ku̱lí̱kjä́|
+superficie|pa|
+superior|tsá̱kú̱i̱, wä́kiri|(jefe)
+supervisor|sa su̱a̱|
+suponer|bikë́tsä|
+supramundo|ká̱ juë́r|
+suquia|jawá|
+Surá|Sulá|
+surco|ká̱ já̱r|
+surgir|jé̱na̱|(aflorar)
+surgir|jolóna̱, shölö́na̱, tsikína̱|(brotar)
+súrtuba|shkuá|
+suspender|mu̱a̱|(colgar)
+suspender|tsa̱ ja̱mi̱, wä́shë́wa̱|(detener)
+suspendido, -a|kalmo̱|(estar ~)
+suspirar|su̱é̱i̱ sikä|
+sustancia|diä́/riä́|(caldo)
+sustancia|yaká|(materia)
+sustitución de|tä́rí wa|(en ~)
+sustituir|ma̱né̱wa̱|
+susto|ma̱lé̱cha̱|(provocar un ~)
+susurrando|sásá|
+susurrar|ktä sásá|
+suyo, -a|ijé cha|(de él, ella)
+suyo, -a|ijéwá cha|(de ellos, ellas)
+suyo, -a|bá cha|(de usted)
+suyo, -a|bás cha|(de ustedes)
+tabaco|dua|
+tabacón|balba|(anturio)
+tabacón|juya|(oreja de elefante)
+tábano|shibö|
+tabaquillo|chichálítä|
+taberna|dí yäklä juí|
+tabla|kal táklä|
+tableta|päpälí wä́|(pastilla)
+tabú de la casa|bukulú|
+tabú del embarazo|bukulú|
+tacaño, -a|kjë́lbí|
+tachar|balasikä|
+tacotal|bulúlú, ká̱ jché̱i̱, ká̱ yäkä́|
+tajada|táklä, wä́kuchí|
+tal vez|jíni̱ra, jíshtä́ra, shi̱á̱na̱ yë́na̱, lé|
+taladrar|já̱r biä, já̱tkä|
+taladro|so|
+talar|tiä|
+talar|so̱ló̱ó̱|(hasta el talón)
+tallado, -a|ti̱ní̱í̱|(ajustado)
+tallado, -a|tiä|(quedar ~)
+tallar|jolóna̱, shölö́na̱, tsikína̱|(brotar)
+tallar madera|kal wayuä|
+tallo|pë́rí, shölö|(brote)
+tallo|täwä́|(vástago)
+talón|klä́ ñá̱k|
+taltuza|ja̱lé̱|
+tamagá|mu̱ká̱r tkäbíi|
+tamal|bó|
+tamal grande|ja̱la̱|
+tamaño|bikö́, bikö́kla|(de qué ~)
+tamaño rato|béshyë́ë́, jaréé, ñí̱í̱, sháá|
+tambaleándose|nu̱é̱knu̱é̱k|
+tambalearse|butsana̱|
+también|ñá̱ébä, ñá̱kä́i, ñá̱né̱kä́i|
+tambor|sabák|
+tángara amarilla|kichö́ rúi|
+tángara cabecidorada|chichátak|
+tantarán|kújkújkúj|
+tantear|pasä|(palpar)
+tantear|má̱blä|(probar)
+tanto como|ñá̱ébä|(igual que)
+tanto, -a|tá̱i̱|(mucho)
+tapa|ú̱ kjä́shtäklä|
+tapar|kí̱shuä, kí̱tiä, kjä́tiä, kjä́shtä|
+tapar con tierra|tä́biä|
+taparrabo|óka̱na̱, warwäklä|
+taparrabo|warwä|(vestir ~)
+taparse|ñá̱ bälä|(encubrirse)
+tapesco|ja̱ká̱|
+tapir|na̱í̱|
+tardado, -a|jé̱na̱|
+tardar|kjë́la|(a más ~)
+tarde|ká̱mí̱s, ká̱mí̱skla|(fase del día)
+tarea|shká̱blë́|
+targuá|dala|
+tasajear|tiä|
+tata|ká, táta|
+tatuado, -a|korróó|
+Tayutic|Shalái|
+taza|wayána̱|
+te|bá|(objeto directo)
+te|bá i̱a̱|(objeto indirecto)
+te|jé̱k|(reflexivo)
+té canelo|ja̱mé̱i̱|
+techo|ju ktä́|
+tejer|bätsä, shi̱mé̱i̱ wayuä|
+tejer|bäkä|(hojas para el techo)
+tejón|tsútsúl|
+tela|dätsí, suá|
+telaraña|salkoló ñá̱ shi̱mé̱i̱|
+teléfono|ñá̱ chákäklä|
+temblar|wä́bukana̱, kata ma̱tsí̱na̱|(la tierra)
+temblar|paju̱a̱|(un cuerpo)
+temblor|ji̱jí̱|(sismo)
+temer|suána̱|
+temeroso, -a|suáné̱bíl|
+temor|suáné̱wa̱, suáwa̱|(causar ~)
+templo|ñá̱ tapáwa̱klä juí, Sibö juí|(iglesia)
+temporada|ké̱i̱|
+temporal|ka̱lí̱ ké̱i̱|(época lluviosa)
+temporal|bala ta|(por un tiempo)
+temprano|sá ñé̱r da, sa̱ñé̱réé|(al amanecer)
+temprano|aléji̱a̱, aléju̱|(con antelación)
+tenaza|ka|(de un animal)
+tenazas|jilé kuäklä|(instrumento)
+tender|shuä|
+tendido, -a|kuálí|(estar ~)
+tendón|ja̱mé̱i̱|
+tener|kukä|(agarrar)
+tener|kú̱na̱|(no ~)
+tener|sé̱né̱wa̱, tsó̱, ta|(poseer)
+tener asco|dokóna̱|
+tener calor|pabána̱|
+tener dieta ritual|bätsä|
+tener dolor|dälä́na̱|
+tener dolor|bë́na̱|(de estómago)
+tener en custodia|sé̱né̱wa̱|
+tener fiebre|kolona̱|
+tener frío|tsé̱na̱|
+tener ganas|kiana̱|
+tener hambre|ktä bälí te, bälí tsó̱|
+tener hipo|ä́tsá̱na̱|
+tener lástima|dälä́na̱|
+tener miedo|suána̱|
+tener pereza|ka̱ní̱blä|
+tener picazón|bolóna̱, pabolóna̱|
+tener que|já̱na̱, ká̱wä́ta, kiana̱|
+tener relaciones sex.|ñá̱ tkä|
+tener sed|jé̱r bána̱, jé̱r sí̱na̱|
+tener vergüenza|ä́ina̱|
+tenso, -a|ti̱ní̱í̱|(estirado)
+teñir|pacha̱|
+tepemechín|mu̱lú̱wák|
+tepezcuinte|kjo̱nó̱|
+terciopelo|tkäbë́sí̱|(serpiente)
+terco|bána̱, yalána̱|(ponerse ~)
+terco, -a|yaláné̱bíl|
+teribe|tulë́ski|
+terminación|bata|
+terminar|é̱wa̱, é̱né̱wa̱|
+terminarse|é̱na̱, wä́tuína̱|
+término|bata|(final)
+término|ktë́|(palabra)
+ternero, -a|tsalá yawa|
+térraba|tulë́ski|
+terremoto|ji̱jí̱|
+terreno|ká̱|
+terreno para sembrar|të|
+terrible|yakéi|
+territorio|ká̱|
+tesguate|të́swa|
+testículo|kíwä́|
+teta|tsú|
+textoo|äyë́, äyë́ kjuä́, äyë́ yö́lë́|
+ti|bá i̱a̱|(para ~)
+tía materna|a̱mí̱|
+tía paterna|káyeké|
+tibia|saré chichë́i|
+tibio, -a|já̱lma̱, tsé̱na̱|
+tiempo|jé̱na̱ ra, jé̱na̱na̱ ra|(al ~)
+tiempo|ñá̱ wä́saka|(al mismo ~)
+tiempo|ká̱|(clima)
+tiempo|ké̱i̱|(época)
+tiempo|bajakjë́, ji̱a̱ji̱a̱, mí̱i̱le, mí̱i̱lera, ká̱mí̱k, ká̱mí̱i̱le|(hace ~)
+tiempo|béshyë́ë́, jaréé|(mucho ~)
+tiempo|dë́l, ká̱ráá|(todo el ~)
+tienda|jilé tju̱a̱klä juí|(negocio)
+tierno, -a|dulúú, dulúna̱|
+tierra|í̱shäkä́|
+Tierra|Táur Má̱u̱r|
+tieso, -a|därë́rë́|(duro)
+tieso, -a|karáá|(entumecido)
+tigre|na̱má̱, satala|
+Tigre de río|Dína̱ma̱|
+tigrillo|kjo̱nó̱ na̱mé̱i̱, due na̱mé̱i̱|
+tijeras|suá tiäklä|
+tijereta|tsäí|
+tinamú|ö́kölölö, u̱lá̱k|
+tinieblas|ká̱ tuína̱|(ponerse en ~)
+tinta|äyë́ yuäklä diä́|
+tío abuelo materno|tala|
+tío materno|nu̱a̱|
+tío paterno|dabái|
+tipo|ma̱né̱shtä|(de qué ~)
+tiquizque|buë́|
+tirado, -a|jú̱lë́mi̱, tulë́mi̱|
+tirar|sikä|(jalar)
+tirar|ju̱a̱, tulä|(lanzar)
+tiritar|paju̱a̱|
+titira|kukë́s|
+título|äyë́ kjuä́ kië́|
+tiznado, -a|paté̱lë́|
+tizón|yökö́ kata|
+toalla|jé̱k pasí̱né̱wa̱klä|
+tobillo|tälík|
+toboba|tkäbë́sí̱|
+tocar|kä, pasä|(palpar)
+tocar música|buláwa̱|
+tocino|ól|
+todavía|ji̱a̱|
+todo, -a|bë́na̱, bikö́le, kalabë́|
+todos, -as|bë́na̱, bikö́le, kalabë́|
+tolerar|katablä, katatkä|
+tolomuco|olóbukú|
+tomar|kukä|(agarrar)
+tomar|yä|(beber)
+tome|a̱jú̱|(interjección)
+tonto, -a|yulë́|
+topar|ku̱a̱, ña̱lé̱i̱ tsa̱|
+tórax|jé̱r bata|
+torcer|buä, butärä/buträ|
+torcerse|wä́tú̱na̱|(luxarse)
+torcido, -a|búlë́wa̱, ja̱kú̱ú̱|(doblado)
+tormenta|ka̱lí̱ tá̱i̱|
+toro|tsalá|
+tórsalo|jí̱|
+tortolita|ña̱la̱ na̱ma̱la̱|
+tortuga|kuë|
+tortuga de mar|däyë́ kuëí, ko̱ko̱|
+tortuga de río|nú̱ kuëí|
+tortuga lagarto|tolók kuëí|
+tos|kjól|
+toser|kjól bolóna̱|
+toser|kjól bolówa̱|(hacer ~)
+tostar|sí̱wa̱|
+trabajador|shká̱blä, shká̱blë́bíl|
+trabajar|shká̱blä|
+trabajo|shká̱blë́|
+traer|dä, bitä, tsa̱të|
+tragar|ma̱la̱|
+tramar|bikë́tsä|
+trampa|na̱mé̱i̱|
+trampa|ja̱ma̱ jiä|(poner una ~)
+trancar|kjä́shtä|
+trancarse la nariz|yík bana̱|
+tranquilizar|jé̱rbä́iwa̱, pablä, jé̱rpablä, jé̱rshë́wa̱|
+tranquilizarse|sé̱na̱ bítawa|
+tranquilo, -a|bíí, bítawa, ja̱ú̱na̱|
+transcurrir|tkä, tsö́na̱|
+transferir|cha̱, pátkä|
+transformar|iáwa̱|
+transformarse|iána̱|
+transitar|shkä|
+transparente|surúúwa̱|
+transpirar|parína̱, parí jú̱na̱|
+transportar|dälíwa̱, tsa̱, wä́dälíwa̱|
+transportarse|dä, mi̱na̱, shkä|
+transportarse|jú̱na̱|(en algo)
+transporte|jú̱na̱klä|
+trapo|suá|
+tras|kjë́a, kjë́apa, tä́ kapa|(después de)
+tras|shäbë́ ka, tä́ kí̱, tä́ wa|(detrás de)
+trasanteayer|ma̱ñá̱lí|
+trasera|ñá̱k|(parte ~)
+trasero|ñá̱m bata|(culo)
+trasladar|dälíwa̱, tsa̱, wä́dälíwa̱|
+trasladarse|jé̱k wä́dälíwa̱|
+trasnochar|wä́ñé̱na̱|
+traspasar|shá̱butsä ja̱mi̱|(atravesar)
+traspasar|tkä|(cruzar)
+traspasar|tkä|(perforar)
+trastornar|yulë́ të́wa̱, ká̱ shë́wa̱|
+trastornarse|yulë́ të́na̱, tsá̱kú̱ shë́ná̱wa̱|
+tratar|tju̱á̱blä|(negociar)
+trato|tju̱á̱blä|(hacer ~)
+travesaño|ju palá|
+travesear|wä́lína̱|
+travieso, -a|kala kala|
+trayecto|ña̱la̱, shkäklä|
+tren|kóbäkä́|
+trepador|kipë́ dúi, yuë́|(pájaro)
+trepar|käká̱|(levantar)
+trepar|däká̱, mi̱na̱ká̱|(subir)
+tres|ma̱ñá̱blä́, ma̱ñá̱l, ma̱ñá̱lwä́, ma̱ñá̱lka, ma̱ñá̱lwí̱n, ma̱ñá̱täwä, ma̱ñá̱tkä, ma̱ñá̱yäkä|
+tres días|ma̱ñí̱nkía|(dentro de ~)
+tres días|ká̱ bóikí̱|(durante ~)
+tres días|ma̱ñá̱lí|(hace ~)
+tres en tres|ma̱ñá̱blä ma̱ñá̱blä, ma̱ñá̱l ma̱ñá̱l, ma̱ñá̱lwä́ ma̱ñá̱lwä́, ma̱ñá̱lka ma̱ñá̱lka, ma̱ñá̱lwí̱n ma̱ñá̱lwí̱n, ma̱ñá̱täwä ma̱ñá̱täwä, ma̱ñá̱tkä ma̱ñá̱tkä, ma̱ñá̱yäkä ma̱ñá̱yäkä|(de ~)
+tribunales|sä wä́duláné̱wa̱klä juí|
+tripas|ñá̱ bächiríí|
+triste|jé̱riálë́wa̱, shi̱á̱na̱|
+triturar|ñá̱tkä|
+trocar|ma̱né̱wa̱|
+troceado, -a|jolójó|
+trogón|jalba kó̱kó̱|
+trogón collajero|pshál|
+trompa|yík|
+trompa de la danta|bäsú|
+tronar|tala bulána̱|
+tronco|kal wä́kuchíi, kipa, klä́, wä́kuchí, wä́ ukä́|(de un árbol)
+tronco|pa|(torso)
+tronco seco|kal ukä́|
+tropezar|kaláskú tkë́na̱|
+trotar|tú̱na̱|
+trozar|bikä, wä́bikä|
+trozo|táklä|
+trueno|tala|
+Trueno|Tala Yaké|(señor ~)
+tu|bá|
+tú|bá|
+tubo|díklä́ ña̱la̱|
+tucán curré|jurés|
+tucán de lluvia|ká̱ bata dúi, takalák|
+tucán quioro|tsiö́|
+tucancillo collajero|ma̱tsí̱k|
+tullido, -a|yakéi të́lë́wa̱|
+tumba|ka̱má̱, pö́|
+tumbar|yälíwa̱|
+tumbarse|jé̱k bäkälä|
+tuncancillo verde|káksä|
+tupido, -a|burríí|
+turbio, -a|bacháá, bätsë́na̱, bukulúú, yökö́ö́|
+Turrialba|Túrí|
+tuyo, -a|bá cha|
+ubicar|ma̱, sé̱né̱wa̱|(colocar)
+ubicar|ku̱a̱|(localizar)
+ubicarse|tkä|(colocarse)
+ubicarse|tsó̱|(estar)
+ubre|tsú|
+ulcerar|tjabáwa̱|
+ulcerarse|tjabána̱|
+último|bata, bata jékjë́|
+ultrajar|wë́ikä|
+una vez|étaba kicha|
+una vez|yë́bä|(de ~)
+único|jébä|
+uniforme|ñá̱kjë́ë́|(parejo)
+uniforme|páiklä ñá̱ yuäklä|(vestimenta)
+unir|tapáwa̱, tapáné̱wa̱|(juntar)
+unir|bawa̱, bané̱wa̱|(pegar)
+unir|wä́jiä|(soldar)
+universidad|sä yö́na̱klä ta̱í̱wa̱ juí|
+uno|ébalá/éblá, ékla, éklawä́, élka, élwí̱n, étaba, étka, éyaká|
+uno al otro|á̱mi̱ji̱a̱|
+uno en uno|éblá éblá, ékla ékla, éklawä́ éklawä́, élka élka, élwí̱n élwí̱n, étaba étaba, étka étka, éyaká éyaká|(de ~)
+untar|pacha̱|
+uña de la mano|juláskú kjuä́|
+uña de tigre|bikölö́|(planta)
+uña del pie|kaláskú kjuä́|
+urgente|bétjí|
+urgentemente|bétjí|
+urna|jilé jiäklä|
+urraca|pi̱á̱|
+usado|nú̱l, waó̱lë́|
+usar|kiana̱, wawa̱|(emplear)
+usar|pasä|(manipular)
+usécar|uséklä|
+usted|bá|
+ustedes|bás, báswá|
+usurpar|jakblä, jakíblä|
+utilizar|kiana̱, wawa̱|
+uva de monte|tjäbë́|
+vaca|báka, tsalá|
+vaciar|jiä, mi̱a̱|
+vacilar|ja̱ñé̱tsä|(burlarse)
+vacilar|tsá̱mó̱tkä|(tambalearse)
+vacío, -a|já̱r ébä, ká wa ta|
+vagabundo, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+vagancia|ka̱ní̱|
+vago, -a|ka̱ní̱lbí, kjä́ñé̱i̱, wä́ñé̱i̱|
+vaina|jilé, wa|(cosa)
+vaina|wä́|(de la planta)
+vaina|wë́stëla|(qué ~)
+valer|tju̱a̱|
+valeroso, -a|täkíí|
+valiente|täkíí|
+valiente|täkíwa̱|(hacer ~)
+valija|dälí jiäklä, dälí tsa̱klä|
+valioso, -a|säkë́i ta tá̱i̱|
+valla|bë́wák kjä́tkäklä, ju kjä́tkäklä|
+valor|säkë́i, täkílí|
+vampiro|ö́likë́|
+vapor|ú̱ shka̱lé̱i̱|
+vararse|yána̱|
+variado, -a|kjó̱a̱ kjó̱a̱|
+variar|ma̱né̱wa̱|
+varilla|kal bata|
+varios|älwíí, chu̱lí̱í̱, dolóó, shká̱á̱|
+varón|jäyí|
+vasija|ú̱|
+vaso|wayána̱|
+vástago|chi̱mo̱ klä́|
+vaticinio|ju̱á̱yäkä́|
+veces|ma̱í̱lera|(a ~)
+vejiga|wä́lí|(ampolla)
+vejiga|chálí|(órgano)
+vela|tsi̱ni̱|
+velar|kjä́ná̱na̱, pasu̱a̱|(atender)
+velar|ñé̱né̱wa̱|(cuidar de noche)
+vello|kä́|
+velorio|kja̱né̱|
+velorio|kja̱né̱blä, kja̱né̱ wa̱, ñá̱ dië́i yä|(hacer ~)
+veloz|bétjí, búú, jälä́sí̱, jú̱lë́ë́, ma̱né̱né̱, paláá, pjóó, si̱má̱á̱, shka̱lá̱á̱|
+vena|pí ja̱mé̱i̱, pí kicha|
+venadillo|dächík|(planta)
+venado cola blanca|mu̱lú̱rbí|
+venado colorado|due|
+vencejón collajero|jäbë́|
+vencer|tú̱na̱ká̱|
+vencer|tú̱na̱|
+vencido, -a|jé̱k já̱wa̱|(darse por ~)
+vendar|pamu̱a̱|
+vender|watju̱a̱|
+veneno|päpälí|
+venerar|dälä́tsä, olóitsä|
+venganza|nu̱í̱|
+venir|bitä, dä/rä|
+ventana|ká̱ su̱a̱klä|
+ventear|wä́kpä|
+ventilar|wä́kpä|
+ventoso, -a|si̱wá̱ ébä|
+ver|su̱a̱|
+ver|kí̱su̱a̱|(desde arriba)
+ver feo|wä́ sikä|
+verano|duás|
+verano|ká̱wä́ já̱na̱|(hacer ~)
+verdad|yína̱|
+verdaderamente|sí̱wa̱|
+verdadero, -a|chä́klë́, sí̱wa̱|
+verde|spá̱á̱|
+verdura|wä́, jilé wä́|
+vereda|ña̱la̱, shkäklä|
+vergüenza|ä́iné̱wa̱|(causar ~)
+vergüenza|ä́ina̱|(sentir ~)
+verolís|uká wä́|
+verruga|bítsiri|(de la mano)
+verruga|kúsh ñá̱k|(de la piel)
+verse|jé̱k su̱a̱|(a sí mismo)
+verse|juë́na̱|(percibirse)
+verter|jiä, mi̱a̱, tiä|
+vertical|jäkälë́ká̱|
+vértigo|wä́shkiríwa̱|(tener ~)
+vestimenta|dätsí, suá|
+vestir|jiä|(llevar una prenda)
+vestir|pajiä|(poner ropa)
+vestir con taparrabo|warwä|
+vestirse|jé̱k pajiä|
+vez|kicha|
+vez|ma̱í̱le|(alguna ~)
+vez|paláwa̱, yë́bä|(de una ~)
+vía|ña̱la̱, shkäklä|
+viajar|jékjë́|(en un vehículo)
+viaje|jékjë́, pásä|(de ~)
+víbora|tkäbë́|
+viborana|bítsiri|
+vieja|mí̱yaké, sá nu̱lé̱i̱, sa̱wa̱la|
+viejo|kë́yaké, sä kë́kë́wa, sä kibíí|
+viejo, -a|ché̱i̱|(gastado)
+viejo, -a|kë́na̱|(hacerse ~)
+viejo, -a|kë́rata|(longevo)
+viejo, -a|nú̱l|(usado)
+viento|si̱wá̱|
+vientre|ñá̱ bälí já̱r|
+viga|kukälë́i/kuklë́i|
+vigiar|ná̱na̱|
+vigilante|kjä́ná̱na̱, sa su̱a̱|
+vigilar|kjä́ná̱na̱, pasu̱a̱, yë́iwa̱|
+vigoroso, -a|skolóó|
+vigueta|ju palá|
+vinear|ná̱na̱|
+violáceo, -a|ma̱lma̱l|
+violentar|wë́ikä|
+violento, -a|kju̱á̱tkäbíl, ñá̱ kpë́bíl|
+violeta, -a|batúrama̱|
+virar|buä|
+virgen|sikíí|
+vísceras|ñá̱ bächiríí|
+viscoso, -a|ka̱tá̱á̱|
+visitar|yulä|
+visto, -a|sú̱lë́|
+viudo, -a|chichö́|
+víveres|dälí tju̱a̱|(comprar ~)
+vivienda|ju, sé̱na̱klä|
+vivir|sé̱na̱|(habitar)
+vivo, -a|ksë́, ksë́ka|(no muerto)
+vocablo|ktë́|
+volar|jú̱na̱|
+volcar|ma̱né̱wa̱ká̱, ma̱né̱wa̱ kakirë́i ka|
+voltear|ma̱né̱wa̱|
+voltearse|jé̱k ma̱né̱wa̱|
+volver|iáwa̱|(convertir)
+volver|däni̱|(regresar)
+volver en sí|su̱é̱i̱ däni̱|
+volverse|iána̱|(convertirse)
+volverse|däju̱ni̱|(regresar)
+vomitar|chö́lí tjuä, tjuä|
+vómito|chö́lí|
+vómito|chö́kälík|(planta contra el ~)
+vos|bá|
+vosotros|bás, báswá|
+voz|ktë́|
+vuelta|ña̱yulä|(dar una ~)
+vueltas|wä́buträ, wä́shkiríwa̱|(dar ~)
+vulgaridades|kjä́bitä|(decir ~)
+vulva|bukë́, tká̱|
+vulva de un animal|tsíbë|
+y|irä, jéirä, jé ja̱mi̱|
+ya|i̱na̱|
+ya mismo|jíkjë́, ñé̱jka, paláá|
+ya sea|irä, irä lé, jéirä, jé ja̱mi̱|
+yacer|kuálí|
+yegua|kalwá aláki|
+yema de huevo|balálí|
+yerba|ká̱ yäkä́|(maleza)
+yerba|talá, tátsí|(zacate)
+yerno|nu̱á̱jkí̱|
+yerre|shuírë́rë́|
+yigüirro|chó̱kchó̱k|
+yo|s’, yís|
+yuca|shkö́|
+yuquilla|buturu, kuë|
+yurro|díklä́ tsí̱ne̱, díklä́ yaba, díklä́ yawa|
+yuyos|jälír|
+zacate|talá, tátsí|
+zacate|ké̱i̱ tiä|(cortar ~)
+zafar|yä|
+zaguate|chíchi|
+zambullir|wä́tä́biä|
+zambullirse|tsá̱tkä, wä́tä́bína̱|
+zamia|buturu|
+zampar|tkä|
+zancudo|säyä́, shikálë́, shikálë́wák|
+zanjo, -a|ká̱ já̱r|
+zapato|klä́ jiäklä|
+zapote|kolóbä́|
+zapoyol|järë́r|(perico)
+zarandear|wä́kpä|
+zarigüeya|bäkälí|
+zarpazos|shölö́ö́|(a ~)
+zarza|sás|
+Zent|Sa̱sé̱i̱|
+zigzagueante|bächiríí, ku̱lí̱í̱, shkú̱lí shkú̱lí|
+zompopa|jö́lpë́, ukáshirö|
+zona|ká̱|
+Zona Sur|Sö́k|
+zoncho|oló|
+zopilota|si̱á̱ tkäbíi|(culebra)
+zopilote|oló|
+zopilote cabecinegro|oló, yökö́saba oló|
+zopilote cabecirrojo|ditsä́ oló, oló ñá̱biriri|
+zopilote rey|oló bälí|
+zorricí|bätsä́rë́, kokolma̱|
+zorrillo|juákälík|(planta)
+zorro|bäkälí|
+zorro de agua|dí bäkälí|
+zorro de balsa|dokó bäkälí|
+zorro de cuatro ojos|yátsí|
+zorro hediondo|juá|
+zorro pecho amarillo|chína̱ bäkälí, kjók bäkälí|
+zorro pelón|chi̱mo̱lí bäkälí|
+zorzal|ksäklä dúi|
+zorzalito|juë́k|
+zumbar|bulána̱|
+zurcir|bätsä, wä́bätsä|
+zurdo|shulé|
+zurrón|ja̱mé̱tä|
 </script>
 </body>
 </html>
