@@ -28091,7 +28091,7 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
   var notas = document.getElementById('dictAddNotas').value.trim().slice(0, 300);
   var statusEl = document.getElementById('dictAddStatus');
   if (!es || !indigena) { statusEl.textContent = 'Completá al menos la palabra en español y en la lengua indígena.'; return; }
-  if (!firestoreDB) { statusEl.textContent = 'Iniciá sesión para poder agregar palabras.'; return; }
+  if (!firestoreDB || !currentUser) { statusEl.textContent = 'Iniciá sesión para poder agregar palabras.'; return; }
   statusEl.textContent = 'Guardando...';
   firestoreDB.collection('diccionarioIndigena').add({
     idioma: idioma,
@@ -28107,6 +28107,10 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
     document.getElementById('dictAddNotas').value = '';
     dictCargar();
   }).catch(function (err) {
+    if (err && err.code === 'permission-denied') {
+      statusEl.textContent = currentUser ? 'No se pudo guardar: revisá que la palabra no sea muy larga y que el autor no sea un correo.' : 'Iniciá sesión para poder agregar palabras.';
+      return;
+    }
     statusEl.textContent = 'No se pudo guardar: ' + (err && err.message ? err.message : 'error desconocido');
   });
 });
