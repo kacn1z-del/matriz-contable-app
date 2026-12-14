@@ -64851,6 +64851,15 @@ function dibujarMapaGeoSeries(geo, cvs, ctx, W, H, tipo, title, labels, series, 
   var regiones = geo.paises.map(function (p) { return { nombre: p[0], e: p[2], polys: p[3].map(proy) }; });
   regiones.forEach(function (r) {
     var hay = r.nombre in tot;
+    if (!r.polys.length) {
+      if (!hay) return;
+      var px = ox + r.e[0] * esc, py = oy + r.e[1] * esc, rad = Math.max(3.5, esc * 4);
+      ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fillStyle = propios[r.nombre] || color(tot[r.nombre]); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = oscuro ? '#e5e7eb' : '#1f2937'; ctx.stroke();
+      var cuad = [[px - rad - 2, py - rad - 2, px + rad + 2, py - rad - 2, px + rad + 2, py + rad + 2, px - rad - 2, py + rad + 2]];
+      hits.push({ poly: cuad, texto: r.nombre + ': ' + fmtTipGrafico(tot[r.nombre], cfg) + (suma && !divergente ? ' · ' + Math.round(tot[r.nombre] / suma * 1000) / 10 + ' %' : '') });
+      return;
+    }
     trazar(r.polys);
     ctx.fillStyle = propios[r.nombre] || (hay ? color(tot[r.nombre]) : sinDato); ctx.fill();
     ctx.lineWidth = esMundo ? 0.4 : 1.2; ctx.strokeStyle = borde; ctx.stroke();
@@ -64895,6 +64904,36 @@ function dibujarMapaGeoSeries(geo, cvs, ctx, W, H, tipo, title, labels, series, 
 }
 function dibujarMapaMundoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) { return dibujarMapaGeoSeries(GEO_MUNDO, cvs, ctx, W, H, tipo, title, labels, series, cfg); }
 function dibujarMapaCASeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) { return dibujarMapaGeoSeries(GEO_CA, cvs, ctx, W, H, tipo, title, labels, series, cfg); }
+// Países e islas demasiado pequeños para tener contorno en el mapa del mundo: van como un punto en su
+// lugar (latitud, longitud). Solo se agregan los que no estén ya en el mapa.
+(function () {
+  var L = [
+    ['Singapur', ['Singapore', 'SG', 'SGP'], 1.29, 103.85], ['Malta', ['MT', 'MLT'], 35.9, 14.51], ['Andorra', ['AD', 'AND'], 42.51, 1.52],
+    ['Mónaco', ['Monaco', 'MC', 'MCO'], 43.73, 7.42], ['Liechtenstein', ['LI', 'LIE'], 47.14, 9.52], ['San Marino', ['SM', 'SMR'], 43.94, 12.46],
+    ['Ciudad del Vaticano', ['Vaticano', 'Vatican City', 'Vatican', 'Holy See', 'Santa Sede', 'VA', 'VAT'], 41.9, 12.45], ['Luxemburgo', ['Luxembourg', 'LU', 'LUX'], 49.61, 6.13],
+    ['Baréin', ['Bahréin', 'Bahrein', 'Bahrain', 'BH', 'BHR'], 26.07, 50.56], ['Maldivas', ['Maldives', 'MV', 'MDV'], 3.2, 73.22], ['Seychelles', ['SC', 'SYC'], -4.62, 55.45],
+    ['Mauricio', ['Mauritius', 'MU', 'MUS'], -20.16, 57.5], ['Comoras', ['Comoros', 'KM', 'COM'], -11.7, 43.26], ['Santo Tomé y Príncipe', ['Sao Tome and Principe', 'São Tomé and Príncipe', 'ST', 'STP'], 0.34, 6.73],
+    ['Cabo Verde', ['Cape Verde', 'CV', 'CPV'], 14.93, -23.51], ['Barbados', ['BB', 'BRB'], 13.1, -59.61], ['Granada', ['Grenada', 'GD', 'GRD'], 12.05, -61.75],
+    ['San Vicente y las Granadinas', ['Saint Vincent and the Grenadines', 'San Vicente', 'VC', 'VCT'], 13.16, -61.23], ['Santa Lucía', ['Saint Lucia', 'St. Lucia', 'LC', 'LCA'], 13.91, -60.98],
+    ['Dominica', ['DM', 'DMA'], 15.3, -61.39], ['Antigua y Barbuda', ['Antigua and Barbuda', 'AG', 'ATG'], 17.12, -61.85], ['San Cristóbal y Nieves', ['Saint Kitts and Nevis', 'San Cristóbal', 'KN', 'KNA'], 17.3, -62.72],
+    ['Trinidad y Tobago', ['Trinidad and Tobago', 'TT', 'TTO'], 10.65, -61.5], ['Bahamas', ['The Bahamas', 'BS', 'BHS'], 25.05, -77.35], ['Jamaica', ['JM', 'JAM'], 18.0, -76.79], ['Puerto Rico', ['PR', 'PRI'], 18.47, -66.11],
+    ['Aruba', ['AW', 'ABW'], 12.52, -70.03], ['Curazao', ['Curaçao', 'Curacao', 'CW', 'CUW'], 12.12, -68.93], ['Bermudas', ['Bermuda', 'BM', 'BMU'], 32.3, -64.78],
+    ['Islas Caimán', ['Cayman Islands', 'Caimán', 'KY', 'CYM'], 19.29, -81.37], ['Guadalupe', ['Guadeloupe', 'GP', 'GLP'], 16.25, -61.58], ['Martinica', ['Martinique', 'MQ', 'MTQ'], 14.64, -61.02],
+    ['Hong Kong', ['HK', 'HKG'], 22.32, 114.17], ['Macao', ['Macau', 'MO', 'MAC'], 22.2, 113.55], ['Brunéi', ['Brunei', 'BN', 'BRN'], 4.94, 114.95],
+    ['Palaos', ['Palau', 'PW', 'PLW'], 7.5, 134.62], ['Micronesia', ['Federated States of Micronesia', 'FM', 'FSM'], 6.92, 158.16], ['Islas Marshall', ['Marshall Islands', 'MH', 'MHL'], 7.09, 171.38],
+    ['Kiribati', ['KI', 'KIR'], 1.33, 172.98], ['Nauru', ['NR', 'NRU'], -0.53, 166.93], ['Tuvalu', ['TV', 'TUV'], -8.52, 179.2], ['Samoa', ['WS', 'WSM'], -13.83, -171.76],
+    ['Tonga', ['TO', 'TON'], -21.14, -175.2], ['Polinesia Francesa', ['French Polynesia', 'Tahití', 'Tahiti', 'PF', 'PYF'], -17.53, -149.57], ['Guam', ['GU', 'GUM'], 13.44, 144.79],
+    ['Gibraltar', ['GI', 'GIB'], 36.14, -5.35], ['Islas Feroe', ['Faroe Islands', 'FO', 'FRO'], 62.01, -6.77], ['Isla de Man', ['Isle of Man', 'IM', 'IMN'], 54.15, -4.48],
+    ['Jersey', ['JE', 'JEY'], 49.21, -2.13], ['Guernsey', ['GG', 'GGY'], 49.45, -2.54], ['Reunión', ['Réunion', 'Reunion', 'RE', 'REU'], -21.11, 55.53], ['Mayotte', ['YT', 'MYT'], -12.78, 45.23]
+  ];
+  var nuevos = 0;
+  L.forEach(function (p) {
+    if ([p[0]].concat(p[1]).some(function (n) { return x7PaisDe(GEO_MUNDO, n); })) return;
+    var x = Math.round((p[3] + 180) / 360 * GEO_MUNDO.ancho * 10) / 10, y = Math.round((83.65 - p[2]) / 360 * GEO_MUNDO.ancho * 10) / 10;
+    GEO_MUNDO.paises.push([p[0], p[1], [x, y], []]); nuevos++;
+  });
+  if (nuevos) GEO_MUNDO._idx = null;
+})();
 TIPOS_MOTOR_SERIES.push('mapa_mundo', 'mapa_ca');
 if (typeof A11Y_TIPOS_GRAFICO !== 'undefined') { A11Y_TIPOS_GRAFICO.mapa_mundo = 'mapa del mundo por país'; A11Y_TIPOS_GRAFICO.mapa_ca = 'mapa de Centroamérica'; }
 (function () {
@@ -65071,6 +65110,14 @@ function m3Dibujar() {
   };
   g.regiones.forEach(function (r) {
     var tot = totalReg(r.nombre);
+    if (!r.polys.length) {
+      if (c.tipo !== 'region' || tot === null) return;
+      var q0 = P(r.e[0], r.e[1], 0), rr = Math.max(4, 3.2 * q0[3]);
+      ctx.beginPath(); ctx.ellipse(q0[0], q0[1], rr, rr * Math.max(0.35, Math.cos(st.vista.pitch)), 0, 0, Math.PI * 2);
+      ctx.fillStyle = colorEscala(tot); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = oscuro ? '#e2e8f0' : '#1f2937'; ctx.stroke();
+      st.hits.push({ x: q0[0], y: q0[1] - rr, y2: q0[1] + rr, r: rr + 2, texto: m3Tip(r.nombre, A.porRegion[r.nombre]) });
+      return;
+    }
     trazar(r.polys, 0);
     ctx.fillStyle = c.tipo === 'region' && tot !== null ? colorEscala(tot) : tierra; ctx.fill();
     ctx.lineWidth = g.nivel === 'mundo' ? 0.4 : 0.9; ctx.strokeStyle = bordeT; ctx.stroke();
