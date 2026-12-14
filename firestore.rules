@@ -124,9 +124,23 @@ service cloud.firestore {
     }
 
     // ── Diccionario indígena (lo arma la comunidad) ───────────────
+    // Cualquiera lo lee, así que lo que se guarda se revisa: solo los
+    // campos de la app, textos de tamaño razonable, una lengua conocida
+    // y nada de correos en "autor" (se mostraría a todo el mundo).
+    function textoDict(d, campo, minimo, maximo) {
+      return d[campo] is string && d[campo].size() >= minimo && d[campo].size() <= maximo;
+    }
     match /diccionarioIndigena/{doc} {
       allow read: if true;
-      allow create: if conSesion();
+      allow create: if conSesion()
+        && request.resource.data.keys().hasOnly(['idioma', 'palabraEspanol', 'palabraIndigena', 'notas', 'autor', 'fecha'])
+        && request.resource.data.idioma in ['bribri', 'cabecar', 'maleku', 'boruca', 'ngabe', 'terraba']
+        && textoDict(request.resource.data, 'palabraEspanol', 1, 120)
+        && textoDict(request.resource.data, 'palabraIndigena', 1, 120)
+        && (!('notas' in request.resource.data) || textoDict(request.resource.data, 'notas', 0, 300))
+        && (!('autor' in request.resource.data) || (textoDict(request.resource.data, 'autor', 0, 60)
+             && !request.resource.data.autor.matches('.*@.*')))
+        && (!('fecha' in request.resource.data) || textoDict(request.resource.data, 'fecha', 0, 40));
     }
 
     // Todo lo demás queda cerrado para la app. El servidor (carpeta api/)

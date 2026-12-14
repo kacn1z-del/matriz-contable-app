@@ -13,7 +13,7 @@ editando la misma matriz a la vez.
 
 | Comando | Qué prueba |
 |---|---|
-| `npm run reglas` | Las reglas de `firestore.rules` solas: matrices por rol, directorio, planes, contactos, plantillas, formularios públicos, publicaciones y diccionario (90 casos). |
+| `npm run reglas` | Las reglas de `firestore.rules` solas: matrices por rol, directorio, planes, contactos, plantillas, formularios públicos, publicaciones y diccionario (97 casos). |
 | `npm run vivo` | La app de punta a punta con el Firebase real (SDK 9.23.0, el mismo de producción) conectado a los emuladores oficiales de Firestore y de inicio de sesión, con las reglas puestas. También corre la versión de `origin/main` para ver que funciona con las reglas. |
 | `npm run simulador` | Lo mismo, pero con un Firestore simulado dentro de la página (no pide Java). Permite además forzar un envío que falla para probar el reintento. |
 
@@ -26,6 +26,12 @@ Nada de esto toca el Firebase de verdad: los emuladores usan el proyecto `demo-m
 - `p3.js`: hoja nueva y renombrar mientras el otro está en ella.
 - `p6-estructura.js`: insertar y eliminar filas y columnas mientras el otro escribe, los dos a la vez, deshacer.
 - `p7-principal.js`: comentarios, anchos, nombres de rango y hojas nuevas cambiados por los dos a la vez.
+- `p8-deshacer.js`: deshacer y rehacer de una persona (100 pasos, muchos tipos de cambio, hojas grandes, historial).
+- `p9-deshacer-vivo.js`: deshacer entre dos personas (cada uno lo suyo; el historial sobrevive a filas de otros).
+- `p10-hojas-grandes.js`: hoja de 3000 filas con celdas combinadas hacia abajo; se dibuja por partes sin cortar combinadas ni desalinear columnas.
+- `p11-cuadro-nombres.js`: cuadro de nombres (ir a celdas, rangos, filas, columnas, otras hojas y nombres; nombrar lo elegido).
+- `p12-excel-ida-vuelta.js`: arma un .xlsx con lo que antes se perdía (negrita `<b></b>`, fuente base y alineación del libro, fuente coreana, relleno blanco, bordes distintos por lado, hoja vacía con nombre, texto que parece número, alto de fila en puntos, sin cuadrícula), lo importa, lo exporta y revisa el archivo. También revisa funciones que LibreOffice, al recalcular los exportados, mostró distintas de Excel (DIA.LAB con feriados, HORA/MINUTO/SEGUNDO, FECHA.MES, TEXTO con `[h]`, condiciones y `@`, SUBTOTALES, DIAS360, semana ISO, MMULT, MDETERM, TRANSPONER derramado, FILA()), que un resultado con 3 decimales (1,234) no se lea como 1234 en SUMA, PROMEDIO o SUMAPRODUCTO ni al exportar, y que CONTAR.SI, SUMAR.SI y SUMAPRODUCTO comparen fechas por su número de serie. Además: una tabla de Excel (Insertar → Tabla) se importa como tabla y `Tabla[Columna]` se calcula; las tablas de la app (también con nombre en cirílico) salen como tablas de Excel con su estilo y las fórmulas siguen usándolas; `SI((A=B);…)` con la condición entre paréntesis y una celda con un solo espacio (`=" "`, que no es vacía) dan lo mismo que en Excel. Y con nombres de Excel: un nombre de una hoja gana al del libro con el mismo nombre, un nombre que es una fórmula (`Doble = Datos!$L$2*2`) y uno roto (`#REF!`) se calculan y vuelven al exportar, y un nombre que no existe da `#NOMBRE?`. Revisa también los errores como Excel (un `#DIV/0!` dentro del rango pasa a SUMA, PROMEDIO, MAX y SUBTOTALES, pero CONTAR, AGREGAR y SUMAR.SI lo saltan; `""+1` da `#VALOR!`; ESBLANCO de una fórmula que da `""` es FALSO), INDIRECTO, DESREF e INDICE usados como rango (`SUMA(INDIRECTO(B1):INDIRECTO(B2))`) y que un `"100"` escrito como texto en la fórmula se exporte como texto.
+- `p13-contrasena.js`: arma libros cifrados como Excel (el "standard" de Excel 2007 con la contraseña por defecto de "solo lectura", y el "agile" de Excel 2010+ con AES-256/SHA-512) y revisa que el primero se abra sin preguntar, que el segundo pida la contraseña, que una equivocada no pase, que cancelar no importe nada, que un .xls sin cifrar siga entrando igual y que el estado de cuenta del banco (conciliación bancaria) con contraseña también la pida.
 - `p4-roles.js`: comentarista, lector y vuelta a editor (solo con emulador).
 - `p5-produccion.js`: la versión de producción con las reglas nuevas (solo con emulador).
 - `prueba-reglas.js`: las reglas solas.
