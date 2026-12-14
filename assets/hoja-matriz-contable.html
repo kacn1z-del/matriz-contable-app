@@ -17428,6 +17428,15 @@ function computeExprInterno(expr) {
         if (fxIn !== null) { var fxR = FX_EXTRA[fxM[1]](fxIn.trim() === '' ? [] : splitArgs(fxIn), fxIn); if (fxR !== null && fxR !== undefined) return fxR; }
       }
     }
+    // ── LET, LAMBDA, MAP, REDUCE, TOMAR, APILARV…: las resuelve el motor, que maneja matrices ──
+    if (puedeSerFuncion) {
+      var mzN = /^([A-Z_][A-Z0-9_.]*)\(/.exec(exprUp);
+      var mzB = mzN && Object.prototype.hasOwnProperty.call(MOTOR_FN_BUSQUEDA, mzN[1]) && matchFn(mzN[1].replace(/\./g, '\\.'));
+      if (mzN && (RX_FN_MATRIZ_LAMBDA.test(mzN[1]) || (mzB && splitArgs(mzB).some(mzArgEsMatriz)))) {
+        var rMz = evaluarMotor(prepararExprMotor(expr));
+        if (rMz !== null) return textoResultadoMotor(rMz);
+      }
+    }
     // ── LAMBDA(x;y;cuerpo)(a;b): se llama en el acto; se traduce a LET(x;a;y;b;cuerpo) ──
     if (/^LAMBDA\(/.test(exprUp)) {
       var abreL = expr.indexOf('('), profL = 0, cierraL = -1;
@@ -21236,6 +21245,7 @@ function numMotor(x) {
   if (x.k === 'b') return x.v ? 1 : 0;
   if (x.k === 'z') return 0;
   if (x.k === 'e') throw x;
+  if (x.k === 'l') throw ME('#VALOR!');
   var n = parseFloat(limpiaNum(x.v));
   if (isNaN(n) && x27TextoComoExcel()) throw ME('#VALOR!');
   return isNaN(n) ? 0 : n;
@@ -21259,6 +21269,7 @@ function salidaMotor(x) {
   }
   if (x.k === 'b') return x.v ? 'VERDADERO' : 'FALSO';
   if (x.k === 'z') return '0';
+  if (x.k === 'l') return '#CALC!';
   return x.v;
 }
 function esMatrizMotor(x) { return x && x.k === 'a'; }
@@ -21363,7 +21374,406 @@ function derrameDeCelda(hoja, id) {
 }
 var FUNCIONES_ELEMENTO_MOTOR = { SI: 1, IF: 1, 'SI.ERROR': 1, IFERROR: 1 };
 var RX_FUNCIONES_MATRIZ_MOTOR = /^(FILTRAR|FILTER|ORDENARPOR|SORTBY|ORDENAR|SORT|UNICOS|UNIQUE|SECUENCIA|SEQUENCE|AJUSTARFILAS|WRAPROWS|AJUSTARCOLS|WRAPCOLS|AGRUPARPOR|GROUPBY|PIVOTARPOR|PIVOTBY|RECORTARINTERVALOS|TRIMRANGE|HISTORIALCOTIZACIONES|STOCKHISTORY|MINVERSA|MINVERSE|TRANSPONER|TRANSPOSE|MMULT|CONSULTA|QUERY|SORTN|IMPORTARRANGO|IMPORTRANGE|IMPORTHTML|IMPORTDATA|IMPORTARDATOS|IMPORTXML|IMPORTFEED|FLATTEN|ARRAY_CONSTRAIN)$/i;
+// ══════════════════════════════════════════════
+// LAMBDA, LET y funciones de matriz de Excel 365 en el motor
+// (MAP, REDUCE, SCAN, BYROW, BYCOL, MAKEARRAY, TOMAR, EXCLUIR, APILARV,
+// APILARH, ELEGIRCOLS, ELEGIRFILAS, ENCOL, ENFILA, EXPANDIR, ESOMITIDO).
+// Los nombres de LET y los parámetros de LAMBDA viven en motorAmbitos.
+// Cuando el motor le pasa una cuenta al motor viejo, los nombres se
+// cambian por su valor: un número o texto tal cual, un rango por su
+// dirección y cualquier otra matriz por __MZ(n), que el motor vuelve a leer.
+// ══════════════════════════════════════════════
+var motorAmbitos = [], motorTemporales = {}, motorTmpSig = 1, motorProfundidad = 0;
+var RX_FN_MATRIZ_LAMBDA = /^(LET|LAMBDA|MAP|REDUCE|SCAN|BYROW|BYCOL|MAKEARRAY|TOMAR|TAKE|EXCLUIR|DROP|APILARV|VSTACK|APILARH|HSTACK|ELEGIRCOLS|CHOOSECOLS|ELEGIRFILAS|CHOOSEROWS|ENCOL|TOCOL|ENFILA|TOROW|EXPANDIR|EXPAND|ESOMITIDO|ISOMITTED|__MZ)$/i;
+var M_OMITIDO = { k: 'z', omitido: true };
+function mzFilas(v) { return esMatrizMotor(v) ? v.filas : [[v]]; }
+function mzDe(filas) { return filas.length === 1 && filas[0].length === 1 ? filas[0][0] : matrizMotor(filas); }
+function mzEscalar(v) { return esMatrizMotor(v) ? v.filas[0][0] : v; }
+function mzEntero(v) { v = mzEscalar(v); if (v.k === 'e') throw v; return Math.trunc(numMotor(v)); }
+// Submatriz de un rango: conserva hoja y esquina para poder volver a escribirla como A1:B3
+function mzSub(base, filas, df, dc) {
+  var m = matrizMotor(filas);
+  if (base && base.hoja !== undefined && base.r1 !== undefined) { m.hoja = base.hoja; m.r1 = base.r1 + df; m.c1 = base.c1 + dc; }
+  return m;
+}
+function motorBuscarNombre(nombre) {
+  var k = nombre.toUpperCase();
+  for (var i = motorAmbitos.length - 1; i >= 0; i--) if (Object.prototype.hasOwnProperty.call(motorAmbitos[i], k)) return motorAmbitos[i][k];
+  return undefined;
+}
+function motorAmbitoPlano() {
+  var o = {};
+  motorAmbitos.forEach(function (a) { Object.keys(a).forEach(function (k) { o[k] = a[k]; }); });
+  return o;
+}
+// Texto que el motor viejo entiende para un valor del motor
+function motorTextoDeValor(v) {
+  if (esMatrizMotor(v)) {
+    var F = v.filas;
+    if (v.hoja !== undefined && v.r1 !== undefined && sheets.indexOf(v.hoja) !== -1) {
+      var a = cellId(v.r1, v.c1), b = cellId(v.r1 + F.length - 1, v.c1 + F[0].length - 1);
+      var pref = v.hoja === (hojaFormulaActual || activeSheet) ? '' : "'" + String(v.hoja).replace(/'/g, "''") + "'!";
+      return pref + a + (a === b ? '' : ':' + b);
+    }
+    var n = motorTmpSig++; motorTemporales[n] = v; return '__MZ(' + n + ')';
+  }
+  if (v.k === 'n') return '(' + String(v.v) + ')';
+  if (v.k === 'b') return v.v ? 'VERDADERO' : 'FALSO';
+  if (v.k === 'e') return v.v;
+  if (v.k === 'z') return '""';
+  if (v.k === 'l') { var nl = motorTmpSig++; motorTemporales[nl] = v; return '__MZ(' + nl + ')'; }
+  return '"' + String(v.v).replace(/"/g, '""') + '"';
+}
+function motorSustituirAmbito(texto) {
+  if (!motorAmbitos.length) return texto;
+  var amb = motorAmbitoPlano(), nombres = Object.keys(amb);
+  if (!nombres.length) return texto;
+  return String(texto).split(/("(?:[^"]|"")*")/).map(function (seg, i) {
+    if (i % 2 === 1) return seg;
+    return seg.replace(/(^|[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.!$'])([A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*)(?![A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.!(])/g, function (m0, pre, nom) {
+      var k = nom.toUpperCase();
+      return Object.prototype.hasOwnProperty.call(amb, k) ? pre + motorTextoDeValor(amb[k]) : m0;
+    });
+  }).join('');
+}
+// Evalúa un texto con los nombres que estén a la vista; si el motor no lo entiende, lo calcula el motor viejo
+function motorEvalTexto(t) {
+  t = String(t === undefined ? '' : t).trim();
+  if (t === '') return M_OMITIDO;
+  var r = evaluarMotor(t);
+  if (r !== null) return r;
+  var antes = modoNumeroCrudo; modoNumeroCrudo = true;
+  try { return valorMotorDeTexto(computeExpr(motorSustituirAmbito(t))); } finally { modoNumeroCrudo = antes; }
+}
+function motorInvocar(l, vals) {
+  if (!l || l.k !== 'l') return ME('#VALOR!');
+  if (vals.length > l.params.length) return ME('#VALOR!');
+  var amb = {};
+  Object.keys(l.amb).forEach(function (k) { amb[k] = l.amb[k]; });
+  l.params.forEach(function (p, i) { amb[p.toUpperCase()] = i < vals.length ? vals[i] : M_OMITIDO; });
+  motorAmbitos.push(amb);
+  try { return motorEvalTexto(l.cuerpo); }
+  catch (e) { if (e && e.k === 'e') return e; throw e; }
+  finally { motorAmbitos.pop(); }
+}
+var RX_NOMBRE_LAMBDA = /^[A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*$/;
+function mzLambdaDe(v) { v = mzEscalar(v); return v && v.k === 'l' ? v : null; }
+function mzRecorrer(F, fn) { for (var r = 0; r < F.length; r++) for (var c = 0; c < F[r].length; c++) fn(F[r][c], r, c); }
+function mzIndices(spec, total) {
+  var out = [];
+  mzRecorrer(mzFilas(spec), function (x) {
+    if (x.k === 'e') throw x;
+    var n = Math.trunc(numMotor(x));
+    if (n === 0 || Math.abs(n) > total) throw ME('#VALOR!');
+    out.push(n > 0 ? n - 1 : total + n);
+  });
+  return out;
+}
+function mzAplanar(v, ignorar, porColumna) {
+  var F = mzFilas(v), out = [];
+  var nf = F.length, nc = F[0].length;
+  for (var a = 0; a < (porColumna ? nc : nf); a++) for (var b = 0; b < (porColumna ? nf : nc); b++) {
+    var x = porColumna ? F[b][a] : F[a][b];
+    if ((ignorar === 1 || ignorar === 3) && x.k === 'z') continue;
+    if ((ignorar === 2 || ignorar === 3) && x.k === 'e') continue;
+    out.push(x);
+  }
+  return out;
+}
+var MOTOR_FN_LAMBDA = {
+  __MZ: function (args) { var v = motorTemporales[parseInt(args[0], 10)]; return v === undefined ? ME('#REF!') : v; },
+  LAMBDA: function (args) {
+    if (args.length < 1 || args[args.length - 1].trim() === '') return ME('#VALOR!');
+    var params = args.slice(0, -1).map(function (p) { return p.trim(); });
+    if (params.some(function (p) { return !RX_NOMBRE_LAMBDA.test(p) || /^[A-Za-z]{1,3}\d+$/.test(p); })) return ME('#NOMBRE?');
+    return { k: 'l', params: params, cuerpo: args[args.length - 1], amb: motorAmbitoPlano() };
+  },
+  LET: function (args) {
+    if (args.length < 3 || args.length % 2 === 0) return ME('#VALOR!');
+    var amb = {};
+    motorAmbitos.push(amb);
+    try {
+      for (var i = 0; i < args.length - 1; i += 2) {
+        var nom = args[i].trim();
+        if (!RX_NOMBRE_LAMBDA.test(nom) || /^[A-Za-z]{1,3}\d+$/.test(nom)) return ME('#NOMBRE?');
+        amb[nom.toUpperCase()] = motorEvalTexto(args[i + 1]);
+      }
+      return motorEvalTexto(args[args.length - 1]);
+    } finally { motorAmbitos.pop(); }
+  },
+  ESOMITIDO: function (args) {
+    var nom = String(args[0] || '').trim(), v = RX_NOMBRE_LAMBDA.test(nom) ? motorBuscarNombre(nom) : undefined;
+    return MB(!!(v && v.omitido));
+  },
+  MAP: function (args) {
+    if (args.length < 2) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[args.length - 1]));
+    if (!l) return ME('#VALOR!');
+    var mats = args.slice(0, -1).map(function (a) { return mzFilas(motorEvalTexto(a)); });
+    var nf = Math.max.apply(null, mats.map(function (m) { return m.length; })), nc = Math.max.apply(null, mats.map(function (m) { return m[0].length; }));
+    var out = [];
+    for (var r = 0; r < nf; r++) {
+      var fila = [];
+      for (var c = 0; c < nc; c++) {
+        var vals = [], falta = false;
+        mats.forEach(function (m) {
+          var rr = m.length === 1 ? 0 : r, cc = m[0].length === 1 ? 0 : c;
+          if (rr >= m.length || cc >= m[0].length) falta = true; else vals.push(m[rr][cc]);
+        });
+        if (falta) { fila.push(ME('#N/A')); continue; }
+        var x = motorInvocar(l, vals);
+        fila.push(esMatrizMotor(x) ? ME('#CALC!') : x);
+      }
+      out.push(fila);
+    }
+    return mzDe(out);
+  },
+  REDUCE: function (args) {
+    if (args.length < 3) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[2]));
+    if (!l) return ME('#VALOR!');
+    var acc = motorEvalTexto(args[0]);
+    mzRecorrer(mzFilas(motorEvalTexto(args[1])), function (x) { acc = motorInvocar(l, [acc, x]); });
+    return acc;
+  },
+  SCAN: function (args) {
+    if (args.length < 3) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[2]));
+    if (!l) return ME('#VALOR!');
+    var acc = motorEvalTexto(args[0]), F = mzFilas(motorEvalTexto(args[1]));
+    var out = F.map(function (f) { return f.map(function (x) { acc = motorInvocar(l, [acc, x]); return esMatrizMotor(acc) ? ME('#CALC!') : acc; }); });
+    return mzDe(out);
+  },
+  BYROW: function (args) {
+    if (args.length < 2) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[1]));
+    if (!l) return ME('#VALOR!');
+    var v = motorEvalTexto(args[0]), F = mzFilas(v);
+    return mzDe(F.map(function (f, i) { var x = motorInvocar(l, [mzSub(v, [f], i, 0)]); return [esMatrizMotor(x) ? ME('#CALC!') : x]; }));
+  },
+  BYCOL: function (args) {
+    if (args.length < 2) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[1]));
+    if (!l) return ME('#VALOR!');
+    var v = motorEvalTexto(args[0]), F = mzFilas(v), fila = [];
+    for (var c = 0; c < F[0].length; c++) {
+      var x = motorInvocar(l, [mzSub(v, F.map(function (f) { return [f[c]]; }), 0, c)]);
+      fila.push(esMatrizMotor(x) ? ME('#CALC!') : x);
+    }
+    return mzDe([fila]);
+  },
+  MAKEARRAY: function (args) {
+    if (args.length < 3) return ME('#VALOR!');
+    var nf = mzEntero(motorEvalTexto(args[0])), nc = mzEntero(motorEvalTexto(args[1]));
+    if (nf < 1 || nc < 1) return ME('#VALOR!');
+    var l = mzLambdaDe(motorEvalTexto(args[2]));
+    if (!l) return ME('#VALOR!');
+    var out = [];
+    for (var r = 1; r <= nf; r++) { var fila = []; for (var c = 1; c <= nc; c++) { var x = motorInvocar(l, [MN(r), MN(c)]); fila.push(esMatrizMotor(x) ? ME('#CALC!') : x); } out.push(fila); }
+    return mzDe(out);
+  },
+  TOMAR: function (args) { return mzTomarExcluir(args, true); },
+  EXCLUIR: function (args) { return mzTomarExcluir(args, false); },
+  APILARV: function (args) {
+    var mats = args.map(function (a) { return mzFilas(motorEvalTexto(a)); });
+    var nc = Math.max.apply(null, mats.map(function (m) { return m[0].length; })), out = [];
+    mats.forEach(function (m) { m.forEach(function (f) { var g = f.slice(); while (g.length < nc) g.push(ME('#N/A')); out.push(g); }); });
+    return mzDe(out);
+  },
+  APILARH: function (args) {
+    var mats = args.map(function (a) { return mzFilas(motorEvalTexto(a)); });
+    var nf = Math.max.apply(null, mats.map(function (m) { return m.length; })), out = [];
+    for (var r = 0; r < nf; r++) {
+      var fila = [];
+      mats.forEach(function (m) { for (var c = 0; c < m[0].length; c++) fila.push(r < m.length ? m[r][c] : ME('#N/A')); });
+      out.push(fila);
+    }
+    return mzDe(out);
+  },
+  ELEGIRCOLS: function (args) {
+    var v = motorEvalTexto(args[0]), F = mzFilas(v), idx = [];
+    if (args.length < 2) return ME('#VALOR!');
+    args.slice(1).forEach(function (a) { idx = idx.concat(mzIndices(motorEvalTexto(a), F[0].length)); });
+    return mzDe(F.map(function (f) { return idx.map(function (c) { return f[c]; }); }));
+  },
+  ELEGIRFILAS: function (args) {
+    var v = motorEvalTexto(args[0]), F = mzFilas(v), idx = [];
+    if (args.length < 2) return ME('#VALOR!');
+    args.slice(1).forEach(function (a) { idx = idx.concat(mzIndices(motorEvalTexto(a), F.length)); });
+    return mzDe(idx.map(function (r) { return F[r].slice(); }));
+  },
+  ENCOL: function (args) {
+    var ign = args[1] && args[1].trim() ? mzEntero(motorEvalTexto(args[1])) : 0;
+    var porCol = args[2] && args[2].trim() ? numMotor(mzEscalar(motorEvalTexto(args[2]))) !== 0 : false;
+    var l = mzAplanar(motorEvalTexto(args[0]), ign, porCol);
+    return l.length ? mzDe(l.map(function (x) { return [x]; })) : ME('#CALC!');
+  },
+  ENFILA: function (args) {
+    var ign = args[1] && args[1].trim() ? mzEntero(motorEvalTexto(args[1])) : 0;
+    var porCol = args[2] && args[2].trim() ? numMotor(mzEscalar(motorEvalTexto(args[2]))) !== 0 : false;
+    var l = mzAplanar(motorEvalTexto(args[0]), ign, porCol);
+    return l.length ? mzDe([l]) : ME('#CALC!');
+  },
+  EXPANDIR: function (args) {
+    var F = mzFilas(motorEvalTexto(args[0]));
+    var nf = args[1] && args[1].trim() ? mzEntero(motorEvalTexto(args[1])) : F.length;
+    var nc = args[2] && args[2].trim() ? mzEntero(motorEvalTexto(args[2])) : F[0].length;
+    if (nf < F.length || nc < F[0].length) return ME('#VALOR!');
+    var relleno = args[3] && args[3].trim() ? mzEscalar(motorEvalTexto(args[3])) : ME('#N/A'), out = [];
+    for (var r = 0; r < nf; r++) { var fila = []; for (var c = 0; c < nc; c++) fila.push(r < F.length && c < F[0].length ? F[r][c] : relleno); out.push(fila); }
+    return mzDe(out);
+  }
+};
+function mzTomarExcluir(args, tomar) {
+  if (args.length < 2) return ME('#VALOR!');
+  var v = motorEvalTexto(args[0]), F = mzFilas(v);
+  var nf = args[1] && args[1].trim() ? mzEntero(motorEvalTexto(args[1])) : null;
+  var nc = args[2] && args[2].trim() ? mzEntero(motorEvalTexto(args[2])) : null;
+  function rango(n, total) {
+    if (n === null) return [0, total];
+    if (tomar) { if (n === 0) return null; return n > 0 ? [0, Math.min(n, total)] : [Math.max(0, total + n), total]; }
+    if (Math.abs(n) >= total) return null;
+    return n >= 0 ? [n, total] : [0, total + n];
+  }
+  var rf = rango(nf, F.length), rc = rango(nc, F[0].length);
+  if (!rf || !rc) return ME('#CALC!');
+  var out = F.slice(rf[0], rf[1]).map(function (f) { return f.slice(rc[0], rc[1]); });
+  return out.length === 1 && out[0].length === 1 ? out[0][0] : mzSub(v, out, rf[0], rc[0]);
+}
+MOTOR_FN_LAMBDA.TAKE = MOTOR_FN_LAMBDA.TOMAR; MOTOR_FN_LAMBDA.DROP = MOTOR_FN_LAMBDA.EXCLUIR;
+MOTOR_FN_LAMBDA.VSTACK = MOTOR_FN_LAMBDA.APILARV; MOTOR_FN_LAMBDA.HSTACK = MOTOR_FN_LAMBDA.APILARH;
+MOTOR_FN_LAMBDA.CHOOSECOLS = MOTOR_FN_LAMBDA.ELEGIRCOLS; MOTOR_FN_LAMBDA.CHOOSEROWS = MOTOR_FN_LAMBDA.ELEGIRFILAS;
+MOTOR_FN_LAMBDA.TOCOL = MOTOR_FN_LAMBDA.ENCOL; MOTOR_FN_LAMBDA.TOROW = MOTOR_FN_LAMBDA.ENFILA;
+MOTOR_FN_LAMBDA.EXPAND = MOTOR_FN_LAMBDA.EXPANDIR; MOTOR_FN_LAMBDA.ISOMITTED = MOTOR_FN_LAMBDA.ESOMITIDO;
+// ── Búsquedas sobre matrices (INDICE, COINCIDIR, BUSCARV, BUSCARX, CONTAR.SI…) ──
+// Cuando algún argumento es una matriz que no es un rango de la hoja ({1;2;3}, FILTRAR(…), TOMAR(…), un nombre de LET…),
+// el motor viejo no la entiende: estas versiones trabajan sobre los valores del motor.
+function mzArgEsMatriz(t) {
+  t = String(t || '').trim();
+  if (t.charAt(0) === '{') return true;
+  if (motorAmbitos.length && RX_NOMBRE_LAMBDA.test(t)) { var v = motorBuscarNombre(t); if (v && esMatrizMotor(v) && v.hoja === undefined) return true; }
+  return esExprMatricial(t);
+}
+function mzTextoCrit(x) {
+  if (x.k === 'n') return String(x.v);
+  if (x.k === 'b') return x.v ? 'VERDADERO' : 'FALSO';
+  if (x.k === 'z') return '';
+  return String(x.v);
+}
+function mzComparar(a, b) { // -1, 0, 1; null si no se pueden comparar (número contra texto)
+  if (a.k === 'z') a = MN(0); if (b.k === 'z') b = MN(0);
+  if (a.k === 'n' && b.k === 'n') return a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+  if (a.k === 's' && b.k === 's') { var x = a.v.toLowerCase(), y = b.v.toLowerCase(); return x < y ? -1 : x > y ? 1 : 0; }
+  if (a.k === 'b' && b.k === 'b') return a.v === b.v ? 0 : a.v ? 1 : -1;
+  return null;
+}
+function mzIgual(buscado, x, comodin) {
+  if (comodin && buscado.k === 's' && /[*?~]/.test(buscado.v)) return x.k === 's' && x27RxComodin(buscado.v).test(x.v);
+  return mzComparar(buscado, x) === 0;
+}
+// Posición (0…n-1) o -1. modo: 0 exacto, -1 exacto o el siguiente menor, 1 exacto o el siguiente mayor, 2 comodines
+function mzBuscarPos(buscado, lista, modo, desdeAtras) {
+  var mejor = -1, i;
+  for (var k = 0; k < lista.length; k++) {
+    i = desdeAtras ? lista.length - 1 - k : k;
+    var x = lista[i];
+    if (mzIgual(buscado, x, modo === 2)) return i;
+    if (modo === -1 || modo === 1) {
+      var c = mzComparar(x, buscado);
+      if (c === null) continue;
+      if (modo === -1 && c < 0 && (mejor === -1 || mzComparar(x, lista[mejor]) > 0)) mejor = i;
+      if (modo === 1 && c > 0 && (mejor === -1 || mzComparar(x, lista[mejor]) < 0)) mejor = i;
+    }
+  }
+  return mejor;
+}
+// Búsqueda aproximada de COINCIDIR/BUSCARV (lista ordenada de menor a mayor): el último que no pasa del buscado
+function mzBuscarOrdenado(buscado, lista, descendente) {
+  var pos = -1;
+  for (var i = 0; i < lista.length; i++) {
+    var c = mzComparar(lista[i], buscado);
+    if (c === null) continue;
+    if (descendente ? c >= 0 : c <= 0) pos = i; else break;
+  }
+  return pos;
+}
+function mzVector(v) { var F = mzFilas(v); return F.length === 1 ? F[0].slice() : F.map(function (f) { return f[0]; }); }
+var MOTOR_FN_BUSQUEDA = {
+  INDICE: function (a) {
+    var v = motorEvalTexto(a[0]), F = mzFilas(v);
+    var f = a[1] !== undefined && a[1].trim() ? mzEntero(motorEvalTexto(a[1])) : 0;
+    var c = a[2] !== undefined && a[2].trim() ? mzEntero(motorEvalTexto(a[2])) : null;
+    if (c === null) { if (F.length === 1) { c = f; f = 1; } else c = F[0].length === 1 ? 1 : 0; }
+    if (f < 0 || c < 0 || f > F.length || c > F[0].length) return ME('#REF!');
+    if (f === 0 && c === 0) return v;
+    if (f === 0) return mzDe(F.map(function (fi) { return [fi[c - 1]]; }));
+    if (c === 0) return mzDe([F[f - 1].slice()]);
+    return F[f - 1][c - 1];
+  },
+  COINCIDIR: function (a) {
+    var b = mzEscalar(motorEvalTexto(a[0])), lista = mzVector(motorEvalTexto(a[1]));
+    var t = a[2] !== undefined && a[2].trim() ? mzEntero(motorEvalTexto(a[2])) : 1;
+    var p = t === 0 ? mzBuscarPos(b, lista, 2, false) : mzBuscarOrdenado(b, lista, t < 0);
+    return p < 0 ? ME('#N/A') : MN(p + 1);
+  },
+  COINCIDIRX: function (a) {
+    var b = mzEscalar(motorEvalTexto(a[0])), lista = mzVector(motorEvalTexto(a[1]));
+    var modo = a[2] !== undefined && a[2].trim() ? mzEntero(motorEvalTexto(a[2])) : 0;
+    var dir = a[3] !== undefined && a[3].trim() ? mzEntero(motorEvalTexto(a[3])) : 1;
+    var p = mzBuscarPos(b, lista, modo, dir < 0);
+    return p < 0 ? ME('#N/A') : MN(p + 1);
+  },
+  BUSCARX: function (a) {
+    var b = mzEscalar(motorEvalTexto(a[0])), vb = motorEvalTexto(a[1]), vd = motorEvalTexto(a[2]);
+    var Fb = mzFilas(vb), Fd = mzFilas(vd), porFila = Fb.length === 1 && Fb[0].length > 1;
+    var modo = a[4] !== undefined && a[4].trim() ? mzEntero(motorEvalTexto(a[4])) : 0;
+    var dir = a[5] !== undefined && a[5].trim() ? mzEntero(motorEvalTexto(a[5])) : 1;
+    var p = mzBuscarPos(b, mzVector(vb), modo, dir < 0);
+    if (p < 0) return a[3] !== undefined && a[3].trim() ? motorEvalTexto(a[3]) : ME('#N/A');
+    if (porFila) return p < Fd[0].length ? mzDe(Fd.map(function (f) { return [f[p]]; })) : ME('#VALOR!');
+    return p < Fd.length ? mzDe([Fd[p].slice()]) : ME('#VALOR!');
+  },
+  BUSCARV: function (a) { return mzBuscarVH(a, true); },
+  BUSCARH: function (a) { return mzBuscarVH(a, false); },
+  FILAS: function (a) { return MN(mzFilas(motorEvalTexto(a[0])).length); },
+  COLUMNAS: function (a) { return MN(mzFilas(motorEvalTexto(a[0]))[0].length); },
+  'CONTAR.SI': function (a) {
+    var crit = mzTextoCrit(mzEscalar(motorEvalTexto(a[1]))), n = 0;
+    mzRecorrer(mzFilas(motorEvalTexto(a[0])), function (x) { if (matchCrit(mzTextoCrit(x), crit)) n++; });
+    return MN(n);
+  },
+  'SUMAR.SI': function (a) { return mzSumarSi(a, false); },
+  'PROMEDIO.SI': function (a) { return mzSumarSi(a, true); }
+};
+function mzBuscarVH(a, vertical) {
+  var b = mzEscalar(motorEvalTexto(a[0])), F = mzFilas(motorEvalTexto(a[1]));
+  var k = mzEntero(motorEvalTexto(a[2]));
+  var aprox = !(a[3] !== undefined && a[3].trim()) || numMotor(mzEscalar(motorEvalTexto(a[3]))) !== 0;
+  var lista = vertical ? F.map(function (f) { return f[0]; }) : F[0].slice();
+  if (k < 1 || k > (vertical ? F[0].length : F.length)) return k < 1 ? ME('#VALOR!') : ME('#REF!');
+  var p = aprox ? mzBuscarOrdenado(b, lista, false) : mzBuscarPos(b, lista, 2, false);
+  if (p < 0) return ME('#N/A');
+  return vertical ? F[p][k - 1] : F[k - 1][p];
+}
+function mzSumarSi(a, promedio) {
+  var crit = mzTextoCrit(mzEscalar(motorEvalTexto(a[1])));
+  var Fc = mzFilas(motorEvalTexto(a[0])), Fs = a[2] !== undefined && a[2].trim() ? mzFilas(motorEvalTexto(a[2])) : Fc;
+  var s = 0, n = 0;
+  mzRecorrer(Fc, function (x, r, c) {
+    if (!matchCrit(mzTextoCrit(x), crit)) return;
+    var y = Fs[r] && Fs[r][c]; if (!y) return;
+    if (y.k === 'e') throw y;
+    if (y.k === 'n') { s += y.v; n++; }
+  });
+  return promedio ? (n ? MN(s / n) : ME('#DIV/0!')) : MN(s);
+}
+[['INDEX', 'INDICE'], ['MATCH', 'COINCIDIR'], ['XMATCH', 'COINCIDIRX'], ['XLOOKUP', 'BUSCARX'], ['VLOOKUP', 'BUSCARV'], ['HLOOKUP', 'BUSCARH'], ['ROWS', 'FILAS'], ['COLUMNS', 'COLUMNAS'], ['COUNTIF', 'CONTAR.SI'], ['SUMIF', 'SUMAR.SI'], ['AVERAGEIF', 'PROMEDIO.SI']].forEach(function (p) { MOTOR_FN_BUSQUEDA[p[0]] = MOTOR_FN_BUSQUEDA[p[1]]; });
 function evaluarMotor(texto) {
+  motorProfundidad++;
+  try { return evaluarMotorInterno(texto); }
+  finally { if (--motorProfundidad === 0 && !motorAmbitos.length) motorTemporales = {}; }
+}
+function evaluarMotorInterno(texto) {
   var s = String(texto || ''), pos = 0, n = s.length;
   function esp() { while (pos < n && /\s/.test(s.charAt(pos))) pos++; }
   function mira(t) { esp(); return s.substr(pos, t.length) === t; }
@@ -21450,6 +21860,16 @@ function evaluarMotor(texto) {
     if (filas.some(function (f) { return f.length !== ancho; })) throw ME('#VALOR!');
     return filas.length === 1 && ancho === 1 ? filas[0][0] : matrizMotor(filas);
   }
+  // LAMBDA(x;…)(argumentos) o nombre(argumentos) cuando el nombre guarda una LAMBDA
+  function llamarLambda(l) {
+    var p = 0, k = pos, cad = false;
+    for (; k < n; k++) { var c = s.charAt(k); if (c === '"') cad = !cad; if (cad) continue; if (c === '(') p++; else if (c === ')') { p--; if (p === 0) break; } }
+    if (p !== 0) falla();
+    var interior = s.slice(pos + 1, k).trim();
+    pos = k + 1; esp();
+    var vals = interior === '' ? [] : splitArgs(interior).map(motorEvalTexto);
+    return motorInvocar(l, vals);
+  }
   function llamada(nombre, inicio) {
     // texto completo de la llamada NOMBRE(...)
     var p = 0, k = pos, cad = false;
@@ -21458,6 +21878,11 @@ function evaluarMotor(texto) {
     var txt = s.slice(inicio, k + 1), interior = s.slice(pos + 1, k);
     pos = k + 1;
     var up = nombre.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(MOTOR_FN_LAMBDA, up)) return MOTOR_FN_LAMBDA[up](interior.trim() === '' ? [] : splitArgs(interior));
+    if (Object.prototype.hasOwnProperty.call(MOTOR_FN_BUSQUEDA, up)) {
+      var argsB = interior.trim() === '' ? [] : splitArgs(interior);
+      if (argsB.some(mzArgEsMatriz)) return MOTOR_FN_BUSQUEDA[up](argsB);
+    }
     if (RX_FUNCIONES_MATRIZ_MOTOR.test(up)) {
       var info = formulaArrayInfo('=' + txt);
       if (info) {
@@ -21467,7 +21892,7 @@ function evaluarMotor(texto) {
         return res.length === 1 && res[0].length === 1 ? mat.filas[0][0] : mat;
       }
     }
-    if (FUNCIONES_ELEMENTO_MOTOR[up] && esExprMatricial(interior)) {
+    if (FUNCIONES_ELEMENTO_MOTOR[up] && (motorAmbitos.length || esExprMatricial(interior))) {
       var args = splitArgs(interior).map(function (a) { return evaluarMotor(a); });
       if (args.some(function (a) { return a === null; })) falla();
       if (up === 'SI' || up === 'IF') {
@@ -21479,7 +21904,7 @@ function evaluarMotor(texto) {
     }
     var antes = modoNumeroCrudo; modoNumeroCrudo = true;
     var r;
-    try { r = computeExpr(txt); } finally { modoNumeroCrudo = antes; }
+    try { r = computeExpr(motorSustituirAmbito(txt)); } finally { modoNumeroCrudo = antes; }
     return valorMotorDeTexto(r);
   }
   function primario() {
@@ -21509,13 +21934,28 @@ function evaluarMotor(texto) {
       if (!mRef[3]) return valorDeCeldaMotor(hoja, a1);
       var b1 = mRef[3].toUpperCase();
       var filas = matrizDeRangoMotor(hoja, a1, b1);
-      var m = matrizMotor(filas); m.r1 = Math.min(filaDe(a1), filaDe(b1)); m.c1 = Math.min(colDe(a1), colDe(b1));
+      var m = matrizMotor(filas); m.r1 = Math.min(filaDe(a1), filaDe(b1)); m.c1 = Math.min(colDe(a1), colDe(b1)); m.hoja = hoja;
       return filas.length === 1 && filas[0].length === 1 ? filas[0][0] : m;
     }
     var mBool = /^(VERDADERO|FALSO|TRUE|FALSE)(?![A-Za-z0-9_.(])/i.exec(resto);
     if (mBool) { pos += mBool[0].length; return MB(/^(VERDADERO|TRUE)$/i.test(mBool[1])); }
+    if (motorAmbitos.length) {
+      var mNom = /^([A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*)(?![A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.!])/.exec(resto);
+      var vNom = mNom ? motorBuscarNombre(mNom[1]) : undefined;
+      if (vNom !== undefined) {
+        pos += mNom[0].length; esp();
+        while (vNom && vNom.k === 'l' && s.charAt(pos) === '(') vNom = llamarLambda(vNom);
+        return vNom;
+      }
+    }
     var mFn = /^([A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*)\s*\(/.exec(resto);
-    if (mFn) { var ini = pos; pos += mFn[0].length - 1; return llamada(mFn[1], ini); }
+    if (mFn) {
+      var ini = pos; pos += mFn[0].length - 1;
+      var vFn = llamada(mFn[1], ini);
+      esp();
+      while (vFn && vFn.k === 'l' && s.charAt(pos) === '(') vFn = llamarLambda(vFn);
+      return vFn;
+    }
     falla();
   }
   try {
@@ -21542,7 +21982,7 @@ function esExprMatricial(texto) {
     if (ch === '(') {
       var mN = /([A-Za-zÁÉÍÓÚÑáéíóúñ_][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ_.]*)\s*$/.exec(s.slice(0, i));
       var nom = mN && !/[A-Za-z0-9_.!$']/.test(s.charAt(i - mN[0].length - 1) || '') ? mN[1].toUpperCase() : null;
-      if (nom && libre && RX_FUNCIONES_MATRIZ_MOTOR.test(nom) && pila.length) return true;
+      if (nom && libre && (RX_FN_MATRIZ_LAMBDA.test(nom) || RX_FUNCIONES_MATRIZ_MOTOR.test(nom))) return true;
       pila.push(nom || 'p');
       continue;
     }
@@ -22741,7 +23181,11 @@ function formulaArrayInfo(crudo) {
   if (prof !== 0) return null;
   var argsTexto = crudo.slice(inicio, i - 1);
   var resto = crudo.slice(i).trim();
-  if (resto !== '') return null; // hay algo más después del paréntesis de cierre: no es una fórmula de array pura
+  if (resto !== '') {
+    // =SECUENCIA(3)*2, =ORDENAR(A1:A9)&"x": la cuenta entera da una matriz y se derrama
+    var cuerpoR = crudo.slice(1);
+    return esExprMatricial(cuerpoR) ? { nombre: 'EXPR', argsTexto: cuerpoR } : null;
+  }
   return { nombre: nombre, argsTexto: argsTexto };
 }
 function prepararExprMotor(expr) {
@@ -23143,7 +23587,15 @@ function valoresDeFuncionArrayAnidada(texto) {
     // FILTER() de Excel/Sheets, que es la forma más común de anidarla.
     if (nombreFn === 'FILTRAR') {
       var argsF = splitArgs(argsTexto);
-      if (!argsF[0] || !isRange(argsF[0]) || !argsF[1] || !isRange(argsF[1])) return null;
+      if (!argsF[0] || !isRange(argsF[0]) || !argsF[1] || !isRange(argsF[1])) {
+        // Condición con una cuenta (A1:A9>1, (B1:B9="x")*(C1:C9>0)…): la calcula FILTRAR "derramado"
+        var filasF2 = calcularFormulaArray(hojaFormulaActual || activeSheet, 'FILTRAR', argsTexto);
+        if (!filasF2 || !filasF2.length) return null;
+        var planoF2 = [];
+        filasF2.forEach(function (f) { f.forEach(function (v) { planoF2.push(v); }); });
+        if (planoF2.length === 1 && /^#/.test(String(planoF2[0]))) return null;
+        return planoF2;
+      }
       var datosValsF = rangeVals(argsF[0]);
       var condValsF = rangeVals(argsF[1]);
       var resultadoF = [];
