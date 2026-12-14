@@ -28091,7 +28091,7 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
   var notas = document.getElementById('dictAddNotas').value.trim().slice(0, 300);
   var statusEl = document.getElementById('dictAddStatus');
   if (!es || !indigena) { statusEl.textContent = 'Completá al menos la palabra en español y en la lengua indígena.'; return; }
-  if (!firestoreDB) { statusEl.textContent = 'Iniciá sesión para poder agregar palabras.'; return; }
+  if (!firestoreDB || !currentUser) { statusEl.textContent = 'Iniciá sesión para poder agregar palabras.'; return; }
   statusEl.textContent = 'Guardando...';
   firestoreDB.collection('diccionarioIndigena').add({
     idioma: idioma,
@@ -28107,6 +28107,10 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
     document.getElementById('dictAddNotas').value = '';
     dictCargar();
   }).catch(function (err) {
+    if (err && err.code === 'permission-denied') {
+      statusEl.textContent = currentUser ? 'No se pudo guardar: revisá que la palabra no sea muy larga y que el autor no sea un correo.' : 'Iniciá sesión para poder agregar palabras.';
+      return;
+    }
     statusEl.textContent = 'No se pudo guardar: ' + (err && err.message ? err.message : 'error desconocido');
   });
 });
@@ -105992,6 +105996,78 @@ raíz del árbol|crán sháᵛs|Maroto Rojas, ed. Quesada
 guanacaste (árbol)|crú crá|Maroto Rojas, ed. Quesada
 fruta del guanacaste|crú uá|Maroto Rojas, ed. Quesada
 arenillo|yibícomcrá|Maroto Rojas, ed. Quesada
+hoja|crán̈ca|Maroto Rojas, ed. Quesada
+ternero|truitxit|Maroto Rojas, ed. Quesada
+venado|suturik|Maroto Rojas, ed. Quesada
+corteza|cráncuaᵛs|Maroto Rojas, ed. Quesada
+cuerda o mecate|cúpcra|Maroto Rojas, ed. Quesada
+cerca|rubancrá|Maroto Rojas, ed. Quesada
+flecha|butcrá|Maroto Rojas, ed. Quesada
+palo seco|cran̈ txencá|Maroto Rojas, ed. Quesada
+olote|batcrá|Maroto Rojas, ed. Quesada
+banco|teᵛcrá|Maroto Rojas, ed. Quesada
+bancos|teᵛcrá rojc|Maroto Rojas, ed. Quesada
+mata de papaya|cuᵛcra|Maroto Rojas, ed. Quesada
+palmito|síncra|Maroto Rojas, ed. Quesada
+nance|shihuá|Maroto Rojas, ed. Quesada
+mata de nance|shícra|Maroto Rojas, ed. Quesada
+coco|siauá|Maroto Rojas, ed. Quesada
+palma de coco|siacrá|Maroto Rojas, ed. Quesada
+guapinol|surijgua|Maroto Rojas, ed. Quesada
+árbol de guapinol|surijcra|Maroto Rojas, ed. Quesada
+guanacaste|krúkra|Maroto Rojas, ed. Quesada
+caña de azúcar|bajllrá|Maroto Rojas, ed. Quesada
+árbol nuevo|crán̈ bojc|Maroto Rojas, ed. Quesada
+achiote|críc|Maroto Rojas, ed. Quesada
+mata de achiote|crícra|Maroto Rojas, ed. Quesada
+bijao|crán̈ca|Maroto Rojas, ed. Quesada
+árbol de cacao|cauᵛcrá|Maroto Rojas, ed. Quesada
+tigre, jaguar|curaᵛ|Maroto Rojas, ed. Quesada
+tigres, jaguares|curaᵛrojc|Maroto Rojas, ed. Quesada
+hombres|conrórojc|Maroto Rojas, ed. Quesada
+mujeres|ramrorojc|Maroto Rojas, ed. Quesada
+riachuelos|diᵛcajc rojc|Maroto Rojas, ed. Quesada
+piedras|canrojc|Maroto Rojas, ed. Quesada
+flechas|butcrarojc|Maroto Rojas, ed. Quesada
+escopeta o rifle|bot|Maroto Rojas, ed. Quesada
+escopetas o rifles|bot rojc|Maroto Rojas, ed. Quesada
+¿qué?|¿i dá?|Maroto Rojas, ed. Quesada
+querer, desear|beyán|Maroto Rojas, ed. Quesada
+¿quiénes?|¿dirójcrín?|Maroto Rojas, ed. Quesada
+queda|ajdrín|Maroto Rojas, ed. Quesada
+quejarse|cuᵛshtánrin|Maroto Rojas, ed. Quesada
+quemar|txu|Maroto Rojas, ed. Quesada
+quijada|criij|Maroto Rojas, ed. Quesada
+quilla|rú shísca|Maroto Rojas, ed. Quesada
+quimono|ramrój japonesa yᵛ eᵛuá|Maroto Rojas, ed. Quesada
+quina|chéᵛ shéua|Maroto Rojas, ed. Quesada
+quítelo|sheá|Maroto Rojas, ed. Quesada
+quiquiriquí|cro cónat y tabáyen|Maroto Rojas, ed. Quesada
+quitar|y shé|Maroto Rojas, ed. Quesada
+quité|y shécran|Maroto Rojas, ed. Quesada
+racimo de plátano|muá crán át|Maroto Rojas, ed. Quesada
+ratón|cuí|Maroto Rojas, ed. Quesada
+red de pescar|shomcrác|Maroto Rojas, ed. Quesada
+regar|kiaj|Maroto Rojas, ed. Quesada
+rezar|tabáshán|Maroto Rojas, ed. Quesada
+respirar|shú yán|Maroto Rojas, ed. Quesada
+riachuelo|díᵛ cajc txit|Maroto Rojas, ed. Quesada
+rico|dric bác|Maroto Rojas, ed. Quesada
+río|diᵛ cájc|Maroto Rojas, ed. Quesada
+rugoso|cruᵛs shiᵛshí|Maroto Rojas, ed. Quesada
+ropa|cúᵛshi|Maroto Rojas, ed. Quesada
+rabadilla|cuantxá drúᵛ|Maroto Rojas, ed. Quesada
+rabicorto|cuantuj|Maroto Rojas, ed. Quesada
+rabo|cuántxá|Maroto Rojas, ed. Quesada
+rabudo|cuán bioc|Maroto Rojas, ed. Quesada
+ración|drí|Maroto Rojas, ed. Quesada
+rajar|y dabáᵛ|Maroto Rojas, ed. Quesada
+ralo|cratcá|Maroto Rojas, ed. Quesada
+rama|crán shijt|Maroto Rojas, ed. Quesada
+rana|uén|Maroto Rojas, ed. Quesada
+ranchería|u sháᵛ rójc|Maroto Rojas, ed. Quesada
+rapiñar|ayán|Maroto Rojas, ed. Quesada
+raposo|suít conát (zorro)|Maroto Rojas, ed. Quesada
 </script>
 <script type="text/plain" id="dictBribriDatos">
 a|a̱|posp.
@@ -110496,6 +110572,56 @@ yo suelo buscar lagartos en el monte|ye’r talók yulö̀ke̱ ká̱ñi̱k a̱|f
 yo lo estoy cocinando|ye’ tso’ i alök|frase
 tú lo vas a ver|be’ mí̱ke̱ i sa̱ú̱k|frase
 yo lo compré|i ta̱wé̱ yö|frase
+pegarle|i-jpö́k|(Salitre) · v. tr.
+besarse|a̱ñi̱-wöalájtsök, a̱ñi̱-wöaláttsök|el uno al otro; también: olerse · v. refl.
+olerse|a̱ñi̱-wöalájtsök, a̱ñi̱-wöaláttsök|el uno al otro · v. refl.
+desgranar|wö̀jtsök|v. tr.
+domingo|no̱mì̱nko|sust.
+él canta|i-jtsé, i-tsé|i-jtsé en Salitre, i-tsé en Amubre y Katsi · frase
+lo rajé|i-tché|frase
+su orina|i tchal|de él o ella · frase
+térraba|tërö̀m|sust.
+murciélago|dkùn, dakùn|dkùn en Salitre, dakùn en Katsi · sust.
+hormiga negra|si̱á̱nña̱|sust.
+su murciélago|i-rkùn|frase
+comerlo|i-yu̱k|cosa suave · v. tr.
+tabaquito|dawála|sust.
+cuñadito|dawâla|sust.
+ese tabaco es bueno|dawà e dör bua’|frase
+ese cuñado es bueno|dawa’ e dör bua’|frase
+el cuñado está sentado aquí|dawa’ tkën i̱e̱|frase
+algo pantanoso|bë́rbër abôbô|adj.
+muy pantanoso|abôbôë|adj.
+algo aplanado|bë́rbër ajké̱t|adj.
+muy aplanado|ajké̱të|adj.
+medio bueno|bë́rbër bua’|adj.
+muy bueno|bua’ë|adj.
+medio pequeño|bë́rbër tsîr|adj.
+medio delgado|sibúlsibúl|adj.
+Dios|sibö̀|sust.
+gusano|ë̀köl|una clase de gusano · sust.
+juntarse|a̱ñi̱tsu̱kwa̱|v. refl.
+muy roto|chèlè|adj.
+pez chupapiedra|ákni̱me̱|sust.
+bóveda|ttö̀|(Amubre y Katsi) · sust.
+cuñado|dawa’|sust.
+aplanado|ajké̱t|adj.
+muy pequeño|tsîrë|adj.
+aquellas tres casas verdes|ù ma̱ñá̱t tsipátsipâ a̱wì̱|orden aceptado en Katsi · frase
+aquellas dos camisas verdes del suquia|apàio bö̀t a̱wì̱ tsipátsipâ awá icha|orden aceptado en Katsi · frase
+bueyes|bueyespa|(pl.) (Salitre) · sust.
+alumnos|alumnopa|(pl.) · sust.
+reos|reospa|(pl.) · sust.
+botar|kaú̱n|perfecto remoto · v. tr.
+amarrar|mo̱’|perfecto remoto · v. tr.
+suquia|awá|médico indígena · sust.
+estación del año|ké̱|sust.
+recinto|we|casa o recinto específico (p. ej. dakaròwe gallinero, kö̀chiwe corral de cerdos) · sust.
+clan|ditsö̀wö|también: semilla · sust.
+el tigre ya mencionado|na̱mè̱|forma determinada de na̱mù̱ · sust.
+la piedra ya mencionada|ék|forma determinada de ák · sust.
+tú (ergativo)|bö|forma contraída de be’ + r, va después del verbo · pron.
+nosotros (ergativo)|sö|forma contraída de sa’ o se’ + r, va después del verbo · pron.
 </script>
 <script type="text/plain" id="dictCabecarDatos">
 a|yíka|(aversivo)
