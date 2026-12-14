@@ -46738,6 +46738,31 @@ function xmlGraficoXYMulti(g, d, nombreExport, clase) {
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>' +
     tituloXml + '<c:plotArea><c:layout/>' + cuerpo + ejes + '</c:plotArea>' + (posLey ? '<c:legend><c:legendPos val="' + posLey + '"/><c:overlay val="0"/></c:legend>' : '') + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
 }
+// Gráfico de mapa nativo de Excel (regionMap). Excel dibuja los contornos con su servicio de mapas (Bing)
+// al abrir el archivo; el libro lleva además la imagen del mapa para LibreOffice y Excel viejos.
+function xmlMapaExcel(g, d, nombreExport) {
+  if (!/^mapa_(cr|ca|mundo)$/.test(g.tipo) || !d || !d.labels || !d.labels.length || graficoFiltrado(g)) return null;
+  var labels = d.labels.map(function (l) { return String(l == null ? '' : l); });
+  var vals = ((d.series && d.series[0] && d.series[0].valores) || d.values || []).map(function (v) { v = Number(v); return isFinite(v) ? v : null; });
+  if (!vals.some(function (v) { return v !== null; })) return null;
+  var refs = refsSeriesNativo(g, nombreExport, 1), rCat = refs.cat, rVal = refs.ser[0] && refs.ser[0].val, rNom = refs.ser[0] && refs.ser[0].nom;
+  var nomSerie = (d.series && d.series[0] && d.series[0].nombre) || '';
+  var titulo = typeof tituloVisibleGrafico === 'function' ? tituloVisibleGrafico(g) : (g.titulo || '');
+  var cfg = cfgGrafico(g);
+  var pts = function (arr) { return arr.map(function (v, i) { return v === null || v === '' ? '' : '<cx:pt idx="' + i + '">' + escXml(String(v)) + '</cx:pt>'; }).join(''); };
+  var uid = '{' + 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16).toUpperCase(); }) + '}';
+  var ley = cfg.leyenda === 'no' || cfg.leyenda === false ? '' : '<cx:legend pos="r" align="min" overlay="0"/>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cx:chartSpace xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">' +
+    '<cx:chartData><cx:data id="0">' +
+    '<cx:strDim type="cat">' + (rCat ? '<cx:f>' + escXml(rCat) + '</cx:f>' : '') + '<cx:lvl ptCount="' + labels.length + '">' + pts(labels) + '</cx:lvl></cx:strDim>' +
+    '<cx:numDim type="colorVal">' + (rVal ? '<cx:f>' + escXml(rVal) + '</cx:f>' : '') + '<cx:lvl ptCount="' + vals.length + '" formatCode="General">' + pts(vals) + '</cx:lvl></cx:numDim>' +
+    '</cx:data></cx:chartData><cx:chart>' +
+    (titulo ? '<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>' + escXml(titulo) + '</cx:v></cx:txData></cx:tx></cx:title>' : '') +
+    '<cx:plotArea><cx:plotAreaRegion><cx:series layoutId="regionMap" uniqueId="' + uid + '">' +
+    (rNom || nomSerie ? '<cx:tx><cx:txData>' + (rNom ? '<cx:f>' + escXml(rNom) + '</cx:f>' : '') + '<cx:v>' + escXml(nomSerie) + '</cx:v></cx:txData></cx:tx>' : '') +
+    '<cx:dataId val="0"/><cx:layoutPr><cx:regionLabelLayout val="bestFitOnly"/><cx:geography cultureLanguage="es-ES" cultureRegion="CR" attribution="Con tecnología de Bing"/></cx:layoutPr>' +
+    '</cx:series></cx:plotAreaRegion></cx:plotArea>' + ley + '</cx:chart></cx:chartSpace>';
+}
 function xmlGraficoNativo(g, d, nombreExport) {
   var clase = TIPOS_GRAFICO_NATIVO[g.tipo];
   if (!clase || !d || !d.values || !d.values.length) return null;
@@ -47641,7 +47666,9 @@ function recolectarImagenesExcel(nombresExport) {
           d = datosVisiblesGrafico(g);
           if (d.values.length) drawChart('expTmpCanvas', g.tipo, tituloVisibleGrafico(g), d.labels, d.values, d.values2, opcionesDibujoGrafico(g, d));
           else { cv.width = W; cv.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#999'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Sin datos en el rango', W / 2, H / 2); }
-          imgs.push({ png: bytesDePngUrl(cv.toDataURL('image/png')), x: Math.max(0, g.x + 10 - ox), y: Math.max(0, g.y + 32 - oy), w: W, h: H });
+          var xmlMapa = null;
+          if (/^mapa_/.test(g.tipo)) { try { xmlMapa = xmlMapaExcel(g, datosDeGrafico(g), (nombresExport && nombresExport[nombre]) || nombre); } catch (eM) { xmlMapa = null; } }
+          imgs.push({ png: bytesDePngUrl(cv.toDataURL('image/png')), chartExXml: xmlMapa, x: Math.max(0, g.x + 10 - ox), y: Math.max(0, g.y + 32 - oy), w: W, h: H });
           document.body.removeChild(cv);
         }
       } catch (e) {}
@@ -48482,7 +48509,7 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
   var tipos = leer('[Content_Types].xml') || '';
   var extra = '';
   if (tipos.indexOf('Extension="png"') === -1) extra += '<Default Extension="png" ContentType="image/png"/>';
-  var nImg = 0, nChart = 0, ctxCtl = { leer: leer, escribir: escribir, nVml: 0, nProp: 0, nAx: 0 };
+  var nImg = 0, nChart = 0, nChartEx = 0, ctxCtl = { leer: leer, escribir: escribir, nVml: 0, nProp: 0, nAx: 0 };
   hojas.forEach(function (h, k) {
     var nd = k + 1, rutaHoja = 'xl/worksheets/sheet' + h.indice + '.xml';
     var xmlHoja = leer(rutaHoja);
@@ -48524,6 +48551,24 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
         extra += '<Override PartName="/xl/charts/chart' + nChart + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
         relsDib += '<Relationship Id="rId' + (j + 1) + '" Type="' + NS_REL + '/chart" Target="../charts/chart' + nChart + '.xml"/>';
         dib += '<xdr:absoluteAnchor><xdr:pos x="' + X + '" y="' + Y + '"/><xdr:ext cx="' + CX + '" cy="' + CY + '"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="Gráfico ' + nChart + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId' + (j + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor>';
+        return;
+      }
+      if (im.chartExXml) {
+        nChartEx++; nImg++;
+        escribir('xl/charts/chartEx' + nChartEx + '.xml', im.chartExXml);
+        escribir('xl/media/image' + nImg + '.png', im.png);
+        extra += '<Override PartName="/xl/charts/chartEx' + nChartEx + '.xml" ContentType="application/vnd.ms-office.chartex+xml"/>';
+        relsDib += '<Relationship Id="rId' + (j + 1) + '" Type="http://schemas.microsoft.com/office/2014/relationships/chartEx" Target="../charts/chartEx' + nChartEx + '.xml"/>' +
+          '<Relationship Id="rIdF' + (j + 1) + '" Type="' + NS_REL + '/image" Target="../media/image' + nImg + '.png"/>';
+        dib += '<xdr:absoluteAnchor><xdr:pos x="' + X + '" y="' + Y + '"/><xdr:ext cx="' + CX + '" cy="' + CY + '"/>' +
+          '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex" Requires="cx4">' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+          '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2014/chartex"><cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" r:id="rId' + (j + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame>' +
+          '</mc:Choice><mc:Fallback>' +
+          '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+          '<xdr:blipFill><a:blip r:embed="rIdF' + (j + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+          '<xdr:spPr><a:xfrm><a:off x="' + X + '" y="' + Y + '"/><a:ext cx="' + CX + '" cy="' + CY + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
+          '</mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:absoluteAnchor>';
         return;
       }
       nImg++;
@@ -48844,7 +48889,7 @@ function* exportarExcelGen() {
     };
     if (imgHojas.length && XLSX.CFB) {
       wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas, alCerrarZip);
-      imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
+      imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml || im.chartExXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
     }
   } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; vbaXlsm = null; vbaFallo = ''; vbaEnZipHecho = false; }
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
@@ -64806,6 +64851,15 @@ function dibujarMapaGeoSeries(geo, cvs, ctx, W, H, tipo, title, labels, series, 
   var regiones = geo.paises.map(function (p) { return { nombre: p[0], e: p[2], polys: p[3].map(proy) }; });
   regiones.forEach(function (r) {
     var hay = r.nombre in tot;
+    if (!r.polys.length) {
+      if (!hay) return;
+      var px = ox + r.e[0] * esc, py = oy + r.e[1] * esc, rad = Math.max(3.5, esc * 4);
+      ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fillStyle = propios[r.nombre] || color(tot[r.nombre]); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = oscuro ? '#e5e7eb' : '#1f2937'; ctx.stroke();
+      var cuad = [[px - rad - 2, py - rad - 2, px + rad + 2, py - rad - 2, px + rad + 2, py + rad + 2, px - rad - 2, py + rad + 2]];
+      hits.push({ poly: cuad, texto: r.nombre + ': ' + fmtTipGrafico(tot[r.nombre], cfg) + (suma && !divergente ? ' · ' + Math.round(tot[r.nombre] / suma * 1000) / 10 + ' %' : '') });
+      return;
+    }
     trazar(r.polys);
     ctx.fillStyle = propios[r.nombre] || (hay ? color(tot[r.nombre]) : sinDato); ctx.fill();
     ctx.lineWidth = esMundo ? 0.4 : 1.2; ctx.strokeStyle = borde; ctx.stroke();
@@ -64850,6 +64904,36 @@ function dibujarMapaGeoSeries(geo, cvs, ctx, W, H, tipo, title, labels, series, 
 }
 function dibujarMapaMundoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) { return dibujarMapaGeoSeries(GEO_MUNDO, cvs, ctx, W, H, tipo, title, labels, series, cfg); }
 function dibujarMapaCASeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) { return dibujarMapaGeoSeries(GEO_CA, cvs, ctx, W, H, tipo, title, labels, series, cfg); }
+// Países e islas demasiado pequeños para tener contorno en el mapa del mundo: van como un punto en su
+// lugar (latitud, longitud). Solo se agregan los que no estén ya en el mapa.
+(function () {
+  var L = [
+    ['Singapur', ['Singapore', 'SG', 'SGP'], 1.29, 103.85], ['Malta', ['MT', 'MLT'], 35.9, 14.51], ['Andorra', ['AD', 'AND'], 42.51, 1.52],
+    ['Mónaco', ['Monaco', 'MC', 'MCO'], 43.73, 7.42], ['Liechtenstein', ['LI', 'LIE'], 47.14, 9.52], ['San Marino', ['SM', 'SMR'], 43.94, 12.46],
+    ['Ciudad del Vaticano', ['Vaticano', 'Vatican City', 'Vatican', 'Holy See', 'Santa Sede', 'VA', 'VAT'], 41.9, 12.45], ['Luxemburgo', ['Luxembourg', 'LU', 'LUX'], 49.61, 6.13],
+    ['Baréin', ['Bahréin', 'Bahrein', 'Bahrain', 'BH', 'BHR'], 26.07, 50.56], ['Maldivas', ['Maldives', 'MV', 'MDV'], 3.2, 73.22], ['Seychelles', ['SC', 'SYC'], -4.62, 55.45],
+    ['Mauricio', ['Mauritius', 'MU', 'MUS'], -20.16, 57.5], ['Comoras', ['Comoros', 'KM', 'COM'], -11.7, 43.26], ['Santo Tomé y Príncipe', ['Sao Tome and Principe', 'São Tomé and Príncipe', 'ST', 'STP'], 0.34, 6.73],
+    ['Cabo Verde', ['Cape Verde', 'CV', 'CPV'], 14.93, -23.51], ['Barbados', ['BB', 'BRB'], 13.1, -59.61], ['Granada', ['Grenada', 'GD', 'GRD'], 12.05, -61.75],
+    ['San Vicente y las Granadinas', ['Saint Vincent and the Grenadines', 'San Vicente', 'VC', 'VCT'], 13.16, -61.23], ['Santa Lucía', ['Saint Lucia', 'St. Lucia', 'LC', 'LCA'], 13.91, -60.98],
+    ['Dominica', ['DM', 'DMA'], 15.3, -61.39], ['Antigua y Barbuda', ['Antigua and Barbuda', 'AG', 'ATG'], 17.12, -61.85], ['San Cristóbal y Nieves', ['Saint Kitts and Nevis', 'San Cristóbal', 'KN', 'KNA'], 17.3, -62.72],
+    ['Trinidad y Tobago', ['Trinidad and Tobago', 'TT', 'TTO'], 10.65, -61.5], ['Bahamas', ['The Bahamas', 'BS', 'BHS'], 25.05, -77.35], ['Jamaica', ['JM', 'JAM'], 18.0, -76.79], ['Puerto Rico', ['PR', 'PRI'], 18.47, -66.11],
+    ['Aruba', ['AW', 'ABW'], 12.52, -70.03], ['Curazao', ['Curaçao', 'Curacao', 'CW', 'CUW'], 12.12, -68.93], ['Bermudas', ['Bermuda', 'BM', 'BMU'], 32.3, -64.78],
+    ['Islas Caimán', ['Cayman Islands', 'Caimán', 'KY', 'CYM'], 19.29, -81.37], ['Guadalupe', ['Guadeloupe', 'GP', 'GLP'], 16.25, -61.58], ['Martinica', ['Martinique', 'MQ', 'MTQ'], 14.64, -61.02],
+    ['Hong Kong', ['HK', 'HKG'], 22.32, 114.17], ['Macao', ['Macau', 'MO', 'MAC'], 22.2, 113.55], ['Brunéi', ['Brunei', 'BN', 'BRN'], 4.94, 114.95],
+    ['Palaos', ['Palau', 'PW', 'PLW'], 7.5, 134.62], ['Micronesia', ['Federated States of Micronesia', 'FM', 'FSM'], 6.92, 158.16], ['Islas Marshall', ['Marshall Islands', 'MH', 'MHL'], 7.09, 171.38],
+    ['Kiribati', ['KI', 'KIR'], 1.33, 172.98], ['Nauru', ['NR', 'NRU'], -0.53, 166.93], ['Tuvalu', ['TV', 'TUV'], -8.52, 179.2], ['Samoa', ['WS', 'WSM'], -13.83, -171.76],
+    ['Tonga', ['TO', 'TON'], -21.14, -175.2], ['Polinesia Francesa', ['French Polynesia', 'Tahití', 'Tahiti', 'PF', 'PYF'], -17.53, -149.57], ['Guam', ['GU', 'GUM'], 13.44, 144.79],
+    ['Gibraltar', ['GI', 'GIB'], 36.14, -5.35], ['Islas Feroe', ['Faroe Islands', 'FO', 'FRO'], 62.01, -6.77], ['Isla de Man', ['Isle of Man', 'IM', 'IMN'], 54.15, -4.48],
+    ['Jersey', ['JE', 'JEY'], 49.21, -2.13], ['Guernsey', ['GG', 'GGY'], 49.45, -2.54], ['Reunión', ['Réunion', 'Reunion', 'RE', 'REU'], -21.11, 55.53], ['Mayotte', ['YT', 'MYT'], -12.78, 45.23]
+  ];
+  var nuevos = 0;
+  L.forEach(function (p) {
+    if ([p[0]].concat(p[1]).some(function (n) { return x7PaisDe(GEO_MUNDO, n); })) return;
+    var x = Math.round((p[3] + 180) / 360 * GEO_MUNDO.ancho * 10) / 10, y = Math.round((83.65 - p[2]) / 360 * GEO_MUNDO.ancho * 10) / 10;
+    GEO_MUNDO.paises.push([p[0], p[1], [x, y], []]); nuevos++;
+  });
+  if (nuevos) GEO_MUNDO._idx = null;
+})();
 TIPOS_MOTOR_SERIES.push('mapa_mundo', 'mapa_ca');
 if (typeof A11Y_TIPOS_GRAFICO !== 'undefined') { A11Y_TIPOS_GRAFICO.mapa_mundo = 'mapa del mundo por país'; A11Y_TIPOS_GRAFICO.mapa_ca = 'mapa de Centroamérica'; }
 (function () {
@@ -65026,6 +65110,14 @@ function m3Dibujar() {
   };
   g.regiones.forEach(function (r) {
     var tot = totalReg(r.nombre);
+    if (!r.polys.length) {
+      if (c.tipo !== 'region' || tot === null) return;
+      var q0 = P(r.e[0], r.e[1], 0), rr = Math.max(4, 3.2 * q0[3]);
+      ctx.beginPath(); ctx.ellipse(q0[0], q0[1], rr, rr * Math.max(0.35, Math.cos(st.vista.pitch)), 0, 0, Math.PI * 2);
+      ctx.fillStyle = colorEscala(tot); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = oscuro ? '#e2e8f0' : '#1f2937'; ctx.stroke();
+      st.hits.push({ x: q0[0], y: q0[1] - rr, y2: q0[1] + rr, r: rr + 2, texto: m3Tip(r.nombre, A.porRegion[r.nombre]) });
+      return;
+    }
     trazar(r.polys, 0);
     ctx.fillStyle = c.tipo === 'region' && tot !== null ? colorEscala(tot) : tierra; ctx.fill();
     ctx.lineWidth = g.nivel === 'mundo' ? 0.4 : 0.9; ctx.strokeStyle = bordeT; ctx.stroke();
@@ -65155,6 +65247,11 @@ function m3Estilos() {
     '#m3Nav{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}#m3Nav button{width:36px;height:34px;border:none;border-radius:8px;background:rgba(255,255,255,.92);font-size:16px;box-shadow:0 1px 3px rgba(0,0,0,.25);cursor:pointer}' +
     '#m3Linea{display:none;align-items:center;gap:8px;padding:6px 10px;background:#f1f5f9;border-top:1px solid #cbd5e1}#m3Linea.show{display:flex}#m3Linea input{flex:1}#m3Linea button{border:none;border-radius:7px;padding:6px 12px;background:#14532d;color:#fff;font-weight:700}' +
     '@media (max-width:700px){#m3Panel{position:absolute;right:0;top:0;bottom:0;width:78%;max-width:300px;z-index:3;box-shadow:-4px 0 12px rgba(0,0,0,.3);display:none}#m3Panel.show{display:block}#m3Barra b{flex-basis:100%}}' +
+    '#m3Tour{position:absolute;left:10px;top:48px;width:min(380px,calc(100% - 66px));max-height:calc(100% - 60px);overflow:auto;background:rgba(248,250,252,.97);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 10px;font-size:13px;color:#1f2937;display:none;z-index:2}#m3Tour.show{display:block}' +
+    '.m3TourCab{display:flex;align-items:center;gap:6px;color:#14532d;font-size:14px}.m3TourAyuda{font-size:12px;color:#475569;margin:6px 0}' +
+    '.m3TourLista{margin:6px 0;padding:0;list-style:none}.m3TourLista li{display:flex;align-items:center;gap:2px;margin:3px 0}.m3TourLista .n{width:18px;font-size:12px;color:#475569;flex:none}.m3TourLista li input{flex:1;min-width:50px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px}.m3TourLista li select{flex:none;padding:4px 2px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;margin-left:2px}.m3TourLista li button{flex:none;padding:5px 6px !important;margin:0 0 0 2px !important}' +
+    '#m3Tour button{border:none;border-radius:7px;padding:6px 8px;font-size:12.5px;font-weight:600;background:#e2e8f0;color:#14532d;cursor:pointer;margin:2px 0 2px 3px}#m3Tour button:disabled{opacity:.45;cursor:default}#m3Tour button.rojo{background:#b91c1c;color:#fff}.m3TourBot{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px}.m3TourEstado{font-size:12px;color:#475569;margin-top:6px;min-height:15px}' +
+    '#m3TourTitulo{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(15,23,42,.72);color:#fff;font:700 20px sans-serif;padding:8px 18px;border-radius:10px;pointer-events:none;display:none;max-width:90%;text-align:center}#m3TourTitulo.show{display:block}' +
     '@media (min-width:701px){#m3BtnCapa{display:none}}';
   document.head.appendChild(s);
 }
@@ -65205,12 +65302,15 @@ function m3Linea() {
 function m3VistaInicial() { return { yaw: 0, pitch: 0.85, zoom: 1, panX: 0, panY: 20 }; }
 function m3Guardar() {
   if (!m3) return;
-  try { opcionesLibro.mapa3d = { hoja: m3.hoja, rango: m3.rango, cfg: JSON.parse(JSON.stringify(m3.cfg)), vista: JSON.parse(JSON.stringify(m3.vista)) }; } catch (e) {}
+  try { opcionesLibro.mapa3d = { hoja: m3.hoja, rango: m3.rango, cfg: JSON.parse(JSON.stringify(m3.cfg)), vista: JSON.parse(JSON.stringify(m3.vista)), recorrido: JSON.parse(JSON.stringify(m3.recorrido || [])) }; } catch (e) {}
   clearTimeout(m3.tGuardar); m3.tGuardar = setTimeout(function () { try { autoSave(); } catch (e) {} }, 800);
 }
 function m3Cerrar() {
   if (!m3) return;
   if (m3.reproduciendo) clearInterval(m3.reproduciendo);
+  m3TourParar();
+  var tb = document.getElementById('m3Tour'); if (tb) tb.classList.remove('show');
+  var bt = document.getElementById('m3BtnTour'); if (bt) bt.classList.remove('act');
   window.removeEventListener('resize', m3.alRedimensionar);
   document.getElementById('m3Ov').classList.remove('show');
   m3 = null;
@@ -65236,14 +65336,15 @@ function abrirMapa3D() {
   var ov = document.getElementById('m3Ov');
   if (!ov) {
     ov = document.createElement('div'); ov.id = 'm3Ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Mapas 3D');
-    ov.innerHTML = '<div id="m3Barra"><b>🌐 Mapas 3D</b><button type="button" id="m3Capturar" title="Pone una imagen del mapa en la hoja">📷 Capturar en la hoja</button><button type="button" id="m3Descargar">⬇ PNG</button><button type="button" id="m3BtnCapa">⚙ Capa</button><span style="flex:1"></span><button type="button" id="m3Cerrar">✕ Cerrar</button></div>' +
-      '<div id="m3Cuerpo"><div id="m3Lienzo"><canvas id="m3Canvas" aria-label="Mapa 3D"></canvas><div id="m3Tiempo"></div><div id="m3SinUbicar"></div><div id="m3Tip"></div>' +
+    ov.innerHTML = '<div id="m3Barra"><b>🌐 Mapas 3D</b><button type="button" id="m3Capturar" title="Pone una imagen del mapa en la hoja">📷 Capturar en la hoja</button><button type="button" id="m3Descargar">⬇ PNG</button><button type="button" id="m3BtnTour" title="Escenas y video del recorrido">🎬 Recorrido</button><button type="button" id="m3BtnCapa">⚙ Capa</button><span style="flex:1"></span><button type="button" id="m3Cerrar">✕ Cerrar</button></div>' +
+      '<div id="m3Cuerpo"><div id="m3Lienzo"><canvas id="m3Canvas" aria-label="Mapa 3D"></canvas><div id="m3Tiempo"></div><div id="m3SinUbicar"></div><div id="m3Tip"></div><div id="m3Tour"></div><div id="m3TourTitulo"></div>' +
       '<div id="m3Nav"><button type="button" data-n="zin" title="Acercar">＋</button><button type="button" data-n="zout" title="Alejar">－</button><button type="button" data-n="izq" title="Girar a la izquierda">⟲</button><button type="button" data-n="der" title="Girar a la derecha">⟳</button><button type="button" data-n="sube" title="Inclinar más">⤒</button><button type="button" data-n="baja" title="Ver más desde arriba">⤓</button><button type="button" data-n="casa" title="Restablecer la vista">⌂</button></div></div>' +
       '<div id="m3Panel"></div></div>' +
       '<div id="m3Linea"><button type="button" id="m3Play">▶</button><input type="range" id="m3Rango" min="0" max="0" step="1" value="0" aria-label="Momento"></div>';
     document.body.appendChild(ov);
   }
-  m3 = { hoja: hoja, rango: rango, tabla: T, cfg: cfg, vista: vista, canvas: document.getElementById('m3Canvas'), hits: [] };
+  m3 = { hoja: hoja, rango: rango, tabla: T, cfg: cfg, vista: vista, canvas: document.getElementById('m3Canvas'), hits: [], recorrido: [] };
+  if (guardado && guardado.hoja === hoja && guardado.rango === rango && Array.isArray(guardado.recorrido)) { try { m3.recorrido = JSON.parse(JSON.stringify(guardado.recorrido)); } catch (eR) {} }
   m3Preparar(m3);
   ov.classList.add('show');
   m3PintarPanel(); m3Linea();
@@ -65328,6 +65429,184 @@ function m3Enlazar() {
     autoSave(); renderizarGraficos();
     document.getElementById('saveStatus').textContent = '📷 Captura del mapa 3D en la hoja';
   };
+  m3TourEnlazar();
+}
+// ── Recorridos en video del Mapa 3D ──
+// Una escena guarda la cámara (giro, inclinación, acercamiento, desplazamiento) y el momento de la línea de
+// tiempo. El recorrido vuela de una escena a la siguiente; se puede ver en pantalla o grabar como video.
+// El desplazamiento se guarda en unidades del mapa para que el recorrido sirva en otra pantalla.
+function m3EscalaBase() { var cv = m3.canvas, g = m3.geo; return Math.min((cv.clientWidth || 800) / g.ancho, (cv.clientHeight || 600) / g.alto) * 0.88 || 1; }
+function m3EscenaActual() {
+  var v = m3.vista, s = m3EscalaBase();
+  return { v: { yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, px: v.panX / s, py: v.panY / s }, ti: m3.ti || 0, dur: 4, texto: '' };
+}
+function m3AplicarEscena(e) {
+  var s = m3EscalaBase();
+  m3.vista = { yaw: e.v.yaw, pitch: e.v.pitch, zoom: e.v.zoom, panX: e.v.px * s, panY: e.v.py * s };
+  m3.ti = Math.max(0, Math.min((m3.tiempos.length || 1) - 1, e.ti || 0));
+}
+function m3Suave(t) { return t <= 0 ? 0 : t >= 1 ? 1 : 0.5 - Math.cos(Math.PI * t) / 2; }
+// Estado del recorrido en el segundo t: {escena (índice), v, ti, texto} o null al terminar
+function m3TourEn(esc, t) {
+  var ini = 0;
+  for (var i = 0; i < esc.length; i++) {
+    var d = Math.max(0.5, Number(esc[i].dur) || 4);
+    if (t < ini + d || i === esc.length - 1) {
+      var e = esc[i], a = i ? esc[i - 1] : e, local = Math.min(t - ini, d);
+      var vuelo = i ? Math.min(2.6, d * 0.6) : 0, k = vuelo ? m3Suave(local / vuelo) : 1;
+      var dy = e.v.yaw - a.v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      var lerp = function (x, y) { return x + (y - x) * k; };
+      return {
+        escena: i, fin: t >= ini + d && i === esc.length - 1, texto: e.texto || '',
+        v: { yaw: a.v.yaw + dy * k, pitch: lerp(a.v.pitch, e.v.pitch), zoom: a.v.zoom * Math.pow(e.v.zoom / a.v.zoom, k), px: lerp(a.v.px, e.v.px), py: lerp(a.v.py, e.v.py) },
+        ti: Math.round(lerp(a.ti || 0, e.ti || 0))
+      };
+    }
+    ini += d;
+  }
+  return null;
+}
+function m3TourDuracion(esc) { return esc.reduce(function (s, e) { return s + Math.max(0.5, Number(e.dur) || 4); }, 0); }
+// Recorrido automático: vista general, acercamiento girando y la región con el valor más alto al final
+function m3TourAutomatico() {
+  var st = m3, n = st.tiempos.length, ultimo = Math.max(0, n - 1), medio = Math.floor(ultimo / 2);
+  var cv = st.canvas, W = cv.clientWidth || 800, H = cv.clientHeight || 600, s = m3EscalaBase();
+  var esc = function (v, ti, dur, texto) { return { v: { yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, px: (v.panX || 0) / s, py: (v.panY || 0) / s }, ti: ti, dur: dur, texto: texto || '' }; };
+  var ini = m3VistaInicial(), lista = [esc(ini, 0, 3, st.geo.nombre)];
+  lista.push(esc({ yaw: -0.4, pitch: 1.05, zoom: 1.3, panX: 0, panY: H * 0.06 }, medio, 5));
+  // La región más alta en el último momento
+  var tiAntes = st.ti; st.ti = ultimo; var A = null; try { A = m3Agregar(st); } catch (e) {} st.ti = tiAntes;
+  var mejor = null, mejorV = -Infinity;
+  if (A && A.porRegion) Object.keys(A.porRegion).forEach(function (nom) { var vs = A.porRegion[nom], t = 0; Object.keys(vs || {}).forEach(function (k) { t += Number(vs[k]) || 0; }); if (t > mejorV && st.geo.porNombre[nom]) { mejorV = t; mejor = nom; } });
+  if (mejor) {
+    var r = st.geo.porNombre[mejor], v = { yaw: 0.3, pitch: 0.95, zoom: st.geo.nivel === 'mundo' ? 2.6 : 2, panX: 0, panY: 0 };
+    var P = m3Proyector({ geo: st.geo, vista: v }, W, H), q = P(r.e[0], r.e[1], 0);
+    v.panX = W / 2 - q[0]; v.panY = H / 2 - q[1] + H * 0.12;
+    lista.push(esc(v, ultimo, 5, mejor + ': ' + m3Fmt(mejorV)));
+  }
+  lista.push(esc(ini, ultimo, 4));
+  return lista;
+}
+function m3TourPintar() {
+  var box = document.getElementById('m3Tour'); if (!box || !m3) return;
+  var esc = m3.recorrido || [], ocupado = !!m3.tour;
+  var durs = [[2, '2 s'], [3, '3 s'], [4, '4 s'], [5, '5 s'], [6, '6 s'], [8, '8 s'], [10, '10 s']];
+  box.innerHTML = '<div class="m3TourCab"><b>🎬 Recorrido</b><span style="flex:1"></span><button type="button" data-t="cerrar" title="Cerrar" aria-label="Cerrar recorrido">✕</button></div>' +
+    (ocupado ? '' : (esc.length ? '' : '<div class="m3TourAyuda">Mové el mapa y la línea de tiempo a como querés que se vea y tocá «Agregar escena». El video vuela de una escena a la siguiente. O tocá «Automático».</div>') +
+    '<ol class="m3TourLista">' + esc.map(function (e, i) {
+      return '<li><span class="n">' + (i + 1) + '.</span><input type="text" data-i="' + i + '" data-c="texto" value="' + escHtml(e.texto || '') + '" placeholder="Título (opcional)" aria-label="Título de la escena ' + (i + 1) + '">' +
+        '<select data-i="' + i + '" data-c="dur" aria-label="Duración de la escena ' + (i + 1) + '">' + m3Opciones(durs, Math.round(e.dur || 4)) + '</select>' +
+        '<button type="button" data-t="ir" data-i="' + i + '" title="Ver esta escena">👁</button><button type="button" data-t="act" data-i="' + i + '" title="Cambiar por la vista actual">↻</button><button type="button" data-t="quitar" data-i="' + i + '" title="Quitar">✕</button></li>';
+    }).join('') + '</ol>' +
+    '<div class="m3TourBot"><button type="button" data-t="agregar">＋ Agregar escena</button><button type="button" data-t="auto">✨ Automático</button></div>') +
+    '<div class="m3TourBot">' + (ocupado ? '<button type="button" data-t="parar" class="rojo">⏹ Detener</button>' :
+      '<button type="button" data-t="ver"' + (esc.length < 2 ? ' disabled' : '') + '>▶ Ver</button><button type="button" data-t="grabar" class="rojo"' + (esc.length < 2 || !m3VideoPosible() ? ' disabled' : '') + '>⏺ Grabar video</button>' + (esc.length ? '<button type="button" data-t="borrar">Borrar todo</button>' : '')) + '</div>' +
+    '<div class="m3TourEstado" id="m3TourEstado">' + (esc.length >= 2 ? 'Duración: ' + Math.round(m3TourDuracion(esc)) + ' s' : '') + (m3VideoPosible() ? '' : (esc.length >= 2 ? ' · ' : '') + 'Este navegador no puede grabar video; usá «Ver».') + '</div>';
+}
+function m3VideoPosible() { return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream); }
+function m3TourAccion(t, i) {
+  if (!m3) return;
+  var esc = m3.recorrido || (m3.recorrido = []);
+  if (t === 'cerrar') { m3TourParar(); document.getElementById('m3Tour').classList.remove('show'); document.getElementById('m3BtnTour').classList.remove('act'); return; }
+  if (m3.tour && t !== 'parar') return;
+  if (t === 'agregar') esc.push(m3EscenaActual());
+  else if (t === 'auto') { if (esc.length && !confirm('¿Reemplazar las escenas por un recorrido automático?')) return; m3.recorrido = m3TourAutomatico(); }
+  else if (t === 'quitar') esc.splice(i, 1);
+  else if (t === 'act') { var n = m3EscenaActual(); n.dur = esc[i].dur; n.texto = esc[i].texto; esc[i] = n; }
+  else if (t === 'ir') { m3AplicarEscena(esc[i]); m3Linea(); m3Dibujar(); }
+  else if (t === 'borrar') { if (!confirm('¿Borrar todas las escenas del recorrido?')) return; m3.recorrido = []; }
+  else if (t === 'ver') m3TourIniciar(false);
+  else if (t === 'grabar') m3TourIniciar(true);
+  else if (t === 'parar') m3TourParar(true);
+  m3TourPintar(); m3Guardar();
+}
+// Cuadro del video: el mapa más la fecha y el título de la escena (que en pantalla son aparte)
+function m3TourComponer(rc, texto) {
+  var x = rc.getContext('2d'), W = rc.width, H = rc.height, k = W / 900, oscuro = m3.cfg.tema === 'oscuro';
+  x.drawImage(m3.canvas, 0, 0, W, H);
+  var t = m3.tiempos.length ? (m3.cfg.acumular ? 'Hasta ' : '') + m3.tiempos[m3.ti].t : '';
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  if (t) { x.font = 'bold ' + Math.round(26 * k) + 'px sans-serif'; x.lineWidth = 4 * k; x.strokeStyle = oscuro ? 'rgba(11,22,38,.8)' : 'rgba(255,255,255,.85)'; x.strokeText(t, 16 * k, 40 * k); x.fillStyle = oscuro ? '#e2e8f0' : '#0f172a'; x.fillText(t, 16 * k, 40 * k); }
+  if (texto) {
+    x.font = 'bold ' + Math.round(24 * k) + 'px sans-serif'; x.textAlign = 'center';
+    var an = Math.min(W - 20 * k, x.measureText(texto).width + 36 * k), hh = 44 * k, y0 = H - hh - 26 * k;
+    x.fillStyle = 'rgba(15,23,42,.72)'; if (x.roundRect) { x.beginPath(); x.roundRect(W / 2 - an / 2, y0, an, hh, 10 * k); x.fill(); } else x.fillRect(W / 2 - an / 2, y0, an, hh);
+    x.fillStyle = '#fff'; x.fillText(texto, W / 2, y0 + hh * 0.68, W - 40 * k);
+  }
+}
+function m3TourIniciar(grabar) {
+  var esc = m3.recorrido || []; if (esc.length < 2) return;
+  if (m3.reproduciendo) { clearInterval(m3.reproduciendo); m3.reproduciendo = null; document.getElementById('m3Play').textContent = '▶'; }
+  var tour = m3.tour = { escena: 0, inicio: 0, grabar: grabar, cancelado: false };
+  var titulo = document.getElementById('m3TourTitulo'), estado = function (s) { var e = document.getElementById('m3TourEstado'); if (e) e.textContent = s; };
+  document.getElementById('m3Tip').style.display = 'none';
+  var rc = null, rec = null, partes = [], tipo = '';
+  if (grabar) {
+    var cv = m3.canvas, esc2 = Math.min(1, 1280 / cv.width, 1280 / cv.height);
+    rc = document.createElement('canvas'); rc.width = Math.max(2, Math.round(cv.width * esc2 / 2) * 2); rc.height = Math.max(2, Math.round(cv.height * esc2 / 2) * 2);
+    tipo = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].filter(function (x) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0] || '';
+    try {
+      m3AplicarEscena(esc[0]); m3Dibujar(); m3TourComponer(rc, esc[0].texto);
+      rec = new MediaRecorder(rc.captureStream(30), Object.assign({ videoBitsPerSecond: 5000000 }, tipo ? { mimeType: tipo } : {}));
+    } catch (e) { m3.tour = null; aviso('No se pudo empezar a grabar el video en este navegador: ' + (e && e.message || e)); m3TourPintar(); return; }
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) partes.push(ev.data); };
+    rec.onstop = function () {
+      if (tour.cancelado) { estado('Grabación cancelada.'); return; }
+      var mime = (rec.mimeType || tipo || 'video/webm').split(';')[0], ext = /mp4/.test(mime) ? 'mp4' : 'webm';
+      var blob = new Blob(partes, { type: mime });
+      if (m3) m3.ultimoVideo = blob;
+      estado('Video listo (' + (blob.size / 1048576).toFixed(1) + ' MB, ' + ext.toUpperCase() + ').');
+      var fr = new FileReader();
+      fr.onload = function () { guardarArchivoNativo('Recorrido mapa 3D.' + ext, String(fr.result).split(',')[1], mime); };
+      fr.readAsDataURL(blob);
+    };
+    rec.start(500);
+  }
+  m3TourPintar();
+  estado(grabar ? '⏺ Grabando… no cerrés ni cambiés de pestaña.' : 'Reproduciendo…');
+  var paso = function (ahora) {
+    if (!m3 || m3.tour !== tour || tour.cancelado) { if (rec && rec.state !== 'inactive') rec.stop(); if (titulo) titulo.classList.remove('show'); return; }
+    if (!tour.inicio) tour.inicio = ahora;
+    var s = m3TourEn(esc, (ahora - tour.inicio) / 1000);
+    if (!s) s = { fin: true };
+    if (s.v) {
+      m3AplicarEscena({ v: s.v, ti: s.ti }); m3Dibujar();
+      var r = document.getElementById('m3Rango'); if (r) r.value = m3.ti;
+      if (titulo) { titulo.textContent = s.texto; titulo.classList.toggle('show', !!s.texto && !grabar); }
+      if (rc) m3TourComponer(rc, s.texto);
+      if (s.escena !== tour.escena) { tour.escena = s.escena; m3TourPintar(); estado(grabar ? '⏺ Grabando… escena ' + (s.escena + 1) + ' de ' + esc.length : 'Escena ' + (s.escena + 1) + ' de ' + esc.length); }
+    }
+    if (s.fin) {
+      m3.tour = null;
+      if (titulo) titulo.classList.remove('show');
+      if (rec) { estado('Preparando el video…'); setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); }, 300); }
+      m3TourPintar(); if (!rec) estado('Listo.');
+      m3Guardar();
+      return;
+    }
+    requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+function m3TourParar() {
+  if (!m3 || !m3.tour) return;
+  m3.tour.cancelado = true; m3.tour = null;
+  var titulo = document.getElementById('m3TourTitulo'); if (titulo) titulo.classList.remove('show');
+}
+function m3TourEnlazar() {
+  var box = document.getElementById('m3Tour');
+  box.addEventListener('click', function (e) { var b = e.target.closest('button[data-t]'); if (!b || b.disabled) return; m3TourAccion(b.getAttribute('data-t'), parseInt(b.getAttribute('data-i'), 10)); });
+  box.addEventListener('change', function (e) {
+    var el = e.target, i = parseInt(el.getAttribute('data-i'), 10), c = el.getAttribute('data-c'); if (!m3 || !m3.recorrido || !m3.recorrido[i] || !c) return;
+    m3.recorrido[i][c] = c === 'dur' ? Number(el.value) : el.value; m3Guardar();
+    if (c === 'dur') m3TourPintar();
+  });
+  document.getElementById('m3BtnTour').onclick = function () {
+    if (!m3) return; var abierto = box.classList.toggle('show'); this.classList.toggle('act', abierto);
+    if (abierto) m3TourPintar(); else m3TourParar(true);
+  };
+  // Tocar el mapa durante el recorrido lo detiene (la grabación se descarta)
+  m3.canvas.addEventListener('pointerdown', function () { if (m3 && m3.tour) { m3TourParar(true); m3TourPintar(); var e = document.getElementById('m3TourEstado'); if (e) e.textContent = 'Detenido.'; } }, true);
 }
 function m3Imagen(tipo, calidad) {
   var cv = m3.canvas, tmp = document.createElement('canvas'), esc = Math.min(1, 1400 / cv.width);
