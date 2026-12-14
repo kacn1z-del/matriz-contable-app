@@ -46738,6 +46738,31 @@ function xmlGraficoXYMulti(g, d, nombreExport, clase) {
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>' +
     tituloXml + '<c:plotArea><c:layout/>' + cuerpo + ejes + '</c:plotArea>' + (posLey ? '<c:legend><c:legendPos val="' + posLey + '"/><c:overlay val="0"/></c:legend>' : '') + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
 }
+// Gráfico de mapa nativo de Excel (regionMap). Excel dibuja los contornos con su servicio de mapas (Bing)
+// al abrir el archivo; el libro lleva además la imagen del mapa para LibreOffice y Excel viejos.
+function xmlMapaExcel(g, d, nombreExport) {
+  if (!/^mapa_(cr|ca|mundo)$/.test(g.tipo) || !d || !d.labels || !d.labels.length || graficoFiltrado(g)) return null;
+  var labels = d.labels.map(function (l) { return String(l == null ? '' : l); });
+  var vals = ((d.series && d.series[0] && d.series[0].valores) || d.values || []).map(function (v) { v = Number(v); return isFinite(v) ? v : null; });
+  if (!vals.some(function (v) { return v !== null; })) return null;
+  var refs = refsSeriesNativo(g, nombreExport, 1), rCat = refs.cat, rVal = refs.ser[0] && refs.ser[0].val, rNom = refs.ser[0] && refs.ser[0].nom;
+  var nomSerie = (d.series && d.series[0] && d.series[0].nombre) || '';
+  var titulo = typeof tituloVisibleGrafico === 'function' ? tituloVisibleGrafico(g) : (g.titulo || '');
+  var cfg = cfgGrafico(g);
+  var pts = function (arr) { return arr.map(function (v, i) { return v === null || v === '' ? '' : '<cx:pt idx="' + i + '">' + escXml(String(v)) + '</cx:pt>'; }).join(''); };
+  var uid = '{' + 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16).toUpperCase(); }) + '}';
+  var ley = cfg.leyenda === 'no' || cfg.leyenda === false ? '' : '<cx:legend pos="r" align="min" overlay="0"/>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cx:chartSpace xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">' +
+    '<cx:chartData><cx:data id="0">' +
+    '<cx:strDim type="cat">' + (rCat ? '<cx:f>' + escXml(rCat) + '</cx:f>' : '') + '<cx:lvl ptCount="' + labels.length + '">' + pts(labels) + '</cx:lvl></cx:strDim>' +
+    '<cx:numDim type="colorVal">' + (rVal ? '<cx:f>' + escXml(rVal) + '</cx:f>' : '') + '<cx:lvl ptCount="' + vals.length + '" formatCode="General">' + pts(vals) + '</cx:lvl></cx:numDim>' +
+    '</cx:data></cx:chartData><cx:chart>' +
+    (titulo ? '<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>' + escXml(titulo) + '</cx:v></cx:txData></cx:tx></cx:title>' : '') +
+    '<cx:plotArea><cx:plotAreaRegion><cx:series layoutId="regionMap" uniqueId="' + uid + '">' +
+    (rNom || nomSerie ? '<cx:tx><cx:txData>' + (rNom ? '<cx:f>' + escXml(rNom) + '</cx:f>' : '') + '<cx:v>' + escXml(nomSerie) + '</cx:v></cx:txData></cx:tx>' : '') +
+    '<cx:dataId val="0"/><cx:layoutPr><cx:regionLabelLayout val="bestFitOnly"/><cx:geography cultureLanguage="es-ES" cultureRegion="CR" attribution="Con tecnología de Bing"/></cx:layoutPr>' +
+    '</cx:series></cx:plotAreaRegion></cx:plotArea>' + ley + '</cx:chart></cx:chartSpace>';
+}
 function xmlGraficoNativo(g, d, nombreExport) {
   var clase = TIPOS_GRAFICO_NATIVO[g.tipo];
   if (!clase || !d || !d.values || !d.values.length) return null;
@@ -47641,7 +47666,9 @@ function recolectarImagenesExcel(nombresExport) {
           d = datosVisiblesGrafico(g);
           if (d.values.length) drawChart('expTmpCanvas', g.tipo, tituloVisibleGrafico(g), d.labels, d.values, d.values2, opcionesDibujoGrafico(g, d));
           else { cv.width = W; cv.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#999'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Sin datos en el rango', W / 2, H / 2); }
-          imgs.push({ png: bytesDePngUrl(cv.toDataURL('image/png')), x: Math.max(0, g.x + 10 - ox), y: Math.max(0, g.y + 32 - oy), w: W, h: H });
+          var xmlMapa = null;
+          if (/^mapa_/.test(g.tipo)) { try { xmlMapa = xmlMapaExcel(g, datosDeGrafico(g), (nombresExport && nombresExport[nombre]) || nombre); } catch (eM) { xmlMapa = null; } }
+          imgs.push({ png: bytesDePngUrl(cv.toDataURL('image/png')), chartExXml: xmlMapa, x: Math.max(0, g.x + 10 - ox), y: Math.max(0, g.y + 32 - oy), w: W, h: H });
           document.body.removeChild(cv);
         }
       } catch (e) {}
@@ -48482,7 +48509,7 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
   var tipos = leer('[Content_Types].xml') || '';
   var extra = '';
   if (tipos.indexOf('Extension="png"') === -1) extra += '<Default Extension="png" ContentType="image/png"/>';
-  var nImg = 0, nChart = 0, ctxCtl = { leer: leer, escribir: escribir, nVml: 0, nProp: 0, nAx: 0 };
+  var nImg = 0, nChart = 0, nChartEx = 0, ctxCtl = { leer: leer, escribir: escribir, nVml: 0, nProp: 0, nAx: 0 };
   hojas.forEach(function (h, k) {
     var nd = k + 1, rutaHoja = 'xl/worksheets/sheet' + h.indice + '.xml';
     var xmlHoja = leer(rutaHoja);
@@ -48524,6 +48551,24 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
         extra += '<Override PartName="/xl/charts/chart' + nChart + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
         relsDib += '<Relationship Id="rId' + (j + 1) + '" Type="' + NS_REL + '/chart" Target="../charts/chart' + nChart + '.xml"/>';
         dib += '<xdr:absoluteAnchor><xdr:pos x="' + X + '" y="' + Y + '"/><xdr:ext cx="' + CX + '" cy="' + CY + '"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="Gráfico ' + nChart + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId' + (j + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor>';
+        return;
+      }
+      if (im.chartExXml) {
+        nChartEx++; nImg++;
+        escribir('xl/charts/chartEx' + nChartEx + '.xml', im.chartExXml);
+        escribir('xl/media/image' + nImg + '.png', im.png);
+        extra += '<Override PartName="/xl/charts/chartEx' + nChartEx + '.xml" ContentType="application/vnd.ms-office.chartex+xml"/>';
+        relsDib += '<Relationship Id="rId' + (j + 1) + '" Type="http://schemas.microsoft.com/office/2014/relationships/chartEx" Target="../charts/chartEx' + nChartEx + '.xml"/>' +
+          '<Relationship Id="rIdF' + (j + 1) + '" Type="' + NS_REL + '/image" Target="../media/image' + nImg + '.png"/>';
+        dib += '<xdr:absoluteAnchor><xdr:pos x="' + X + '" y="' + Y + '"/><xdr:ext cx="' + CX + '" cy="' + CY + '"/>' +
+          '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex" Requires="cx4">' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+          '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2014/chartex"><cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" r:id="rId' + (j + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame>' +
+          '</mc:Choice><mc:Fallback>' +
+          '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+          '<xdr:blipFill><a:blip r:embed="rIdF' + (j + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+          '<xdr:spPr><a:xfrm><a:off x="' + X + '" y="' + Y + '"/><a:ext cx="' + CX + '" cy="' + CY + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
+          '</mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:absoluteAnchor>';
         return;
       }
       nImg++;
@@ -48844,7 +48889,7 @@ function* exportarExcelGen() {
     };
     if (imgHojas.length && XLSX.CFB) {
       wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas, alCerrarZip);
-      imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
+      imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml || im.chartExXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
     }
   } catch (eImg) { wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; vbaXlsm = null; vbaFallo = ''; vbaEnZipHecho = false; }
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
