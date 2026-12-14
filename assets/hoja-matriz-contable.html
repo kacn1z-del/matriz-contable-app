@@ -226,8 +226,9 @@
   .rbSec.open .rbGrid { display: grid; }
   #toolbar .rbGrid button {
     background: #f6f8f5 !important; color: #1f2937 !important; border: 1px solid #e3e9e0; border-radius: 12px;
-    padding: 9px 4px; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: normal; word-break: break-word;
-    min-height: 36px; display: flex; align-items: center; justify-content: center; text-align: center; box-shadow: none;
+    padding: 9px 4px; font-size: 13px; font-weight: 600; line-height: 1.25; white-space: normal; word-break: normal;
+    overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+    min-height: 36px; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; text-align: center; box-shadow: none;
   }
   #toolbar .rbGrid button:active { background: var(--rbc) !important; color: #fff !important; border-color: var(--rbc); }
   #toolbar .rbGrid button:disabled { opacity: .38; }
@@ -986,6 +987,8 @@
   #dictLangTabs { display: flex; overflow-x: auto; gap: 6px; padding: 8px 10px; background: #eef8e4; }
   #dictLangTabs button { flex-shrink: 0; padding: 5px 10px; border-radius: 999px; border: 1px solid #cce9ae; background: #fff; font-size: 14px; }
   #dictLangTabs button.active { background: #2d7a0c; color: #fff; border-color: #2d7a0c; }
+  #dictLangTabs .dictTabN { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #e3f3d3; color: #2d5a12; font-size: 12px; font-weight: 700; }
+  #dictLangTabs button.active .dictTabN { background: rgba(255,255,255,.25); color: #fff; }
   #dictSearchRow { padding: 8px 10px; }
   #dictSearchRow input { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cce9ae; box-sizing: border-box; }
   #dictListWrap { flex: 1; overflow-y: auto; padding: 0 10px; }
@@ -1237,7 +1240,7 @@
     }
     #toolbar .rbGrid button {
       background: transparent !important; border: 1px solid transparent; border-radius: 4px; padding: 0 8px; height: 26px;
-      min-height: 0 !important; font-size: 12.5px; font-weight: 400; white-space: nowrap; word-break: normal; justify-content: flex-start; text-align: left;
+      min-height: 0 !important; font-size: 12.5px; font-weight: 400; white-space: nowrap; word-break: normal; flex-direction: row; gap: 0; justify-content: flex-start; text-align: left;
     }
     #toolbar .rbGrid button:hover { background: #e1e1e1 !important; border-color: #c8c8c8; }
     #toolbar .rbGrid button:active { background: #d2e0d6 !important; color: #0b5c2e !important; border-color: #107c41; }
@@ -27985,7 +27988,15 @@ function dictTodas() {
   return dictCargarLocal().concat(dictCache);
 }
 function dictActualizarTotal() {
-  document.getElementById('dictTotalBadge').textContent = dictTodas().length.toLocaleString('es-CR');
+  var todas = dictTodas(), cuenta = { todos: todas.length };
+  todas.forEach(function (w) { cuenta[w.idioma] = (cuenta[w.idioma] || 0) + 1; });
+  document.getElementById('dictTotalBadge').textContent = todas.length.toLocaleString('es-CR');
+  // Cuántas palabras tiene cada lengua, en su pestaña
+  document.querySelectorAll('#dictLangTabs button').forEach(function (b) {
+    var n = b.querySelector('.dictTabN');
+    if (!n) { n = document.createElement('span'); n.className = 'dictTabN'; n.setAttribute('data-no-i18n', ''); b.appendChild(n); }
+    n.textContent = (cuenta[b.dataset.lang] || 0).toLocaleString('es-CR');
+  });
 }
 
 function dictCargar() {
