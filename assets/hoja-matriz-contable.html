@@ -51184,7 +51184,9 @@ function analizarGraficoExXlsx(texto, tema) {
   var tipo = { waterfall: 'waterfall', funnel: 'funnel', treemap: 'treemap', sunburst: 'sunburst', boxWhisker: 'boxplot', clusteredColumn: 'histogram', paretoLine: 'pareto', regionMap: 'bar' }[layout] || 'bar';
   var dId = xlVal(serie, 'dataId') || (xlHijo(serie, 'dataId') && xlHijo(serie, 'dataId').getAttribute('val')) || '0';
   var d = datos[dId] || datos[Object.keys(datos)[0]] || {};
-  var spec = { ex: true, tipoApp: tipo, valores: d.val || d.size || null, cat: d.cat || null, series: [] };
+  var spec = { ex: true, tipoApp: tipo, valores: d.val || d.size || d.colorVal || null, cat: d.cat || null, series: [] };
+  // Gráfico de mapa de Excel: mapa de Costa Rica, de Centroamérica o del mundo según los lugares
+  if (layout === 'regionMap' && typeof m3TipoGraficoMapa === 'function') { try { spec.tipoApp = m3TipoGraficoMapa((d.cat && d.cat.valores) || []); } catch (eMapa) {} }
   var tit = xlDesc(raiz, 'title'), tv = tit && xlDesc(xlDesc(tit, 'txData'), 'v'); spec.titulo = tv ? tv.textContent : tit ? xlTextoRico(tit) : '';
   var txs = xlHijo(serie, 'tx'); if (txs) { var fN = xlDesc(txs, 'f'), vN = xlDesc(txs, 'v'); spec.nombreRef = fN ? fN.textContent : ''; spec.nombre = vN ? vN.textContent : ''; }
   if (tipo === 'histogram') { var bc = xlDesc(serie, 'binCount'); if (bc) spec.bins = xlNum(bc.getAttribute('val'), 0); if (!xlDesc(serie, 'binning') && !xlDesc(serie, 'aggregation')) spec.tipoApp = 'bar'; }
@@ -62321,7 +62323,8 @@ var XL_CINTA = [
         { t: '⋰', tip: 'Dispersión o burbujas', m: xlMenuGraficos([['scatter', 'Dispersión'], ['scatter_lines', 'Dispersión con líneas'], ['bubble', 'Burbuja']]) }] },
       { fila: [{ t: '▥', tip: 'Cascada, embudo y más', m: xlMenuGraficos([['waterfall', 'Cascada'], ['funnel', 'Embudo'], ['velas', 'Cotizaciones'], ['radar', 'Radar'], ['superficie', 'Superficie 3D'], ['contorno', 'Contorno'], ['heat', 'Mapa de calor'], ['gantt', 'Gantt'], ['prevision', 'Previsión']]) },
         { t: '⫴', tip: 'Combinado', m: xlMenuGraficos([['combo', 'Columnas + línea (eje secundario)'], ['mixed', 'Mixto'], ['scorecard', 'Tarjeta de resultados']]) }] },
-      { t: 'Mapas', i: '🌐', g: 1, m: function () { return [['🇨🇷 Costa Rica (provincias o cantones)', function () { xlGrafico('mapa_cr'); }], ['🌎 Centroamérica (por país)', function () { xlGrafico('mapa_ca'); }], ['🌍 Mundo (por país)', function () { xlGrafico('mapa_mundo'); }]]; } },
+      { t: 'Mapas', i: '🌐', g: 1, m: function () { return [['🇨🇷 Costa Rica (provincias o cantones)', function () { xlGrafico('mapa_cr'); }], ['🌎 Centroamérica (por país)', function () { xlGrafico('mapa_ca'); }], ['🌍 Mundo (por país)', function () { xlGrafico('mapa_mundo'); }], ['🧭 Mapa 3D (girar, inclinar y ver en el tiempo)', function () { abrirMapa3D(); }]]; } },
+      { t: 'Mapa 3D', i: '🧭', g: 1, f: function () { abrirMapa3D(); } },
       '#btnGraficoDinamico!', '#btnChart~', '#btnGraficoInteractivo', '#btnDashboard', '#btnComparativoMensual'
     ]],
     ['Minigráficos', [{ t: 'Línea', i: '📈', g: 1, f: function () { xlMinigrafico('linea'); } }, { t: 'Columna', i: '📊', g: 1, f: function () { xlMinigrafico('barras'); } }, { t: 'Ganancia o pérdida', it: '±', g: 1, f: function () { xlMinigrafico('ganancia'); } }, { t: 'Diseño de minigráfico', i: '🎨', g: 1, f: function () { abrirDisenoMinigraficoX15(); } }]],
@@ -64759,6 +64762,9 @@ function x7IndicePaises(geo) {
   if (geo._idx) return geo._idx;
   var idx = {};
   geo.paises.forEach(function (p, i) { [p[0]].concat(p[1]).forEach(function (n) { var k = x7NormPais(n); if (k && !(k in idx)) idx[k] = i; }); });
+  // Nombres en inglés que Excel y otros sistemas usan y que no venían en los datos del mapa.
+  var extra = { 'Estados Unidos': ['United States', 'U.S.', 'U.S.A.'], 'República Dominicana': ['Dominican Republic'], 'Costa de Marfil': ['Ivory Coast'], 'República Checa': ['Czech Republic'], 'Turquía': ['Türkiye', 'Turkiye'], 'Reino Unido': ['UK', 'United Kingdom', 'Great Britain', 'Gran Bretaña'] };
+  Object.keys(extra).forEach(function (nom) { var k0 = x7NormPais(nom); if (!(k0 in idx)) return; extra[nom].forEach(function (n) { var k = x7NormPais(n); if (k && !(k in idx)) idx[k] = idx[k0]; }); });
   geo._idx = idx; return idx;
 }
 function x7PaisDe(geo, etiqueta) {
@@ -64851,6 +64857,505 @@ if (typeof A11Y_TIPOS_GRAFICO !== 'undefined') { A11Y_TIPOS_GRAFICO.mapa_mundo =
   var cr = s.querySelector('option[value="mapa_cr"]'); if (!cr) return;
   cr.insertAdjacentHTML('afterend', '<option value="mapa_mundo">Mapa del mundo (por país)</option><option value="mapa_ca">Mapa de Centroamérica (por país)</option>');
 })();
+
+// ════════════════════════════════════════════════════════════════
+// MAPAS 3D (como Insertar ▸ Mapa 3D de Excel)
+// Toma una tabla (ubicación, valor y, si hay, categoría y tiempo) y la dibuja sobre el
+// mapa de Costa Rica (provincias o cantones), Centroamérica o el mundo, en perspectiva:
+// columnas, burbujas, regiones coloreadas o mapa de calor. Se gira, se inclina y se
+// acerca con el mouse o con los dedos, y si hay una columna de tiempo se reproduce.
+// ════════════════════════════════════════════════════════════════
+var M3_PALETA = ['#2563eb', '#f59e0b', '#16a34a', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569'];
+var m3 = null; // estado de la ventana abierta
+function m3Geo(nivel) {
+  var regs, buscar, nombre, ancho, alto;
+  if (nivel === 'prov' || nivel === 'cant') {
+    ancho = GEO_CR.ancho; alto = GEO_CR.alto;
+    if (nivel === 'prov') { nombre = 'Costa Rica · provincias'; regs = Object.keys(GEO_CR.provincias).map(function (n) { return { nombre: n, e: GEO_CR.provincias[n].e, polys: GEO_CR.provincias[n].p }; }); buscar = provinciaCR; }
+    else { nombre = 'Costa Rica · cantones'; regs = GEO_CR.cantones.map(function (k) { return { nombre: k[1], e: k[2], polys: k[3] }; }); buscar = cantonCR; }
+  } else {
+    var g = nivel === 'ca' ? GEO_CA : GEO_MUNDO;
+    ancho = g.ancho; alto = g.alto; nombre = nivel === 'ca' ? 'Centroamérica' : 'Mundo';
+    regs = g.paises.map(function (p) { return { nombre: p[0], e: p[2], polys: p[3] }; });
+    buscar = function (l) { return x7PaisDe(g, l); };
+  }
+  var porNombre = {}; regs.forEach(function (r) { porNombre[r.nombre] = r; });
+  return { nivel: nivel, nombre: nombre, ancho: ancho, alto: alto, regiones: regs, porNombre: porNombre, buscar: buscar };
+}
+// ¿Qué mapa sirve para estas ubicaciones? (provincias, cantones, Centroamérica o el mundo)
+function m3NivelPara(etiquetas) {
+  var u = {}; etiquetas.forEach(function (l) { var s = String(l == null ? '' : l).trim(); if (s) u[s] = 1; });
+  var l = Object.keys(u); if (!l.length) return 'prov';
+  var nP = l.filter(provinciaCR).length, nC = l.filter(cantonCR).length;
+  var nCA = l.filter(function (x) { return x7PaisDe(GEO_CA, x); }).length, nM = l.filter(function (x) { return x7PaisDe(GEO_MUNDO, x); }).length;
+  if (Math.max(nP, nC) >= Math.max(nM, 1) && Math.max(nP, nC) > 0) return nivelMapaCR(l) === 'provincias' ? 'prov' : 'cant';
+  if (nCA && nCA === nM) return 'ca';
+  return 'mundo';
+}
+function m3TipoGraficoMapa(etiquetas) { var n = m3NivelPara(etiquetas); return n === 'prov' || n === 'cant' ? 'mapa_cr' : n === 'ca' ? 'mapa_ca' : 'mapa_mundo'; }
+// ── Datos de la hoja ──
+function m3LeerTabla(hoja, b) {
+  var crudo = function (r, c) { var id = cellId(r, c), raw = (sheetData[hoja] || {})[id]; if (raw === undefined || raw === null || raw === '') return null; var mv; try { mv = valorDeCeldaMotor(hoja, id); } catch (e) { mv = null; } if (mv && mv.k === 'n') return mv.v; var t = ''; try { t = computeValueEnHoja(hoja, id); } catch (e2) { t = raw; } return t === '' || t === null || t === undefined ? null : String(t); };
+  var enc = [], filas = [];
+  for (var c = b.minC; c <= b.maxC; c++) { var h = crudo(b.minR, c); enc.push(h === null ? 'Columna ' + colLetter(c) : String(h)); }
+  for (var r = b.minR + 1; r <= b.maxR; r++) {
+    var f = []; var algo = false;
+    for (var c2 = b.minC; c2 <= b.maxC; c2++) { var v = crudo(r, c2); f.push(v); if (v !== null) algo = true; }
+    if (algo) filas.push(f);
+  }
+  return { encabezados: enc, filas: filas };
+}
+function m3FechaClave(v) {
+  if (typeof v === 'number') return v;
+  var s = String(v).trim(), d = parsearFechaCR(s), m;
+  if (d) return d.getTime() / 864e5 + 25569;
+  if ((m = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/.exec(s))) return Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1)) / 864e5 + 25569;
+  if ((m = /^(\d{1,2})\/(\d{4})$/.exec(s))) return Date.UTC(+m[2], +m[1] - 1, 1) / 864e5 + 25569;
+  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  if ((m = /^([a-záéíóú]{3})[a-záéíóú]*\.?[\s\-\/]*(\d{4})?$/i.exec(s)) && meses.indexOf(m[1].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')) !== -1) return (m[2] ? +m[2] * 12 : 0) + meses.indexOf(m[1].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  return null;
+}
+// Adivina qué columna es la ubicación, cuál el valor, cuál la categoría y cuál el tiempo
+function m3AdivinarColumnas(T) {
+  var n = T.encabezados.length, col = function (i) { return T.filas.map(function (f) { return f[i]; }).filter(function (v) { return v !== null; }); };
+  var info = [];
+  for (var i = 0; i < n; i++) {
+    var vs = col(i), nums = vs.filter(function (v) { return typeof v === 'number'; }).length, txt = vs.length - nums;
+    var geo = vs.filter(function (v) { return typeof v === 'string' && (provinciaCR(v) || cantonCR(v) || x7PaisDe(GEO_MUNDO, v)); }).length;
+    var enc = T.encabezados[i].toLowerCase(), fechas = vs.filter(function (v) { return typeof v === 'string' && m3FechaClave(v) !== null; }).length;
+    var esTiempo = /fecha|mes|año|ano|periodo|período|trimestre|semana|year|date|month/.test(enc) || (fechas && fechas === vs.length);
+    info.push({ i: i, nums: nums, txt: txt, geo: geo, total: vs.length, esTiempo: esTiempo, unicos: Object.keys(vs.reduce(function (o, v) { o[v] = 1; return o; }, {})).length });
+  }
+  var loc = info.slice().sort(function (a, b) { return b.geo - a.geo; })[0];
+  var cols = { loc: loc && loc.geo ? loc.i : 0, val: -1, cat: -1, tiempo: -1 };
+  info.forEach(function (x) { if (x.i !== cols.loc && x.esTiempo && cols.tiempo === -1) cols.tiempo = x.i; });
+  var nums = info.filter(function (x) { return x.i !== cols.loc && x.i !== cols.tiempo && x.nums && x.nums >= x.total * 0.6; });
+  if (nums.length) cols.val = nums[nums.length - 1].i;
+  info.forEach(function (x) { if (cols.cat === -1 && x.i !== cols.loc && x.i !== cols.tiempo && x.i !== cols.val && x.txt && x.unicos <= 12 && x.unicos > 1) cols.cat = x.i; });
+  return cols;
+}
+// Valores por región (y por categoría) hasta el momento elegido
+function m3Agregar(st) {
+  var T = st.tabla, c = st.cfg, geo = st.geo, tiempoHasta = st.tiempos.length ? st.tiempos[st.ti] : null;
+  var acc = {}, cats = {}, sinUbicar = {};
+  T.filas.forEach(function (f) {
+    var lugar = f[c.loc]; if (lugar === null) return;
+    var reg = geo.buscar(String(lugar)); if (!reg) { sinUbicar[String(lugar)] = 1; return; }
+    if (tiempoHasta !== null && c.tiempo >= 0) {
+      var tk = st.claveTiempo(f[c.tiempo]); if (tk === null) return;
+      if (c.acumular ? tk > tiempoHasta.k : tk !== tiempoHasta.k) return;
+    }
+    var v = c.val >= 0 ? f[c.val] : 1; if (c.agreg !== 'cuenta' && typeof v !== 'number') return;
+    var cat = c.cat >= 0 ? String(f[c.cat] === null ? '(vacío)' : f[c.cat]) : '';
+    cats[cat] = 1;
+    var a = (acc[reg] = acc[reg] || {}), x = (a[cat] = a[cat] || { s: 0, n: 0, mx: -Infinity, mn: Infinity });
+    x.s += typeof v === 'number' ? v : 0; x.n++; if (typeof v === 'number') { x.mx = Math.max(x.mx, v); x.mn = Math.min(x.mn, v); }
+  });
+  var val = function (x) { return c.agreg === 'promedio' ? (x.n ? x.s / x.n : 0) : c.agreg === 'cuenta' ? x.n : c.agreg === 'max' ? x.mx : c.agreg === 'min' ? x.mn : x.s; };
+  var out = {}; Object.keys(acc).forEach(function (r) { out[r] = {}; Object.keys(acc[r]).forEach(function (k) { out[r][k] = val(acc[r][k]); }); });
+  return { porRegion: out, categorias: st.categorias, sinUbicar: Object.keys(sinUbicar) };
+}
+function m3Preparar(st) {
+  var T = st.tabla, c = st.cfg;
+  st.geo = m3Geo(c.mapa === 'auto' ? m3NivelPara(T.filas.map(function (f) { return f[c.loc]; })) : c.mapa);
+  st.claveTiempo = function (v) { if (v === null || v === undefined) return null; var k = m3FechaClave(v); return k === null ? (st.ordenTexto[String(v)] !== undefined ? st.ordenTexto[String(v)] : null) : k; };
+  st.ordenTexto = {}; var ot = 0;
+  st.tiempos = [];
+  if (c.tiempo >= 0) {
+    var vistos = {};
+    T.filas.forEach(function (f) { var v = f[c.tiempo]; if (v === null) return; if (m3FechaClave(v) === null && st.ordenTexto[String(v)] === undefined) st.ordenTexto[String(v)] = ot++; });
+    T.filas.forEach(function (f) { var v = f[c.tiempo]; if (v === null) return; var k = st.claveTiempo(v); if (k === null || vistos[k]) return; vistos[k] = 1; st.tiempos.push({ k: k, t: m3TextoTiempo(v) }); });
+    st.tiempos.sort(function (a, b) { return a.k - b.k; });
+  }
+  if (st.ti === undefined || st.ti >= st.tiempos.length) st.ti = Math.max(0, st.tiempos.length - 1);
+  var cs = {}; if (c.cat >= 0) T.filas.forEach(function (f) { cs[String(f[c.cat] === null ? '(vacío)' : f[c.cat])] = 1; });
+  st.categorias = c.cat >= 0 ? Object.keys(cs) : [''];
+  // Escala fija para toda la línea de tiempo (así las alturas se comparan entre momentos)
+  var tiGuardado = st.ti, max = 0, min = 0, maxSuma = 0;
+  (st.tiempos.length ? st.tiempos.map(function (x, i) { return i; }) : [0]).forEach(function (i) {
+    st.ti = i; var A = m3Agregar(st);
+    Object.keys(A.porRegion).forEach(function (r) { var s = 0; Object.keys(A.porRegion[r]).forEach(function (k) { var v = A.porRegion[r][k]; max = Math.max(max, v); min = Math.min(min, v); s += Math.abs(v); }); maxSuma = Math.max(maxSuma, s); });
+  });
+  st.ti = tiGuardado; st.escala = { max: max, min: min, maxSuma: maxSuma || 1 };
+}
+function m3TextoTiempo(v) {
+  if (typeof v === 'number') { if (v > 20000 && v < 80000) { var d = new Date(Math.round((v - 25569) * 864e5)); return formatearFechaCR(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); } return String(v); }
+  return String(v);
+}
+function m3Fmt(v) { return typeof formatoValorGrafico === 'function' ? formatoValorGrafico(v, '', true) : String(Math.round(v * 100) / 100); }
+// ── Proyección en perspectiva ──
+function m3Proyector(st, W, H) {
+  var g = st.geo, v = st.vista, cx = g.ancho / 2, cy = g.alto / 2;
+  var s0 = Math.min(W / g.ancho, H / g.alto) * 0.88 * v.zoom;
+  var cyw = Math.cos(v.yaw), syw = Math.sin(v.yaw), ct = Math.cos(v.pitch), stt = Math.sin(v.pitch);
+  var D = Math.max(g.ancho, g.alto) * 1.9;
+  return function (x, y, z) {
+    var dx = x - cx, dy = y - cy;
+    var rx = dx * cyw - dy * syw, ry = dx * syw + dy * cyw;
+    var yy = ry * ct - z * stt, prof = ry * stt + z * ct;
+    var f = D / (D - prof);
+    return [W / 2 + v.panX + rx * f * s0, H / 2 + v.panY + yy * f * s0, D - prof, f * s0];
+  };
+}
+function m3Dibujar() {
+  var st = m3; if (!st) return;
+  var cv = st.canvas, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var oscuro = st.cfg.tema === 'oscuro';
+  var fondo = ctx.createLinearGradient(0, 0, 0, H);
+  fondo.addColorStop(0, oscuro ? '#0b1626' : '#dbeafe'); fondo.addColorStop(1, oscuro ? '#132a44' : '#f0f7ff');
+  ctx.fillStyle = fondo; ctx.fillRect(0, 0, W, H);
+  var P = m3Proyector(st, W, H), g = st.geo, A = m3Agregar(st), c = st.cfg, E = st.escala;
+  st.hits = []; st._etq = [];
+  // Al redibujar cambian las posiciones: la ayuda flotante anterior ya no corresponde.
+  var tipViejo = document.getElementById('m3Tip'); if (tipViejo) tipViejo.style.display = 'none';
+  var base = c.color || M3_PALETA[0];
+  var colorEscala = function (v) {
+    if (E.min < 0 && E.max > 0) { var m = Math.max(-E.min, E.max) || 1; return mezclarColorGrafico(oscuro ? '#334155' : '#f1f5f9', v < 0 ? '#dc2626' : base, 0.15 + 0.85 * Math.min(1, Math.abs(v) / m)); }
+    var t = E.max === E.min ? 1 : (v - Math.min(0, E.min)) / ((E.max - Math.min(0, E.min)) || 1);
+    return mezclarColorGrafico(oscuro ? '#334155' : '#eef4ea', base, 0.15 + 0.85 * Math.max(0, Math.min(1, t)));
+  };
+  var totalReg = function (r) { var o = A.porRegion[r]; if (!o) return null; var s = 0; Object.keys(o).forEach(function (k) { s += o[k]; }); return s; };
+  // Tierra (z = 0)
+  var tierra = oscuro ? '#1e3a2f' : '#e8efe2', bordeT = oscuro ? '#0f2a1f' : '#ffffff';
+  var trazar = function (polys, z) {
+    ctx.beginPath();
+    polys.forEach(function (pl) { for (var i = 0; i < pl.length; i += 2) { var q = P(pl[i], pl[i + 1], z || 0); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); } ctx.closePath(); });
+  };
+  g.regiones.forEach(function (r) {
+    var tot = totalReg(r.nombre);
+    trazar(r.polys, 0);
+    ctx.fillStyle = c.tipo === 'region' && tot !== null ? colorEscala(tot) : tierra; ctx.fill();
+    ctx.lineWidth = g.nivel === 'mundo' ? 0.4 : 0.9; ctx.strokeStyle = bordeT; ctx.stroke();
+    if (c.tipo === 'region' && tot !== null) st.hits.push({ polys: r.polys.map(function (pl) { var o = []; for (var i = 0; i < pl.length; i += 2) { var q = P(pl[i], pl[i + 1], 0); o.push(q[0], q[1]); } return o; }), texto: m3Tip(r.nombre, A.porRegion[r.nombre]) });
+  });
+  var regionesConDato = Object.keys(A.porRegion).map(function (n) { return g.porNombre[n]; }).filter(Boolean);
+  var altoMax = Math.max(g.ancho, g.alto) * 0.32 * c.altura;
+  var lado = Math.max(4, Math.min(g.ancho, g.alto) * (g.nivel === 'cant' ? 0.011 : g.nivel === 'mundo' ? 0.0075 : 0.022)) * c.grosor;
+  if (c.tipo === 'columnas') {
+    var cols = regionesConDato.map(function (r) { var q = P(r.e[0], r.e[1], 0); return { r: r, prof: q[2] }; }).sort(function (a, b) { return b.prof - a.prof; });
+    var nCat = st.categorias.length, apilar = c.apilar !== false;
+    cols.forEach(function (o) {
+      var r = o.r, vals = A.porRegion[r.nombre], z0 = 0;
+      st.categorias.forEach(function (cat, k) {
+        var v = vals[cat]; if (v === undefined || !v) return;
+        var h = Math.abs(v) / (apilar ? E.maxSuma : Math.max(Math.abs(E.max), Math.abs(E.min)) || 1) * altoMax;
+        var x0 = r.e[0], y0 = r.e[1];
+        if (!apilar && nCat > 1) x0 += (k - (nCat - 1) / 2) * lado * 2.1;
+        var col = v < 0 ? '#dc2626' : (nCat > 1 ? M3_PALETA[k % M3_PALETA.length] : base);
+        m3Prisma(ctx, P, x0, y0, apilar ? z0 : 0, h, lado, col);
+        if (apilar) z0 += h;
+      });
+      var top = P(r.e[0], r.e[1], apilar ? z0 : altoMax * 0.1), bas = P(r.e[0], r.e[1], 0);
+      st.hits.push({ x: top[0], y: Math.min(top[1], bas[1]), y2: Math.max(top[1], bas[1]), r: Math.max(8, lado * bas[3] * 1.4), texto: m3Tip(r.nombre, vals) });
+      if (regionesConDato.length <= 14 || c.etiquetas) m3Etiqueta(ctx, r.nombre, top[0], top[1] - 6, oscuro);
+    });
+  } else if (c.tipo === 'burbujas') {
+    var bs = regionesConDato.map(function (r) { var q = P(r.e[0], r.e[1], 0); return { r: r, q: q }; }).sort(function (a, b) { return b.q[2] - a.q[2]; });
+    var maxAbs = Math.max(Math.abs(E.maxSuma), 1), rMax = Math.min(g.ancho, g.alto) * (g.nivel === 'cant' ? 0.045 : 0.08) * c.grosor;
+    bs.forEach(function (o) {
+      var vals = A.porRegion[o.r.nombre], tot = 0; Object.keys(vals).forEach(function (k) { tot += Math.abs(vals[k]); });
+      var rad = Math.sqrt(tot / maxAbs) * rMax * o.q[3];
+      var q = P(o.r.e[0], o.r.e[1], rad / o.q[3] * 0.6);
+      if (st.categorias.length > 1) {
+        var a0 = -Math.PI / 2;
+        st.categorias.forEach(function (cat, k) { var v = Math.abs(vals[cat] || 0); if (!v) return; var a1 = a0 + v / tot * Math.PI * 2; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.arc(q[0], q[1], rad, a0, a1); ctx.closePath(); ctx.fillStyle = M3_PALETA[k % M3_PALETA.length]; ctx.globalAlpha = 0.88; ctx.fill(); a0 = a1; });
+        ctx.globalAlpha = 1;
+      } else { ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.fillStyle = base; ctx.globalAlpha = 0.78; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.stroke();
+      st.hits.push({ x: q[0], y: q[1] - rad, y2: q[1] + rad, r: Math.max(rad, 8), texto: m3Tip(o.r.nombre, vals) });
+      if (regionesConDato.length <= 14 || c.etiquetas) m3Etiqueta(ctx, o.r.nombre, q[0], q[1] - rad - 4, oscuro);
+    });
+  } else if (c.tipo === 'calor') {
+    var mx = Math.max(Math.abs(E.maxSuma), 1), rr = Math.min(g.ancho, g.alto) * (g.nivel === 'cant' ? 0.07 : 0.12) * c.grosor;
+    ctx.save(); ctx.globalCompositeOperation = oscuro ? 'lighter' : 'multiply';
+    regionesConDato.forEach(function (r) {
+      var tot = Math.abs(totalReg(r.nombre)), t = Math.min(1, tot / mx), q = P(r.e[0], r.e[1], 0), rad = rr * q[3] * (0.5 + 0.8 * Math.sqrt(t));
+      var col = t > 0.66 ? '220,38,38' : t > 0.33 ? '245,158,11' : '34,197,94';
+      var gr = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad);
+      gr.addColorStop(0, 'rgba(' + col + ',' + (0.35 + 0.6 * t) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, Math.PI * 2); ctx.fill();
+      st.hits.push({ x: q[0], y: q[1] - rad / 3, y2: q[1] + rad / 3, r: rad / 2, texto: m3Tip(r.nombre, A.porRegion[r.nombre]) });
+    });
+    ctx.restore();
+  }
+  // Nombres: primero los de adelante; se omite el que tapa a otro ya escrito.
+  var puestas = [], etq = st._etq; st._etq = null;
+  ctx.font = 'bold 11px sans-serif';
+  for (var ie = etq.length - 1; ie >= 0; ie--) {
+    var e = etq[ie], an = ctx.measureText(e[0]).width, cx = { x1: e[1] - an / 2 - 2, x2: e[1] + an / 2 + 2, y1: e[2] - 11, y2: e[2] + 2 };
+    if (!c.etiquetas && puestas.some(function (o) { return cx.x1 < o.x2 && cx.x2 > o.x1 && cx.y1 < o.y2 && cx.y2 > o.y1; })) continue;
+    puestas.push(cx); m3Etiqueta(ctx, e[0], e[1], e[2], e[3]);
+  }
+  m3Leyenda(ctx, W, H, st, A, colorEscala, oscuro);
+  var tie = document.getElementById('m3Tiempo');
+  if (tie) tie.textContent = st.tiempos.length ? (c.acumular ? 'Hasta ' : '') + st.tiempos[st.ti].t : '';
+  var su = document.getElementById('m3SinUbicar');
+  if (su) su.textContent = A.sinUbicar.length ? 'Sin ubicar en el mapa: ' + A.sinUbicar.slice(0, 6).join(', ') + (A.sinUbicar.length > 6 ? '…' : '') : '';
+}
+function m3Prisma(ctx, P, x, y, z0, h, l, color) {
+  var esq = [[x - l, y - l], [x + l, y - l], [x + l, y + l], [x - l, y + l]];
+  var abajo = esq.map(function (p) { return P(p[0], p[1], z0); }), arriba = esq.map(function (p) { return P(p[0], p[1], z0 + h); });
+  var caras = [];
+  for (var i = 0; i < 4; i++) { var j = (i + 1) % 4; caras.push({ pts: [abajo[i], abajo[j], arriba[j], arriba[i]], prof: (abajo[i][2] + abajo[j][2]) / 2, k: i }); }
+  caras.sort(function (a, b) { return b.prof - a.prof; });
+  var sombra = [0.72, 0.86, 0.62, 0.8];
+  caras.forEach(function (cf) {
+    ctx.beginPath(); cf.pts.forEach(function (p, n) { if (n) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+    ctx.fillStyle = mezclarColorGrafico('#000000', color, sombra[cf.k]); ctx.fill();
+  });
+  ctx.beginPath(); arriba.forEach(function (p, n) { if (n) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+  ctx.fillStyle = mezclarColorGrafico('#ffffff', color, 0.88); ctx.fill();
+  ctx.lineWidth = 0.6; ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.stroke();
+}
+function m3Etiqueta(ctx, t, x, y, oscuro) {
+  if (m3 && m3._etq) { m3._etq.push([t, x, y, oscuro]); return; }
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 3; ctx.strokeStyle = oscuro ? 'rgba(11,22,38,.9)' : 'rgba(255,255,255,.92)'; ctx.strokeText(t, x, y);
+  ctx.fillStyle = oscuro ? '#e2e8f0' : '#1f2937'; ctx.fillText(t, x, y);
+}
+function m3Tip(nombre, vals) {
+  var ks = Object.keys(vals || {}), c = m3 ? m3.cfg : {}, enc = m3 ? m3.tabla.encabezados : [];
+  var nomVal = c.val >= 0 ? enc[c.val] : 'Cantidad', ag = { suma: 'Suma', promedio: 'Promedio', cuenta: 'Cuenta', max: 'Máximo', min: 'Mínimo' }[c.agreg] || '';
+  if (ks.length === 1 && ks[0] === '') return nombre + '\n' + ag + ' de ' + nomVal + ': ' + m3Fmt(vals['']);
+  var tot = 0; ks.forEach(function (k) { tot += vals[k]; });
+  return nombre + '\n' + ks.map(function (k) { return k + ': ' + m3Fmt(vals[k]); }).join('\n') + (c.agreg === 'suma' || c.agreg === 'cuenta' ? '\nTotal: ' + m3Fmt(tot) : '');
+}
+function m3Leyenda(ctx, W, H, st, A, colorEscala, oscuro) {
+  var c = st.cfg, enc = st.tabla.encabezados, x = 12, y = H - 14;
+  ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+  var caja = function (w, h) { ctx.fillStyle = oscuro ? 'rgba(15,23,42,.78)' : 'rgba(255,255,255,.86)'; ctx.fillRect(x - 6, y - h, w, h + 6); };
+  if ((c.tipo === 'columnas' || c.tipo === 'burbujas') && st.categorias.length > 1) {
+    var cats = st.categorias.slice(0, 10), w = 24 + Math.max.apply(null, cats.map(function (k) { return ctx.measureText(k).width; }).concat([ctx.measureText(enc[c.cat] || '').width]));
+    caja(w + 6, cats.length * 15 + 18); var yy = y - cats.length * 15 - 2;
+    ctx.fillStyle = oscuro ? '#e2e8f0' : '#334155'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(enc[c.cat] || '', x, yy); ctx.font = '11px sans-serif';
+    cats.forEach(function (k, i) { var ty = yy + 15 * (i + 1); ctx.fillStyle = M3_PALETA[i % M3_PALETA.length]; ctx.fillRect(x, ty - 9, 10, 10); ctx.fillStyle = oscuro ? '#e2e8f0' : '#1f2937'; ctx.fillText(k, x + 15, ty); });
+  } else if (c.tipo === 'region' || c.tipo === 'columnas' || c.tipo === 'burbujas') {
+    var E = st.escala, lw = 150; caja(lw + 110, 34);
+    var gr = ctx.createLinearGradient(x, 0, x + lw, 0); gr.addColorStop(0, colorEscala(Math.min(0, E.min))); gr.addColorStop(1, colorEscala(E.max));
+    ctx.fillStyle = oscuro ? '#e2e8f0' : '#334155'; ctx.fillText((c.val >= 0 ? enc[c.val] : 'Cantidad'), x, y - 16);
+    if (c.tipo === 'region') { ctx.fillStyle = gr; ctx.fillRect(x, y - 10, lw, 8); ctx.fillStyle = oscuro ? '#cbd5e1' : '#475569'; ctx.fillText(m3Fmt(Math.min(0, E.min)) + ' – ' + m3Fmt(E.max), x + lw + 6, y - 2); }
+    else { ctx.fillStyle = oscuro ? '#cbd5e1' : '#475569'; ctx.fillText('Máximo: ' + m3Fmt(st.cfg.tipo === 'columnas' && st.categorias.length < 2 ? E.max : E.maxSuma), x, y - 2); }
+  }
+}
+// ── Ventana ──
+function m3Estilos() {
+  if (document.getElementById('m3Estilos')) return;
+  var s = document.createElement('style'); s.id = 'm3Estilos';
+  s.textContent = '#m3Ov{position:fixed;inset:0;z-index:9800;background:#0f172a;display:none;flex-direction:column;font-family:inherit}#m3Ov.show{display:flex}' +
+    '#m3Barra{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#14532d;color:#fff;flex-wrap:wrap}#m3Barra b{font-size:15px;margin-right:6px}' +
+    '#m3Barra button,#m3Panel button{border:none;border-radius:7px;padding:7px 10px;font-size:13px;font-weight:600;background:#fff;color:#14532d;cursor:pointer}#m3Barra button.act,#m3Panel button.act{background:#bbf7d0}' +
+    '#m3Cuerpo{flex:1;display:flex;min-height:0;position:relative}#m3Lienzo{flex:1;position:relative;min-width:0}#m3Lienzo canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}' +
+    '#m3Panel{width:250px;background:#f8fafc;overflow:auto;padding:10px;font-size:13px;color:#1f2937;border-left:1px solid #cbd5e1}#m3Panel label{display:block;font-weight:700;margin:10px 0 3px;font-size:12px;color:#14532d}' +
+    '#m3Panel select,#m3Panel input[type=text]{width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#fff}#m3Panel .fila{display:flex;gap:4px;flex-wrap:wrap}#m3Panel .fila button{flex:1;background:#e2e8f0;padding:6px 4px;font-size:12px}' +
+    '#m3Tiempo{position:absolute;left:12px;top:10px;font:700 22px sans-serif;color:#0f172a;text-shadow:0 1px 0 #fff;pointer-events:none}#m3SinUbicar{position:absolute;right:12px;bottom:8px;font-size:11px;color:#b91c1c;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;pointer-events:none}' +
+    '#m3Tip{position:absolute;pointer-events:none;background:rgba(15,23,42,.92);color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;white-space:pre;display:none;z-index:2}' +
+    '#m3Nav{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}#m3Nav button{width:36px;height:34px;border:none;border-radius:8px;background:rgba(255,255,255,.92);font-size:16px;box-shadow:0 1px 3px rgba(0,0,0,.25);cursor:pointer}' +
+    '#m3Linea{display:none;align-items:center;gap:8px;padding:6px 10px;background:#f1f5f9;border-top:1px solid #cbd5e1}#m3Linea.show{display:flex}#m3Linea input{flex:1}#m3Linea button{border:none;border-radius:7px;padding:6px 12px;background:#14532d;color:#fff;font-weight:700}' +
+    '@media (max-width:700px){#m3Panel{position:absolute;right:0;top:0;bottom:0;width:78%;max-width:300px;z-index:3;box-shadow:-4px 0 12px rgba(0,0,0,.3);display:none}#m3Panel.show{display:block}#m3Barra b{flex-basis:100%}}' +
+    '@media (min-width:701px){#m3BtnCapa{display:none}}';
+  document.head.appendChild(s);
+}
+function m3Opciones(lista, sel) { return lista.map(function (o) { return '<option value="' + escHtml(String(o[0])) + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + escHtml(o[1]) + '</option>'; }).join(''); }
+function m3PintarPanel() {
+  var st = m3, c = st.cfg, enc = st.tabla.encabezados;
+  var cols = function (vacio) { return (vacio ? [[-1, vacio]] : []).concat(enc.map(function (h, i) { return [i, h]; })); };
+  var tipos = [['columnas', '▮ Columnas'], ['burbujas', '● Burbujas'], ['region', '▰ Región'], ['calor', '♨ Calor']];
+  document.getElementById('m3Panel').innerHTML =
+    '<div style="font-weight:800;color:#14532d">Capa 1</div>' +
+    '<label>Tipo de visualización</label><div class="fila">' + tipos.map(function (t) { return '<button type="button" data-tipo="' + t[0] + '" class="' + (c.tipo === t[0] ? 'act' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<label>Ubicación</label><select id="m3Loc">' + m3Opciones(cols(), c.loc) + '</select>' +
+    '<label>Mapa</label><select id="m3Mapa">' + m3Opciones([['auto', 'Automático (' + st.geo.nombre + ')'], ['prov', 'Costa Rica · provincias'], ['cant', 'Costa Rica · cantones'], ['ca', 'Centroamérica'], ['mundo', 'Mundo']], c.mapa) + '</select>' +
+    '<label>' + (c.tipo === 'columnas' ? 'Altura' : c.tipo === 'burbujas' ? 'Tamaño' : 'Valor') + '</label><select id="m3Val">' + m3Opciones(cols('(contar filas)'), c.val) + '</select>' +
+    '<select id="m3Agreg" style="margin-top:4px">' + m3Opciones([['suma', 'Suma'], ['promedio', 'Promedio'], ['cuenta', 'Cuenta'], ['max', 'Máximo'], ['min', 'Mínimo']], c.agreg) + '</select>' +
+    (c.tipo === 'columnas' || c.tipo === 'burbujas' ? '<label>Categoría</label><select id="m3Cat">' + m3Opciones(cols('(ninguna)'), c.cat) + '</select>' +
+      (c.tipo === 'columnas' && c.cat >= 0 ? '<div class="fila" style="margin-top:4px"><button type="button" data-apilar="1" class="' + (c.apilar !== false ? 'act' : '') + '">Apiladas</button><button type="button" data-apilar="0" class="' + (c.apilar === false ? 'act' : '') + '">Agrupadas</button></div>' : '') : '') +
+    '<label>Tiempo</label><select id="m3Tie">' + m3Opciones(cols('(sin tiempo)'), c.tiempo) + '</select>' +
+    (c.tiempo >= 0 ? '<label style="font-weight:400;color:#1f2937"><input type="checkbox" id="m3Acum"' + (c.acumular ? ' checked' : '') + '> Acumular los datos en el tiempo</label>' : '') +
+    '<label>' + (c.tipo === 'columnas' ? 'Altura de las columnas' : 'Escala') + '</label><input type="range" id="m3Alt" min="0.2" max="3" step="0.1" value="' + c.altura + '" style="width:100%">' +
+    '<label>Grosor</label><input type="range" id="m3Gro" min="0.4" max="3" step="0.1" value="' + c.grosor + '" style="width:100%">' +
+    '<label>Color</label><input type="color" id="m3Color" value="' + (c.color || M3_PALETA[0]) + '">' +
+    '<label style="font-weight:400;color:#1f2937"><input type="checkbox" id="m3Etq"' + (c.etiquetas ? ' checked' : '') + '> Nombres siempre visibles</label>' +
+    '<label>Tema</label><div class="fila"><button type="button" data-tema="claro" class="' + (c.tema !== 'oscuro' ? 'act' : '') + '">☀ Claro</button><button type="button" data-tema="oscuro" class="' + (c.tema === 'oscuro' ? 'act' : '') + '">☾ Oscuro</button></div>' +
+    '<div style="margin-top:12px;font-size:11.5px;color:#64748b">Datos: ' + escHtml(st.hoja) + '!' + escHtml(st.rango) + ' · ' + st.tabla.filas.length + ' filas.<br>Arrastrá para girar e inclinar; con dos dedos o la rueda, acercá. Mayús+arrastrar mueve el mapa.</div>';
+  var P = document.getElementById('m3Panel'), num = function (id) { return parseInt(document.getElementById(id).value, 10); };
+  var cambiar = function (rehacer) { if (rehacer) m3Preparar(st); m3PintarPanel(); m3Linea(); m3Dibujar(); m3Guardar(); };
+  P.querySelectorAll('[data-tipo]').forEach(function (b) { b.onclick = function () { c.tipo = b.getAttribute('data-tipo'); cambiar(false); }; });
+  P.querySelectorAll('[data-apilar]').forEach(function (b) { b.onclick = function () { c.apilar = b.getAttribute('data-apilar') === '1'; cambiar(false); }; });
+  P.querySelectorAll('[data-tema]').forEach(function (b) { b.onclick = function () { c.tema = b.getAttribute('data-tema'); cambiar(false); }; });
+  document.getElementById('m3Loc').onchange = function () { c.loc = num('m3Loc'); cambiar(true); };
+  document.getElementById('m3Mapa').onchange = function () { c.mapa = this.value; st.vista = m3VistaInicial(); cambiar(true); };
+  document.getElementById('m3Val').onchange = function () { c.val = num('m3Val'); if (c.val < 0) c.agreg = 'cuenta'; cambiar(true); };
+  document.getElementById('m3Agreg').onchange = function () { c.agreg = this.value; cambiar(true); };
+  var ca = document.getElementById('m3Cat'); if (ca) ca.onchange = function () { c.cat = num('m3Cat'); cambiar(true); };
+  document.getElementById('m3Tie').onchange = function () { c.tiempo = num('m3Tie'); st.ti = undefined; cambiar(true); };
+  var ac = document.getElementById('m3Acum'); if (ac) ac.onchange = function () { c.acumular = this.checked; cambiar(true); };
+  document.getElementById('m3Alt').oninput = function () { c.altura = parseFloat(this.value); m3Dibujar(); m3Guardar(); };
+  document.getElementById('m3Gro').oninput = function () { c.grosor = parseFloat(this.value); m3Dibujar(); m3Guardar(); };
+  document.getElementById('m3Color').oninput = function () { c.color = this.value; m3Dibujar(); m3Guardar(); };
+  document.getElementById('m3Etq').onchange = function () { c.etiquetas = this.checked; m3Dibujar(); m3Guardar(); };
+}
+function m3Linea() {
+  var st = m3, L = document.getElementById('m3Linea');
+  L.classList.toggle('show', st.tiempos.length > 1);
+  var r = document.getElementById('m3Rango'); r.max = Math.max(0, st.tiempos.length - 1); r.value = st.ti;
+}
+function m3VistaInicial() { return { yaw: 0, pitch: 0.85, zoom: 1, panX: 0, panY: 20 }; }
+function m3Guardar() {
+  if (!m3) return;
+  try { opcionesLibro.mapa3d = { hoja: m3.hoja, rango: m3.rango, cfg: JSON.parse(JSON.stringify(m3.cfg)), vista: JSON.parse(JSON.stringify(m3.vista)) }; } catch (e) {}
+  clearTimeout(m3.tGuardar); m3.tGuardar = setTimeout(function () { try { autoSave(); } catch (e) {} }, 800);
+}
+function m3Cerrar() {
+  if (!m3) return;
+  if (m3.reproduciendo) clearInterval(m3.reproduciendo);
+  window.removeEventListener('resize', m3.alRedimensionar);
+  document.getElementById('m3Ov').classList.remove('show');
+  m3 = null;
+}
+function abrirMapa3D() {
+  var hoja = activeSheet, b = limitesDeSeleccionOCelda(), guardado = opcionesLibro.mapa3d;
+  if (b && b.minR === b.maxR && b.minC === b.maxC) {
+    var d = sheetData[hoja] || {};
+    if (d[cellId(b.minR, b.minC)] === undefined && guardado && guardado.hoja && sheets.indexOf(guardado.hoja) !== -1) {
+      var mm = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(guardado.rango || '');
+      if (mm) { hoja = guardado.hoja; b = { minR: +mm[2] - 1, minC: colIndex(mm[1]), maxR: +mm[4] - 1, maxC: colIndex(mm[3]) }; }
+    } else b = regionActualDeDatos(b.minR, b.minC);
+  }
+  if (!b || b.maxR - b.minR < 1) { aviso('Seleccioná una tabla con encabezados: una columna con lugares (provincias, cantones o países) y otra con montos. También puede tener una columna de fechas y una de categorías.'); return; }
+  var T = m3LeerTabla(hoja, b);
+  if (!T.filas.length) { aviso('La tabla no tiene filas con datos.'); return; }
+  var rango = cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC);
+  var cols = m3AdivinarColumnas(T);
+  var cfg = { loc: cols.loc, val: cols.val, cat: cols.cat, tiempo: cols.tiempo, agreg: cols.val >= 0 ? 'suma' : 'cuenta', mapa: 'auto', tipo: 'columnas', altura: 1, grosor: 1, acumular: false, apilar: true, color: M3_PALETA[0], tema: 'claro', etiquetas: false };
+  var vista = m3VistaInicial();
+  if (guardado && guardado.hoja === hoja && guardado.rango === rango && guardado.cfg && guardado.cfg.loc < T.encabezados.length) { cfg = Object.assign(cfg, guardado.cfg); if (guardado.vista) vista = Object.assign(vista, guardado.vista); }
+  m3Estilos();
+  var ov = document.getElementById('m3Ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'm3Ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Mapas 3D');
+    ov.innerHTML = '<div id="m3Barra"><b>🌐 Mapas 3D</b><button type="button" id="m3Capturar" title="Pone una imagen del mapa en la hoja">📷 Capturar en la hoja</button><button type="button" id="m3Descargar">⬇ PNG</button><button type="button" id="m3BtnCapa">⚙ Capa</button><span style="flex:1"></span><button type="button" id="m3Cerrar">✕ Cerrar</button></div>' +
+      '<div id="m3Cuerpo"><div id="m3Lienzo"><canvas id="m3Canvas" aria-label="Mapa 3D"></canvas><div id="m3Tiempo"></div><div id="m3SinUbicar"></div><div id="m3Tip"></div>' +
+      '<div id="m3Nav"><button type="button" data-n="zin" title="Acercar">＋</button><button type="button" data-n="zout" title="Alejar">－</button><button type="button" data-n="izq" title="Girar a la izquierda">⟲</button><button type="button" data-n="der" title="Girar a la derecha">⟳</button><button type="button" data-n="sube" title="Inclinar más">⤒</button><button type="button" data-n="baja" title="Ver más desde arriba">⤓</button><button type="button" data-n="casa" title="Restablecer la vista">⌂</button></div></div>' +
+      '<div id="m3Panel"></div></div>' +
+      '<div id="m3Linea"><button type="button" id="m3Play">▶</button><input type="range" id="m3Rango" min="0" max="0" step="1" value="0" aria-label="Momento"></div>';
+    document.body.appendChild(ov);
+  }
+  m3 = { hoja: hoja, rango: rango, tabla: T, cfg: cfg, vista: vista, canvas: document.getElementById('m3Canvas'), hits: [] };
+  m3Preparar(m3);
+  ov.classList.add('show');
+  m3PintarPanel(); m3Linea();
+  m3Enlazar();
+  m3.alRedimensionar = function () { m3Dibujar(); };
+  window.addEventListener('resize', m3.alRedimensionar);
+  requestAnimationFrame(m3Dibujar);
+  m3Guardar();
+}
+function m3Enlazar() {
+  var cv = document.getElementById('m3Canvas'), tip = document.getElementById('m3Tip');
+  if (cv.dataset.enlazado) return; cv.dataset.enlazado = '1';
+  var punteros = {}, ultimo = null, distIni = 0, zoomIni = 1;
+  var redibujar = function () { if (!m3) return; if (!m3.pendiente) { m3.pendiente = true; requestAnimationFrame(function () { if (m3) { m3.pendiente = false; m3Dibujar(); } }); } };
+  cv.addEventListener('pointerdown', function (e) { if (!m3) return; cv.setPointerCapture(e.pointerId); punteros[e.pointerId] = { x: e.clientX, y: e.clientY }; ultimo = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; cv.style.cursor = 'grabbing'; tip.style.display = 'none';
+    var ids = Object.keys(punteros); if (ids.length === 2) { var a = punteros[ids[0]], b = punteros[ids[1]]; distIni = Math.hypot(a.x - b.x, a.y - b.y); zoomIni = m3.vista.zoom; } });
+  cv.addEventListener('pointermove', function (e) {
+    if (!m3) return;
+    if (punteros[e.pointerId]) {
+      punteros[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(punteros);
+      if (ids.length >= 2) { var a = punteros[ids[0]], b = punteros[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); if (distIni) m3.vista.zoom = Math.max(0.4, Math.min(12, zoomIni * d / distIni)); redibujar(); return; }
+      if (!ultimo) return;
+      var dx = e.clientX - ultimo.x, dy = e.clientY - ultimo.y; ultimo.x = e.clientX; ultimo.y = e.clientY;
+      if (ultimo.pan) { m3.vista.panX += dx; m3.vista.panY += dy; }
+      else { m3.vista.yaw += dx * 0.008; m3.vista.pitch = Math.max(0, Math.min(1.35, m3.vista.pitch + dy * 0.006)); }
+      redibujar(); return;
+    }
+    // Información al pasar por encima
+    var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = m3Buscar(x, y);
+    if (h) { tip.textContent = h.texto; tip.style.display = 'block'; tip.style.left = Math.min(x + 14, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(4, y - tip.offsetHeight - 8) + 'px'; }
+    else tip.style.display = 'none';
+  });
+  var soltar = function (e) {
+    var p = punteros[e.pointerId]; delete punteros[e.pointerId]; ultimo = Object.keys(punteros).length ? ultimo : null; cv.style.cursor = 'grab'; distIni = 0;
+    if (m3) m3Guardar();
+    if (p && m3 && e.type === 'pointerup' && e.pointerType !== 'mouse') { var r = cv.getBoundingClientRect(), h = m3Buscar(p.x - r.left, p.y - r.top); if (h) { tip.textContent = h.texto; tip.style.display = 'block'; tip.style.left = Math.min(p.x - r.left + 10, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(4, p.y - r.top - tip.offsetHeight - 10) + 'px'; } }
+  };
+  cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+  cv.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') tip.style.display = 'none'; });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('wheel', function (e) { if (!m3) return; e.preventDefault(); m3.vista.zoom = Math.max(0.4, Math.min(12, m3.vista.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); redibujar(); m3Guardar(); }, { passive: false });
+  document.querySelectorAll('#m3Nav button').forEach(function (b) {
+    b.onclick = function () {
+      if (!m3) return; var v = m3.vista, n = b.getAttribute('data-n');
+      if (n === 'zin') v.zoom = Math.min(12, v.zoom * 1.25); else if (n === 'zout') v.zoom = Math.max(0.4, v.zoom / 1.25);
+      else if (n === 'izq') v.yaw -= Math.PI / 12; else if (n === 'der') v.yaw += Math.PI / 12;
+      else if (n === 'sube') v.pitch = Math.min(1.35, v.pitch + 0.15); else if (n === 'baja') v.pitch = Math.max(0, v.pitch - 0.15);
+      else m3.vista = m3VistaInicial();
+      m3Dibujar(); m3Guardar();
+    };
+  });
+  document.getElementById('m3Cerrar').onclick = m3Cerrar;
+  document.getElementById('m3BtnCapa').onclick = function () { document.getElementById('m3Panel').classList.toggle('show'); };
+  document.getElementById('m3Rango').oninput = function () { if (!m3) return; m3.ti = parseInt(this.value, 10) || 0; m3Dibujar(); };
+  document.getElementById('m3Play').onclick = function () {
+    if (!m3) return; var bt = this;
+    if (m3.reproduciendo) { clearInterval(m3.reproduciendo); m3.reproduciendo = null; bt.textContent = '▶'; return; }
+    if (m3.ti >= m3.tiempos.length - 1) m3.ti = 0;
+    bt.textContent = '⏸';
+    m3.reproduciendo = setInterval(function () {
+      if (!m3) return;
+      if (m3.ti >= m3.tiempos.length - 1) { clearInterval(m3.reproduciendo); m3.reproduciendo = null; bt.textContent = '▶'; return; }
+      m3.ti++; document.getElementById('m3Rango').value = m3.ti; m3Dibujar();
+    }, 900);
+  };
+  document.getElementById('m3Descargar').onclick = function () {
+    if (!m3) return; var url = m3Imagen('image/png');
+    guardarArchivoNativo('Mapa3D.png', url.split(',')[1], 'image/png');
+  };
+  document.getElementById('m3Capturar').onclick = function () {
+    if (!m3) return;
+    var url = m3Imagen('image/jpeg', 0.85);
+    if (typeof bytesImagenesTotal === 'function' && bytesImagenesTotal() + url.length > 900000) { aviso('Ya hay muchas imágenes en este libro y no caben más. Descargá el PNG en su lugar.'); return; }
+    var cv2 = m3.canvas, ratio = cv2.width / cv2.height;
+    m3Cerrar();
+    snapshot();
+    var wrap = document.getElementById('gridWrap'), lista = sheetGraficos[activeSheet] || (sheetGraficos[activeSheet] = []);
+    var w = Math.min(520, Math.round((wrap ? wrap.clientWidth : 600) * 0.7)), h = Math.round(w / ratio);
+    var g = { id: nuevoIdGrafico(), kind: 'forma', forma: 'imagen', src: url, ratio: ratio, x: (wrap ? wrap.scrollLeft : 0) + 60, y: (wrap ? wrap.scrollTop : 0) + 90, w: w, h: h, color: '#000000', relleno: '', texto: '', tam: 13, flip: 0, alt: 'Mapa 3D', nombre: 'Mapa 3D' };
+    lista.push(g); formaSeleccionadaId = g.id;
+    autoSave(); renderizarGraficos();
+    document.getElementById('saveStatus').textContent = '📷 Captura del mapa 3D en la hoja';
+  };
+}
+function m3Imagen(tipo, calidad) {
+  var cv = m3.canvas, tmp = document.createElement('canvas'), esc = Math.min(1, 1400 / cv.width);
+  tmp.width = Math.round(cv.width * esc); tmp.height = Math.round(cv.height * esc);
+  var x = tmp.getContext('2d'); x.drawImage(cv, 0, 0, tmp.width, tmp.height);
+  var t = m3.tiempos.length ? (m3.cfg.acumular ? 'Hasta ' : '') + m3.tiempos[m3.ti].t : '';
+  if (t) { x.font = 'bold ' + Math.round(22 * esc * (window.devicePixelRatio || 1)) + 'px sans-serif'; x.fillStyle = '#0f172a'; x.textAlign = 'left'; x.fillText(t, 14 * esc * (window.devicePixelRatio || 1), 34 * esc * (window.devicePixelRatio || 1)); }
+  return tmp.toDataURL(tipo, calidad);
+}
+function m3Buscar(x, y) {
+  if (!m3) return null;
+  var hs = m3.hits;
+  for (var i = hs.length - 1; i >= 0; i--) {
+    var h = hs[i];
+    if (h.polys) { if (h.polys.some(function (pl) { return m3PuntoEn(x, y, pl); })) return h; continue; }
+    if (Math.abs(x - h.x) <= h.r && y >= h.y - 4 && y <= h.y2 + 4) return h;
+  }
+  return null;
+}
+function m3PuntoEn(x, y, pl) {
+  var dentro = false;
+  for (var i = 0, j = pl.length - 2; i < pl.length; j = i, i += 2) {
+    var xi = pl[i], yi = pl[i + 1], xj = pl[j], yj = pl[j + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+
 
 // ════════════════════════════════════════════════════════════════
 // EXCEL (7) · 7) Opciones de autorrelleno (después de arrastrar la manija)
