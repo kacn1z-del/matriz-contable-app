@@ -1852,6 +1852,20 @@ body.modo-oscuro #inspectorPro, body.dark #inspectorPro { --insFondo: #1f2937; }
 #tecladoMCR .tkInd .tkMedio { grid-column: span 1; visibility: hidden; }
 #barraTeclasInd { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 9400; display: none; gap: 4px; align-items: stretch; background: #1f2937; padding: 5px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.28); max-width: 96vw; overflow-x: auto; }
 #barraTeclasInd.ver { display: flex; }
+#mcrPanelHead #mcrPanelGuia { margin-left: auto; margin-right: 8px; font-size: 15px; cursor: pointer; flex: 0 0 auto; }
+#mcrPanelHead h3 { min-width: 0; }
+.guiaBusca { position: sticky; top: -1px; background: #fff; padding-bottom: 6px; z-index: 1; }
+.guiaRes .guiaTit { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; margin: 6px 0 4px; }
+.guiaRes .guiaItem { display: flex; flex-direction: column; align-items: stretch; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #eef2f7; background: none; padding: 8px 4px; cursor: pointer; font-size: 14px; color: #1f2937; }
+.guiaRes .guiaItem:hover { background: #f8fafc; }
+.guiaRes .guiaItem > span { display: flex; gap: 8px; align-items: baseline; }
+.guiaRes .guiaItem > span > :first-child { flex: 1; }
+.guiaRes .guiaItem small { color: #94a3b8; font-size: 11.5px; white-space: nowrap; }
+.guiaRes .guiaItem.n0 { font-weight: 600; }
+.guiaRes .guiaItem.n1 { padding-left: 18px; font-size: 13.5px; }
+.guiaRes .guiaItem.n2 { padding-left: 32px; font-size: 13px; }
+.guiaRes .guiaItem em { font-style: normal; font-size: 12.5px; color: #475569; margin-top: 3px; line-height: 1.35; }
+.guiaRes mark { background: #fef08a; color: inherit; border-radius: 2px; }
 #barraTeclasInd button { border: 0; border-radius: 8px; background: #f3f4f6; color: #111827; min-width: 40px; height: 42px; padding: 0 8px; font-size: 19px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 #barraTeclasInd button small { font-size: 9.5px; color: #6b7280; margin-bottom: 2px; }
 #barraTeclasInd .btiTecla.marca { background: #dcfce7; }
@@ -2640,6 +2654,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
     <button id="btnImprimir">🖨 Imprimir</button>
     <button id="btnAccount">👤 Cuenta</button>
     <button id="btnAyuda">❔ Ayuda</button>
+    <button id="btnGuia" title="La guía completa: índice, buscador y PDF">📘 Guía</button>
     <button id="btnAtajos">⌨️ Atajos de teclado</button>
     <label id="tbIdioma">🌐 Idioma
     <select id="langSelector">
@@ -63616,6 +63631,7 @@ var XL_CINTA = [
   ]],
   ['ayuda', [
     ['Ayuda', [{ t: 'Ayuda', i: '❔', g: 1, f: function () { xlClic('btnAyuda'); } },
+      { t: 'Guía', i: '📘', g: 1, f: function () { abrirGuia(); } },
       { t: 'Contactar con soporte', i: '📞', g: 1, f: function () { xlAbrirWeb('mailto:kchinchilla.pos@gmail.com?subject=' + encodeURIComponent('Soporte Matriz Contable CR')); } },
       { t: 'Comentarios', i: '💬', g: 1, f: function () { xlAbrirWeb('mailto:kchinchilla.pos@gmail.com?subject=' + encodeURIComponent('Comentarios sobre Matriz Contable CR')); } },
       { t: 'Mostrar aprendizaje', i: '🎓', g: 1, f: function () { xlClic('btnAyuda'); } },
@@ -86679,6 +86695,129 @@ function abrirOnboarding() {
   document.getElementById('onboardingOverlay').classList.add('show');
 }
 document.getElementById('btnAyuda').addEventListener('click', abrirOnboarding);
+// ══════════════════════════════════════════════
+// GUÍA DENTRO DE LA APP
+// ❔ Ayuda → 📘 Guía: el índice de la guía, un buscador por todo su texto y
+// el PDF abierto en la página justa. Cada panel tiene además un botón 📘 que
+// busca en la guía el tema de ese panel (ayuda según dónde estás).
+// La guía y su índice viven junto a la app (assets/guia/).
+// ══════════════════════════════════════════════
+var GUIA_URL_WEB = 'https://matriz-contable-app.vercel.app/assets/guia/', GUIA_PDF = 'Guia_Matriz_Contable_CR.pdf';
+var guiaIndice = null;
+Object.assign(I18N_EN, {"📘 Guía":"📘 Guide","Guía":"Guide","📘 Guía de la matriz":"📘 Sheet guide","📄 Abrir el PDF":"📄 Open the PDF","Índice":"Contents"});
+function guiaBase() {
+  return /^https?:$/.test(location.protocol) && !window.ReactNativeWebView ? new URL('guia/', location.href).href : GUIA_URL_WEB;
+}
+// Minúsculas y sin tildes, del mismo largo que el texto (para recortar el pedacito que se muestra)
+function guiaNorm(s) {
+  var t = String(s || ''), out = '';
+  for (var i = 0; i < t.length; i++) { var c = t.charAt(i), d = c.normalize('NFD').charAt(0).toLowerCase(); out += d.length === 1 ? d : c; }
+  return out;
+}
+var guiaFallo = 0;
+function cargarGuiaIndice(forzar) {
+  if (guiaIndice) return Promise.resolve(guiaIndice);
+  // Sin internet no se vuelve a pedir en cada panel (solo al abrir la guía a mano)
+  if (!forzar && guiaFallo && Date.now() - guiaFallo < 60000) return Promise.reject(new Error('sin guía'));
+  return fetchViaXHR(guiaBase() + 'indice.json').then(function (r) { if (!r.ok) throw new Error('sin guía'); return r.json(); }).then(function (d) {
+    if (!d || !Array.isArray(d.toc) || !Array.isArray(d.texto)) throw new Error('guía dañada');
+    d._n = d.texto.map(guiaNorm);
+    guiaIndice = d; guiaFallo = 0; return d;
+  }, function (e) { guiaFallo = Date.now(); throw e; });
+}
+function guiaSeccionDePagina(d, p) {
+  var cap = null, sub = null;
+  d.toc.forEach(function (t) { if (t.p <= p && t.p > 2) { if (t.n === 0) { cap = t; sub = null; } else sub = t; } });
+  return sub || cap;
+}
+function buscarEnGuia(d, consulta, max) {
+  var palabras = guiaNorm(consulta).split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length >= 2; });
+  if (!palabras.length) return [];
+  var res = [];
+  d._n.forEach(function (txt, i) {
+    var p = i + 1; if (p <= 2) return; // portada e índice
+    if (!palabras.every(function (w) { return txt.indexOf(w) !== -1; })) return;
+    var sec = guiaSeccionDePagina(d, p), titN = guiaNorm(sec ? sec.t : ''), puntos = 0;
+    palabras.forEach(function (w) { var k = 0, pos = -1; while ((pos = txt.indexOf(w, pos + 1)) !== -1 && k < 30) k++; puntos += k + (titN.indexOf(w) !== -1 ? 25 : 0); });
+    var en = txt.indexOf(palabras[0]), ini = Math.max(0, en - 70), fin = Math.min(txt.length, en + 150);
+    res.push({ p: p, sec: sec, puntos: puntos, ini: ini, fin: fin });
+  });
+  res.sort(function (a, b) { return b.puntos - a.puntos || a.p - b.p; });
+  return res.slice(0, max || 20).map(function (x) {
+    var orig = d.texto[x.p - 1], trozo = orig.slice(x.ini, x.fin), trozoN = guiaNorm(trozo), html = '', i = 0;
+    // Resalta las palabras buscadas en el pedacito
+    while (i < trozo.length) {
+      var hit = null;
+      palabras.forEach(function (w) { if (!hit && trozoN.substr(i, w.length) === w) hit = w; });
+      if (hit) { html += '<mark>' + escHtml(trozo.substr(i, hit.length)) + '</mark>'; i += hit.length; }
+      else { html += escHtml(trozo.charAt(i)); i++; }
+    }
+    return { p: x.p, titulo: x.sec ? x.sec.t : 'Guía', trozo: (x.ini > 0 ? '…' : '') + html + (x.fin < orig.length ? '…' : '') };
+  });
+}
+function abrirPdfGuia(pagina) {
+  abrirEnlaceExterno(guiaBase() + GUIA_PDF + (pagina ? '#page=' + pagina : ''));
+}
+function abrirGuia(consulta) {
+  consulta = typeof consulta === 'string' ? consulta : '';
+  var html = '<div class="guiaBusca"><input id="guiaBuscar" class="mcrI" type="search" placeholder="Buscá en la guía: Solver, factura, planilla…" autocomplete="off"></div>' +
+    '<div id="guiaRes" class="guiaRes"><div class="mcrNota">Cargando la guía…</div></div>';
+  abrirPanel('📘 Guía de la matriz', html, [{ texto: 'Cerrar' }, { texto: '📄 Abrir el PDF', ok: true, accion: function () { abrirPdfGuia(1); return false; } }]);
+  var inp = document.getElementById('guiaBuscar'); inp.value = consulta;
+  function pintar(d) {
+    var cont = document.getElementById('guiaRes'); if (!cont) return;
+    var q = inp.value.trim();
+    if (!q) {
+      cont.innerHTML = '<div class="guiaTit">Índice</div>' + d.toc.filter(function (t) { return t.p > 2; }).map(function (t) {
+        return '<button type="button" class="guiaItem n' + t.n + '" data-p="' + t.p + '"><span>' + escHtml(t.t) + '</span><small>pág. ' + t.p + '</small></button>';
+      }).join('');
+    } else {
+      var res = buscarEnGuia(d, q, 20);
+      cont.innerHTML = res.length ? '<div class="guiaTit">' + res.length + (res.length === 20 ? '+' : '') + ' página(s) con «' + escHtml(q) + '»</div>' + res.map(function (x) {
+        return '<button type="button" class="guiaItem guiaHit" data-p="' + x.p + '"><span><b>' + escHtml(x.titulo) + '</b><small>pág. ' + x.p + '</small></span><em>' + x.trozo + '</em></button>';
+      }).join('') : '<div class="mcrNota">No encontré «' + escHtml(q) + '» en la guía. Probá con otra palabra (por ejemplo, el nombre del botón).</div>';
+    }
+    cont.querySelectorAll('.guiaItem').forEach(function (b) { b.addEventListener('click', function () { abrirPdfGuia(parseInt(b.dataset.p, 10)); }); });
+  }
+  cargarGuiaIndice(true).then(function (d) {
+    var t = null;
+    inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { pintar(d); }, 120); });
+    pintar(d);
+  }, function () {
+    var cont = document.getElementById('guiaRes');
+    if (cont) cont.innerHTML = '<div class="mcrNota">No se pudo cargar el índice de la guía (¿sin internet?). Igual podés abrir el PDF con el botón de abajo.</div>';
+  });
+  if (!consulta) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
+}
+// El tema de un panel, para buscarlo en la guía ("🧩 Parámetros de Solver" → "Solver")
+function temaDePanel(titulo) {
+  var t = String(titulo || '').replace(/[^\p{L}\p{N}\s.]/gu, ' ').replace(/\s+/g, ' ').trim();
+  var vacias = /^(de|del|la|las|el|los|y|o|en|a|con|para|por|un|una|parámetros|nueva|nuevo|editar|elegir)$/i;
+  var w = t.split(' ').filter(function (x) { return x.length > 2 && !vacias.test(x); });
+  return w.slice(0, 2).join(' ');
+}
+(function () {
+  var panelPrev = abrirPanel;
+  abrirPanel = function (titulo) {
+    var r = panelPrev.apply(this, arguments);
+    try {
+      var head = document.getElementById('mcrPanelHead'), b = document.getElementById('mcrPanelGuia');
+      if (!b && head) {
+        b = document.createElement('button'); b.id = 'mcrPanelGuia'; b.type = 'button'; b.textContent = '📘'; b.title = 'Ver este tema en la guía';
+        head.insertBefore(b, document.getElementById('mcrPanelX'));
+        b.addEventListener('click', function () { abrirGuia(b.dataset.tema || ''); });
+      }
+      var tema = /Guía de la matriz/.test(String(titulo)) ? '' : temaDePanel(titulo);
+      if (b) {
+        b.dataset.tema = tema; b.style.display = tema ? '' : 'none';
+        // Si la guía no habla de ese tema, el botón no aparece
+        if (tema) cargarGuiaIndice().then(function (d) { if (b.dataset.tema === tema && !buscarEnGuia(d, tema, 1).length) b.style.display = 'none'; }, function () {});
+      }
+    } catch (e) {}
+    return r;
+  };
+  var bg = document.getElementById('btnGuia'); if (bg) bg.addEventListener('click', function () { abrirGuia(); });
+})();
 document.getElementById('btnAtajos').addEventListener('click', function () {
   document.getElementById('atajosOverlay').classList.add('show');
 });
