@@ -2299,6 +2299,10 @@ function formatVBA(v, patron) {
   return formatearNumero(n, String(patron));
 }
 // ── Funciones ──
+// Solver: una celda o rango llega como su dirección; lo demás, como valor
+function refSolver(v) { if (v === undefined || v === FALTANTE) return ''; if (esObjeto(v) && typeof v.direccion === 'function') return v.direccion(true, true); v = v_(v); return v === NULO ? '' : aTexto(v); }
+function valSolver(v) { if (v === undefined || v === FALTANTE) return ''; v = v_(v); return v === NULO ? '' : v; }
+function solverHost(ctx, op, a) { var host = ctx && ctx.proy && ctx.proy.host; return host && host.solver ? host.solver(op, a) : 13; }
 function fnMsgBox(args, nm) {
   var host = this.proy.host;
   var texto = T(args, nm, 0, 'prompt'), botones = N(args, nm, 1, 'buttons', 0), titulo = T(args, nm, 2, 'title', 'Microsoft Excel');
@@ -2361,6 +2365,16 @@ var aleatorioSemilla = null;
 function aleatorio() { return Math.random(); }
 var BIBLIOTECA = {
   msgbox: fnMsgBox, inputbox: fnInputBox,
+  // Complemento Solver (Solver.xlam): SolverOk, SolverAdd, SolverSolve…
+  solverreset: function () { return solverHost(this, 'reset', []); },
+  solverok: function (a, n) { return solverHost(this, 'ok', [refSolver(arg(a, n, 0, 'setcell')), valSolver(arg(a, n, 1, 'maxminval')), valSolver(arg(a, n, 2, 'valueof')), refSolver(arg(a, n, 3, 'bychange')), valSolver(arg(a, n, 4, 'engine'))]); },
+  solveradd: function (a, n) { return solverHost(this, 'add', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation')), refSolver(arg(a, n, 2, 'formulatext'))]); },
+  solverchange: function (a, n) { solverHost(this, 'borrar', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation'))]); return solverHost(this, 'add', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation')), refSolver(arg(a, n, 2, 'formulatext'))]); },
+  solverdelete: function (a, n) { return solverHost(this, 'borrar', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation'))]); },
+  solveroptions: function (a, n) { return solverHost(this, 'opciones', [valSolver(arg(a, n, 8, 'assumenonneg'))]); },
+  solversolve: function () { return solverHost(this, 'resolver', []); },
+  solverfinish: function () { return 0; },
+  solverfinishdialog: function () { return 0; },
   // Texto
   len: function (a, n) { var v = v_(argReq(a, n, 0, 'string')); if (v === NULO) return NULO; return aTexto(v).length; },
   left: function (a, n) { var t = T(a, n, 0, 'string'); if (t === NULO) return NULO; return t.slice(0, Math.max(0, N(a, n, 1, 'length'))); },

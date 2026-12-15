@@ -568,6 +568,17 @@
   .egTabs { display: flex; gap: 4px; overflow-x: auto; margin: -4px 0 8px; padding-bottom: 4px; }
   .egTabs .egTab { flex-shrink: 0; padding: 6px 10px; border-radius: 14px; border: 1px solid #cfe3bf; background: #fff; color: #245f09; font-size: 12.5px; }
   .egTabs .egTab.sel { background: #245f09; color: #fff; border-color: #245f09; }
+  .slvR { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .slvR .mcrI { margin: 0; min-width: 0; }
+  .slvR .slvIzq, .slvR .slvDer { flex: 1 1 0; }
+  .slvR .slvOp { flex: 0 0 64px; padding: 6px 4px; }
+  .slvR .slvQuitar { flex: 0 0 auto; border: none; background: #fbeeee; color: #b4232a; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+  .slvPara { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 2px 0 6px; font-size: 13.5px; }
+  .slvPara .slvRad { display: flex; gap: 5px; align-items: center; }
+  .slvPara #slvValor { width: 110px; margin: 0; }
+  .slvEstado { margin-top: 8px; font-size: 13px; color: #2d3b1f; }
+  .slvEstado.mal, .slvMsg.mal { color: #b4232a; }
+  .slvMsg { font-weight: 700; font-size: 13.5px; margin: 2px 0 8px; color: #1b5e12; }
   .egChk { display: flex !important; flex-direction: row; gap: 8px; align-items: center; margin: 10px 0 2px; font-size: 13.5px; }
   .egChk input { width: 18px !important; height: 18px !important; min-height: 0 !important; margin: 0; flex-shrink: 0; }
   .egSeries { display: flex; flex-direction: column; gap: 6px; }
@@ -2841,6 +2852,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnDashboard">📊 Dashboard</button>
         <button id="btnComparativoMensual">📈 Comparativo Mensual</button>
         <button id="btnBuscarObjetivo">🎯 Buscar Objetivo</button>
+        <button id="btnSolver" title="Solver: la mejor solución (máximo, mínimo o un valor) cambiando varias celdas y cumpliendo restricciones">🧩 Solver</button>
         <button id="btnAnalisisDatos" title="Estadística descriptiva, correlación, regresión, prueba t, ANOVA, histograma, media móvil, muestreo y números aleatorios">📊 Análisis de datos</button>
         <button id="btnEscenarios">🧪 Escenarios</button>
         <button id="btnFxLib">fx Funciones</button>
@@ -6908,6 +6920,10 @@ function formatVBA(v, patron) {
   return formatearNumero(n, String(patron));
 }
 // ── Funciones ──
+// Solver: una celda o rango llega como su dirección; lo demás, como valor
+function refSolver(v) { if (v === undefined || v === FALTANTE) return ''; if (esObjeto(v) && typeof v.direccion === 'function') return v.direccion(true, true); v = v_(v); return v === NULO ? '' : aTexto(v); }
+function valSolver(v) { if (v === undefined || v === FALTANTE) return ''; v = v_(v); return v === NULO ? '' : v; }
+function solverHost(ctx, op, a) { var host = ctx && ctx.proy && ctx.proy.host; return host && host.solver ? host.solver(op, a) : 13; }
 function fnMsgBox(args, nm) {
   var host = this.proy.host;
   var texto = T(args, nm, 0, 'prompt'), botones = N(args, nm, 1, 'buttons', 0), titulo = T(args, nm, 2, 'title', 'Microsoft Excel');
@@ -6970,6 +6986,16 @@ var aleatorioSemilla = null;
 function aleatorio() { return Math.random(); }
 var BIBLIOTECA = {
   msgbox: fnMsgBox, inputbox: fnInputBox,
+  // Complemento Solver (Solver.xlam): SolverOk, SolverAdd, SolverSolve…
+  solverreset: function () { return solverHost(this, 'reset', []); },
+  solverok: function (a, n) { return solverHost(this, 'ok', [refSolver(arg(a, n, 0, 'setcell')), valSolver(arg(a, n, 1, 'maxminval')), valSolver(arg(a, n, 2, 'valueof')), refSolver(arg(a, n, 3, 'bychange')), valSolver(arg(a, n, 4, 'engine'))]); },
+  solveradd: function (a, n) { return solverHost(this, 'add', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation')), refSolver(arg(a, n, 2, 'formulatext'))]); },
+  solverchange: function (a, n) { solverHost(this, 'borrar', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation'))]); return solverHost(this, 'add', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation')), refSolver(arg(a, n, 2, 'formulatext'))]); },
+  solverdelete: function (a, n) { return solverHost(this, 'borrar', [refSolver(arg(a, n, 0, 'cellref')), valSolver(arg(a, n, 1, 'relation'))]); },
+  solveroptions: function (a, n) { return solverHost(this, 'opciones', [valSolver(arg(a, n, 8, 'assumenonneg'))]); },
+  solversolve: function () { return solverHost(this, 'resolver', []); },
+  solverfinish: function () { return 0; },
+  solverfinishdialog: function () { return 0; },
   // Texto
   len: function (a, n) { var v = v_(argReq(a, n, 0, 'string')); if (v === NULO) return NULO; return aTexto(v).length; },
   left: function (a, n) { var t = T(a, n, 0, 'string'); if (t === NULO) return NULO; return t.slice(0, Math.max(0, N(a, n, 1, 'length'))); },
@@ -11848,6 +11874,7 @@ function crearHostMatriz() {
     estado: function (t) { var s = document.getElementById('saveStatus'); if (s) s.textContent = t ? '📜 ' + t : ''; },
     pantalla: function (si) { vbaRun.pantalla = !!si; if (si) vbaRefrescarSiHaceFalta(false); },
     calcular: function () { if (typeof invalidarCalculoTodo === 'function') invalidarCalculoTodo(); },
+    solver: function (op, a) { if (typeof slvVBA === 'undefined') return 13; var r = slvVBA[op].apply(null, a || []); vbaRefrescarSiHaceFalta(false); return r === undefined ? 0 : r; },
     calculoManual: function () { return typeof calculoManual !== 'undefined' && !!calculoManual; },
     ponerCalculoManual: function (si) { if (typeof calculoManual !== 'undefined') calculoManual = !!si; },
     guardar: function () { autoSave(); },
@@ -49286,6 +49313,7 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
   if (x17PivExport && x17PivExport.length) x17EscribirPivotes(leer, escribir, x17PivExport);
   if (x18ExtrasExport) x18EscribirExtras(leer, escribir, x18ExtrasExport);
   if (pqPlanExport) { try { pqEscribirExport(leer, escribir, pqPlanExport); } catch (ePqE) { console.warn('Power Query al exportar', ePqE); } }
+  try { solverEscribirExport(leer, escribir); } catch (eSlvE) { console.warn('Solver al exportar', eSlvE); }
   if (antesDeCerrar) antesDeCerrar(cfb);
   return yield { op: 'zip', cfb: cfb };
 }
@@ -51583,6 +51611,7 @@ function leerExtrasXlsx(binario) {
   var nombresPag = {}; try { nombresPag = pagNombresDeLibro(wbXml); } catch (eNp) {}
   var porXfEst = {}; try { porXfEst = estilosNombradosXlsx(archivo('xl/styles.xml')); } catch (eEn) {}
   try { var temaX = archivo('xl/theme/theme1.xml'); if (temaX) Object.defineProperty(out, '_tema', { value: temaX, enumerable: false }); } catch (eTx) {}
+  try { var slvX = solverLeerDeLibro(wbXml); if (Object.keys(slvX).length) Object.defineProperty(out, '_solver', { value: slvX, enumerable: false }); } catch (eSlvX) {}
   (wbXml.match(/<sheet\s[^>]*\/?>/g) || []).forEach(function (t, iHojaWb) {
     var nombre = desescapar(attr(t, 'name') || ''), dest = destinos[attr(t, 'r:id')];
     if (!nombre || !dest) return;
@@ -53309,6 +53338,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
       creadas.concat(vbaHojasVacias).forEach(function (it) { sumarObj(it, {}); });
       hojasGrafico.forEach(function (it) { sumarObj(it, { hojaGrafico: it.deGrafico }); });
       nGraficosImp = cuentaObj.graficos;
+      try { var slvImp = extrasXlsx._solver || {}; Object.keys(slvImp).forEach(function (hS) { var hh = renombradas[hS] || hS; if (sheets.indexOf(hh) !== -1) slvGuardarModelo(hh, slvImp[hS]); }); } catch (eSlvI) { console.warn('Solver al importar', eSlvI); }
       if (libroVacio) { opcionesLibro = opcionesLibro || {}; opcionesLibro.ceroVacias = true; opcionesLibro.textoComoExcel = true; } // libro que viene de Excel: =B4 vacía da 0 y ="" + 1 da #VALOR!, como allá
       if (libroVacio) {
         var usadas = creadas.map(function (it) { return it.nombre; }).concat(vbaHojasVacias.map(function (it) { return it.nombre; })).concat(hojasGrafico.map(function (it) { return it.nombre; }));
@@ -56576,7 +56606,7 @@ var RB_MAPA = {};
   m('favoritos', '');
   m('insertar', 'btnVinculo btnAdminVinculos btnSimbolo btnEcuacion');
   m('formulas', 'btnMisFunciones btnAdminNombres btnInspeccion btnRevisarErrores btnEvaluarFormula btnCalculoModo btnCalcularAhora btnAutoSum btnFxLib btnVerFormulas btnRastrearPrec btnRastrearDep btnQuitarRastreo btnRangos btnMacros btnSibo');
-  m('datos', 'btnTablaDatos2 btnSegmentacion btnEscalaTiempo btnSubtotales btnOrdenar btnAutocompletar btnQuitarDuplicados btnTextoEnColumnas btnAutofiltro btnTotales btnCamposDinamica btnActualizarDinamica btnGraficoDinamico btnHojaPrevision btnTablaDatos btnValidacion btnRodearInvalidos btnBuscarObjetivo btnEscenarios btnSeries btnCompararHojas');
+  m('datos', 'btnTablaDatos2 btnSegmentacion btnEscalaTiempo btnSubtotales btnOrdenar btnAutocompletar btnQuitarDuplicados btnTextoEnColumnas btnAutofiltro btnTotales btnCamposDinamica btnActualizarDinamica btnGraficoDinamico btnHojaPrevision btnTablaDatos btnValidacion btnRodearInvalidos btnBuscarObjetivo btnSolver btnEscenarios btnSeries btnCompararHojas');
   m('revisar', 'btnOrtografia btnAutocorreccion btnDictar btnLeerVoz btnLeerEnter btnDiccionario btnNote btnHistorialCelda btnCtrlCambios btnAuditoria btnProtegerHoja btnCeldasEditables btnProtegerLibro');
   m('vista', 'btnFreeze btnVistas btnMostrarOcultos btnDarkMode btnOcultarHojas');
   m('archivo', 'btnCSV btnPdfReporte btnExcelExport btnExcelImport btnImportarCSV btnBackup');
@@ -63184,7 +63214,7 @@ var XL_CINTA = [
       { t: 'Borrar', i: '✖', f: xlBorrarFiltros }, { t: 'Volver a aplicar', i: '🔄', f: function () { buildTable(); aviso('🔽 Filtros aplicados de nuevo'); } }, '#btnFiltroAvanzado', '#btnVistasFiltro'
     ]],
     ['Herramientas de datos', ['#btnTextoEnColumnas!', { t: 'Lista dependiente', i: '🔗', g: 1, f: function () { abrirListaDependienteX12(); } }, { t: 'Relleno rápido', i: '⚡', g: 1, f: function () { xlClic('raRellenoRapido'); } }, '#btnQuitarDuplicados!', '#btnValidacion!|Validación de datos', { t: 'Consolidar', i: '➕', g: 1, f: function () { abrirConsolidarX15(); } }, { t: 'Texto en columnas: ancho fijo', i: '📏', f: function () { abrirAnchoFijoX15(); } }, '#btnConsolidar|Consolidar proyectos', '#btnLimpiezaDatos', '#btnAnalizarDatos!']],
-    ['Previsión', ['#btnAnalisisDatos!|Análisis de datos', { t: 'Análisis de hipótesis', i: '❓', g: 1, m: function () { return [['🧪 Administrador de escenarios', function () { xlClic('btnEscenarios'); }], ['📋 Resumen de escenarios…', function () { resumenEscenariosX13(); }], ['🎯 Buscar objetivo', function () { xlClic('btnBuscarObjetivo'); }], ['📊 Tabla de datos', function () { xlClic('btnTablaDatos'); }], ['📊 Tabla de datos de 2 variables', function () { xlClic('btnTablaDatos2'); }], ['🔄 What-If', function () { xlClic('btnWhatIf'); }]]; } },
+    ['Previsión', ['#btnAnalisisDatos!|Análisis de datos', '#btnSolver!|Solver', { t: 'Análisis de hipótesis', i: '❓', g: 1, m: function () { return [['🧪 Administrador de escenarios', function () { xlClic('btnEscenarios'); }], ['📋 Resumen de escenarios…', function () { resumenEscenariosX13(); }], ['🎯 Buscar objetivo', function () { xlClic('btnBuscarObjetivo'); }], ['📊 Tabla de datos', function () { xlClic('btnTablaDatos'); }], ['📊 Tabla de datos de 2 variables', function () { xlClic('btnTablaDatos2'); }], ['🔄 What-If', function () { xlClic('btnWhatIf'); }]]; } },
       '#btnHojaPrevision!', '#btnEscenarios~', '#btnBuscarObjetivo~', '#btnTablaDatos~', '#btnTablaDatos2~', '#btnWhatIf~']],
     ['Esquema', [{ t: 'Agrupar', i: '⊞', g: 1, m: function () { return [['Agrupar filas', function () { xlClic('raAgruparFilas'); }], ['Agrupar columnas', function () { xlClic('raAgruparCols'); }], ['Esquema automático', function () { xlClic('btnEsquemaAuto'); }]]; } },
       { t: 'Desagrupar', i: '⊟', g: 1, m: function () { return [['Desagrupar', function () { xlClic('raDesagrupar'); }], ['Borrar esquema', function () { xlClic('btnBorrarEsquema'); }]]; } }, '#btnSubtotales!|Subtotal', '#btnEsquemaAuto~', '#btnBorrarEsquema~']]
@@ -79103,6 +79133,689 @@ function resolverBuscarObjetivo(celdaFormula, valorObjetivo, celdaVariable) {
   };
 }
 // ══════════════════════════════════════════════
+// SOLVER (Datos ▸ Análisis ▸ Solver, como el complemento de Excel)
+// Busca los valores de las celdas variables que hacen máxima, mínima o igual a un valor la celda
+// objetivo, cumpliendo las restricciones. Los tres métodos de Excel:
+//  · Simplex LP: comprueba que el modelo sea lineal, simplex de dos fases (regla de Bland) y
+//    ramificación y acotación para enteros y binarios.
+//  · GRG no lineal: Lagrangiano aumentado con BFGS proyectado y derivadas numéricas.
+//  · Evolutivo: evolución diferencial con reglas de factibilidad (pide límites en todas las variables).
+// El modelo se guarda por hoja en opcionesLibro.solver y va a Excel como los nombres ocultos solver_*.
+// ══════════════════════════════════════════════
+var SLV_OPS = [['<=', '<='], ['=', '='], ['>=', '>='], ['int', 'ent'], ['bin', 'bin']];
+var SLV_METODOS = { grg: 'GRG no lineal', simplex: 'Simplex LP', evo: 'Evolutivo' };
+var slvDetener = false, slvCorriendo = false;
+function slvModelo(hoja) { var t = opcionesLibro && opcionesLibro.solver; return t && t[hoja] ? JSON.parse(JSON.stringify(t[hoja])) : null; }
+function slvGuardarModelo(hoja, M) { opcionesLibro = opcionesLibro || {}; opcionesLibro.solver = opcionesLibro.solver || {}; opcionesLibro.solver[hoja] = M; }
+// "B2:B5; D2", "Hoja1!$B$2:$B$5", un nombre definido → [{ h, id, r, c }]
+function slvRefs(txt, hojaBase) {
+  var partes = String(txt || '').split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean), out = [];
+  if (!partes.length) return { error: 'Falta la referencia.' };
+  for (var i = 0; i < partes.length; i++) {
+    var p = partes[i].replace(/\$/g, ''), h = hojaBase, orig = partes[i];
+    if (p.charAt(0) === '=') p = p.slice(1).trim();
+    var m = /^(?:'((?:[^']|'')+)'|([^!']+))!(.+)$/.exec(p);
+    if (m) { h = (m[1] || m[2]).replace(/''/g, "'"); p = m[3]; }
+    var rn = typeof rangosNombrados === 'object' && rangosNombrados ? rangosNombrados[p.toUpperCase()] : null;
+    if (rn && rn.from && !rn.esTabla) { h = rn.hoja || h; p = rn.from + (rn.to && rn.to !== rn.from ? ':' + rn.to : ''); }
+    var r = /^([A-Za-z]{1,3})(\d+)(?::([A-Za-z]{1,3})(\d+))?$/.exec(p);
+    if (!r || sheets.indexOf(h) === -1) return { error: 'No entiendo la referencia «' + orig + '». Usá algo como B2 o B2:B10.' };
+    var c1 = colIndex(r[1].toUpperCase()), r1 = +r[2] - 1, c2 = r[3] ? colIndex(r[3].toUpperCase()) : c1, r2 = r[3] ? +r[4] - 1 : r1;
+    if (c2 < c1) { var tc = c1; c1 = c2; c2 = tc; } if (r2 < r1) { var tr = r1; r1 = r2; r2 = tr; }
+    if ((r2 - r1 + 1) * (c2 - c1 + 1) > 5000) return { error: 'El rango «' + orig + '» es demasiado grande para Solver.' };
+    for (var rr = r1; rr <= r2; rr++) for (var cc = c1; cc <= c2; cc++) out.push({ h: h, id: cellId(rr, cc), r: rr, c: cc });
+  }
+  return { celdas: out };
+}
+function slvAbs(c, conHoja) { var m = /^([A-Z]+)(\d+)$/.exec(c.id); return (conHoja ? citarHojaSlv(c.h) + '!' : '') + '$' + m[1] + '$' + m[2]; }
+function citarHojaSlv(h) { return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(h) ? h : "'" + String(h).replace(/'/g, "''") + "'"; }
+// Número escrito por la persona: 10 · -3 · 0,5 · 1 000,25
+function slvNumeroTexto(t) {
+  t = String(t == null ? '' : t).trim(); if (!t) return NaN;
+  if (/^[-+]?\d+([.,]\d+)?([eE][-+]?\d+)?$/.test(t)) return parseFloat(t.replace(',', '.'));
+  var n = numeroDeValorCalc(t); return n;
+}
+function slvLeer(c) {
+  var v = x27ValorCeldaCrudo(c.h, c.id);
+  if (typeof v === 'number') return v;
+  if (v === '' || v === null || v === undefined) return 0;
+  if (typeof v === 'string' && v.charAt(0) === '#') return NaN;
+  if (v === true || /^(VERDADERO|TRUE)$/i.test(String(v))) return 1;
+  if (v === false || /^(FALSO|FALSE)$/i.test(String(v))) return 0;
+  var n = numeroDeValorCalc(v); if (isNaN(n)) n = parseFloat(limpiaNum(v));
+  return n;
+}
+function slvTexto(x) {
+  if (!isFinite(x)) return '0';
+  if (Math.abs(x) < 1e-12) return '0';
+  var t = String(Number(x.toPrecision(15)));
+  if (/e/i.test(t)) t = Math.abs(x) < 1 ? x.toFixed(15).replace(/0+$/, '').replace(/\.$/, '') : String(x);
+  return t;
+}
+function slvEscribir(P, x) { for (var j = 0; j < P.n; j++) { var c = P.vars[j]; var d = sheetData[c.h] || (sheetData[c.h] = {}); d[c.id] = slvTexto(x[j]); } }
+// Una evaluación del modelo: objetivo y lado izquierdo menos lado derecho de cada restricción
+function slvEvaluar(P, x) {
+  slvEscribir(P, x);
+  P.nEval++;
+  var duenoCache = cacheCalculo === null; if (duenoCache) iniciarCacheCalculo();
+  try {
+    var f = P.obj ? slvLeer(P.obj) : 0, g = new Array(P.cons.length);
+    for (var i = 0; i < P.cons.length; i++) { var k = P.cons[i]; g[i] = slvLeer(k.l) - (typeof k.r === 'number' ? k.r : slvLeer(k.r)); }
+    return { f: f, g: g };
+  } finally { if (duenoCache) terminarCacheCalculo(); }
+}
+// Arma el problema a partir del modelo escrito en el cuadro
+function slvArmar(M, hoja) {
+  var O = slvRefs(M.obj, hoja); if (O.error) return { error: 'Objetivo: ' + O.error };
+  if (O.celdas.length !== 1) return { error: 'El objetivo tiene que ser una sola celda.' };
+  var obj = O.celdas[0]; if (obj.h !== hoja) return { error: 'La celda objetivo tiene que estar en la hoja activa.' };
+  var V = slvRefs(M.vars, hoja); if (V.error) return { error: 'Celdas de variables: ' + V.error };
+  var vars = [], idx = {};
+  V.celdas.forEach(function (c) { if (c.h !== hoja) return; var k = c.id; if (idx[k] === undefined) { idx[k] = vars.length; vars.push(c); } });
+  if (V.celdas.some(function (c) { return c.h !== hoja; })) return { error: 'Las celdas de variables tienen que estar en la hoja activa.' };
+  if (vars.length > 1000) return { error: 'Solver acepta hasta 1000 celdas de variables.' };
+  for (var v = 0; v < vars.length; v++) {
+    var raw = getRawEnHojaSlv(vars[v]);
+    if (typeof raw === 'string' && raw.charAt(0) === '=') return { error: 'La celda variable ' + slvAbs(vars[v]) + ' tiene una fórmula. Las celdas variables tienen que tener números (o estar vacías).' };
+  }
+  var n = vars.length, lb = [], ub = [], tipoVar = [], cotaInf = [], cons = [], lista = [];
+  for (var j = 0; j < n; j++) { lb.push(-Infinity); ub.push(Infinity); tipoVar.push(''); cotaInf.push(false); }
+  var restr = M.restr || [];
+  for (var i = 0; i < restr.length; i++) {
+    var R = restr[i], L = slvRefs(R.izq, hoja); if (L.error) return { error: 'Restricción ' + (i + 1) + ': ' + L.error };
+    if (R.op === 'int' || R.op === 'bin') {
+      for (var a = 0; a < L.celdas.length; a++) {
+        var jj = idx[L.celdas[a].id]; if (jj === undefined || L.celdas[a].h !== hoja) return { error: 'Restricción ' + (i + 1) + ': «' + (R.op === 'int' ? 'entero' : 'binario') + '» solo se puede poner en celdas variables.' };
+        if (R.op === 'bin') { lb[jj] = Math.max(lb[jj], 0); ub[jj] = Math.min(ub[jj], 1); cotaInf[jj] = true; tipoVar[jj] = 'bin'; } else if (tipoVar[jj] !== 'bin') tipoVar[jj] = 'int';
+        lista.push({ l: L.celdas[a], op: R.op, texto: slvAbs(L.celdas[a]) + (R.op === 'int' ? ' = entero' : ' = binario') });
+      }
+      continue;
+    }
+    var der = String(R.der == null ? '' : R.der).trim(), num = slvNumeroTexto(der), D = null;
+    if (!der) return { error: 'Restricción ' + (i + 1) + ': falta el valor del lado derecho.' };
+    if (isNaN(num)) { D = slvRefs(der, hoja); if (D.error) return { error: 'Restricción ' + (i + 1) + ': ' + D.error }; if (D.celdas.length !== 1 && D.celdas.length !== L.celdas.length) return { error: 'Restricción ' + (i + 1) + ': los dos lados tienen que tener el mismo tamaño (o el derecho una sola celda).' }; }
+    for (var b = 0; b < L.celdas.length; b++) {
+      var lc = L.celdas[b], rc = D ? D.celdas[D.celdas.length === 1 ? 0 : b] : null, rv = D ? null : num;
+      // Un lado derecho que es un número escrito (no fórmula ni variable) vale como constante
+      if (rc) { var rr = getRawEnHojaSlv(rc); if (idx[rc.id] === undefined || rc.h !== hoja) { if (!(typeof rr === 'string' && rr.charAt(0) === '=')) { var nv = slvLeer(rc); if (isFinite(nv)) { rv = nv; } } } }
+      var jv = lc.h === hoja ? idx[lc.id] : undefined, texto = slvAbs(lc) + R.op + (rc ? slvAbs(rc, rc.h !== hoja) : der);
+      lista.push({ l: lc, r: rc, rv: rv, op: R.op, texto: texto });
+      if (jv !== undefined && rv !== null && isFinite(rv)) {   // cota sobre una variable
+        if (R.op === '<=' || R.op === '=') ub[jv] = Math.min(ub[jv], rv);
+        if (R.op === '>=' || R.op === '=') { lb[jv] = Math.max(lb[jv], rv); cotaInf[jv] = true; }
+        continue;
+      }
+      cons.push({ l: lc, r: rv !== null ? rv : rc, op: R.op });
+    }
+  }
+  if (M.noNeg !== false) for (var q = 0; q < n; q++) if (!cotaInf[q]) lb[q] = Math.max(lb[q], 0);
+  for (var w = 0; w < n; w++) if (lb[w] > ub[w] + 1e-9) return { error: 'La celda ' + slvAbs(vars[w]) + ' tiene un límite inferior mayor que el superior.', estado: 'inf' };
+  var tipo = M.tipo || 'max', P = { hoja: hoja, obj: obj, vars: vars, n: n, lb: lb, ub: ub, tipoVar: tipoVar, cons: cons, lista: lista, tipo: tipo, nEval: 0, iter: 0, nodos: 0 };
+  if (tipo === 'valor') {
+    var val = slvNumeroTexto(M.valor); if (isNaN(val)) return { error: 'Escribí el valor que tiene que tomar el objetivo.' };
+    P.cons.push({ l: obj, r: val, op: '=' }); P.valor = val;
+  }
+  P.signo = tipo === 'max' ? -1 : tipo === 'min' ? 1 : 0;
+  return P;
+}
+function getRawEnHojaSlv(c) { var d = sheetData[c.h]; var v = d ? d[c.id] : undefined; return v === undefined || v === null ? '' : v; }
+function slvTolCons(P, g0) { return g0.map(function () { return 1e-6; }); }
+// Infracción de una restricción (0 = se cumple)
+function slvInfr(op, g) { return op === '<=' ? Math.max(0, g) : op === '>=' ? Math.max(0, -g) : Math.abs(g); }
+
+// ── Programación lineal: simplex de dos fases sobre tablero denso ──
+// min c·x  con filas { a, op, b } y lb ≤ x ≤ ub (lb puede ser -∞)
+function slvLP(c, filas, lb, ub, maxIter) {
+  var n = c.length, map = [], cols = 0;
+  for (var j = 0; j < n; j++) {
+    if (isFinite(lb[j])) map.push({ t: 'lb', k: cols++, off: lb[j] });
+    else if (isFinite(ub[j])) map.push({ t: 'ub', k: cols++, off: ub[j] });
+    else { map.push({ t: 'libre', k: cols, k2: cols + 1 }); cols += 2; }
+  }
+  var R = [];
+  function fila(ax, op, b) {
+    var a = new Float64Array(cols), bb = b;
+    for (var j2 = 0; j2 < n; j2++) {
+      var v = ax[j2]; if (!v) continue; var mp = map[j2];
+      if (mp.t === 'lb') { a[mp.k] += v; bb -= v * mp.off; }
+      else if (mp.t === 'ub') { a[mp.k] -= v; bb -= v * mp.off; }
+      else { a[mp.k] += v; a[mp.k2] -= v; }
+    }
+    R.push({ a: a, op: op, b: bb });
+  }
+  filas.forEach(function (f) { fila(f.a, f.op, f.b); });
+  for (var j3 = 0; j3 < n; j3++) if (map[j3].t === 'lb' && isFinite(ub[j3])) { var e = new Float64Array(n); e[j3] = 1; fila(e, '<=', ub[j3]); }
+  var cy = new Float64Array(cols), c0 = 0;
+  for (var j4 = 0; j4 < n; j4++) {
+    var m4 = map[j4];
+    if (m4.t === 'lb') { cy[m4.k] += c[j4]; c0 += c[j4] * m4.off; }
+    else if (m4.t === 'ub') { cy[m4.k] -= c[j4]; c0 += c[j4] * m4.off; }
+    else { cy[m4.k] += c[j4]; cy[m4.k2] -= c[j4]; }
+  }
+  R.forEach(function (r) { if (r.b < 0) { for (var q = 0; q < cols; q++) r.a[q] = -r.a[q]; r.b = -r.b; r.op = r.op === '<=' ? '>=' : r.op === '>=' ? '<=' : '='; } });
+  var m = R.length, nS = 0, nA = 0;
+  R.forEach(function (r) { if (r.op !== '=') nS++; if (r.op !== '<=') nA++; });
+  var N = cols + nS + nA, T = [], base = [], s = cols, ar = cols + nS;
+  R.forEach(function (r, i) {
+    var row = new Float64Array(N + 1); for (var q = 0; q < cols; q++) row[q] = r.a[q]; row[N] = r.b;
+    if (r.op === '<=') { row[s] = 1; base[i] = s; s++; }
+    else if (r.op === '>=') { row[s] = -1; s++; row[ar] = 1; base[i] = ar; ar++; }
+    else { row[ar] = 1; base[i] = ar; ar++; }
+    T.push(row);
+  });
+  var limite = maxIter || 20000, iters = 0;
+  function pivotear(costo, permitida) {
+    for (;;) {
+      if (iters++ > limite) return 'lim';
+      var entra = -1;
+      for (var jj = 0; jj < N; jj++) {
+        if (!permitida(jj)) continue;
+        var rc = costo[jj]; for (var i2 = 0; i2 < m; i2++) { var cb = costo[base[i2]]; if (cb) rc -= cb * T[i2][jj]; }
+        if (rc < -1e-9) { entra = jj; break; }         // Bland: el primer índice que mejora
+      }
+      if (entra === -1) return 'opt';
+      var sale = -1, mejor = Infinity;
+      for (var i3 = 0; i3 < m; i3++) {
+        var aij = T[i3][entra]; if (aij <= 1e-9) continue;
+        var ra = T[i3][N] / aij;
+        if (ra < mejor - 1e-12 || (Math.abs(ra - mejor) <= 1e-12 && base[i3] < base[sale])) { mejor = ra; sale = i3; }
+      }
+      if (sale === -1) return 'unb';
+      var pr = T[sale], pv = pr[entra];
+      for (var q2 = 0; q2 <= N; q2++) pr[q2] /= pv;
+      for (var i4 = 0; i4 < m; i4++) {
+        if (i4 === sale) continue; var fct = T[i4][entra]; if (!fct) continue;
+        var ri = T[i4]; for (var q3 = 0; q3 <= N; q3++) ri[q3] -= fct * pr[q3];
+      }
+      base[sale] = entra;
+    }
+  }
+  var esArt = function (jj) { return jj >= cols + nS; };
+  if (nA) {
+    var c1 = new Float64Array(N); for (var q4 = cols + nS; q4 < N; q4++) c1[q4] = 1;
+    var st1 = pivotear(c1, function () { return true; });
+    if (st1 === 'lim') return { estado: 'lim', iter: iters };
+    var suma = 0, escala = 1; for (var i5 = 0; i5 < m; i5++) { escala = Math.max(escala, Math.abs(R[i5].b)); if (esArt(base[i5])) suma += T[i5][N]; }
+    if (suma > 1e-7 * escala) return { estado: 'inf', iter: iters };
+    // Sacar las artificiales que quedaron en la base con valor 0
+    for (var i6 = 0; i6 < m; i6++) {
+      if (!esArt(base[i6])) continue;
+      for (var j6 = 0; j6 < cols + nS; j6++) if (Math.abs(T[i6][j6]) > 1e-9) {
+        var pr2 = T[i6], pv2 = pr2[j6]; for (var q5 = 0; q5 <= N; q5++) pr2[q5] /= pv2;
+        for (var i7 = 0; i7 < m; i7++) { if (i7 === i6) continue; var f7 = T[i7][j6]; if (!f7) continue; for (var q6 = 0; q6 <= N; q6++) T[i7][q6] -= f7 * pr2[q6]; }
+        base[i6] = j6; break;
+      }
+    }
+  }
+  var c2 = new Float64Array(N); for (var q7 = 0; q7 < cols; q7++) c2[q7] = cy[q7];
+  var st2 = pivotear(c2, function (jj) { return !esArt(jj); });
+  if (st2 !== 'opt') return { estado: st2, iter: iters };
+  var y = new Float64Array(N); for (var i8 = 0; i8 < m; i8++) y[base[i8]] = T[i8][N];
+  var x = []; for (var j8 = 0; j8 < n; j8++) { var m8 = map[j8]; x.push(m8.t === 'lb' ? m8.off + y[m8.k] : m8.t === 'ub' ? m8.off - y[m8.k] : y[m8.k] - y[m8.k2]); }
+  var z = 0; for (var j9 = 0; j9 < n; j9++) z += c[j9] * x[j9];
+  return { estado: 'opt', x: x, z: z, iter: iters };
+}
+// Ramificación y acotación: resolverRelajado(lb, ub) → { estado, x, z } (minimiza)
+function* slvRamificar(P, resolverRelajado) {
+  var enteros = []; for (var j = 0; j < P.n; j++) if (P.tipoVar[j]) enteros.push(j);
+  var raiz = yield* resolverRelajado(P.lb.slice(), P.ub.slice());
+  if (!enteros.length || raiz.estado !== 'opt') return raiz;
+  var mejor = null, pila = [{ lb: P.lb.slice(), ub: P.ub.slice(), r: raiz }], nodos = 0;
+  while (pila.length) {
+    if (slvDetener) return mejor ? Object.assign({}, mejor, { estado: 'detenido' }) : { estado: 'detenido' };
+    if (nodos++ > 20000) return mejor ? Object.assign({}, mejor, { estado: 'limNodos' }) : { estado: 'limNodos' };
+    P.nodos = nodos;
+    var nd = pila.pop(), r = nd.r || (yield* resolverRelajado(nd.lb, nd.ub));
+    if (r.estado !== 'opt') continue;
+    if (mejor && r.z >= mejor.z - 1e-9 * Math.max(1, Math.abs(mejor.z))) continue;
+    var jf = -1, fr = 0;
+    enteros.forEach(function (k) { var v = r.x[k], d = Math.abs(v - Math.round(v)); if (d > 1e-6 && d > fr) { fr = d; jf = k; } });
+    if (jf === -1) { mejor = { estado: 'opt', x: r.x.map(function (v, k) { return P.tipoVar[k] ? Math.round(v) : v; }), z: r.z }; continue; }
+    var v0 = r.x[jf], izq = { lb: nd.lb.slice(), ub: nd.ub.slice() }, der = { lb: nd.lb.slice(), ub: nd.ub.slice() };
+    izq.ub[jf] = Math.floor(v0); der.lb[jf] = Math.ceil(v0);
+    // Primero la rama más cercana al valor de la relajación
+    if (v0 - Math.floor(v0) > 0.5) pila.push(izq, der); else pila.push(der, izq);
+    yield 0;
+  }
+  return mejor || { estado: 'inf' };
+}
+function* slvSimplexLP(P, x0) {
+  var n = P.n, base = slvEvaluar(P, x0); yield 0;
+  if (!isFinite(base.f) || base.g.some(function (v) { return !isFinite(v); })) return { estado: 'error', error: 'La celda objetivo o una restricción da error (o no es un número) con los valores actuales.' };
+  var af = new Array(n), A = P.cons.map(function () { return new Array(n); });
+  for (var j = 0; j < n; j++) {
+    var xj = x0.slice(); xj[j] += 1; var e = slvEvaluar(P, xj);
+    af[j] = e.f - base.f; for (var i = 0; i < P.cons.length; i++) A[i][j] = e.g[i] - base.g[i];
+    yield 0;
+  }
+  // ¿Es lineal? Se prueba en dos puntos más
+  for (var prueba = 0; prueba < 2; prueba++) {
+    var xt = x0.map(function (v, k) { return v + (prueba ? -1 : 1) * (0.5 + ((k * 7 + 3) % 5) * 0.37); }), et = slvEvaluar(P, xt);
+    var pred = base.f, esc = Math.max(1, Math.abs(base.f));
+    for (var j2 = 0; j2 < n; j2++) { pred += af[j2] * (xt[j2] - x0[j2]); esc = Math.max(esc, Math.abs(af[j2] * xt[j2])); }
+    if (!(Math.abs(et.f - pred) <= 1e-7 * esc)) return { estado: 'nolineal' };
+    for (var i2 = 0; i2 < P.cons.length; i2++) {
+      var pg = base.g[i2], eg = Math.max(1, Math.abs(base.g[i2]));
+      for (var j3 = 0; j3 < n; j3++) { pg += A[i2][j3] * (xt[j3] - x0[j3]); eg = Math.max(eg, Math.abs(A[i2][j3] * xt[j3])); }
+      if (!(Math.abs(et.g[i2] - pg) <= 1e-7 * eg)) return { estado: 'nolineal' };
+    }
+    yield 0;
+  }
+  var signo = P.signo, c = af.map(function (v) { return signo * v; });
+  var filas = P.cons.map(function (k, i3) {
+    var d = base.g[i3]; for (var j4 = 0; j4 < n; j4++) d -= A[i3][j4] * x0[j4];
+    return { a: A[i3], op: k.op, b: -d };
+  });
+  var r = yield* slvRamificar(P, function* (lb, ub) { var s = slvLP(c, filas, lb, ub); P.iter += s.iter || 0; yield 0; return s; });
+  return r;
+}
+// ── GRG no lineal (Lagrangiano aumentado + BFGS proyectado) ──
+function* slvGRG(P, x0) {
+  var r = yield* slvRamificar(P, function (lb, ub) { return slvGRGRelajado(P, x0, lb, ub); });
+  return r;
+}
+function* slvGRGRelajado(P, xInicio, lb, ub) {
+  var n = P.n, x = xInicio.map(function (v, j) { return Math.min(ub[j], Math.max(lb[j], isFinite(v) ? v : 0)); });
+  var proy = function (v) { return v.map(function (t, j) { return Math.min(ub[j], Math.max(lb[j], t)); }); };
+  var e0 = slvEvaluar(P, x); yield 0;
+  if (!isFinite(e0.f) && P.signo) return { estado: 'error', error: 'La celda objetivo da error (o no es un número) con los valores actuales.' };
+  var sf = P.signo ? 1 / Math.max(1, Math.abs(e0.f)) : 0, sc = e0.g.map(function (g) { return 1 / Math.max(1, Math.abs(g)); });
+  var lam = P.cons.map(function () { return 0; }), mu = 100, ultimo = null, xExt = x.slice();
+  function lagr(e) {
+    if (!isFinite(e.f) && P.signo) return Infinity;
+    var L = P.signo * e.f * sf;
+    for (var i = 0; i < P.cons.length; i++) {
+      var g = e.g[i] * sc[i]; if (!isFinite(g)) return Infinity;
+      var op = P.cons[i].op;
+      if (op === '=') L += lam[i] * g + mu / 2 * g * g;
+      else { var h = op === '<=' ? g : -g, t = Math.max(0, h + lam[i] / mu); L += mu / 2 * t * t - lam[i] * lam[i] / (2 * mu); }
+    }
+    return L;
+  }
+  function* valorYGrad(xv) {
+    var e = slvEvaluar(P, xv), L = lagr(e), gr = new Array(n);
+    for (var j = 0; j < n; j++) {
+      var hj = 1e-6 * Math.max(1, Math.abs(xv[j])), xa = xv.slice(), xb = xv.slice();
+      xa[j] = Math.min(ub[j], xv[j] + hj); xb[j] = Math.max(lb[j], xv[j] - hj);
+      var d = xa[j] - xb[j];
+      gr[j] = d > 0 ? (lagr(slvEvaluar(P, xa)) - lagr(slvEvaluar(P, xb))) / d : 0;
+      if (j % 4 === 3) yield 0;
+    }
+    return { L: L, g: gr, e: e };
+  }
+  for (var externo = 0; externo < 40; externo++) {
+    if (slvDetener) break;
+    // Minimización interna
+    var vg = yield* valorYGrad(x), H = null, diverge = false; xExt = x.slice();
+    for (var it = 0; it < 150; it++) {
+      if (slvDetener) break;
+      P.iter++;
+      if (!H) { H = []; for (var a = 0; a < n; a++) { H.push(new Array(n).fill(0)); H[a][a] = 1; } }
+      var g = vg.g, d = new Array(n);
+      var fijo = function (j) { return (x[j] <= lb[j] + 1e-12 && g[j] > 0) || (x[j] >= ub[j] - 1e-12 && g[j] < 0); };
+      for (var j = 0; j < n; j++) { var s0 = 0; for (var k = 0; k < n; k++) s0 -= H[j][k] * g[k]; d[j] = fijo(j) ? 0 : s0; }
+      var dg = 0; for (var j1 = 0; j1 < n; j1++) dg += d[j1] * g[j1];
+      if (!(dg < 0)) { H = null; for (var j2 = 0; j2 < n; j2++) d[j2] = fijo(j2) ? 0 : -g[j2]; dg = 0; for (var j3 = 0; j3 < n; j3++) dg += d[j3] * g[j3]; if (!(dg < 0)) break; }
+      var t = 1, xn = null, Ln = Infinity, dec = false;
+      for (var ls = 0; ls < 40; ls++) {
+        xn = proy(x.map(function (v, q) { return v + t * d[q]; }));
+        Ln = lagr(slvEvaluar(P, xn));
+        var lin = 0; for (var q1 = 0; q1 < n; q1++) lin += g[q1] * (xn[q1] - x[q1]);
+        if (Ln <= vg.L + 1e-4 * lin) { dec = true; break; }
+        t *= 0.5;
+      }
+      yield 0;
+      if (dec && (!isFinite(Ln) || xn.some(function (v) { return !isFinite(v) || Math.abs(v) > 1e12; }))) { diverge = true; break; }
+      if (!dec) { if (H && it > 0) { H = null; continue; } break; }
+      var vn = yield* valorYGrad(xn), sv = [], yv = [], sy = 0, paso = 0;
+      for (var q2 = 0; q2 < n; q2++) { sv.push(xn[q2] - x[q2]); yv.push(vn.g[q2] - g[q2]); sy += sv[q2] * yv[q2]; paso = Math.max(paso, Math.abs(sv[q2]) / Math.max(1, Math.abs(x[q2]))); }
+      var mejora = vg.L - vn.L;
+      x = xn;
+      if (H && sy > 1e-14) {   // actualización BFGS de la inversa
+        var Hy = new Array(n); for (var a2 = 0; a2 < n; a2++) { var s1 = 0; for (var b2 = 0; b2 < n; b2++) s1 += H[a2][b2] * yv[b2]; Hy[a2] = s1; }
+        var yHy = 0; for (var a3 = 0; a3 < n; a3++) yHy += yv[a3] * Hy[a3];
+        for (var a4 = 0; a4 < n; a4++) for (var b4 = 0; b4 < n; b4++) H[a4][b4] += ((sy + yHy) * sv[a4] * sv[b4]) / (sy * sy) - (Hy[a4] * sv[b4] + sv[a4] * Hy[b4]) / sy;
+      }
+      vg = vn;
+      if (paso < 1e-10 || Math.abs(mejora) < 1e-12 * Math.max(1, Math.abs(vg.L))) break;
+    }
+    // El subproblema no tenía fondo: más castigo a las restricciones y volver a empezar
+    if (diverge || !isFinite(vg.L)) { x = xExt.slice(); mu = Math.min(mu * 10, 1e12); if (mu >= 1e12) break; continue; }
+    // Restricciones: ¿se cumplen? Actualizar multiplicadores
+    var e = vg.e, infr = 0;
+    for (var i = 0; i < P.cons.length; i++) {
+      var gi = e.g[i] * sc[i], op = P.cons[i].op;
+      infr = Math.max(infr, slvInfr(op, gi));
+      if (op === '=') lam[i] += mu * gi; else lam[i] = Math.max(0, lam[i] + mu * (op === '<=' ? gi : -gi));
+    }
+    var fval = P.signo ? e.f : 0;
+    if (infr < 1e-7 && ultimo !== null && Math.abs(fval - ultimo) <= 1e-9 * Math.max(1, Math.abs(fval))) break;
+    if (ultimo !== null && infr > 0.25 * (P.ultInfr || Infinity)) mu = Math.min(mu * 10, 1e10);
+    P.ultInfr = infr; ultimo = fval;
+    if (!P.cons.length && externo > 0) break;
+  }
+  var ef = slvEvaluar(P, x), viol = 0;
+  for (var i9 = 0; i9 < P.cons.length; i9++) viol = Math.max(viol, slvInfr(P.cons[i9].op, ef.g[i9]) / Math.max(1, Math.abs(typeof P.cons[i9].r === 'number' ? P.cons[i9].r : 0)));
+  if (!isFinite(ef.f) && P.signo) return { estado: 'error', error: 'La celda objetivo da error con los valores que se probaron.' };
+  return { estado: slvDetener ? 'detenido' : viol <= 1e-6 ? 'opt' : 'inf', x: x, z: P.signo * ef.f };
+}
+// ── Evolutivo (evolución diferencial) ──
+function* slvEvolutivo(P, x0) {
+  var n = P.n, lb = P.lb, ub = P.ub;
+  for (var j = 0; j < n; j++) if (!isFinite(lb[j]) || !isFinite(ub[j])) return { estado: 'sinLimites', celda: slvAbs(P.vars[j]) };
+  var NP = Math.max(20, Math.min(100, 10 * n)), pob = [], ent = P.tipoVar;
+  var redondear = function (v) { return v.map(function (t, k) { t = Math.min(ub[k], Math.max(lb[k], t)); return ent[k] ? Math.round(t) : t; }); };
+  var aptitud = function (x) {
+    var e = slvEvaluar(P, x), v = 0;
+    for (var i = 0; i < P.cons.length; i++) { var g = e.g[i]; v += isFinite(g) ? slvInfr(P.cons[i].op, g) / Math.max(1, Math.abs(typeof P.cons[i].r === 'number' ? P.cons[i].r : 0)) : 1e9; }
+    var f = P.signo ? P.signo * e.f : 0; if (!isFinite(f)) { f = Infinity; v += 1e9; }
+    return { x: x, f: f, v: v < 1e-6 ? 0 : v };
+  };
+  var mejorQue = function (a, b) { if (!a.v && !b.v) return a.f < b.f; if (!a.v) return true; if (!b.v) return false; return a.v < b.v; };
+  pob.push(aptitud(redondear(x0)));
+  for (var p = 1; p < NP; p++) { pob.push(aptitud(redondear(lb.map(function (l, k) { return l + Math.random() * (ub[k] - l); })))); if (p % 5 === 0) yield 0; }
+  var mejor = pob.reduce(function (m, a) { return mejorQue(a, m) ? a : m; }), sinMejora = 0, t0 = Date.now();
+  for (var gen = 0; gen < 2000 && sinMejora < 150 && Date.now() - t0 < 60000; gen++) {
+    if (slvDetener) break;
+    P.iter++;
+    var antes = mejor;
+    for (var i = 0; i < NP; i++) {
+      var a, b, c; do { a = Math.floor(Math.random() * NP); } while (a === i); do { b = Math.floor(Math.random() * NP); } while (b === i || b === a); do { c = Math.floor(Math.random() * NP); } while (c === i || c === a || c === b);
+      var F = 0.5 + Math.random() * 0.4, jr = Math.floor(Math.random() * n), y = pob[i].x.slice();
+      for (var k = 0; k < n; k++) if (k === jr || Math.random() < 0.9) {
+        var v = pob[a].x[k] + F * (pob[b].x[k] - pob[c].x[k]);
+        if (v < lb[k]) v = lb[k] + Math.random() * (pob[i].x[k] - lb[k]); if (v > ub[k]) v = ub[k] - Math.random() * (ub[k] - pob[i].x[k]);
+        y[k] = v;
+      }
+      var hijo = aptitud(redondear(y));
+      if (!mejorQue(pob[i], hijo)) pob[i] = hijo;
+      if (mejorQue(pob[i], mejor)) mejor = pob[i];
+      if (i % 4 === 3) yield 0;
+    }
+    if (mejor === antes || (mejor.v === antes.v && Math.abs(mejor.f - antes.f) <= 1e-9 * Math.max(1, Math.abs(antes.f)))) sinMejora++; else sinMejora = 0;
+  }
+  return { estado: slvDetener ? 'detenido' : mejor.v ? 'inf' : 'evo', x: mejor.x, z: mejor.f };
+}
+// Corre un generador en pedacitos para que la pantalla no se congele
+function slvCorrer(gen, alAvanzar, alTerminar) {
+  function paso() {
+    var lim = Date.now() + 45;
+    try {
+      while (Date.now() < lim) { var r = gen.next(); if (r.done) { alTerminar(r.value); return; } }
+    } catch (e) { console.warn('Solver', e); alTerminar({ estado: 'error', error: e && e.message ? e.message : String(e) }); return; }
+    if (alAvanzar) alAvanzar();
+    setTimeout(paso, 0);
+  }
+  setTimeout(paso, 0);
+}
+// Resolver de una vez (VBA: SolverSolve)
+function slvResolverSincrono(P, x0) {
+  var g = P.metodo === 'simplex' ? slvSimplexLP(P, x0) : P.metodo === 'evo' ? slvEvolutivo(P, x0) : slvGRG(P, x0), r;
+  var t0 = Date.now();
+  do { r = g.next(); if (Date.now() - t0 > 120000) { slvDetener = true; } } while (!r.done);
+  slvDetener = false;
+  return r.value;
+}
+var SLV_MENSAJES = {
+  opt: 'Solver encontró una solución. Se cumplen todas las restricciones y condiciones óptimas.',
+  evo: 'Solver no puede mejorar la solución actual. Se cumplen todas las restricciones.',
+  inf: 'Solver no encontró una solución factible.',
+  unb: 'Los valores de la celda objetivo no convergen.',
+  nolineal: 'No se cumplen las condiciones de linealidad requeridas por este motor LP.',
+  detenido: 'Solver se detuvo a petición del usuario.',
+  lim: 'Solver llegó al límite de iteraciones.',
+  limNodos: 'Solver llegó al límite de subproblemas (enteros) sin terminar de revisarlos todos.',
+  sinLimites: 'Todas las celdas variables tienen que tener límite inferior y superior para usar el método Evolutivo.',
+  error: 'Solver encontró un error en el modelo.'
+};
+// Código de resultado de Excel (SolverSolve devuelve esto en VBA)
+var SLV_CODIGO = { opt: 0, evo: 0, inf: 5, unb: 4, nolineal: 7, detenido: 3, lim: 3, limNodos: 3, sinLimites: 18, error: 13 };
+function slvNombreCelda(c) {
+  var d = sheetData[c.h] || {}, txt = function (id) { var v = d[id]; if (v === undefined || v === null || v === '') return ''; var cv = String(computeValueEnHoja(c.h, id)); return isNaN(numeroDeValorCalc(cv)) && cv.charAt(0) !== '#' ? cv.trim() : ''; };
+  var izq = '', arr = '';
+  for (var cc = c.c - 1; cc >= 0 && !izq; cc--) izq = txt(cellId(c.r, cc));
+  for (var rr = c.r - 1; rr >= 0 && !arr; rr--) arr = txt(cellId(rr, c.c));
+  return (izq + ' ' + arr).trim();
+}
+function slvValorTexto(v) { return isFinite(v) ? Number(v).toLocaleString('es-CR', { maximumFractionDigits: 6 }) : String(v); }
+// ── Cuadro «Parámetros de Solver» ──
+function abrirSolver(modeloPrevio) {
+  if (slvCorriendo) { aviso('Solver ya está resolviendo.'); return; }
+  var hoja = activeSheet, M = modeloPrevio || slvModelo(hoja);
+  if (!M) {
+    var lim = limitesDeSeleccionOCelda(), sel = lim && (lim.maxR > lim.minR || lim.maxC > lim.minC) ? '$' + colLetter(lim.minC) + '$' + (lim.minR + 1) + ':$' + colLetter(lim.maxC) + '$' + (lim.maxR + 1) : '';
+    M = { obj: '', tipo: 'max', valor: '0', vars: sel, restr: [], noNeg: true, metodo: 'grg' };
+  }
+  var opsHtml = function (v) { return SLV_OPS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); };
+  var filaR = function (r) {
+    var especial = r.op === 'int' || r.op === 'bin';
+    return '<div class="slvR"><input class="mcrI slvIzq" placeholder="Celda, ej: B2:B5" value="' + escHtml(r.izq || '') + '"><select class="mcrI slvOp">' + opsHtml(r.op || '<=') + '</select>' +
+      '<input class="mcrI slvDer" placeholder="Número o celda" value="' + escHtml(especial ? (r.op === 'int' ? 'entero' : 'binario') : (r.der || '')) + '"' + (especial ? ' disabled' : '') + '><button type="button" class="slvQuitar" title="Eliminar restricción">✕</button></div>';
+  };
+  var radio = function (v, t) { return '<label class="slvRad"><input type="radio" name="slvTipo" value="' + v + '"' + (M.tipo === v ? ' checked' : '') + '> ' + t + '</label>'; };
+  var html = '<div class="mcrNota">Solver busca los valores de las <b>celdas de variables</b> que hacen que la <b>celda objetivo</b> sea la más alta, la más baja o igual a un valor, cumpliendo las <b>restricciones</b>. Ej.: la mayor ganancia sin pasar del presupuesto.</div>' +
+    '<label class="mcrF">Establecer objetivo</label><input id="slvObj" class="mcrI" placeholder="Celda con la fórmula, ej: $D$10" value="' + escHtml(M.obj || '') + '">' +
+    '<label class="mcrF">Para</label><div class="slvPara">' + radio('max', 'Máx.') + radio('min', 'Mín.') + radio('valor', 'Valor de:') + '<input id="slvValor" class="mcrI" value="' + escHtml(M.valor == null ? '0' : String(M.valor)) + '"></div>' +
+    '<label class="mcrF">Cambiando las celdas de variables</label><input id="slvVars" class="mcrI" placeholder="Ej: $B$2:$B$5; $D$2" value="' + escHtml(M.vars || '') + '">' +
+    '<label class="mcrF">Sujeto a las restricciones</label><div id="slvLista">' + (M.restr || []).map(filaR).join('') + '</div>' +
+    '<button type="button" class="egAccion" id="slvAgregar">＋ Agregar restricción</button>' +
+    '<label class="egChk"><input type="checkbox" id="slvNoNeg"' + (M.noNeg !== false ? ' checked' : '') + '> Convertir variables sin restricciones en no negativas</label>' +
+    '<label class="mcrF">Método de resolución</label><select id="slvMetodo" class="mcrI">' + Object.keys(SLV_METODOS).map(function (k) { return '<option value="' + k + '"' + (M.metodo === k ? ' selected' : '') + '>' + SLV_METODOS[k] + '</option>'; }).join('') + '</select>' +
+    '<div class="mcrNota" id="slvAyudaM"></div><div id="slvEstado" class="slvEstado"></div>';
+  abrirPanel('🧩 Parámetros de Solver', html, [
+    { texto: 'Restablecer todo', accion: function () { if (opcionesLibro.solver) delete opcionesLibro.solver[hoja]; abrirSolver({ obj: '', tipo: 'max', valor: '0', vars: '', restr: [], noNeg: true, metodo: 'grg' }); return false; } },
+    { texto: 'Cerrar', accion: function () { if (slvCorriendo) { slvDetener = true; return false; } slvGuardarModelo(hoja, leer()); autoSave(); } },
+    { texto: 'Resolver', ok: true, accion: function () { iniciar(); return false; } }
+  ]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  function ayudaMetodo() {
+    var m = document.getElementById('slvMetodo').value;
+    document.getElementById('slvAyudaM').innerHTML = m === 'simplex' ? 'Para modelos <b>lineales</b> (sumas de cantidades por precios, como la mayoría de problemas de costos y producción). Es el más rápido y da el óptimo exacto.'
+      : m === 'evo' ? 'Para modelos con SI, BUSCARV u otras funciones que saltan. Prueba muchas combinaciones al azar; cada celda variable necesita un límite inferior y uno superior.'
+      : 'Para modelos <b>no lineales</b> y suaves (con potencias, divisiones o porcentajes que dependen de las variables). Encuentra un óptimo local.';
+  }
+  ayudaMetodo();
+  document.getElementById('slvMetodo').addEventListener('change', ayudaMetodo);
+  function enlazarFila(div) {
+    div.querySelector('.slvQuitar').addEventListener('click', function () { div.remove(); });
+    var op = div.querySelector('.slvOp'), der = div.querySelector('.slvDer');
+    op.addEventListener('change', function () {
+      var esp = op.value === 'int' || op.value === 'bin';
+      if (esp) { der.value = op.value === 'int' ? 'entero' : 'binario'; der.disabled = true; } else if (der.disabled) { der.value = ''; der.disabled = false; }
+    });
+  }
+  cuerpo.querySelectorAll('.slvR').forEach(enlazarFila);
+  document.getElementById('slvAgregar').addEventListener('click', function () {
+    var t = document.createElement('div'); t.innerHTML = filaR({ op: '<=' }); var div = t.firstChild;
+    document.getElementById('slvLista').appendChild(div); enlazarFila(div); div.querySelector('.slvIzq').focus();
+  });
+  function leer() {
+    var tipo = (cuerpo.querySelector('input[name="slvTipo"]:checked') || {}).value || 'max';
+    return {
+      obj: document.getElementById('slvObj').value.trim(), tipo: tipo, valor: document.getElementById('slvValor').value.trim(),
+      vars: document.getElementById('slvVars').value.trim(), noNeg: document.getElementById('slvNoNeg').checked, metodo: document.getElementById('slvMetodo').value,
+      restr: Array.prototype.map.call(cuerpo.querySelectorAll('.slvR'), function (d) { var op = d.querySelector('.slvOp').value; return { izq: d.querySelector('.slvIzq').value.trim(), op: op, der: op === 'int' || op === 'bin' ? '' : d.querySelector('.slvDer').value.trim() }; }).filter(function (r) { return r.izq; })
+    };
+  }
+  function estado(t, mal) { var el = document.getElementById('slvEstado'); if (el) { el.innerHTML = t; el.className = 'slvEstado' + (mal ? ' mal' : ''); } }
+  function iniciar() {
+    if (slvCorriendo) return;
+    if (sheetProtegida && sheetProtegida[hoja]) { estado('🔒 La hoja está protegida.', true); return; }
+    var Mx = leer(); slvGuardarModelo(hoja, Mx);
+    if (!Mx.obj) { estado('⚠️ Escribí la celda objetivo.', true); return; }
+    if (!Mx.vars) { estado('⚠️ Escribí las celdas de variables.', true); return; }
+    var P = slvArmar(Mx, hoja);
+    if (P.error) { estado('⚠️ ' + escHtml(P.error), true); return; }
+    P.metodo = Mx.metodo;
+    var originales = P.vars.map(function (c) { return getRawEnHojaSlv(c); });
+    var x0 = P.vars.map(function (c) { var v = slvLeer(c); return isFinite(v) ? v : 0; });
+    var objOrig = slvLeer(P.obj), t0 = Date.now();
+    var gen = P.metodo === 'simplex' ? slvSimplexLP(P, x0) : P.metodo === 'evo' ? slvEvolutivo(P, x0) : slvGRG(P, x0);
+    slvCorriendo = true; slvDetener = false;
+    estado('⏳ Resolviendo… <button type="button" class="egAccion" id="slvParar">■ Detener</button>');
+    document.getElementById('slvParar').addEventListener('click', function () { slvDetener = true; });
+    slvCorrer(gen, function () {
+      var el = document.getElementById('slvEstado'); if (!el) return;
+      var tx = el.firstChild; if (tx && tx.nodeType === 3) tx.nodeValue = '⏳ Resolviendo… ' + P.nEval + ' evaluaciones' + (P.nodos ? ' · ' + P.nodos + ' subproblemas' : '') + ' ';
+    }, function (res) {
+      slvCorriendo = false; slvDetener = false;
+      // Devolver los valores originales y, si hay solución, escribirla con un paso de deshacer propio
+      var d = sheetData[hoja];
+      P.vars.forEach(function (c, j) { if (originales[j] === '') delete d[c.id]; else d[c.id] = originales[j]; });
+      res = res || { estado: 'error' };
+      var hayX = res.x && res.x.length === P.n && res.x.every(isFinite) && res.estado !== 'nolineal' && res.estado !== 'sinLimites' && res.estado !== 'error' && res.estado !== 'unb';
+      if (hayX) {
+        snapshot();
+        slvEscribir(P, res.x.map(function (v, j) { return P.tipoVar[j] ? Math.round(v) : Math.abs(v) < 1e-10 ? 0 : v; }));
+        P.vars.forEach(function (c) { marcarCeldaSucia(hoja, c.id); });
+        buildTable(); autoSave();
+      }
+      mostrarResultado(P, Mx, res, hayX, { originales: x0, objOrig: objOrig, seg: (Date.now() - t0) / 1000 });
+    });
+  }
+}
+function mostrarResultado(P, Mx, res, hayX, info) {
+  var hoja = P.hoja, ok = res.estado === 'opt' || res.estado === 'evo';
+  var msg = SLV_MENSAJES[res.estado] || SLV_MENSAJES.error;
+  var extra = res.estado === 'sinLimites' ? ' Falta en ' + escHtml(res.celda || '') + '.' : res.estado === 'error' && res.error ? ' ' + escHtml(res.error) : '';
+  var nota = res.estado === 'opt' && P.metodo === 'grg' ? 'Con el método GRG, Solver encontró al menos una solución óptima <b>local</b>. Si el modelo tiene varios picos, probá con otros valores de inicio o con el método Evolutivo.'
+    : res.estado === 'nolineal' ? 'El objetivo o alguna restricción no es una suma de las variables por números fijos. Usá el método GRG no lineal o el Evolutivo.'
+    : res.estado === 'inf' ? 'No hay valores que cumplan todas las restricciones a la vez. Revisá los límites (por ejemplo un mínimo mayor que un máximo).'
+    : res.estado === 'unb' ? 'El objetivo puede crecer (o bajar) sin límite. Falta una restricción, por ejemplo un máximo para las variables.' : '';
+  var objFinal = hayX ? slvLeer(P.obj) : info.objOrig;
+  var html = '<div class="slvMsg' + (ok ? '' : ' mal') + '">' + (ok ? '✅ ' : '⚠️ ') + msg + extra + '</div>' + (nota ? '<div class="mcrNota">' + nota + '</div>' : '') +
+    (hayX ? '<div class="mcrNota">Celda objetivo ' + slvAbs(P.obj) + ': <b>' + slvValorTexto(objFinal) + '</b> (antes ' + slvValorTexto(info.objOrig) + ')</div>' +
+      '<label class="egChk"><input type="radio" name="slvQueda" value="si" checked> Conservar solución de Solver</label>' +
+      '<label class="egChk"><input type="radio" name="slvQueda" value="no"> Restaurar valores originales</label>' +
+      '<label class="egChk"><input type="checkbox" id="slvInforme"> Informe de respuestas (en una hoja nueva)</label>' : '') +
+    '<label class="egChk"><input type="checkbox" id="slvVolver"' + (hayX ? '' : ' checked') + '> Volver al cuadro de diálogo de parámetros de Solver</label>';
+  abrirPanel('🧩 Resultados de Solver', html, [{ texto: 'Aceptar', ok: true, accion: function () {
+    var conservar = !hayX || (document.querySelector('input[name="slvQueda"]:checked') || {}).value !== 'no';
+    var informe = hayX && conservar && document.getElementById('slvInforme').checked, volver = document.getElementById('slvVolver').checked;
+    if (hayX && !conservar) { undo(); P.vars.forEach(function (c) { marcarCeldaSucia(hoja, c.id); }); buildTable(); autoSave(); }
+    if (informe) slvInformeRespuestas(P, res, info, msg);
+    if (volver) setTimeout(function () { if (activeSheet !== hoja && sheets.indexOf(hoja) !== -1) { activeSheet = hoja; buildTable(); renderTabs(); } abrirSolver(Mx); }, 0);
+    else if (hayX && conservar) aviso('🧩 Solver: solución aplicada (Deshacer la quita)');
+  } }]);
+}
+function slvInformeRespuestas(P, res, info, msg) {
+  var x = P.vars.map(function (c) { return slvLeer(c); }), fObj = slvLeer(P.obj);
+  var tipoTxt = P.tipo === 'max' ? 'Máx' : P.tipo === 'min' ? 'Mín' : 'Valor de ' + P.valor;
+  var filas = [['Informe de respuestas de Solver'], ['Hoja: ' + P.hoja], ['Informe creado: ' + new Date().toLocaleString('es-CR')], ['Resultado: ' + msg], [],
+    ['Motor de Solver'], ['Motor: ' + SLV_METODOS[P.metodo]], ['Tiempo de la solución: ' + info.seg.toFixed(3).replace('.', ',') + ' segundos'], ['Iteraciones: ' + P.iter + '   Subproblemas: ' + P.nodos + '   Evaluaciones: ' + P.nEval], [],
+    ['Celda objetivo (' + tipoTxt + ')'], ['Celda', 'Nombre', 'Valor original', 'Valor final'], [slvAbs(P.obj), slvNombreCelda(P.obj), info.objOrig, fObj], [],
+    ['Celdas de variables'], ['Celda', 'Nombre', 'Valor original', 'Valor final', 'Entero']];
+  var neg = [0, 5, 10, 11, 14, 15];
+  P.vars.forEach(function (c, j) { filas.push([slvAbs(c), slvNombreCelda(c), info.originales[j], x[j], P.tipoVar[j] === 'bin' ? 'Binario' : P.tipoVar[j] === 'int' ? 'Entero' : 'Continuar']); });
+  filas.push([]); neg.push(filas.length); filas.push(['Restricciones']); neg.push(filas.length); filas.push(['Celda', 'Nombre', 'Valor de la celda', 'Fórmula', 'Estado', 'Demora']);
+  P.lista.forEach(function (k) {
+    var lv = slvLeer(k.l);
+    if (k.op === 'int' || k.op === 'bin') { filas.push([slvAbs(k.l), slvNombreCelda(k.l), lv, k.texto, 'Vinculante', 0]); return; }
+    var rv = k.rv !== null && k.rv !== undefined ? k.rv : slvLeer(k.r), dem = Math.abs(lv - rv), tol = 1e-6 * Math.max(1, Math.abs(rv));
+    filas.push([slvAbs(k.l), slvNombreCelda(k.l), lv, k.texto, k.op === '=' || dem <= tol ? 'Vinculante' : 'No vinculante', dem <= tol ? 0 : dem]);
+  });
+  var err = escribirResultadoAd(filas, '', 'Informe de respuestas', neg);
+  if (err) aviso(err);
+}
+// ── Excel ↔ app: nombres ocultos solver_* de cada hoja ──
+function slvNombresExcel(M, hoja) {
+  if (!M || !M.obj || !M.vars) return null;
+  var q = citarHojaSlv(hoja), ref = function (t) { var R = slvRefs(t, hoja); if (R.error) return null; return String(t).split(/[;,]/).map(function (p) { var r = slvRefs(p, hoja); if (r.error || !r.celdas.length) return null; var a = r.celdas[0], b = r.celdas[r.celdas.length - 1]; return citarHojaSlv(a.h) + '!' + slvAbs(a) + (r.celdas.length > 1 ? ':' + slvAbs(b) : ''); }).filter(Boolean).join(','); };
+  var N = { solver_opt: ref(M.obj), solver_typ: M.tipo === 'max' ? 1 : M.tipo === 'min' ? 2 : 3, solver_val: slvNumeroTexto(M.valor) || 0, solver_adj: ref(M.vars),
+    solver_neg: M.noNeg !== false ? 1 : 2, solver_eng: M.metodo === 'simplex' ? 2 : M.metodo === 'evo' ? 3 : 1, solver_lin: M.metodo === 'simplex' ? 1 : 2, solver_ver: 3, solver_num: 0,
+    solver_cvg: 0.0001, solver_drv: 1, solver_est: 1, solver_itr: 2147483647, solver_mip: 2147483647, solver_nod: 2147483647, solver_pre: 0.000001, solver_rbv: 1, solver_rlx: 2, solver_scl: 1, solver_sho: 2, solver_ssz: 100, solver_tim: 2147483647, solver_tol: 0.01, solver_msl: 2, solver_nwt: 1 };
+  if (!N.solver_opt || !N.solver_adj) return null;
+  var REL = { '<=': 1, '=': 2, '>=': 3, 'int': 4, 'bin': 5 }, k = 0;
+  (M.restr || []).forEach(function (r) {
+    var l = ref(r.izq); if (!l) return; k++;
+    N['solver_lhs' + k] = l; N['solver_rel' + k] = REL[r.op] || 1;
+    N['solver_rhs' + k] = r.op === 'int' ? '"integer"' : r.op === 'bin' ? '"binary"' : (isNaN(slvNumeroTexto(r.der)) ? ref(r.der) || 0 : slvNumeroTexto(r.der));
+  });
+  N.solver_num = k;
+  return N;
+}
+function solverEscribirExport(leer, escribir) {
+  var t = opcionesLibro && opcionesLibro.solver; if (!t) return;
+  var wbX = leer('xl/workbook.xml'); if (!wbX) return;
+  var nombresHojas = (wbX.match(/<sheet\b[^>]*>/g) || []).map(function (s) { var m = /\bname="([^"]*)"/.exec(s); return m ? m[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : ''; });
+  var xml = '';
+  Object.keys(t).forEach(function (h) {
+    var ix = nombresHojas.indexOf(h); if (ix === -1) return;
+    var N = slvNombresExcel(t[h], h); if (!N) return;
+    Object.keys(N).forEach(function (n) {
+      if (new RegExp('<definedName\\b[^>]*name="' + n + '"[^>]*localSheetId="' + ix + '"').test(wbX)) return;
+      var v = N[n]; xml += '<definedName name="' + n + '" localSheetId="' + ix + '" hidden="1">' + escXml(typeof v === 'number' ? String(v) : String(v)) + '</definedName>';
+    });
+  });
+  if (!xml) return;
+  if (wbX.indexOf('</definedNames>') !== -1) wbX = wbX.replace('</definedNames>', xml + '</definedNames>');
+  else if (wbX.indexOf('<definedNames/>') !== -1) wbX = wbX.replace('<definedNames/>', '<definedNames>' + xml + '</definedNames>');
+  else wbX = wbX.replace('</sheets>', '</sheets><definedNames>' + xml + '</definedNames>');
+  escribir('xl/workbook.xml', wbX);
+}
+// Lee los nombres solver_* de un workbook.xml → { nombreHoja: modelo }
+function solverLeerDeLibro(wbXml) {
+  var hojas = (String(wbXml || '').match(/<sheet\b[^>]*>/g) || []).map(function (s) { var m = /\bname="([^"]*)"/.exec(s); return m ? m[1].replace(/&amp;/g, '&').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : ''; });
+  var porHoja = {};
+  (String(wbXml || '').match(/<definedName\b[^>]*>[\s\S]*?<\/definedName>/g) || []).forEach(function (d) {
+    var nm = /\bname="(solver_[a-z0-9]+)"/i.exec(d), ls = /\blocalSheetId="(\d+)"/.exec(d); if (!nm || !ls) return;
+    var v = d.replace(/^<[^>]*>/, '').replace(/<\/definedName>$/, '').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    (porHoja[ls[1]] = porHoja[ls[1]] || {})[nm[1].toLowerCase()] = v;
+  });
+  var out = {};
+  Object.keys(porHoja).forEach(function (ix) {
+    var N = porHoja[ix], h = hojas[+ix]; if (!h || !N.solver_opt || !N.solver_adj) return;
+    var limpia = function (t) { return String(t || '').replace(/^=/, '').split(',').map(function (p) { return p.trim().replace(/^(?:'(?:[^']|'')+'|[^!]+)!/, ''); }).join('; '); };
+    var tipo = { 1: 'max', 2: 'min', 3: 'valor' }[+N.solver_typ] || 'max', REL = { 1: '<=', 2: '=', 3: '>=', 4: 'int', 5: 'bin' }, restr = [];
+    for (var k = 1; k <= (+N.solver_num || 0); k++) {
+      if (!N['solver_lhs' + k]) continue;
+      var op = REL[+N['solver_rel' + k]] || '<=', der = String(N['solver_rhs' + k] || '').replace(/^=/, '');
+      if (op === '<=' || op === '=' || op === '>=') der = /^-?[\d.]+(E[-+]?\d+)?$/i.test(der) ? String(parseFloat(der)).replace('.', ',') : limpia(der);
+      else der = '';
+      restr.push({ izq: limpia(N['solver_lhs' + k]), op: op, der: der });
+    }
+    out[h] = { obj: limpia(N.solver_opt), tipo: tipo, valor: String(parseFloat(N.solver_val) || 0).replace('.', ','), vars: limpia(N.solver_adj), restr: restr,
+      noNeg: String(N.solver_neg) !== '2', metodo: +N.solver_eng === 2 ? 'simplex' : +N.solver_eng === 3 ? 'evo' : 'grg' };
+  });
+  return out;
+}
+// ── VBA: SolverReset, SolverOk, SolverAdd, SolverDelete, SolverSolve, SolverFinish ──
+var slvVBA = {
+  reset: function () { var h = activeSheet; slvGuardarModelo(h, { obj: '', tipo: 'max', valor: '0', vars: '', restr: [], noNeg: true, metodo: 'grg' }); },
+  ok: function (setCell, maxMin, valueOf, byChange, engine) {
+    var h = activeSheet, M = slvModelo(h) || { obj: '', tipo: 'max', valor: '0', vars: '', restr: [], noNeg: true, metodo: 'grg' };
+    if (setCell != null && setCell !== '') M.obj = String(setCell); if (maxMin != null && maxMin !== '') M.tipo = { 1: 'max', 2: 'min', 3: 'valor' }[+maxMin] || M.tipo;
+    if (valueOf != null && valueOf !== '') M.valor = String(valueOf); if (byChange != null && byChange !== '') M.vars = String(byChange).replace(/,/g, ';');
+    if (engine != null && engine !== '') M.metodo = +engine === 2 ? 'simplex' : +engine === 3 ? 'evo' : 'grg';
+    slvGuardarModelo(h, M);
+  },
+  add: function (cellRef, relation, formulaText) {
+    var h = activeSheet, M = slvModelo(h) || { obj: '', tipo: 'max', valor: '0', vars: '', restr: [], noNeg: true, metodo: 'grg' };
+    var op = { 1: '<=', 2: '=', 3: '>=', 4: 'int', 5: 'bin' }[+relation] || '<=';
+    M.restr.push({ izq: String(cellRef), op: op, der: op === 'int' || op === 'bin' ? '' : String(formulaText == null ? '' : formulaText).replace(/^=/, '').replace(/\./g, ',') });
+    slvGuardarModelo(h, M);
+  },
+  borrar: function (cellRef, relation) {
+    var h = activeSheet, M = slvModelo(h); if (!M) return;
+    var op = { 1: '<=', 2: '=', 3: '>=', 4: 'int', 5: 'bin' }[+relation];
+    M.restr = M.restr.filter(function (r) { return !(r.izq.replace(/\$/g, '').toUpperCase() === String(cellRef).replace(/\$/g, '').toUpperCase() && (!op || r.op === op)); });
+    slvGuardarModelo(h, M);
+  },
+  opciones: function (assumeNonNeg) { var h = activeSheet, M = slvModelo(h); if (M && assumeNonNeg != null && assumeNonNeg !== '') { M.noNeg = !!assumeNonNeg && String(assumeNonNeg).toLowerCase() !== 'false'; slvGuardarModelo(h, M); } },
+  resolver: function (userFinish) {
+    var h = activeSheet, M = slvModelo(h); if (!M) return 13;
+    var P = slvArmar(M, h); if (P.error) return 13;
+    P.metodo = M.metodo;
+    var orig = P.vars.map(function (c) { return getRawEnHojaSlv(c); }), x0 = P.vars.map(function (c) { var v = slvLeer(c); return isFinite(v) ? v : 0; });
+    var res = slvResolverSincrono(P, x0), d = sheetData[h];
+    P.vars.forEach(function (c, j) { if (orig[j] === '') delete d[c.id]; else d[c.id] = orig[j]; });
+    var hayX = res.x && res.x.length === P.n && res.x.every(isFinite) && (res.estado === 'opt' || res.estado === 'evo' || res.estado === 'detenido' || res.estado === 'limNodos');
+    if (hayX) { slvEscribir(P, res.x.map(function (v, j) { return P.tipoVar[j] ? Math.round(v) : Math.abs(v) < 1e-10 ? 0 : v; })); P.vars.forEach(function (c) { marcarCeldaSucia(h, c.id); }); }
+    if (typeof invalidarCalculoTodo === 'function') invalidarCalculoTodo();
+    var cod = SLV_CODIGO[res.estado]; return cod === undefined ? 13 : cod;
+  }
+};
+// ══════════════════════════════════════════════
 // HERRAMIENTAS PARA ANÁLISIS DE DATOS (Datos ▸ Análisis de datos de Excel)
 // Cada herramienta arma su tabla de resultados (valores, no fórmulas) en una hoja nueva
 // o desde una celda, con los mismos rótulos que usa Excel en español.
@@ -79453,6 +80166,7 @@ function abrirAnalisisDatos(clave) {
   dSel.addEventListener('change', function () { document.getElementById('adCelda').style.display = dSel.value === 'celda' ? '' : 'none'; });
 }
 document.getElementById('btnAnalisisDatos').addEventListener('click', function () { abrirAnalisisDatos(); });
+document.getElementById('btnSolver').addEventListener('click', function () { abrirSolver(); });
 document.getElementById('btnBuscarObjetivo').addEventListener('click', function () {
   document.getElementById('buscarObjetivoOverlay').classList.add('show');
   document.getElementById('boResultado').innerHTML = '';
