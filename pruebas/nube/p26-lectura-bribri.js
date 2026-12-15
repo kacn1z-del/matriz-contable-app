@@ -35,6 +35,12 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   }));
   ver('Al abrirlo cada palabra es un botón y dice cuántas están', info.pal > 60 && info.esta > 0 && /\d+ de \d+ palabras están en el diccionario/.test(info.meta), info);
   ver('Se ve «wätsemi» con ä', info.wats, info);
+  const esp = await page.evaluate(() => [...document.querySelectorAll('.dictLectura .dlEs')].map(x => x.innerText));
+  ver('Debajo de cada estrofa va la versión en español (5 estrofas)', esp.length === 5 && /^Noble patria/.test(esp[0]) && /Salve, oh madre de amor/.test(esp[2]) && /trabajo y la paz/.test(esp[4]), esp);
+  ver('Las palabras en español no cuentan como bribri', await page.evaluate(() => !document.querySelector('.dictLectura .dlEs .dlPal')), null);
+  await page.click('.dictLectura .dlVerEs'); await page.waitForTimeout(200);
+  ver('«Ocultar el español» deja solo el bribri', await page.evaluate(() => document.querySelectorAll('.dictLectura .dlEs').length === 0 && /Ver en español/.test(document.querySelector('.dictLectura .dlVerEs').textContent)), null);
+  await page.click('.dictLectura .dlVerEs'); await page.waitForTimeout(200);
 
   const conocida = await page.evaluate(() => document.querySelector('.dictLectura .dlPal.esta').dataset.w);
   await page.click('.dictLectura .dlPal.esta'); await page.waitForTimeout(300);
