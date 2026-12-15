@@ -2358,6 +2358,8 @@ body.altoContraste .x7OpcBtn, body.altoContraste .x7OpcMenu { background: #000; 
 /* GOOGLE SHEETS (5) · vistas de filtro, rangos protegidos por persona, preguntas a Sibö */
 #bandaVistaFiltro { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9300; background: #374151; color: #fff; border-radius: 999px; padding: 6px 8px 6px 14px; font: 600 13px -apple-system, system-ui, sans-serif; display: none; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); max-width: 92vw; }
 #bandaVistaFiltro.ver { display: flex; }
+#bandaVistaFiltro .vhOrden { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.3); font-weight: 500; }
+#bandaVistaFiltro .vhOrden button { width: auto !important; padding: 0 8px; font-size: 12px; }
 #bandaVistaFiltro span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #bandaVistaFiltro small { opacity: .75; font-weight: 500; }
 #bandaVistaFiltro button { border: 0; background: rgba(255,255,255,.15); color: #fff; border-radius: 999px; width: 28px; height: 28px; font-size: 14px; flex: 0 0 auto; }
@@ -24822,7 +24824,7 @@ function buildTable() {
   // las filas inmovilizadas se dibuja la hoja completa, como antes.
   var combinadasV = merges.filter(function (m) { return m.r2 > m.r1; });
   var combinadaRara = combinadasV.some(function (m) { return m.r2 - m.r1 > VENT_MAX_COMBINADA || (m.r1 < (freeze.row || 0) && m.r2 >= (freeze.row || 0)); });
-  var virtualizar = ROWS > VENT_MIN_FILAS && !combinadaRara && !ventana.forzarCompleta;
+  var virtualizar = ROWS > VENT_MIN_FILAS && !combinadaRara && !ventana.forzarCompleta && !ventana.sinVirtualFilas; // sinVirtualFilas: orden propio de una vista
   ventana.combinadas = combinadasV.map(function (m) { return { r1: m.r1, r2: m.r2 }; });
   var topsCong = [], accTop = HEADER_H;
   for (var rtc = 0; rtc < freeze.row && rtc < ROWS; rtc++) { topsCong[rtc] = accTop; if (!filasOcultasSet[rtc]) accTop += (getRowHeightCustom(rtc) || ROW_H); }
@@ -64130,6 +64132,127 @@ function xlOrdenar(dir) {
   if (hayVistaFiltroAbierta()) confirmarPro('Estás en una vista propia. Filtrar solo lo ves vos, pero ORDENAR cambia el orden de la hoja para todos. ¿Ordenar igual?').then(function (ok) { if (ok) seguir(); });
   else seguir();
 }
+// ══════════════════════════════════════════════
+// VISTAS DE HOJA · orden propio (como "Vista de hoja" de Excel 365)
+// Dentro de una vista de filtro también se puede ORDENAR solo para vos: el
+// orden se guarda en la vista (v.orden) y se aplica al dibujar, moviendo las
+// filas en pantalla. Los datos no se mueven, así que las demás personas, las
+// fórmulas y lo que se guarda en la nube siguen igual. Editar una celda
+// escribe en su celda real. Si querés, "⇅ Para todos" pasa ese orden a la hoja.
+// ══════════════════════════════════════════════
+var VH_MAX_FILAS = 3000;
+function vhZona(h, v) {
+  var af = h === activeSheet && vistaFiltroActiva[h] ? sheetAutoFiltro[h] : (v && v.af);
+  if (!af) return null;
+  return { r1: af.fila + 1, r2: ultimaFilaConDatos(h), c1: af.colIni, c2: af.colFin };
+}
+// Orden de las filas (reales) según v.orden; null si no hay orden propio
+function vhPermutacion(h) {
+  var v = vistaFiltroObj(h); if (!v || !v.orden) return null;
+  var z = vhZona(h, v), n = v.orden; if (!z || z.r2 <= z.r1) return null;
+  if (z.r2 - z.r1 + 1 > VH_MAX_FILAS) return null;
+  var filas = [];
+  for (var r = z.r1; r <= z.r2; r++) {
+    var id = cellId(r, n.col);
+    filas.push({ r: r, k: n.modo === 'valor' ? computeValueEnHoja(h, id) : colorDeCeldaOrden(id, n.modo) });
+  }
+  filas.sort(function (A, B) {
+    var cmp;
+    if (n.modo === 'valor') {
+      var ea = String(A.k == null ? '' : A.k).trim() === '', eb = String(B.k == null ? '' : B.k).trim() === '';
+      if (ea !== eb) return ea ? 1 : -1; // vacías siempre al final, como Excel
+      cmp = compararValoresOrdenables(A.k, B.k); if (n.desc) cmp = -cmp;
+    } else { var ma = A.k === (n.color || ''), mb = B.k === (n.color || ''); cmp = ma === mb ? 0 : (ma ? -1 : 1); if (n.desc) cmp = -cmp; }
+    return cmp || A.r - B.r;
+  });
+  return filas.map(function (f) { return f.r; });
+}
+function vhCombinadasEnZona(h, z) {
+  return (sheetMerges[h] || []).some(function (m) { return m.r2 > m.r1 && m.r2 >= z.r1 && m.r1 <= z.r2 && m.c2 >= z.c1 && m.c1 <= z.c2; });
+}
+// Ordena solo para vos (devuelve false si no se pudo)
+function ordenarEnVista(nivel) {
+  var h = activeSheet, v = vistaFiltroObj(h); if (!v) return false;
+  var z = vhZona(h, v);
+  if (!z || z.r2 <= z.r1) { aviso('No hay filas para ordenar en esta vista'); return false; }
+  if (z.r2 - z.r1 + 1 > VH_MAX_FILAS) { alert('El orden propio llega hasta ' + VH_MAX_FILAS + ' filas. Esta tabla tiene ' + (z.r2 - z.r1 + 1) + '.'); return false; }
+  if (vhCombinadasEnZona(h, z)) { alert('La tabla tiene celdas combinadas hacia abajo: así no se puede ordenar solo para vos.'); return false; }
+  v.orden = { col: nivel.col, modo: nivel.modo || 'valor', color: nivel.color || '', desc: !!nivel.desc };
+  v.editada = Date.now();
+  autoSave(); buildTable(); pintarBandaVistaFiltro();
+  aviso('↕ Ordenado solo para vos: los demás siguen viendo la hoja igual');
+  return true;
+}
+function quitarOrdenVista(h) {
+  var v = vistaFiltroObj(h || activeSheet); if (!v || !v.orden) return;
+  delete v.orden; v.editada = Date.now(); autoSave(); buildTable(); pintarBandaVistaFiltro();
+}
+// Pasa el orden de la vista a la hoja de todos (como Ordenar normal)
+function ordenVistaParaTodos() {
+  var h = activeSheet, v = vistaFiltroObj(h); if (!v || !v.orden) return;
+  var z = vhZona(h, v); if (!z) return;
+  confirmarPro('¿Ordenar la hoja para todos con este orden? Las filas se mueven de verdad (se puede deshacer).').then(function (ok) {
+    if (!ok) return;
+    var n = v.orden; delete v.orden;
+    if (!ordenarFilasRango({ minR: z.r1, maxR: z.r2, minC: z.c1, maxC: z.c2 }, [{ col: n.col, modo: n.modo, color: n.color, desc: n.desc }], false)) { v.orden = n; return; }
+    pintarBandaVistaFiltro();
+  });
+}
+// Mueve las filas en pantalla. La hoja dibuja todas las filas mientras haya
+// orden propio (sin ventana de filas), así cada fila está en el DOM.
+function aplicarOrdenVistaDOM() {
+  var perm = vhPermutacion(activeSheet); if (!perm || !perm.length) return;
+  var tb = document.querySelector('#sheetTable tbody'); if (!tb) return;
+  var trs = {};
+  for (var i = 0; i < tb.children.length; i++) { var tr = tb.children[i], r = tr.getAttribute('data-r'); if (r !== null) trs[r] = tr; }
+  if (perm.some(function (r) { return !trs[r]; })) return;
+  var ancla = trs[perm.reduce(function (a, b) { return Math.max(a, b); }, 0)].nextSibling;
+  perm.forEach(function (r) { tb.insertBefore(trs[r], ancla); });
+  tb.classList.add('vhOrdenada');
+}
+(function () {
+  var buildPrev = buildTable;
+  buildTable = function () {
+    var perm = null;
+    try { perm = vhPermutacion(activeSheet); } catch (e) {}
+    ventana.sinVirtualFilas = !!perm;
+    var r = buildPrev.apply(this, arguments);
+    try { if (perm) aplicarOrdenVistaDOM(); } catch (e) {}
+    return r;
+  };
+  // Ordenar desde la flechita ▾ del título o desde la cinta: dentro de una vista, solo para vos
+  var afOrdPrev = afOrdenar;
+  afOrdenar = function (nivel) {
+    if (!vistaFiltroObj(activeSheet) || autofiltroColEditando === null) return afOrdPrev.apply(this, arguments);
+    nivel.col = autofiltroColEditando;
+    document.getElementById('autofiltroOverlay').classList.remove('show');
+    ordenarEnVista(nivel);
+  };
+  xlOrdenar = function (dir) {
+    if (hayVistaFiltroAbierta() && vistaFiltroObj(activeSheet)) {
+      var z = vhZona(activeSheet), b = limitesDeSeleccionOCelda(), c = b ? b.minC : -1;
+      if (z && c >= z.c1 && c <= z.c2) { ordenarEnVista({ col: c, modo: 'valor', desc: dir === 'desc' }); return; }
+      aviso('Tocá una celda de la columna que querés ordenar (dentro de la tabla de la vista)');
+      return;
+    }
+    xlAcc('orden:' + dir);
+  };
+  // La banda de la vista dice el orden y deja quitarlo o pasarlo a todos
+  var bandaPrev = pintarBandaVistaFiltro;
+  pintarBandaVistaFiltro = function () {
+    var r = bandaPrev.apply(this, arguments);
+    var banda = document.getElementById('bandaVistaFiltro'), v = vistaFiltroObj(activeSheet);
+    if (!banda || !v || !v.orden) return r;
+    var z = vhZona(activeSheet, v), tit = z ? String(computeValueEnHoja(activeSheet, cellId(z.r1 - 1, v.orden.col)) || '').trim() : '';
+    var txt = (tit || ('columna ' + colLetter(v.orden.col))) + (v.orden.modo === 'valor' ? (v.orden.desc ? ' Z→A' : ' A→Z') : ' por color');
+    var span = document.createElement('span'); span.className = 'vhOrden';
+    span.innerHTML = '↕ ' + escHtml(txt) + ' <button type="button" data-a="todos" title="Ordenar la hoja para todos con este orden">⇅ Para todos</button><button type="button" data-a="sinOrden" title="Quitar el orden propio">✕ Orden</button>';
+    banda.insertBefore(span, banda.querySelector('[data-a="lista"]'));
+    span.querySelector('[data-a="sinOrden"]').onclick = function () { quitarOrdenVista(activeSheet); };
+    span.querySelector('[data-a="todos"]').onclick = ordenVistaParaTodos;
+    return r;
+  };
+})();
 
 // ══════════════════════════════════════════════
 // 4) y 5) Alto contraste, letra grande y colores para daltonismo
