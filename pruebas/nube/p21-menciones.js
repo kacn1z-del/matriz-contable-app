@@ -100,6 +100,40 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   await page.evaluate(() => { sheetNotes[activeSheet].D4 = [{ texto: '@yo@a.com otra', autor: 'ana@a.com', fecha: '2026-12-15T11:00:00Z' }]; revisarMencionesNuevas(true); document.querySelector('#mencChip .mcX').click(); });
   c = await campana();
   ver('La ✕ las marca como vistas', c.n === 0 && !c.show, c);
+  // 🧪 Probar aviso a mi correo (botón en 💬 Comentarios)
+  const prueba = async (resp) => page.evaluate(async (resp) => {
+    window.__llamadas = [];
+    fetchViaXHR = function (url, op) {
+      window.__llamadas.push({ url: url, body: JSON.parse(op.body || '{}') });
+      var r = /enviar-aviso/.test(url) ? resp : { status: 200, d: { ok: true } };
+      return Promise.resolve({ ok: r.status < 300, status: r.status, json: function () { return Promise.resolve(r.d); } });
+    };
+    cerrarPanel(); abrirPanelComentarios();
+    var btn = [...document.querySelectorAll('#mcrPanelFoot button')].find(x => /Probar aviso/.test(x.textContent));
+    if (!btn) return { sinBoton: true };
+    btn.click();
+    await new Promise(r => setTimeout(r, 150));
+    var env = window.__llamadas.find(x => /enviar-aviso/.test(x.url));
+    return { titulo: document.getElementById('mcrPanelTitulo').textContent, texto: (document.getElementById('pamEstado') || {}).textContent, body: env && env.body, push: window.__llamadas.some(x => /notificar-cambio/.test(x.url)) };
+  }, resp);
+  let pr = await prueba({ status: 200, d: { ok: true } });
+  ver('🧪 Probar aviso: manda una prueba a mi propio correo, sin matriz', pr.body && pr.body.para === 'yo@a.com' && pr.body.prueba === true && !pr.body.matrizId && /Probar avisos/.test(pr.titulo), pr);
+  ver('…dice que revise la bandeja (y spam)', /mandó el correo de prueba/.test(pr.texto) && /spam/.test(pr.texto), pr.texto);
+  pr = await prueba({ status: 502, d: { ok: false, motivo: 'resend', error: 'You can only send testing emails to your own email address (x@y.com).' } });
+  ver('…si Resend está en modo de prueba, explica cómo arreglarlo', /No salió el correo/.test(pr.texto) && /Verificá tu dominio en Resend/.test(pr.texto), pr.texto);
+  pr = await prueba({ status: 500, d: { motivo: 'config', error: 'Falta configurar RESEND_API_KEY en Vercel.' } });
+  ver('…si faltan las llaves en Vercel, lo dice', /RESEND_API_KEY/.test(pr.texto) && /Vercel/.test(pr.texto), pr.texto);
+  const errAuto = await page.evaluate(async () => {
+    fetchViaXHR = function (url) { return Promise.resolve({ ok: false, status: 502, json: function () { return Promise.resolve({ motivo: 'resend', error: 'The ejemplo.com domain is not verified.' }); } }); };
+    cerrarPanel();
+    var r = await enviarAvisoMencion('ana@a.com', { asunto: 'a', texto: 'b', tituloPush: 'c', cuerpoPush: 'd' });
+    return r;
+  });
+  ver('Si falla una mención, se sabe por qué', errAuto.correo === 'error' && /Verificá tu dominio/.test(errAuto.detalle || ''), errAuto);
+  await page.evaluate(() => { cerrarPanel(); currentUser = null; abrirPanelComentarios(); });
+  ver('Sin sesión no aparece el botón de prueba', await page.evaluate(() => ![...document.querySelectorAll('#mcrPanelFoot button')].some(x => /Probar aviso/.test(x.textContent))), null);
+  await page.evaluate(() => cerrarPanel());
+
   await page.evaluate(() => { currentUser = null; });
   c = await campana();
   ver('Sin sesión no hay menciones nuevas', c.n === 0, c);

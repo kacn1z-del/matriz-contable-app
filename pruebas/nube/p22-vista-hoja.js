@@ -52,12 +52,57 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   ver('A→Z por números (75,5 antes que 300)', JSON.stringify(await nombres()) === JSON.stringify(['Carla', 'Fabi', 'Ana', 'Dani', 'Gabo', 'Beto', 'Eva']), await nombres());
   ver('Los datos siguen sin moverse', await igual(), null);
 
-  // Hoja grande: mientras hay orden propio se dibujan todas las filas
-  const grande = await page.evaluate(() => { sheetData[activeSheet].A400 = 'abajo'; buildTable(); return { sinVirtual: ventana.sinVirtualFilas, activa: ventana.activa, trs: document.querySelectorAll('#sheetTable tbody > tr[data-r]').length, rows: ROWS }; });
-  ver('Hoja grande: con orden propio se ven todas las filas', grande.sinVirtual === true && grande.trs >= 400, grande);
-  const nG = await nombres();
-  ver('Hoja grande: el orden sigue', nG[0] === 'Ana' || nG.length > 0, nG);
-  await page.evaluate(() => { delete sheetData[activeSheet].A400; buildTable(); });
+  // Flechas: siguen el orden de la pantalla (no el de las filas reales)
+  const flechas = await page.evaluate(() => {
+    var r = []; celdaEl('A6').focus(); // Carla, Fabi, Ana, Dani, Gabo, Beto, Eva  (Ana = A2)
+    celdaEl('A4').focus(); // Carla
+    var ir = function (k, ctrl) { var el = document.activeElement; el.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: !!ctrl, bubbles: true, cancelable: true })); r.push(document.getElementById('cellRef').textContent); };
+    ir('ArrowDown'); ir('ArrowDown'); ir('ArrowDown'); ir('ArrowUp'); ir('ArrowDown', true); ir('ArrowUp', true);
+    return r;
+  });
+  ver('↓ ↑ y Ctrl+flecha siguen el orden propio', JSON.stringify(flechas) === JSON.stringify(['A7', 'A2', 'A5', 'A2', 'A6', 'A1']), flechas);
+  await page.evaluate(() => { sheetAutoFiltro[activeSheet].filtros = { 2: ['Pendiente'] }; buildTable(); });
+  const flechasF = await page.evaluate(() => {
+    var r = []; celdaEl('A4').focus(); // filtro: quedan Carla, Fabi, Ana
+    var ir = function (k) { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); r.push(document.getElementById('cellRef').textContent); };
+    ir('ArrowDown'); ir('ArrowDown'); ir('ArrowUp');
+    return r;
+  });
+  ver('Las flechas saltan las filas filtradas', JSON.stringify(flechasF) === JSON.stringify(['A7', 'A2', 'A7']), flechasF);
+  await page.evaluate(() => { sheetAutoFiltro[activeSheet].filtros = {}; buildTable(); });
+
+  // Hoja grande: ya no hay tope de 3000 filas; se dibuja solo lo que se ve, en el orden propio
+  const grande = await page.evaluate(() => {
+    var d = sheetData[activeSheet];
+    for (var i = 10; i <= 20000; i++) { d['A' + i] = 'N' + i; d['B' + i] = String((i * 7919) % 100003); }
+    buildTable();
+    var trs = [...document.querySelectorAll('#sheetTable tbody > tr[data-r]')].map(tr => +tr.dataset.r);
+    var montos = trs.filter(r => r >= 1).slice(0, 15).map(r => Number(String(computeValue(cellId(r, 1))).replace(',', '.')));
+    return { activa: ventana.activa, sinVirtual: !!ventana.sinVirtualFilas, trs: trs.length, montos: montos, orden: !!ventanaOrden };
+  });
+  const asc = a => a.every((x, i) => !i || a[i - 1] <= x);
+  ver('Hoja de 20.000 filas: se puede ordenar solo para vos (sin tope)', grande.orden && grande.montos.length === 15 && asc(grande.montos), grande);
+  ver('…y solo se dibuja lo que se ve (ventana de filas)', grande.activa && !grande.sinVirtual && grande.trs < 400, grande);
+  const fin = await page.evaluate(async () => {
+    var w = document.getElementById('gridWrap'); w.scrollTop = w.scrollHeight; ventanaActualizar();
+    await new Promise(r => setTimeout(r, 200)); ventanaActualizar();
+    var vis = [...document.querySelectorAll('#sheetTable tbody > tr[data-r]')].map(tr => +tr.dataset.r).filter(r => r >= 1 && r < 20000);
+    var montos = vis.map(r => String(computeValue(cellId(r, 1)))).filter(x => x !== '').map(x => Number(x.replace(',', '.')));
+    var max = 0; for (var i = 1; i < 20000; i++) { var v = Number(String(computeValue(cellId(i, 1)) || '0').replace(',', '.')); if (v > max) max = v; }
+    return { n: vis.length, ultimo: montos[montos.length - 1], max: max, asc: montos.every((x, i) => !i || montos[i - 1] <= x) };
+  });
+  ver('Al bajar al final aparecen los montos más altos, en orden', fin.n > 0 && fin.asc && fin.ultimo === fin.max, fin);
+  const ctrlFin = await page.evaluate(() => {
+    var w = document.getElementById('gridWrap'); w.scrollTop = 0; ventanaActualizar();
+    celdaEl('B1').focus();
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    var primero = document.getElementById('cellRef').textContent;
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', ctrlKey: true, bubbles: true, cancelable: true }));
+    var id = document.getElementById('cellRef').textContent;
+    return { primero: primero, id: id, valor: String(computeValue(id)), enPantalla: !!document.getElementById('cell_' + id) };
+  });
+  ver('Ctrl+↓ en la hoja grande llega al monto mayor (última fila del orden)', Number(ctrlFin.valor.replace(',', '.')) === fin.max && ctrlFin.enPantalla, ctrlFin);
+  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); var d = sheetData[activeSheet]; for (var i = 10; i <= 20000; i++) { delete d['A' + i]; delete d['B' + i]; } buildTable(); document.getElementById('gridWrap').scrollTop = 0; });
 
   await page.evaluate(() => quitarOrdenVista(activeSheet));
   ver('✕ Orden vuelve al orden de la hoja', JSON.stringify(await orden()) === JSON.stringify([1, 2, 3, 4, 5, 6, 7]) && await page.evaluate(() => !vistaFiltroObj(activeSheet).orden), await orden());
