@@ -925,6 +925,15 @@
   #noteAviso { display: none; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px; margin-bottom: 8px; font-size: 13px; }
   #noteAviso.show { display: block; }
   #noteAviso .naBtns { display: flex; gap: 6px; margin-top: 6px; }
+  #noteAviso .naLinea { margin: 2px 0; line-height: 1.35; }
+  #noteAviso .naNota { color: #8a6d1a; font-size: 12px; }
+  #noteAviso .naAuto { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; color: #6b5b1f; }
+  #mencChip { display: none; position: fixed; right: 12px; bottom: 74px; z-index: 900; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.15); overflow: hidden; }
+  #mencChip.show { display: flex; }
+  #mencChip button { border: 0; background: transparent; font-size: 13.5px; padding: 8px 12px; cursor: pointer; color: #78350f; }
+  #mencChip .mcAbrir { font-weight: 600; }
+  #mencChip .mcX { border-left: 1px solid #fcd34d; padding: 8px 10px; color: #a16207; }
+  body.tecladoMCR #mencChip { bottom: calc(var(--altoTeclado, 0px) + 12px); }
   #noteAviso .naBtns button { flex: 1; height: 32px; padding: 0 8px; font-size: 13px; border-radius: 8px; border: 1px solid #d6c27a; background: #fff; }
   #noteHilo .noteItem .noteBorrarUno { position: absolute; top: 4px; right: 6px; border: none; background: none; color: #b91c1c; font-size: 14px; cursor: pointer; padding: 2px 4px; }
   #noteHilo .noteVacio { color: #889; font-size: 14px; padding: 4px 0; }
@@ -30264,6 +30273,7 @@ function renderHiloDeNotas() {
 // comentarios → "@ Para mí". Como la app no tiene servidor de correo, el aviso
 // se manda con un toque por correo o WhatsApp desde el mismo comentario.
 var personasDelLibro = [];
+Object.assign(I18N_EN, {"Avisar automáticamente a quien mencione":"Automatically notify the people I mention","👥 Compartir":"👥 Share","Listo":"Done","Marcar como vistas":"Mark as seen"});
 var RE_MENCION = /(^|[\s(])@([A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü._%+-]+(?:@[A-Za-z0-9.-]+\.[A-Za-z]{2,})?)/g;
 function contactosMencionGuardados() {
   try { return JSON.parse(localStorage.getItem('mcr_contactos_menc') || '[]') || []; } catch (e) { return []; }
@@ -30370,28 +30380,179 @@ document.getElementById('noteMencBtn').addEventListener('click', function () {
   ta.focus(); ta.setSelectionRange(pos + pre.length, pos + pre.length);
   nmActualizar();
 });
-// Después de guardar un comentario con menciones: ofrecer el aviso.
+// Después de guardar un comentario con menciones: avisar.
+// Si el libro está en la nube y hay sesión, el aviso sale solo (como en Excel
+// y Sheets): correo y notificación al teléfono a cada persona mencionada que
+// tenga acceso a la matriz (el servidor lo revisa antes de mandar nada). A
+// quien no tiene acceso no le llega nada: se ofrece compartirle la matriz.
+// Sin nube o sin sesión queda el aviso manual por correo o WhatsApp.
+function opcionAvisoMencionAuto() { try { return localStorage.getItem('mcr_menc_auto') !== '0'; } catch (e) { return true; } }
+// "@ana" → "ana@correo.com" si en el libro hay una sola persona conocida así
+function mencionACorreo(t) {
+  if (esCorreo(t)) return String(t).toLowerCase();
+  var tl = String(t || '').toLowerCase(), hallados = [];
+  personasMencionables().forEach(function (p) {
+    if (!esCorreo(p)) return; var pl = p.toLowerCase();
+    if (pl.split('@')[0] === tl && hallados.indexOf(pl) === -1) hallados.push(pl);
+  });
+  return hallados.length === 1 ? hallados[0] : '';
+}
+// Manda el correo y, si la persona tiene acceso, la notificación al teléfono.
+// Devuelve { correo: 'ok' | 'sinAcceso' | 'error', push: true/false }
+function enviarAvisoMencion(para, datos) {
+  var acceso = false;
+  return currentUser.getIdToken().then(function (tk) {
+    return fetchViaXHR(AVISO_CORREO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: tk, para: para, matrizId: currentMatrizId, tipo: 'mencion', asunto: datos.asunto, texto: datos.texto }) });
+  }).then(function (resp) {
+    return resp.json().then(function (d) {
+      d = d || {};
+      if (resp.ok && d.ok) { acceso = true; return 'ok'; }
+      if (/acceso/i.test(String(d.error || ''))) return 'sinAcceso';
+      if (resp.status === 502) acceso = true; // el servidor ya revisó el acceso; falló el envío del correo
+      return 'error';
+    });
+  }).catch(function () { return 'error'; }).then(function (correo) {
+    if (!acceso || !firestoreDB) return { correo: correo, push: false };
+    return firestoreDB.collection('userDirectory').doc(para).get().then(function (d) {
+      var tokens = d.exists && Array.isArray(d.data().pushTokens) ? d.data().pushTokens : [];
+      if (!tokens.length) return false;
+      return fetchViaXHR(NOTIFICAR_CAMBIO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tokens: tokens, titulo: datos.tituloPush, cuerpo: datos.cuerpoPush, datos: { matrizId: currentMatrizId || '' } }) }).then(function (x) { return !!(x && x.ok); });
+    }).catch(function () { return false; }).then(function (push) { return { correo: correo, push: push }; });
+  });
+}
 function mostrarAvisoMencion(id, comentario) {
   var caja = document.getElementById('noteAviso');
-  var correos = (comentario.menciones || []).filter(function (t) { return esCorreo(t) && !mencionEsMia(t); });
-  var otros = (comentario.menciones || []).filter(function (t) { return !esCorreo(t) && !mencionEsMia(t); });
-  if (!correos.length && !otros.length) { caja.classList.remove('show'); return; }
+  var menc = (comentario.menciones || []).filter(function (t) { return !mencionEsMia(t); });
+  if (!menc.length) { caja.classList.remove('show'); return; }
   var ref = (sheets.length > 1 ? activeSheet + '!' : '') + id, valor = String(computeValue(id) || '');
   var libro = currentMatrizName || 'Matriz Contable CR';
   var cuerpo = 'Te mencionaron en un comentario de Matriz Contable CR.\n\nLibro: ' + libro + '\nCelda: ' + ref + (valor ? ' (' + valor.slice(0, 60) + ')' : '')
     + '\n\n' + comentario.autor + ': ' + comentario.texto;
-  var quienes = correos.concat(otros.map(function (x) { return '@' + x; }));
-  caja.innerHTML = '🔔 Mencionaste a <b>' + escHtml(quienes.join(', ')) + '</b>. ¿Le avisás?'
-    + '<div class="naBtns">' + (correos.length ? '<button type="button" id="naCorreo">✉️ Correo</button>' : '') + '<button type="button" id="naWa">💬 WhatsApp</button><button type="button" id="naNo">Ahora no</button></div>';
-  caja.classList.add('show');
-  var bc = document.getElementById('naCorreo');
-  if (bc) bc.addEventListener('click', function () {
-    abrirEnlaceExterno('mailto:' + correos.join(',') + '?subject=' + encodeURIComponent('Te mencionaron en ' + libro + ' (' + ref + ')') + '&body=' + encodeURIComponent(cuerpo));
-    caja.classList.remove('show');
+  var destinos = [], sinCorreo = [];
+  menc.forEach(function (t) {
+    var c = mencionACorreo(t);
+    if (c) { if (!mencionEsMia(c) && destinos.indexOf(c) === -1) destinos.push(c); }
+    else if (sinCorreo.indexOf(t) === -1) sinCorreo.push(t);
   });
-  document.getElementById('naWa').addEventListener('click', function () { abrirEnlaceExterno('https://wa.me/?text=' + encodeURIComponent(cuerpo)); caja.classList.remove('show'); });
-  document.getElementById('naNo').addEventListener('click', function () { caja.classList.remove('show'); });
+  var enNube = !!(currentUser && currentMatrizId), auto = enNube && destinos.length > 0 && opcionAvisoMencionAuto();
+  var estado = {}; destinos.forEach(function (p) { estado[p] = auto ? { correo: 'enviando' } : null; });
+  function pintar() {
+    var faltan = destinos.filter(function (p) { return !estado[p] || estado[p].correo !== 'ok'; });
+    var sinAcceso = destinos.filter(function (p) { return estado[p] && estado[p].correo === 'sinAcceso'; });
+    var html = '';
+    if (auto) {
+      html = destinos.map(function (p) {
+        var e = estado[p], c = e.correo;
+        return '<div class="naLinea">' + (c === 'enviando' ? '⏳ Avisando a <b>' + escHtml(p) + '</b>…'
+          : c === 'ok' ? '✅ <b>' + escHtml(p) + '</b>: le llegó un correo' + (e.push ? ' y una notificación' : '')
+          : c === 'sinAcceso' ? '⚠️ <b>' + escHtml(p) + '</b> no tiene acceso a esta matriz: no le mandamos nada. Compartíla para que pueda ver el comentario.'
+          : '⚠️ No se pudo avisar a <b>' + escHtml(p) + '</b>. Probá por correo o WhatsApp.') + '</div>';
+      }).join('');
+      if (sinCorreo.length) html += '<div class="naLinea">🔔 Mencionaste a <b>' + escHtml(sinCorreo.map(function (x) { return '@' + x; }).join(', ')) + '</b> sin correo: avisale vos.</div>';
+    } else {
+      var quienes = destinos.concat(sinCorreo.map(function (x) { return '@' + x; }));
+      html = '🔔 Mencionaste a <b>' + escHtml(quienes.join(', ')) + '</b>. ¿Le avisás?';
+      if (destinos.length && !enNube) html += '<div class="naLinea naNota">' + (currentUser ? 'Guardá la matriz en la nube y compartíla' : 'Iniciá sesión y guardá la matriz en la nube') + ' para que el aviso salga solo.</div>';
+    }
+    var btns = '';
+    if (sinAcceso.length && typeof abrirCompartir === 'function') btns += '<button type="button" id="naCompartir">👥 Compartir</button>';
+    var correosManual = auto ? faltan.filter(function (p) { return estado[p].correo !== 'enviando' && estado[p].correo !== 'sinAcceso'; }) : destinos;
+    if (correosManual.length) btns += '<button type="button" id="naCorreo">✉️ Correo</button>';
+    if (!auto || sinCorreo.length || correosManual.length) btns += '<button type="button" id="naWa">💬 WhatsApp</button>';
+    btns += '<button type="button" id="naNo">' + (auto && !faltan.length && !sinCorreo.length ? 'Listo' : 'Ahora no') + '</button>';
+    if (enNube && destinos.length) html += '<label class="naAuto"><input type="checkbox" id="naAutoChk"' + (opcionAvisoMencionAuto() ? ' checked' : '') + '> Avisar automáticamente a quien mencione</label>';
+    caja.innerHTML = html + '<div class="naBtns">' + btns + '</div>';
+    caja.classList.add('show');
+    var b;
+    if ((b = document.getElementById('naCompartir'))) b.addEventListener('click', function () { caja.classList.remove('show'); document.getElementById('noteOverlay').classList.remove('show'); abrirCompartir(currentMatrizId); });
+    if ((b = document.getElementById('naCorreo'))) b.addEventListener('click', function () {
+      abrirEnlaceExterno('mailto:' + correosManual.join(',') + '?subject=' + encodeURIComponent('Te mencionaron en ' + libro + ' (' + ref + ')') + '&body=' + encodeURIComponent(cuerpo));
+      caja.classList.remove('show');
+    });
+    if ((b = document.getElementById('naWa'))) b.addEventListener('click', function () { abrirEnlaceExterno('https://wa.me/?text=' + encodeURIComponent(cuerpo)); caja.classList.remove('show'); });
+    document.getElementById('naNo').addEventListener('click', function () { caja.classList.remove('show'); });
+    if ((b = document.getElementById('naAutoChk'))) b.addEventListener('change', function () { try { localStorage.setItem('mcr_menc_auto', this.checked ? '1' : '0'); } catch (e) {} });
+  }
+  pintar();
+  if (!auto) return;
+  var autor = String(comentario.autor || 'Alguien');
+  var datos = {
+    asunto: '💬 ' + autor + ' te mencionó en ' + libro + ' (' + ref + ')',
+    texto: cuerpo,
+    tituloPush: '💬 ' + autor.slice(0, 40) + ' te mencionó',
+    cuerpoPush: libro + ' · ' + ref + ': ' + String(comentario.texto || '').slice(0, 120)
+  };
+  destinos.forEach(function (p) {
+    enviarAvisoMencion(p, datos).then(function (r) { estado[p] = r; pintar(); });
+  });
 }
+// ── 🔔 Menciones nuevas ─────────────────────────────────────
+// Al abrir un libro o cuando llega un comentario en vivo, si alguien te
+// mencionó y todavía no lo viste, aparece "🔔 N menciones nuevas". Al
+// tocarlo se abre 💬 Comentarios → "@ Para mí". Lo visto se recuerda en este
+// dispositivo, por libro.
+function claveMencionesVistas() { return 'mcr_menc_vistas_' + (currentMatrizId || ('local:' + (currentMatrizName || ''))); }
+function mencionesVistas() { try { return JSON.parse(localStorage.getItem(claveMencionesVistas()) || '[]') || []; } catch (e) { return []; } }
+function claveDeMencion(h, id, c) {
+  var t = String(c.texto || ''), s = 0;
+  for (var i = 0; i < t.length; i++) s = (s * 31 + t.charCodeAt(i)) | 0;
+  return h + '!' + id + '|' + String(c.fecha || '') + '|' + (s >>> 0).toString(36);
+}
+function mencionesNuevas() {
+  if (!currentUser) return [];
+  var vistas = mencionesVistas(), out = [];
+  sheets.forEach(function (h) {
+    var n = sheetNotes[h] || {};
+    Object.keys(n).forEach(function (id) {
+      hiloDeNotas(h, id).forEach(function (c) {
+        if (!c || mencionEsMia(c.autor) || !(c.menciones || mencionesDeTexto(c.texto)).some(mencionEsMia)) return;
+        var k = claveDeMencion(h, id, c);
+        if (vistas.indexOf(k) === -1) out.push({ h: h, id: id, c: c, k: k });
+      });
+    });
+  });
+  return out;
+}
+function marcarMencionesVistas(filtro) {
+  var nuevas = mencionesNuevas().filter(function (x) { return !filtro || filtro(x); });
+  if (!nuevas.length) return;
+  var vistas = mencionesVistas().concat(nuevas.map(function (x) { return x.k; }));
+  try { localStorage.setItem(claveMencionesVistas(), JSON.stringify(vistas.slice(-400))); } catch (e) {}
+  revisarMencionesNuevas(true);
+}
+var mencionesAvisadas = null;
+function revisarMencionesNuevas(silencio) {
+  var nuevas = mencionesNuevas(), chip = document.getElementById('mencChip');
+  if (!chip) {
+    chip = document.createElement('div'); chip.id = 'mencChip';
+    chip.innerHTML = '<button type="button" class="mcAbrir"></button><button type="button" class="mcX" title="Marcar como vistas">✕</button>';
+    document.body.appendChild(chip);
+    chip.querySelector('.mcAbrir').addEventListener('click', function () { abrirPanelComentarios('mios'); });
+    chip.querySelector('.mcX').addEventListener('click', function () { marcarMencionesVistas(); });
+  }
+  chip.querySelector('.mcAbrir').textContent = '🔔 ' + (nuevas.length === 1 ? '1 mención nueva' : nuevas.length + ' menciones nuevas');
+  chip.classList.toggle('show', nuevas.length > 0);
+  // Aviso corto solo para las que llegan mientras el libro está abierto
+  var claves = nuevas.map(function (x) { return x.k; });
+  if (mencionesAvisadas && !silencio) {
+    var llegaron = nuevas.filter(function (x) { return mencionesAvisadas.indexOf(x.k) === -1; });
+    if (llegaron.length && typeof aviso === 'function') { var u = llegaron[llegaron.length - 1]; aviso('🔔 ' + String(u.c.autor || 'Alguien') + ' te mencionó en ' + (sheets.length > 1 ? u.h + '!' : '') + u.id); }
+  }
+  mencionesAvisadas = claves;
+  return nuevas.length;
+}
+(function () {
+  var cargarPrev = cargarEstadoDesdeObjeto;
+  cargarEstadoDesdeObjeto = function () { var r = cargarPrev.apply(this, arguments); mencionesAvisadas = null; setTimeout(function () { try { revisarMencionesNuevas(true); } catch (e) {} }, 0); return r; };
+  // Los comentarios de otras personas llegan por varios caminos de la
+  // sincronización; revisar cada pocos segundos es barato (solo recorre notas).
+  setInterval(function () { try { if (currentUser) revisarMencionesNuevas(false); } catch (e) {} }, 4000);
+  // Abrir la nota de una celda marca como vistas sus menciones
+  document.getElementById('btnNote').addEventListener('click', function () {
+    var id = document.getElementById('cellRef').textContent, h = activeSheet;
+    setTimeout(function () { try { marcarMencionesVistas(function (x) { return x.h === h && x.id === id; }); } catch (e) {} }, 0);
+  });
+})();
 var noteRespondeA = null;
 document.getElementById('btnNote').addEventListener('click', function () {
   noteRespondeA = null; document.getElementById('noteText').placeholder = 'Escribí un comentario nuevo para esta celda... (usá @ para mencionar a alguien)';
@@ -33850,8 +34011,8 @@ document.getElementById('btnZoom100').addEventListener('click', function () { zo
 // ══════════════════════════════════════════════
 // PANEL DE COMENTARIOS
 // ══════════════════════════════════════════════
-function abrirPanelComentarios() {
-  var filtro = 'abiertos';
+function abrirPanelComentarios(filtroIni) {
+  var filtro = typeof filtroIni === 'string' ? filtroIni : 'abiertos';
   function filas() {
     var out = [];
     sheets.forEach(function (h) {
@@ -33885,8 +34046,9 @@ function abrirPanelComentarios() {
     });
   }
   abrirPanel('💬 Comentarios', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' + [['abiertos', 'Abiertos'], ['mios', '@ Para mí'], ['asignadas', '📌 Asignadas a mí'], ['resueltos', 'Resueltos'], ['todos', 'Todos']].map(function (p) { return '<button class="pcFiltro" data-f="' + p[0] + '" style="flex:1 1 30%;padding:6px;border-radius:8px;border:1px solid #cbd5e1;">' + p[1] + '</button>'; }).join('') + '</div><div id="pcLista"></div>', [{ texto: 'Cerrar', ok: true }]);
-  document.querySelectorAll('.pcFiltro').forEach(function (b) { b.addEventListener('click', function () { filtro = b.getAttribute('data-f'); pintar(); }); });
-  pintar();
+  var verMias = function () { if (filtro === 'mios' && typeof marcarMencionesVistas === 'function') try { marcarMencionesVistas(); } catch (e) {} };
+  document.querySelectorAll('.pcFiltro').forEach(function (b) { b.addEventListener('click', function () { filtro = b.getAttribute('data-f'); pintar(); verMias(); }); });
+  pintar(); verMias();
 }
 document.getElementById('btnPanelComentarios').addEventListener('click', abrirPanelComentarios);
 // ══════════════════════════════════════════════

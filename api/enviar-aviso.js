@@ -1,10 +1,11 @@
 /**
  * Avisos con condición por correo (como las "notificaciones condicionales"
- * de Google Sheets).
+ * de Google Sheets) y avisos de @menciones en comentarios.
  *
  * POST /api/enviar-aviso
  *   { "idToken": "<token de Firebase de quien hizo el cambio>", "para": "correo@…",
- *     "matrizId": "…" (opcional), "asunto": "…", "texto": "…" }
+ *     "matrizId": "…" (opcional), "asunto": "…", "texto": "…",
+ *     "tipo": "mencion" (opcional: aviso de una @mención en un comentario) }
  *
  * Seguridad:
  *  - El token de Firebase se verifica con las llaves públicas de Google.
@@ -115,7 +116,11 @@ export default async function handler(req, res) {
       '<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:560px;margin:auto;padding:20px;border:1px solid #e5e7eb;border-radius:14px">' +
       '<h2 style="margin:0 0 10px;color:#217346">' + escapar(asunto) + '</h2>' +
       '<pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;color:#1f2937;margin:0">' + escapar(texto) + '</pre>' +
-      '<p style="color:#9ca3af;font-size:12px;margin-top:18px">Este aviso lo configuró una regla en Matriz Contable CR. El cambio lo hizo ' + escapar(quien.email) + '.</p></div>'
+      '<p style="color:#9ca3af;font-size:12px;margin-top:18px">' +
+      (body.tipo === 'mencion'
+        ? escapar(quien.email) + ' te mencionó en un comentario de Matriz Contable CR. Abrí la matriz y buscá el comentario en 💬 Comentarios → @ Para mí.'
+        : 'Este aviso lo configuró una regla en Matriz Contable CR. El cambio lo hizo ' + escapar(quien.email) + '.') +
+      '</p></div>'
 
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
