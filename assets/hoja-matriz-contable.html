@@ -1809,6 +1809,7 @@ body.modo-oscuro #inspectorPro, body.dark #inspectorPro { --insFondo: #1f2937; }
 #tecladoMCR .tkModos button.on { background: #2d7a0c; color: #fff; }
 #tecladoMCR .tkModos .tkEsp { flex: 1; }
 @media (max-width: 480px) { #tecladoMCR .tkModos { gap: 3px; } #tecladoMCR .tkModos button { padding: 0 7px; flex-shrink: 0; } }
+@media (max-width: 360px) { #tecladoMCR .tkModos { gap: 2px; } #tecladoMCR .tkModos button { padding: 0 4px; } }
 #tecladoMCR .tkIco { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #tecladoMCR .tkTop { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 5px; }
 #tecladoMCR .tkTop button { height: 36px; font-size: 17px; background: #f3f4f6; }
@@ -1825,14 +1826,23 @@ body.modo-oscuro #inspectorPro, body.dark #inspectorPro { --insFondo: #1f2937; }
 /* Teclado en lengua indígena (cabécar): letras + vocales y marcas propias */
 #tecladoMCR .tkInd { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px 4px; }
 #tecladoMCR .tkInd button { grid-column: span 2; height: 42px; font-size: 19px; }
-#tecladoMCR .tkInd .tkPropias { grid-column: span 20; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 1px; }
+#tecladoMCR .tkInd .tkPropias { grid-column: span 20; display: grid; grid-template-columns: repeat(8, 1fr); /* lo cambia cada lengua */ gap: 4px; margin-bottom: 1px; }
 #tecladoMCR .tkInd .tkPropias button { grid-column: auto; height: 38px; background: #e6f0df; color: #1f4e3d; font-size: 20px; }
 #tecladoMCR .tkInd .tkPropias .tkMarca { background: #cfe3c2; font-size: 22px; }
 #tecladoMCR .tkInd .tkMedio { grid-column: span 1; visibility: hidden; }
 #tecladoMCR .tkInd .tkMayus, #tecladoMCR .tkInd .tkBorrarL { grid-column: span 3; }
 #tecladoMCR .tkInd .tkMayus.on { background: #2d7a0c; color: #fff; }
 #tecladoMCR .tkInd .tk123 { grid-column: span 3; font-size: 15px; font-weight: 600; }
-#tecladoMCR .tkInd .tkEspacio { grid-column: span 10; font-size: 14px; color: #4b5563; }
+#tecladoMCR .tkInd { position: relative; }
+#tecladoMCR .tkInd .tkEspacio { grid-column: span 8; font-size: 14px; color: #4b5563; }
+#tecladoMCR .tkInd .tkGlobo.on { background: #2d7a0c; color: #fff; }
+#tecladoMCR .tkLenguas { position: absolute; left: 0; bottom: 48px; z-index: 2; width: min(300px, 92%); background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.28); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+#tecladoMCR .tkLenguas button { grid-column: auto; height: 46px; justify-content: flex-start; gap: 10px; padding: 0 12px; box-shadow: none; background: transparent; font-size: 16px; text-align: left; }
+#tecladoMCR .tkLenguas button.on { background: #e6f0df; }
+#tecladoMCR .tkLenguas button span { color: #6b7280; font-size: 14px; flex: 1; }
+#tecladoMCR .tkLenguas button i { font-style: normal; color: #2d7a0c; font-weight: 700; }
+body.modo-oscuro #tecladoMCR .tkLenguas, body.dark #tecladoMCR .tkLenguas { background: #1f2937; }
+body.modo-oscuro #tecladoMCR .tkLenguas button.on, body.dark #tecladoMCR .tkLenguas button.on { background: #24452f; }
 #tecladoMCR .tkInd .tkEnterL { grid-column: span 3; background: #2d7a0c !important; color: #fff !important; }
 body.modo-oscuro #tecladoMCR .tkInd .tkPropias button, body.dark #tecladoMCR .tkInd .tkPropias button { background: #24452f; color: #e6f0df; }
 body.tecladoMCR #editBar { bottom: var(--altoTeclado, 260px) !important; }
@@ -59306,15 +59316,24 @@ function accionInspector(a) {
 // fecha/hora y duración. "abc" vuelve al teclado del teléfono.
 // ══════════════════════════════════════════════
 var tecladoMCR = { modo: '123', objetivo: null, mayus: 0 };
-// Teclado en lengua indígena. Por ahora el cabécar, que es la lengua con más palabras en el diccionario.
-// Las vocales nasales se marcan con una rayita abajo (a̱) y el tono alto con tilde (á), como en el diccionario:
-// esas dos marcas se ponen sobre la letra que ya se escribió.
-var TECLADO_INDIGENA = {
-  idioma: 'cabecar', nombre: 'Cabécar',
-  propias: [['ä', 'ä'], ['ë', 'ë'], ['ö', 'ö'], ['ñ', 'ñ'], ['’', '’']],
-  marcas: [['\u0331', '◌̱', 'Nasal: rayita abajo (a̱)'], ['\u0301', '◌́', 'Tono alto (á)'], ['\u0300', '◌̀', 'Tono bajo (à)']],
-  filas: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
-};
+// Teclados en lenguas indígenas, en el orden de cuántas palabras tiene cada una en el diccionario.
+// Cada uno es la fila de letras propias (sacadas de las palabras del diccionario) y las marcas que
+// se ponen sobre la letra que ya se escribió (la rayita abajo de las nasales, las tildes de tono).
+// La tecla del mundo (🌐) cambia de lengua, como en los teclados de los teléfonos.
+var MARCA_NASAL = ['̱', 'Nasal: rayita abajo (a̱)'], MARCA_AGUDA = ['́', 'Tilde (á)'], MARCA_GRAVE = ['̀', 'Acento grave (à)'];
+var TECLADOS_INDIGENAS = [
+  { idioma: 'cabecar', nombre: 'Cabécar', propias: ['ä', 'ë', 'ö', 'ñ', '’'], marcas: [MARCA_NASAL, MARCA_AGUDA, MARCA_GRAVE] },
+  { idioma: 'bribri', nombre: 'Bribri', propias: ['ë', 'ö', 'ñ', '’'], marcas: [MARCA_NASAL, MARCA_GRAVE, MARCA_AGUDA, ['̂', 'Circunflejo (â)']] },
+  { idioma: 'boruca', nombre: 'Boruca', propias: ['ᵛ', 'á', 'é', 'í', 'ó', 'ú', 'ñ', 'n̈'], marcas: [] },
+  { idioma: 'ngabe', nombre: 'Ngäbere', propias: ['ä', 'ö', 'ü', 'ï', 'ñ', 'á', 'é', 'ó'], marcas: [] },
+  { idioma: 'maleku', nombre: 'Maléku', propias: ['á', 'é', 'í', 'ó', 'ú'], marcas: [] },
+  { idioma: 'terraba', nombre: 'Térraba', propias: ['ë', 'ö', 'ŕ', 'n̈', '’'], marcas: [MARCA_AGUDA, ['̲', 'Rayita abajo (a̲)']] }
+];
+var FILAS_TECLADO = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+function tecladoIndigenaActual() {
+  var id = ''; try { id = localStorage.getItem('mcr_teclado_lengua') || ''; } catch (e) {}
+  return TECLADOS_INDIGENAS.filter(function (x) { return x.idioma === id; })[0] || TECLADOS_INDIGENAS[0];
+}
 function tecladoIndigenaPreferido() { try { return localStorage.getItem('mcr_teclado_ind') === '1'; } catch (e) { return false; } }
 function guardarTecladoIndigena(si) { try { localStorage.setItem('mcr_teclado_ind', si ? '1' : '0'); } catch (e) {} }
 function tecladoProActivo() {
@@ -59344,17 +59363,21 @@ function pintarTecladoMCR() {
   var k = document.getElementById('tecladoMCR') || construirTecladoMCR(), m = tecladoMCR.modo;
   var t = function (cod, txt, cls) { return '<button type="button" data-k="' + cod.replace(/"/g, '&quot;') + '" class="' + (cls || '') + '">' + (txt === undefined ? cod : txt) + '</button>'; };
   var modos = '<div class="tkModos">' + t('modo:123', '123', m === '123' ? 'on' : '') + t('modo:fx', 'ƒx', m === 'fx' ? 'on' : '') + t('modo:fecha', svgIconoPro('calendario', 'tkIco'), m === 'fecha' ? 'on' : '') + t('modo:dur', svgIconoPro('reloj', 'tkIco'), m === 'dur' ? 'on' : '') +
-    t('autosuma', '∑', 'tkSuma') + t('modo:ind', 'ä̱', (m === 'ind' ? 'on ' : '') + 'tkIndBtn') + t('abc', 'abc', 'tkAbc') + '<span class="tkEsp"></span>' + t('izq', svgIconoPro('izq', 'tkIco')) + t('der', svgIconoPro('der', 'tkIco')) + t('cerrar', svgIconoPro('abajoC', 'tkIco'), 'tkCerrar') + '</div>';
+    t('autosuma', '∑', 'tkSuma') + t('modo:ind', svgIconoPro('globo', 'tkIco'), (m === 'ind' ? 'on ' : '') + 'tkIndBtn') + t('abc', 'abc', 'tkAbc') + '<span class="tkEsp"></span>' + t('izq', svgIconoPro('izq', 'tkIco')) + t('der', svgIconoPro('der', 'tkIco')) + t('cerrar', svgIconoPro('abajoC', 'tkIco'), 'tkCerrar') + '</div>';
   var cuerpo = '';
   if (m === 'ind') {
-    var TI = TECLADO_INDIGENA, may = tecladoMCR.mayus, letra = function (ch) { var v = may ? ch.toUpperCase() : ch; return t('letra:' + ch, v); };
-    cuerpo = '<div class="tkInd" data-no-i18n>' +
-      '<div class="tkPropias">' + TI.propias.map(function (p) { return letra(p[0]); }).join('') +
-      TI.marcas.map(function (p) { return '<button type="button" data-k="marca:' + p[0] + '" class="tkMarca" title="' + p[2] + '" aria-label="' + p[2] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      TI.filas[0].split('').map(letra).join('') +
-      '<span class="tkMedio"></span>' + TI.filas[1].split('').map(letra).join('') + '<span class="tkMedio"></span>' +
-      t('mayus', '⇧', 'tkMayus tkOp' + (may ? ' on' : '')) + TI.filas[2].split('').map(letra).join('') + t('borrar', '⌫', 'tkBorrarL tkOp') +
-      t('modo:123', '123', 'tk123 tkOp') + t('ins:,', ',', 'tkOp') + t('ins: ', TI.nombre, 'tkEspacio') + t('ins:.', '.', 'tkOp') + t('enter', '↵', 'tkEnterL') +
+    var TI = tecladoIndigenaActual(), may = tecladoMCR.mayus, letra = function (ch) { var v = may ? ch.toUpperCase() : ch; return t('letra:' + ch, v); };
+    var nProp = TI.propias.length + TI.marcas.length;
+    cuerpo = '<div class="tkInd" data-no-i18n data-lengua="' + TI.idioma + '">' +
+      '<div class="tkPropias" style="grid-template-columns:repeat(' + nProp + ',1fr)">' + TI.propias.map(letra).join('') +
+      TI.marcas.map(function (p) { return '<button type="button" data-k="marca:' + p[0] + '" class="tkMarca" title="' + p[1] + '" aria-label="' + p[1] + '">◌' + p[0] + '</button>'; }).join('') + '</div>' +
+      FILAS_TECLADO[0].split('').map(letra).join('') +
+      '<span class="tkMedio"></span>' + FILAS_TECLADO[1].split('').map(letra).join('') + '<span class="tkMedio"></span>' +
+      t('mayus', '⇧', 'tkMayus tkOp' + (may ? ' on' : '')) + FILAS_TECLADO[2].split('').map(letra).join('') + t('borrar', '⌫', 'tkBorrarL tkOp') +
+      t('modo:123', '123', 'tk123 tkOp') + t('lenguas', svgIconoPro('globo', 'tkIco'), 'tkGlobo tkOp' + (tecladoMCR.verLenguas ? ' on' : '')) + t('ins:,', ',', 'tkOp') + t('ins: ', TI.nombre, 'tkEspacio') + t('ins:.', '.', 'tkOp') + t('enter', '↵', 'tkEnterL') +
+      (tecladoMCR.verLenguas ? '<div class="tkLenguas" role="menu">' + TECLADOS_INDIGENAS.map(function (x) {
+        return '<button type="button" role="menuitemradio" aria-checked="' + (x === TI) + '" data-k="lengua:' + x.idioma + '" class="' + (x === TI ? 'on' : '') + '"><b>' + x.nombre + '</b><span>' + x.propias.slice(0, 4).concat(x.marcas.slice(0, 2).map(function (p) { return '◌' + p[0]; })).join(' ') + '</span>' + (x === TI ? '<i>✓</i>' : '') + '</button>';
+      }).join('') + '</div>' : '') +
       '</div>';
   } else if (m === 'fx') {
     cuerpo = '<div class="tkFx">' + ['SUMA(', 'PROMEDIO(', 'SI(', 'CONTAR(', 'MAX(', 'MIN(', 'REDONDEAR(', 'BUSCARX(', 'SUMAR.SI(', 'CONTAR.SI(', 'HOY()', 'Y(', 'O(', 'SI.ERROR(', 'TEXTO(', 'BUSCARV(', 'TIPOCAMBIO("venta")', 'ABS('].map(function (f) { return t('ins:' + (f.charAt(0) === '=' ? f : f), f.replace(/\($/, '')); }).join('') +
@@ -59371,7 +59394,7 @@ function pintarTecladoMCR() {
       t('ins:0', '0', 'tkNum tkCero') + t('ins:,', ',', 'tkNum') + extra[3] + '</div>';
   }
   k.innerHTML = modos + cuerpo;
-  k.querySelector('.tkIndBtn').title = 'Teclado ' + TECLADO_INDIGENA.nombre;
+  k.querySelector('.tkIndBtn').title = 'Teclado en lengua indígena (' + tecladoIndigenaActual().nombre + ')';
 }
 function mostrarTecladoMCR(el) {
   tecladoMCR.objetivo = el;
@@ -59402,6 +59425,12 @@ function teclaMCR(cod, boton) {
     pintarTecladoMCR(); if (document.getElementById('tecladoMCR').classList.contains('abierto')) document.documentElement.style.setProperty('--altoTeclado', document.getElementById('tecladoMCR').offsetHeight + 'px');
     return;
   }
+  if (cod === 'lenguas') { tecladoMCR.verLenguas = !tecladoMCR.verLenguas; pintarTecladoMCR(); return; }
+  if (cod.indexOf('lengua:') === 0) {
+    try { localStorage.setItem('mcr_teclado_lengua', cod.slice(7)); } catch (e) {}
+    tecladoMCR.verLenguas = false; pintarTecladoMCR(); aviso('🌐 Teclado ' + tecladoIndigenaActual().nombre); return;
+  }
+  if (tecladoMCR.verLenguas) { tecladoMCR.verLenguas = false; pintarTecladoMCR(); }
   if (cod === 'mayus') { tecladoMCR.mayus = tecladoMCR.mayus ? 0 : 1; pintarTecladoMCR(); return; }
   if (cod === 'cerrar') { if (el) el.blur(); ocultarTecladoMCR(); return; }
   if (cod === 'autosuma') { if (el && el.blur) el.blur(); autoSumar(); return; }
