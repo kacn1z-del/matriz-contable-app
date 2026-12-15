@@ -126,8 +126,9 @@ const dispositivo = page => page.evaluate(() => lbListarDispositivo().then(l => 
   ver('✖ Cerrar libro → No guardar: se descarta y queda el inicio', e.tipo === 'ninguno' && e.a1 === '' && e.inicio, e);
   // Borrar del dispositivo
   await page.evaluate(() => { window.confirmarPro = () => Promise.resolve(true); });
-  await page.click('[data-devborrar]'); await page.waitForTimeout(500);
-  ver('🗑 borra el libro del dispositivo', (await dispositivo(page)).length === 0, await dispositivo(page));
+  await page.click('[data-devmenu]'); await page.waitForTimeout(200);
+  await page.evaluate(() => Array.from(document.querySelectorAll('.lbMenuOp')).find(x => /Borrar de este dispositivo/.test(x.textContent)).click()); await page.waitForTimeout(500);
+  ver('⋯ › 🗑 borra el libro del dispositivo', (await dispositivo(page)).length === 0, await dispositivo(page));
   ver('Sin errores en la página (libro local)', errores.length === 0, errores);
   await ctx.close();
 
