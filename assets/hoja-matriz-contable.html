@@ -1594,6 +1594,10 @@
   .ehBuscador input::placeholder { color: rgba(255,255,255,.55); }
   .ehBuscador select option { color: #111; }
   .ehFila.ehOculta { display: none; }
+  .ehRespaldoBtn { width: 100%; text-align: left; background: none; border: 1px dashed rgba(255,255,255,.28); border-radius: 12px; color: rgba(255,255,255,.85); font-size: 13.5px; padding: 10px 12px; margin: 2px 0 4px; }
+  .ehRespaldoBtn span { color: rgba(255,255,255,.6); }
+  .ehRespaldoBtn.aviso { border-color: #facc15; color: #fde68a; }
+  .lbResp { margin-top: 10px; border: 1px solid #d9e2d3; border-radius: 10px; padding: 10px 12px; background: #fbfdf8; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
   .lbMenu { display: flex; flex-direction: column; gap: 6px; }
   .lbMenuOp { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 11px 12px; border: 1px solid #d9e2d3; border-radius: 10px; background: #fbfdf8; color: #1f2d17; font-size: 15px; }
   .lbMenuOp:active { background: #eef6e7; }
@@ -28264,7 +28268,7 @@ Object.assign(I18N_EN, {"Todo": "All", "Contabilidad": "Accounting", "Finanzas":
 var i18nLang = 'es', i18nRegex = null, i18nObs = null, i18nTocados = [], i18nCola = [], i18nProg = false;
 var I18N_SALTAR = '#sheetTable, #tabsRow, .cell, textarea, input, script, style, [contenteditable], [data-no-i18n], #contactosList, #feHistList';
 // Abrir, guardar y cerrar libros (pantalla de inicio, menú ⋯, Guardar como, compartir)
-Object.assign(I18N_EN, {"En este dispositivo": "On this device", "Sin guardar": "Not saved", "Cerrar libro": "Close workbook", "Abierto": "Open", "Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.": "You haven't saved workbooks on this device yet. Use 💾 Save.", "No se pudo leer la lista": "Could not read the list", "Más opciones del libro": "More workbook options", "🔎 Buscar libros": "🔎 Search workbooks", "Ordenar los libros": "Sort workbooks", "Más recientes": "Most recent", "Por nombre (A-Z)": "By name (A-Z)", "Ningún libro coincide con": "No workbook matches", "Guardar como": "Save as", "💾 Guardar como": "💾 Save as", "Nombre del libro": "Workbook name", "Dónde guardarlo": "Where to save it", "📱 En este dispositivo": "📱 On this device", "Ponele un nombre al libro.": "Give the workbook a name.", "☁️ En la nube (Mis libros) — se guarda solo y lo podés compartir": "☁️ In the cloud (My workbooks) — saves itself and you can share it", "☁️ En la nube (Mis libros) — iniciá sesión con 👤 Cuenta": "☁️ In the cloud (My workbooks) — sign in with 👤 Account", "No se pudo guardar": "Could not save", "¿Guardar los cambios?": "Save changes?", "No guardar": "Don't save", "¿Querés guardar los cambios en": "Do you want to save the changes to", "Si no lo guardás, este libro se pierde.": "If you don't save it, this workbook is lost.", "Si no los guardás, el libro queda como estaba la última vez que lo guardaste.": "If you don't save them, the workbook stays as it was the last time you saved it.", "Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.": "Some changes to this workbook haven't been uploaded to the cloud yet (no connection, or the cloud didn't accept them). If you close it now, those changes are lost.", "Cerrar sin subir": "Close without uploading", "📱 Guardar copia aquí": "📱 Save a copy here", "Autoguardado: Sí": "AutoSave: On", "Autoguardado: No": "AutoSave: Off", "Compartir como Excel": "Share as Excel", "Guardar solo cada cambio (como el Autoguardado de Excel)": "Save every change automatically (like Excel AutoSave)", "Mandar el libro como archivo de Excel por WhatsApp, correo…": "Send the workbook as an Excel file by WhatsApp, email…", "Cerrar el libro e ir al inicio": "Close the workbook and go to the home screen", "Seguir trabajando": "Keep working", "Cambiar nombre": "Rename", "Duplicar": "Duplicate", "Hace una copia en este dispositivo": "Makes a copy on this device", "Copia lo último que guardaste": "Copies what you last saved", "Pasar a la nube": "Move to the cloud", "Se sube a Mis libros y se quita de este dispositivo": "Uploads to My workbooks and removes it from this device", "Iniciá sesión con 👤 Cuenta": "Sign in with 👤 Account", "WhatsApp, correo… o descargar el archivo": "WhatsApp, email… or download the file", "Versiones anteriores": "Previous versions", "Borrar de este dispositivo": "Delete from this device", "Guardar copia en este dispositivo": "Save a copy on this device", "Para usarlo sin internet": "To use it offline", "Compartir con personas": "Share with people", "Para editarlo juntos": "To edit it together", "Borrar de la nube": "Delete from the cloud", "Tu archivo de Matriz Contable está listo": "Your Matriz Contable file is ready", "para mandarlo por WhatsApp, correo u otra app, o descargalo.": "to send it by WhatsApp, email or another app, or download it.", "Este navegador no deja compartir archivos directamente. Descargalo y adjuntalo en WhatsApp o en el correo.": "This browser can't share files directly. Download it and attach it in WhatsApp or email.", "⬇ Descargar": "⬇ Download", "📤 Compartir": "📤 Share", "guardado en este dispositivo": "saved on this device", "Guardado automáticamente": "Saved automatically", "Libro cerrado": "Workbook closed", "Autoguardado activado": "AutoSave on", "se guarda solo": "saves itself", "Autoguardado desactivado: usá 💾 Guardar": "AutoSave off: use 💾 Save", "Abrí o creá un libro primero.": "Open or create a workbook first.", "Los libros de la nube se guardan solos siempre.": "Cloud workbooks always save themselves.", "El nombre no puede quedar vacío.": "The name can't be empty.", "Nuevo nombre del libro:": "New workbook name:", "Preparando el archivo de Excel…": "Preparing the Excel file…", "Archivo compartido": "File shared", "Para guardar en la nube, iniciá sesión con 👤 Cuenta.": "To save to the cloud, sign in with 👤 Account.", "ahora está en la nube": "is now in the cloud", "quedó en este dispositivo": "is now on this device"});
+Object.assign(I18N_EN, {"En este dispositivo": "On this device", "Sin guardar": "Not saved", "Cerrar libro": "Close workbook", "Abierto": "Open", "Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.": "You haven't saved workbooks on this device yet. Use 💾 Save.", "No se pudo leer la lista": "Could not read the list", "Más opciones del libro": "More workbook options", "🔎 Buscar libros": "🔎 Search workbooks", "Ordenar los libros": "Sort workbooks", "Más recientes": "Most recent", "Por nombre (A-Z)": "By name (A-Z)", "Ningún libro coincide con": "No workbook matches", "Guardar como": "Save as", "💾 Guardar como": "💾 Save as", "Nombre del libro": "Workbook name", "Dónde guardarlo": "Where to save it", "📱 En este dispositivo": "📱 On this device", "Ponele un nombre al libro.": "Give the workbook a name.", "☁️ En la nube (Mis libros) — se guarda solo y lo podés compartir": "☁️ In the cloud (My workbooks) — saves itself and you can share it", "☁️ En la nube (Mis libros) — iniciá sesión con 👤 Cuenta": "☁️ In the cloud (My workbooks) — sign in with 👤 Account", "No se pudo guardar": "Could not save", "¿Guardar los cambios?": "Save changes?", "No guardar": "Don't save", "¿Querés guardar los cambios en": "Do you want to save the changes to", "Si no lo guardás, este libro se pierde.": "If you don't save it, this workbook is lost.", "Si no los guardás, el libro queda como estaba la última vez que lo guardaste.": "If you don't save them, the workbook stays as it was the last time you saved it.", "Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.": "Some changes to this workbook haven't been uploaded to the cloud yet (no connection, or the cloud didn't accept them). If you close it now, those changes are lost.", "Cerrar sin subir": "Close without uploading", "📱 Guardar copia aquí": "📱 Save a copy here", "Autoguardado: Sí": "AutoSave: On", "Autoguardado: No": "AutoSave: Off", "Compartir como Excel": "Share as Excel", "Guardar solo cada cambio (como el Autoguardado de Excel)": "Save every change automatically (like Excel AutoSave)", "Mandar el libro como archivo de Excel por WhatsApp, correo…": "Send the workbook as an Excel file by WhatsApp, email…", "Cerrar el libro e ir al inicio": "Close the workbook and go to the home screen", "Seguir trabajando": "Keep working", "Cambiar nombre": "Rename", "Duplicar": "Duplicate", "Hace una copia en este dispositivo": "Makes a copy on this device", "Copia lo último que guardaste": "Copies what you last saved", "Pasar a la nube": "Move to the cloud", "Se sube a Mis libros y se quita de este dispositivo": "Uploads to My workbooks and removes it from this device", "Iniciá sesión con 👤 Cuenta": "Sign in with 👤 Account", "WhatsApp, correo… o descargar el archivo": "WhatsApp, email… or download the file", "Versiones anteriores": "Previous versions", "Borrar de este dispositivo": "Delete from this device", "Guardar copia en este dispositivo": "Save a copy on this device", "Para usarlo sin internet": "To use it offline", "Compartir con personas": "Share with people", "Para editarlo juntos": "To edit it together", "Borrar de la nube": "Delete from the cloud", "Tu archivo de Matriz Contable está listo": "Your Matriz Contable file is ready", "para mandarlo por WhatsApp, correo u otra app, o descargalo.": "to send it by WhatsApp, email or another app, or download it.", "Este navegador no deja compartir archivos directamente. Descargalo y adjuntalo en WhatsApp o en el correo.": "This browser can't share files directly. Download it and attach it in WhatsApp or email.", "⬇ Descargar": "⬇ Download", "📤 Compartir": "📤 Share", "guardado en este dispositivo": "saved on this device", "Guardado automáticamente": "Saved automatically", "Libro cerrado": "Workbook closed", "Autoguardado activado": "AutoSave on", "se guarda solo": "saves itself", "Autoguardado desactivado: usá 💾 Guardar": "AutoSave off: use 💾 Save", "Abrí o creá un libro primero.": "Open or create a workbook first.", "Los libros de la nube se guardan solos siempre.": "Cloud workbooks always save themselves.", "El nombre no puede quedar vacío.": "The name can't be empty.", "Nuevo nombre del libro:": "New workbook name:", "Preparando el archivo de Excel…": "Preparing the Excel file…", "Archivo compartido": "File shared", "Para guardar en la nube, iniciá sesión con 👤 Cuenta.": "To save to the cloud, sign in with 👤 Account.", "ahora está en la nube": "is now in the cloud", "Respaldo de los libros": "Workbook backup", "Respaldo de libros": "Workbook backup", "último": "last", "todavía no hiciste uno": "you haven't made one yet", "📥 Restaurar un respaldo de libros": "📥 Restore a workbook backup", "📥 Restaurar…": "📥 Restore…", "🛟 Hacer respaldo": "🛟 Back up now", "Último respaldo:": "Last backup:", "nunca": "never", "Protegidos": "Protected", ": el navegador no los borra solo.": ": the browser won't delete them on its own.", "Sin proteger": "Not protected", ": el navegador podría borrarlos si falta espacio. Hacé respaldos seguido.": ": the browser could delete them if space runs low. Back up often.", "Este navegador no dice si los protege. Hacé respaldos seguido.": "This browser doesn't say whether it protects them. Back up often.", "Restaurar no borra nada: agrega los libros que falten.": "Restoring deletes nothing: it adds the missing workbooks.", "El libro abierto tiene cambios sin guardar: el respaldo lleva lo último que guardaste.": "The open workbook has unsaved changes: the backup has what you last saved.", "Todavía no hay libros guardados en este dispositivo.": "There are no workbooks saved on this device yet.", "Armando el respaldo…": "Building the backup…", "Respaldo listo": "Backup ready", "No se pudo restaurar": "Could not restore", "libros restaurados": "workbooks restored", "libro restaurado": "workbook restored", "quedó en este dispositivo": "is now on this device"});
 function i18nNorm(s) { return s.replace(/\s+/g, ' ').trim(); }
 function i18nConstruirRegex() {
   var claves = Object.keys(I18N_EN).filter(function (k) { return k.length >= 8 && I18N_EN[k] !== k && /[ (]/.test(k); });
@@ -39216,7 +39220,7 @@ function ehRender() {
   var ordenHome = ehLeer('mcr_home_orden', 'fecha');
   html += '<div class="ehBuscador"><input id="ehBuscar" type="search" placeholder="🔎 Buscar libros" autocomplete="off" value="' + escHtml(ehBuscarTexto) + '">' +
     '<select id="ehOrden" title="Ordenar los libros"><option value="fecha"' + (ordenHome === 'fecha' ? ' selected' : '') + '>Más recientes</option><option value="nombre"' + (ordenHome === 'nombre' ? ' selected' : '') + '>Por nombre (A-Z)</option></select></div>';
-  html += '<div class="ehTitulo">En este dispositivo</div><div id="ehDispositivo" class="ehLista"><div class="ehNota">Buscando…</div></div>';
+  html += '<div class="ehTitulo">En este dispositivo</div><div id="ehDispositivo" class="ehLista"><div class="ehNota">Buscando…</div></div><div id="ehRespaldo"></div>';
 
   if (!currentUser) {
     html += '<div class="ehTitulo">Recientes</div>' +
@@ -39285,6 +39289,7 @@ function ehRender() {
   if (chk) chk.addEventListener('change', function () { ehGuardar('mcr_home_al_abrir', chk.checked ? '1' : '0'); });
   ehAplicarFiltro();
   lbPintarDispositivo();
+  lbPintarRespaldo();
 }
 
 function ehAbrir() {
@@ -39409,7 +39414,10 @@ function lbGuardarDispositivoJson(id, nombre, json, hojas, auto) {
   return lbTx(['info', 'datos'], 'readwrite', function (tx) {
     tx.objectStore('info').put(info);
     tx.objectStore('datos').put({ id: id, json: json });
-  }).then(function () { return info; });
+  }).then(function () {
+    if (!lbPersistentePedido) { lbPersistentePedido = true; try { lbPedirPersistente(); } catch (e) {} }
+    return info;
+  });
 }
 function lbLeerInfo(id) {
   return lbTx(['info'], 'readonly', function (tx) { return tx.objectStore('info').get(id); });
@@ -39914,6 +39922,162 @@ function lbOfrecerArchivo(filename, base64, mime) {
       .catch(function (e) { if (!e || e.name !== 'AbortError') { lbEstado('No se pudo compartir; se descargó el archivo'); descargar(); } });
   } });
   abrirPanel('📤 Tu archivo de Matriz Contable está listo', html, botones);
+}
+
+// ── Respaldo de todos los libros del dispositivo ──
+// El navegador puede borrar lo guardado en el dispositivo si falta espacio o si la app
+// no se usa en semanas. Se le pide que no lo borre (almacenamiento persistente) y se puede
+// bajar un solo archivo con todos los libros y sus versiones para restaurarlos después.
+var LB_RESPALDO_TIPO = 'matriz-contable-libros';
+var lbPersistentePedido = false;
+function lbPedirPersistente() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return Promise.resolve(null);
+    return navigator.storage.persisted().then(function (ya) { return ya || navigator.storage.persist(); }).catch(function () { return null; });
+  } catch (e) { return Promise.resolve(null); }
+}
+function lbEstadoAlmacen() {
+  var st = navigator.storage;
+  return Promise.all([
+    st && st.persisted ? st.persisted().catch(function () { return null; }) : Promise.resolve(null),
+    st && st.estimate ? st.estimate().catch(function () { return null; }) : Promise.resolve(null)
+  ]).then(function (r) { return { protegido: r[0], uso: r[1] && r[1].usage }; });
+}
+function lbLeerTodo() {
+  return lbTx(['info', 'datos'], 'readonly', function (tx) {
+    var a = tx.objectStore('info').getAll(), b = tx.objectStore('datos').getAll();
+    return { get result() { return { info: a.result || [], datos: b.result || [] }; } };
+  });
+}
+function lbArmarRespaldo() {
+  return lbLeerTodo().then(function (t) {
+    var datos = {}, ids = {};
+    t.datos.forEach(function (d) { datos[d.id] = d.json; });
+    var infos = t.info.filter(function (i) { return typeof datos[i.id] === 'string'; });
+    infos.forEach(function (i) { ids[i.id] = 1; });
+    var vers = typeof vdbTx === 'function' ? vdbTx('readonly', function (st) { return st.getAll(); }).catch(function () { return []; }) : Promise.resolve([]);
+    return vers.then(function (l) {
+      var v = (l || []).filter(function (x) { return ids[String(x.libro).replace(/^sello:/, '')]; })
+        .map(function (x) { var c = Object.assign({}, x); delete c.id; return c; });
+      return { tipo: LB_RESPALDO_TIPO, version: 1, fecha: new Date().toISOString(), libros: infos.map(function (i) { return { info: i, json: datos[i.id] }; }), versiones: v };
+    });
+  });
+}
+function lbNombreRespaldo() {
+  var d = new Date(), dos = function (n) { return (n < 10 ? '0' : '') + n; };
+  return 'Libros-MatrizContable-' + d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + '.json';
+}
+function lbHacerRespaldo() {
+  lbEstado('🛟 Armando el respaldo…');
+  lbPedirPersistente();
+  return lbArmarRespaldo().then(function (r) {
+    if (!r.libros.length) { aviso('Todavía no hay libros guardados en este dispositivo.'); return; }
+    var nombre = lbNombreRespaldo(), b64 = utf8ToBase64(JSON.stringify(r));
+    ehGuardar('mcr_ultimo_respaldo', String(Date.now()));
+    if (window.ReactNativeWebView) guardarArchivoNativo(nombre, b64, 'application/json');
+    else lbOfrecerArchivo(nombre, b64, 'application/json');
+    lbEstado('🛟 Respaldo listo: ' + r.libros.length + ' ' + (r.libros.length === 1 ? 'libro' : 'libros'));
+    lbPintarRespaldo();
+  }).catch(function (e) { alert('No se pudo armar el respaldo: ' + (e && e.message || e)); });
+}
+// Restaura un respaldo sin pisar nada: lo que falta se agrega; si ya hay un libro igual,
+// se deja; si hay uno distinto con el mismo id, el del respaldo entra como «(restaurado)».
+function lbRestaurarRespaldo(texto) {
+  var r;
+  try { r = JSON.parse(texto); } catch (e) { r = null; }
+  if (!r || r.tipo !== LB_RESPALDO_TIPO || !Array.isArray(r.libros)) return Promise.reject(new Error('ese archivo no es un respaldo de libros de Matriz Contable'));
+  return lbLeerTodo().then(function (t) {
+    var actuales = {}, mapa = {}, poner = [], cuenta = { nuevos: 0, iguales: 0, copias: 0 };
+    t.datos.forEach(function (d) { actuales[d.id] = d.json; });
+    r.libros.forEach(function (L) {
+      if (!L || !L.info || typeof L.info.id !== 'string' || !L.info.id || typeof L.json !== 'string') return;
+      try { JSON.parse(L.json); } catch (e) { return; }
+      var id = L.info.id;
+      var info = { id: id, nombre: String(L.info.nombre || 'Libro').slice(0, 80), fecha: Number(L.info.fecha) || Date.now(), hojas: Number(L.info.hojas) || 1, tam: L.json.length };
+      if (L.info.auto) info.auto = true;
+      if (actuales[id] === undefined) { cuenta.nuevos++; mapa[id] = id; }
+      else if (actuales[id] === L.json) { cuenta.iguales++; mapa[id] = id; return; }
+      else { info.id = mapa[id] = lbNuevoId(); info.nombre = (info.nombre + ' (restaurado)').slice(0, 90); delete info.auto; cuenta.copias++; }
+      poner.push({ info: info, json: L.json });
+    });
+    return lbTx(['info', 'datos'], 'readwrite', function (tx) {
+      poner.forEach(function (x) { tx.objectStore('info').put(x.info); tx.objectStore('datos').put({ id: x.info.id, json: x.json }); });
+    }).then(function () {
+      if (!Array.isArray(r.versiones) || !r.versiones.length || typeof vdbTx !== 'function') return;
+      return vdbTx('readonly', function (st) { return st.getAll(); }).then(function (l) {
+        var ya = {}, agregar = [];
+        (l || []).forEach(function (x) { ya[x.libro + '|' + x.fecha] = 1; });
+        r.versiones.forEach(function (v) {
+          if (!v || typeof v.libro !== 'string' || !v.fecha) return;
+          var sello = /^sello:/.test(v.libro), destino = mapa[v.libro.replace(/^sello:/, '')];
+          if (!destino) return;
+          var c = Object.assign({}, v); delete c.id; c.libro = (sello ? 'sello:' : '') + destino;
+          if (ya[c.libro + '|' + c.fecha]) return;
+          ya[c.libro + '|' + c.fecha] = 1; agregar.push(c);
+        });
+        if (agregar.length) return vdbTx('readwrite', function (st) { agregar.forEach(function (c) { st.add(c); }); });
+      }).catch(function () {});
+    }).then(function () { lbPedirPersistente(); return cuenta; });
+  });
+}
+function lbElegirRespaldo() {
+  var inp = document.getElementById('lbRespaldoArchivo');
+  if (!inp) {
+    inp = document.createElement('input'); inp.type = 'file'; inp.id = 'lbRespaldoArchivo'; inp.accept = '.json,application/json'; inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var lector = new FileReader();
+      lector.onload = function () {
+        inp.value = '';
+        lbRestaurarRespaldo(String(lector.result)).then(function (c) {
+          var partes = [];
+          if (c.nuevos) partes.push(c.nuevos + ' ' + (c.nuevos === 1 ? 'libro restaurado' : 'libros restaurados'));
+          if (c.copias) partes.push(c.copias + ' como copia «(restaurado)», porque aquí había uno distinto');
+          if (c.iguales) partes.push(c.iguales + ' ya ' + (c.iguales === 1 ? 'estaba' : 'estaban') + ' igual');
+          var msj = partes.length ? partes.join(' · ') : 'El respaldo no traía libros.';
+          lbEstado('📥 ' + msj); aviso('📥 ' + msj);
+          if (document.getElementById('excelHomeOverlay').classList.contains('show')) ehRender();
+        }).catch(function (e) { alert('No se pudo restaurar: ' + (e && e.message || e)); });
+      };
+      lector.onerror = function () { alert('No se pudo leer el archivo.'); };
+      lector.readAsText(f);
+    });
+  }
+  inp.click();
+}
+function lbAbrirRespaldo() {
+  Promise.all([lbListarDispositivo().catch(function () { return []; }), lbEstadoAlmacen()]).then(function (r) {
+    var libros = r[0], est = r[1], ultimo = Number(ehLeer('mcr_ultimo_respaldo', '0'));
+    var tam = libros.reduce(function (t, x) { return t + (x.tam || 0); }, 0), mb = tam / 1048576;
+    var prot = est.protegido === true ? '🛡️ <b>Protegidos</b>: el navegador no los borra solo.'
+      : est.protegido === false ? '⚠️ <b>Sin proteger</b>: el navegador podría borrarlos si falta espacio. Hacé respaldos seguido.'
+      : 'Este navegador no dice si los protege. Hacé respaldos seguido.';
+    var html = '<div class="mcrNota">Un solo archivo con <b>todos los libros de este dispositivo</b> y sus versiones. Guardalo en Drive, en el correo o en la computadora, y restauralo si cambiás de teléfono o si se borran los datos del navegador.</div>' +
+      '<div class="lbResp"><div>📚 <b>' + libros.length + '</b> ' + (libros.length === 1 ? 'libro' : 'libros') + (tam ? ' · ' + (mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(tam / 1024)) + ' KB') : '') + '</div>' +
+      '<div>' + prot + '</div><div>🕘 Último respaldo: <b>' + (ultimo ? ehFecha(ultimo) : 'nunca') + '</b></div></div>' +
+      (libroAbierto.tipo === 'dispositivo' && lbHayCambios() ? '<div class="mcrNota" style="margin-top:8px;">El libro abierto tiene cambios sin guardar: el respaldo lleva lo último que guardaste.</div>' : '') +
+      '<div class="mcrNota" style="margin-top:8px;">Restaurar no borra nada: agrega los libros que falten.</div>';
+    abrirPanel('🛟 Respaldo de los libros', html, [
+      { texto: 'Cerrar' },
+      { texto: '📥 Restaurar…', accion: function () { lbElegirRespaldo(); } },
+      { texto: '🛟 Hacer respaldo', ok: true, accion: function () { setTimeout(lbHacerRespaldo, 0); } }
+    ]);
+  });
+}
+// Fila del inicio, debajo de los libros del dispositivo
+function lbPintarRespaldo() {
+  var c = document.getElementById('ehRespaldo'); if (!c) return;
+  lbListarDispositivo().then(function (l) {
+    if (!l.length) { c.innerHTML = '<button class="ehRespaldoBtn" data-respaldo="1">📥 Restaurar un respaldo de libros</button>'; }
+    else {
+      var ultimo = Number(ehLeer('mcr_ultimo_respaldo', '0')), masNuevo = Math.max.apply(null, l.map(function (x) { return Number(x.fecha) || 0; }));
+      var viejo = !ultimo || (masNuevo > ultimo && Date.now() - ultimo > 30 * 86400000);
+      c.innerHTML = '<button class="ehRespaldoBtn' + (viejo ? ' aviso' : '') + '" data-respaldo="1">🛟 Respaldo de los libros · ' +
+        (ultimo ? '<span>último</span> ' + ehFecha(ultimo) : '<span>todavía no hiciste uno</span>') + '</button>';
+    }
+    c.querySelector('[data-respaldo]').addEventListener('click', lbAbrirRespaldo);
+  }).catch(function () { c.innerHTML = ''; });
 }
 
 // Al arrancar (después de restore): decide qué libro queda abierto
@@ -64781,7 +64945,7 @@ function xlAbrirWeb(url) { try { window.open(url, '_blank', 'noopener'); } catch
 // { fila: [...] } fila compacta · { sel: 'fuente'|'tamano'|'numero' } lista · { t, chk, f } casilla
 var XL_CINTA = [
   ['archivo', [
-    ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { lbAccionNuevo(); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { ehAbrir(); } }, { t: 'Guardar', i: '💾', g: 1, f: function () { lbGuardar(); } }, { t: 'Guardar como', i: '🗂', f: function () { lbGuardarComo(lbNombreVisible() + (libroAbierto.tipo === 'nuevo' ? '' : ' (copia)')); } }, { t: 'Cerrar', i: '✖', f: function () { lbSalirAlInicio(); } }, { t: 'Autoguardado', i: '🔄', f: function () { lbAlternarAuto(); } }, { t: 'Compartir', i: '📤', f: function () { lbCompartirExcel(); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
+    ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { lbAccionNuevo(); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { ehAbrir(); } }, { t: 'Guardar', i: '💾', g: 1, f: function () { lbGuardar(); } }, { t: 'Guardar como', i: '🗂', f: function () { lbGuardarComo(lbNombreVisible() + (libroAbierto.tipo === 'nuevo' ? '' : ' (copia)')); } }, { t: 'Cerrar', i: '✖', f: function () { lbSalirAlInicio(); } }, { t: 'Autoguardado', i: '🔄', f: function () { lbAlternarAuto(); } }, { t: 'Compartir', i: '📤', f: function () { lbCompartirExcel(); } }, { t: 'Respaldo de libros', i: '🛟', f: function () { lbAbrirRespaldo(); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
     ['Guardar y exportar', ['#btnExcelExport!', { t: 'Respaldo en Drive', i: '🗂', g: 1, f: function () { abrirRespaldoDrive(); } }, '#btnPdfReporte', '#btnBackup', '#btnRestore', '#btnExportPDF', '#btnExportD104']],
     ['Imprimir', [{ t: 'Imprimir', i: '🖨', g: 1, f: function () { xlClic('btnImprimir'); } }, { t: 'Imprimir todo el libro', i: '📚', g: 1, f: function () { abrirImprimirLibroX15(); } }]],
     ['Información', [{ t: 'Instalar app', i: '📲', g: 1, f: function () { abrirInstalarAppPwa(); } }, '#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Propiedades', i: 'ℹ️', g: 1, f: function () { abrirPropiedadesLibro(); } }, { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, { t: 'Comprobar rendimiento', i: '⚡', f: function () { abrirRendimientoX11(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
