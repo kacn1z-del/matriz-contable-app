@@ -87,8 +87,8 @@ const versiones = page => page.evaluate(() => vdbListar().then(l => l.map(v => v
   // ── Menú ⋯ de un libro del dispositivo ──
   await menuDe(page, 'Caja');
   const ops = await opciones(page);
-  ver('⋯ ofrece abrir, cambiar nombre, duplicar, pasar a la nube, compartir, versiones y borrar',
-    ['Abrir', 'Cambiar nombre', 'Duplicar', 'Pasar a la nube', 'Compartir como Excel', 'Versiones anteriores', 'Borrar de este dispositivo'].every(t => ops.includes(t)), ops);
+  ver('⋯ ofrece abrir, cambiar nombre, duplicar, pasar a la nube, compartir, versiones y mover a la papelera',
+    ['Abrir', 'Cambiar nombre', 'Duplicar', 'Pasar a la nube', 'Compartir como Excel', 'Versiones anteriores', 'Mover a la papelera'].every(t => ops.includes(t)), ops);
   await page.evaluate(() => { window.__respuesta = 'Caja chica'; });
   await opcion(page, 'Cambiar nombre'); await page.waitForTimeout(500);
   ver('✏️ Cambiar nombre: la lista muestra el nombre nuevo', (await dispositivo(page)).includes('Caja chica') && !(await dispositivo(page)).includes('Caja') && (await filasDispositivo(page)).includes('Caja chica'), await dispositivo(page));
@@ -209,11 +209,11 @@ const versiones = page => page.evaluate(() => vdbListar().then(l => l.map(v => v
   e = await estado(page);
   ver('⋯ › Versiones abre el libro y su historial', e.nombre === 'Caja chica' && /Historial de versiones/.test(e.panel) && await page.evaluate(() => /v-caja/.test(document.getElementById('mcrPanelBody').textContent)), e);
   await boton(page, 'Cerrar');
-  // Borrar un libro borra sus versiones
+  // Mover un libro a la papelera
   await casa(page); await page.waitForTimeout(500);
-  await menuDe(page, 'Caja chica'); await opcion(page, 'Borrar de este dispositivo'); await page.waitForTimeout(600);
+  await menuDe(page, 'Caja chica'); await opcion(page, 'Mover a la papelera'); await page.waitForTimeout(600);
   const quedan = await page.evaluate(() => vdbTx('readonly', st => st.getAll()).then(l => l.map(v => v.nota)));
-  ver('🗑 Borrar un libro también borra sus versiones', !(await dispositivo(page)).includes('Caja chica') && !quedan.includes('v-caja') && quedan.includes('v-bancos'), quedan);
+  ver('🗑 Mover a la papelera lo quita de la lista y conserva sus versiones (para restaurarlo)', !(await dispositivo(page)).includes('Caja chica') && quedan.includes('v-caja') && quedan.includes('v-bancos'), quedan);
   ver('Pasar a la nube sin sesión pide iniciarla', await page.evaluate(() => { let dijo = ''; const a = window.aviso; window.aviso = t => { dijo = t; }; lbPasarANube({ id: 'x', nombre: 'x' }); window.aviso = a; return /iniciá sesión/i.test(dijo); }), null);
   // En inglés
   await page.evaluate(() => { i18nAplicarIdioma('en'); ehAbrir(); });
@@ -234,8 +234,8 @@ const versiones = page => page.evaluate(() => vdbListar().then(l => l.map(v => v
   ver('Nube: cada libro de la nube tiene su ⋯', await filaNube(A.page, 'Compartida'), null);
   await espera(200);
   const opsN = await opciones(A.page);
-  ver('Nube: ⋯ ofrece cambiar nombre, copia en el dispositivo, compartir como Excel y con personas, y borrar',
-    ['Seguir trabajando', 'Cambiar nombre', 'Guardar copia en este dispositivo', 'Compartir como Excel', 'Compartir con personas', 'Borrar de la nube'].every(t => opsN.includes(t)), opsN);
+  ver('Nube: ⋯ ofrece cambiar nombre, copia en el dispositivo, compartir como Excel y con personas, y mover a la papelera',
+    ['Seguir trabajando', 'Cambiar nombre', 'Guardar copia en este dispositivo', 'Compartir como Excel', 'Compartir con personas', 'Mover a la papelera'].every(t => opsN.includes(t)), opsN);
   await A.page.evaluate(() => { window.__respuesta = 'Planilla 2026'; });
   await opcion(A.page, 'Cambiar nombre'); await espera(1200);
   let ea = await estado(A.page);
@@ -250,7 +250,7 @@ const versiones = page => page.evaluate(() => vdbListar().then(l => l.map(v => v
     ehAbrir(); return new Promise(r => setTimeout(() => {
       const f = Array.from(document.querySelectorAll('#excelHomeBody .ehLista .ehFila')).find(x => x.querySelector('[data-nubemenu]'));
       if (!f) return r(false); f.querySelector('[data-nubemenu]').click();
-      setTimeout(() => { const t = Array.from(document.querySelectorAll('.lbMenuOp b')).map(x => x.textContent); cerrarPanel(); r(!t.includes('Cambiar nombre') && !t.includes('Borrar de la nube') && t.includes('Guardar copia en este dispositivo')); }, 200);
+      setTimeout(() => { const t = Array.from(document.querySelectorAll('.lbMenuOp b')).map(x => x.textContent); cerrarPanel(); r(!t.includes('Cambiar nombre') && !t.includes('Mover a la papelera') && t.includes('Guardar copia en este dispositivo')); }, 200);
     }, 1500));
   }), null);
   // Guardar como → dispositivo desde un libro de la nube: deja de estar conectado
@@ -273,12 +273,12 @@ const versiones = page => page.evaluate(() => vdbListar().then(l => l.map(v => v
   ver('…con su contenido', subido && U.nube(server, subido.split('/')[1], 'Hoja1', 'E5') === 'solo aquí', null);
   ver('…ya no está en el dispositivo', !(await dispositivo(A.page)).includes('Planilla local'), await dispositivo(A.page));
   ver('…y se llevó su historial de versiones', JSON.stringify(await versiones(A.page)) === '["v-local"]' && idLocal !== ea.id, await versiones(A.page));
-  // Borrar de la nube desde el ⋯ (el abierto se cierra)
+  // Mover a la papelera desde el ⋯ (el abierto se cierra)
   await A.page.evaluate(() => ehAbrir()); await espera(1500);
   await filaNube(A.page, 'Planilla local'); await espera(200);
-  await opcion(A.page, 'Borrar de la nube'); await espera(2000);
+  await opcion(A.page, 'Mover a la papelera'); await espera(2000);
   ea = await estado(A.page);
-  ver('Nube: 🗑 Borrar de la nube lo quita y cierra el libro si estaba abierto', !subido || (!server[subido] && ea.tipo === 'ninguno'), { existe: !!server[subido], ea });
+  ver('Nube: 🗑 Mover a la papelera lo marca y cierra el libro si estaba abierto', !subido || (server[subido] && server[subido].enPapelera > 0 && ea.tipo === 'ninguno'), { existe: !!server[subido], ea });
   ver('…y la lista del inicio ya no lo muestra', await A.page.evaluate(() => !Array.from(document.querySelectorAll('#excelHomeBody .ehFila')).some(x => x.dataset.nombre === 'Planilla local')), null);
   const errNube = (A.errores || []).filter(x => !/Failed to load resource/.test(x));
   ver('Sin errores en la página (nube)', errNube.length === 0, errNube);
