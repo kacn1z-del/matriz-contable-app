@@ -43,6 +43,8 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   ver('La guía ya explica Solver (capítulo 16)', e.items.length > 0 && /^16\.1 Solver/.test(e.items[0].t), e.items.slice(0, 3));
   e = await buscar('practicar diccionario');
   ver('…y la práctica del diccionario (16.7)', e.items.some(x => /^16\.7 /.test(x.t)) && e.items.some(x => /^17\.7 /.test(x.t)), e.items.map(x => x.t));
+  e = await buscar('autoguardado');
+  ver('…y abrir, guardar y cerrar libros (16.10 y 17.10)', e.items.some(x => /^16\.10 Abrir, guardar y cerrar libros/.test(x.t)) && e.items.some(x => /^17\.10 Opening, saving/.test(x.t)), e.items.map(x => x.t));
   e = await buscar('Sibo');
   ver('Busca sin fijarse en tildes (Sibo → Sibö)', e.items.length > 0 && /Sibö/.test(e.items.map(x => x.t).join(' ')), e.items.slice(0, 2));
   e = await buscar('factura electrónica cabys');
