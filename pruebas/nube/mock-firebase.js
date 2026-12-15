@@ -182,10 +182,11 @@
     settings: function () {}
   };
   var usuario = { uid: U.uid, email: U.email, displayName: U.displayName, getIdToken: function () { return Promise.resolve('token'); } };
+  var avisarSesion = [];
   var authObj = {
     currentUser: usuario,
-    onAuthStateChanged: function (cb) { setTimeout(function () { cb(usuario); }, 0); return function () {}; },
-    signOut: function () { return Promise.resolve(); },
+    onAuthStateChanged: function (cb) { avisarSesion.push(cb); setTimeout(function () { cb(usuario); }, 0); return function () {}; },
+    signOut: function () { authObj.currentUser = null; avisarSesion.forEach(function (cb) { setTimeout(function () { cb(null); }, 0); }); return Promise.resolve(); },
     signInWithEmailAndPassword: function () { return Promise.resolve({ user: usuario }); },
     createUserWithEmailAndPassword: function () { return Promise.resolve({ user: usuario }); },
     sendPasswordResetEmail: function () { return Promise.resolve(); }
