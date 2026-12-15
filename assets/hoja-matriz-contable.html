@@ -28876,6 +28876,133 @@ siboEnviarTexto = function (texto) {
   });
 };
 INSTRUCCIONES_ACCIONES_SIBO += '\nEscribí el JSON de acciones compacto (sin espacios de más) y con un máximo de 10 acciones por respuesta. El contexto trae un resumen de TODAS las hojas: usá los nombres de hoja y de columna exactamente como aparecen ahí.';
+// ── Sibö en modo agente (como el "Agent Mode" de Copilot) ──
+// 1) Sibö arma un plan por etapas y vos lo aprobás. 2) Hace cada etapa: aplica
+// sus cambios, la app revisa el resultado (errores en fórmulas, acciones que
+// no se pudieron) y se lo devuelve. 3) Sibö corrige si hace falta y sigue
+// hasta terminar. Se puede detener en cualquier momento y deshacer todo junto.
+var SB_AGENTE_MAX = 8;
+var sbAgenteActivo = false, sbAgenteCorrida = null;
+function sbErroresEnHojas(hojas) {
+  var out = [], ant = cacheCalculo;
+  try {
+    cacheCalculo = {};
+    hojas.forEach(function (h) {
+      var d = sheetData[h] || {};
+      Object.keys(d).forEach(function (id) {
+        if (out.length >= 12 || typeof d[id] !== 'string' || d[id].charAt(0) !== '=') return;
+        var v = String(computeValueEnHoja(h, id));
+        if (/^#[A-Z¡\/0-9!?_.]+/i.test(v) && v !== '#OCUPADO!') out.push(h + '!' + id + ' ' + textoCorto(d[id], 50) + ' → ' + v);
+      });
+    });
+  } finally { cacheCalculo = ant; }
+  return out;
+}
+function sbHojasDeAcciones(acciones) { var s = {}; acciones.forEach(function (a) { if (a.hoja) s[a.hoja] = 1; if (a.origen) s[a.origen] = 1; }); return Object.keys(s); }
+function sbTarjetaAgente() {
+  var wrap = document.getElementById('siboMessages'), div = document.createElement('div');
+  div.className = 'siboMsgBot sbAgente'; wrap.appendChild(div); wrap.scrollTop = wrap.scrollHeight; return div;
+}
+function sbEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function sbLeerPlan(t) {
+  var lineas = String(t || '').split('\n').map(function (l) { return l.trim(); });
+  var etapas = lineas.filter(function (l) { return /^(\d+[.)-]|[-•*])\s+/.test(l); }).map(function (l) { return l.replace(/^(\d+[.)-]|[-•*])\s+/, '').replace(/\*\*/g, ''); });
+  return etapas.slice(0, 6);
+}
+// Paso 1: el plan
+function sbAgente(pedido) {
+  if (sbAgenteCorrida && sbAgenteCorrida.corriendo) { aviso('Sibö ya está trabajando en otro pedido. Detenelo primero.'); return; }
+  var hist = siboGetHistorial(); hist.push({ user: true, texto: '🤖 ' + sbEsc(pedido) }); siboGuardarHistorial(hist);
+  siboRenderMensaje('🤖 ' + sbEsc(pedido), true);
+  var card = sbTarjetaAgente();
+  card.innerHTML = '<div class="siboAccTit">🤖 Modo agente · armando el plan…</div>';
+  var msg = 'MODO AGENTE. Pedido del usuario: ' + pedido + '\nPrimero armá un PLAN corto de 2 a 6 etapas numeradas (una línea cada una, empezando con "1.") para lograrlo con las acciones de la app. Cada etapa tiene que poder hacerse con un solo bloque de acciones. Todavía NO mandes acciones. Si el pedido no se puede hacer con las acciones de la app, explicalo en una línea y no armes plan.';
+  sbPedir(msg, [], sbContextoLibro()).then(function (data) {
+    var t = extraerAccionesSibo(data.text || '').texto, etapas = sbLeerPlan(t);
+    if (!etapas.length) { card.innerHTML = '<div class="siboAccTit">🤖 Modo agente</div><div>' + sbEsc(t || data.error || 'Sibö no armó un plan.') + '</div>'; return; }
+    card.innerHTML = '<div class="siboAccTit">🤖 Plan de Sibö</div><ol class="sbPlan">' + etapas.map(function (e) { return '<li>' + sbEsc(e) + '</li>'; }).join('') + '</ol>' +
+      '<div class="mcrNota">Sibö va a hacer estos cambios solo, etapa por etapa, y revisar cada resultado. Al final los podés deshacer todos juntos.</div>' +
+      '<div class="siboBotones"><button class="sbIr">▶ Hacerlo</button><button class="sbNo">✕ Cancelar</button></div>';
+    card.querySelector('.sbNo').onclick = function () { card.querySelector('.siboBotones').innerHTML = '<span style="opacity:.6">Cancelado</span>'; };
+    card.querySelector('.sbIr').onclick = function () { sbAgenteCorrer(pedido, etapas, card); };
+    var wrap = document.getElementById('siboMessages'); wrap.scrollTop = wrap.scrollHeight;
+  }).catch(function (e) { card.innerHTML = '<div class="mcrMal">No se pudo hablar con Sibö (' + sbEsc(e && e.message || e) + ').</div>'; });
+}
+// Paso 2: etapa por etapa, revisando y corrigiendo
+function sbAgenteCorrer(pedido, etapas, card) {
+  var c = sbAgenteCorrida = { corriendo: true, aplicadas: 0, vueltas: 0, registro: [], ultimo: null, detener: false };
+  var plan = etapas.map(function (e, i) { return (i + 1) + '. ' + e; }).join('\n');
+  card.innerHTML = '<div class="siboAccTit">🤖 Sibö está trabajando</div><ol class="sbPlan">' + etapas.map(function (e, i) { return '<li data-i="' + i + '">' + sbEsc(e) + ' <span class="sbEst">⏳</span></li>'; }).join('') + '</ol><div class="sbLog"></div>' +
+    '<div class="siboBotones"><button class="sbStop">⏹ Detener</button></div>';
+  var log = card.querySelector('.sbLog'), wrap = document.getElementById('siboMessages');
+  card.querySelector('.sbStop').onclick = function () { c.detener = true; this.disabled = true; this.textContent = 'Deteniendo…'; };
+  var marcar = function (i, s) { var li = card.querySelector('.sbPlan li[data-i="' + i + '"] .sbEst'); if (li) li.textContent = s; };
+  var anotar = function (h) { log.insertAdjacentHTML('beforeend', '<div class="sbPaso">' + h + '</div>'); wrap.scrollTop = wrap.scrollHeight; };
+  var terminar = function (motivo) {
+    c.corriendo = false;
+    var hechos = c.registro.filter(function (r) { return r.hechas.length; }).length, cambios = c.aplicadas > 0;
+    card.querySelector('.siboAccTit').textContent = '🤖 ' + motivo;
+    card.querySelector('.siboBotones').innerHTML = cambios ? '<button class="sbDeshacer">↶ Deshacer todo lo que hizo Sibö</button>' : '';
+    var bd = card.querySelector('.sbDeshacer');
+    if (bd) bd.onclick = function () { for (var u = 0; u < c.aplicadas; u++) undo(); c.aplicadas = 0; bd.outerHTML = '<span style="opacity:.6">Deshecho</span>'; document.getElementById('saveStatus').textContent = '↶ Se deshizo lo que hizo Sibö'; };
+    var h = siboGetHistorial(); h.push({ user: false, texto: '(Modo agente: ' + motivo + '. Etapas con cambios: ' + hechos + '. ' + c.registro.map(function (r) { return r.hechas.join(', '); }).filter(Boolean).join('; ') + ')' }); siboGuardarHistorial(h);
+    document.getElementById('saveStatus').textContent = '🤖 Sibö: ' + motivo;
+  };
+  var etapa = 0;
+  var siguiente = function () {
+    if (c.detener) return terminar('Detenido por vos');
+    if (c.vueltas >= SB_AGENTE_MAX) return terminar('Paré después de ' + SB_AGENTE_MAX + ' vueltas');
+    c.vueltas++;
+    var previo = c.ultimo ? '\nResultado de la vuelta anterior (etapa ' + (c.ultimo.etapa + 1) + '): se aplicó: ' + (c.ultimo.hechas.join('; ') || 'nada') + '. No se aplicó: ' + (c.ultimo.fallas.join('; ') || 'nada') + '. Revisión de la app: ' + (c.ultimo.errores.length ? 'fórmulas con error: ' + c.ultimo.errores.join('; ') : 'sin errores en las fórmulas') + '.' : '';
+    var msg = 'MODO AGENTE. Pedido del usuario: ' + pedido + '\nPlan aprobado:\n' + plan + previo +
+      '\nAhora hacé la etapa ' + (etapa + 1) + ' (o, si en la vuelta anterior algo no se aplicó o quedó con error, corregilo primero). El contexto del libro ya tiene los cambios anteriores. Respondé con UNA línea que diga qué hacés, el bloque de acciones, y al final una línea "ESTADO: SIGUE" si faltan etapas, "ESTADO: CORRIGIENDO" si esta vuelta solo corrige, o "ESTADO: LISTO" si ya está todo hecho y revisado.';
+    anotar('<span class="sbPens">Sibö piensa la etapa ' + (etapa + 1) + '…</span>');
+    sbPedir(msg, [], sbContextoLibro()).then(function (data) {
+      var pens = log.querySelector('.sbPens'); if (pens) pens.remove();
+      if (c.detener) return terminar('Detenido por vos');
+      var ext = extraerAccionesSibo(data.text || ''), texto = ext.texto || '', estado = (/ESTADO:\s*(SIGUE|CORRIGIENDO|LISTO)/i.exec(texto) || [])[1];
+      estado = estado ? estado.toUpperCase() : (ext.acciones ? 'SIGUE' : 'LISTO');
+      var linea = texto.replace(/ESTADO:\s*\w+/ig, '').trim().split('\n')[0] || '';
+      var r = { etapa: etapa, hechas: [], fallas: [], errores: [] };
+      if (ext.acciones) {
+        var antes = sheets.slice(), res = aplicarAccionesSibo(ext.acciones); c.aplicadas++;
+        r.hechas = res.hechas; r.fallas = res.fallas;
+        var tocadas = sbHojasDeAcciones(ext.acciones).concat(sheets.filter(function (h) { return antes.indexOf(h) === -1; })).filter(function (h) { return sheets.indexOf(h) !== -1; });
+        r.errores = sbErroresEnHojas(tocadas.length ? tocadas : [activeSheet]);
+      } else if (sbRespuestaCortada(data.text)) r.fallas.push('la propuesta salió demasiado larga y se cortó; mandá menos acciones por vuelta');
+      c.registro.push(r); c.ultimo = r;
+      anotar('<b>' + (estado === 'CORRIGIENDO' ? '🔧 Corrige' : 'Etapa ' + (etapa + 1)) + ':</b> ' + sbEsc(linea) +
+        (r.hechas.length ? '<br><span class="mcrOk">✔ ' + sbEsc(r.hechas.join(', ')) + '</span>' : '') +
+        (r.fallas.length ? '<br><span class="mcrMal">✕ ' + sbEsc(r.fallas.join('; ')) + '</span>' : '') +
+        (r.errores.length ? '<br><span class="mcrMal">⚠ Quedaron fórmulas con error: ' + sbEsc(r.errores.slice(0, 4).join('; ')) + '</span>' : ''));
+      var bien = !r.fallas.length && !r.errores.length;
+      if (estado !== 'CORRIGIENDO') { marcar(etapa, bien ? '✅' : '⚠️'); if (bien || !ext.acciones) etapa++; }
+      else if (bien) { marcar(etapa, '✅'); etapa++; }
+      if (estado === 'LISTO' && bien) { for (var k = etapa; k < etapas.length; k++) marcar(k, '✅'); return terminar('Listo'); }
+      if (etapa >= etapas.length && bien) return terminar('Listo');
+      setTimeout(siguiente, 150);
+    }).catch(function (e) { var pens = log.querySelector('.sbPens'); if (pens) pens.remove(); anotar('<span class="mcrMal">No se pudo hablar con Sibö (' + sbEsc(e && e.message || e) + ').</span>'); terminar('Se cortó la conexión'); });
+  };
+  siguiente();
+}
+// Botón 🤖 junto al cuadro del chat
+(function () {
+  var fila = document.getElementById('siboInputRow'), inp = document.getElementById('siboInput'); if (!fila || !inp) return;
+  var b = document.createElement('button'); b.id = 'siboAgenteBtn'; b.type = 'button'; b.textContent = '🤖'; b.title = 'Modo agente: Sibö planea, hace los cambios por etapas, los revisa y corrige';
+  fila.insertBefore(b, inp);
+  var ph = inp.placeholder;
+  b.addEventListener('click', function () {
+    sbAgenteActivo = !sbAgenteActivo; b.classList.toggle('on', sbAgenteActivo);
+    inp.placeholder = sbAgenteActivo ? 'Modo agente: pedile un trabajo completo (ej.: armá el control de ventas con totales y gráfico)' : ph;
+    inp.focus();
+  });
+  var enviar = siboEnviarTexto;
+  siboEnviarTexto = function (t) { if (sbAgenteActivo && String(t || '').trim()) return sbAgente(String(t).trim()); return enviar(t); };
+  var st = document.createElement('style');
+  st.textContent = '#siboAgenteBtn{border:1px solid #cfe3c4;background:#f3f9ef;border-radius:50%;width:38px;height:38px;min-width:38px;cursor:pointer;font-size:17px;margin-right:6px}#siboAgenteBtn.on{background:#2d7a0c;border-color:#2d7a0c;box-shadow:0 0 0 3px #2d7a0c33}' +
+    '.sbAgente .sbPlan{margin:6px 0 6px 18px;padding:0}.sbAgente .sbPlan li{margin:2px 0}.sbAgente .sbLog{font-size:.92em;border-top:1px dashed #cfe3c4;margin-top:6px;padding-top:4px}.sbAgente .sbPaso{margin:4px 0}.sbAgente .sbPens{opacity:.7;font-style:italic}';
+  document.head.appendChild(st);
+})();
 // ── 3) "¿Por qué?" en celdas con error ──
 function refsDeFormula(f) {
   var out = [], vistos = {};
