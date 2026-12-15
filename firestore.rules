@@ -143,6 +143,37 @@ service cloud.firestore {
         && (!('fecha' in request.resource.data) || textoDict(request.resource.data, 'fecha', 0, 40));
     }
 
+    // Pronunciación del diccionario: cada persona deja una grabación por palabra.
+    // El id empieza con su uid; solo ella la cambia o la borra. El índice es
+    // liviano (se baja con el diccionario) y el audio se baja al escucharlo.
+    function audioPropio(id) {
+      return conSesion() && id.matches(request.auth.uid + '_[0-9a-f]{16}')
+        && request.resource.data.uid == request.auth.uid;
+    }
+    match /diccionarioAudiosIndice/{id} {
+      allow read: if true;
+      allow create, update: if audioPropio(id)
+        && request.resource.data.keys().hasOnly(['uid', 'idioma', 'clave', 'palabraIndigena', 'palabraEspanol', 'autor', 'seg', 'fecha'])
+        && request.resource.data.idioma in ['bribri', 'cabecar', 'maleku', 'boruca', 'ngabe', 'terraba']
+        && textoDict(request.resource.data, 'clave', 3, 300)
+        && textoDict(request.resource.data, 'palabraIndigena', 1, 120)
+        && textoDict(request.resource.data, 'palabraEspanol', 0, 120)
+        && textoDict(request.resource.data, 'autor', 0, 60) && !request.resource.data.autor.matches('.*@.*')
+        && request.resource.data.seg is number && request.resource.data.seg > 0 && request.resource.data.seg <= 10
+        && textoDict(request.resource.data, 'fecha', 0, 40);
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+    match /diccionarioAudios/{id} {
+      allow read: if true;
+      allow create, update: if audioPropio(id)
+        && request.resource.data.keys().hasOnly(['uid', 'audio', 'fecha'])
+        && request.resource.data.audio is string
+        && request.resource.data.audio.size() <= 300000
+        && request.resource.data.audio.matches('data:audio/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+')
+        && textoDict(request.resource.data, 'fecha', 0, 40);
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
     // Todo lo demás queda cerrado para la app. El servidor (carpeta api/)
     // usa una cuenta de servicio y no pasa por estas reglas
     // (avisosVencimientos, y los cambios de plan que hace PayPal).

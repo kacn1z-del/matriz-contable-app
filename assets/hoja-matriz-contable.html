@@ -1012,6 +1012,39 @@
   #dictSearchRow { padding: 8px 10px; }
   #dictSearchRow input { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cce9ae; box-sizing: border-box; }
   #dictListWrap { flex: 1; overflow-y: auto; padding: 0 10px; }
+  #dictSearchRow { display: flex; gap: 6px; align-items: center; }
+  #dictSearchRow input { flex: 1; min-width: 0; }
+  #dictSearchRow button { flex-shrink: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid #cce9ae; background: #fff; color: #245f09; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .dictItem .dictAud { float: right; display: inline-flex; gap: 4px; margin-left: 6px; }
+  .dictAud button, .dictPlay { border: 1px solid #d9ebcb; background: #fff; border-radius: 999px; padding: 2px 8px; font-size: 13px; cursor: pointer; }
+  .dictAud .dictGrabar { opacity: .55; }
+  .dictAud .dictGrabar:hover { opacity: 1; }
+  .dictPlay.cargando { opacity: .5; }
+  .prCtl { display: flex; gap: 6px; margin-bottom: 8px; }
+  .prCtl select { flex: 1; padding: 7px; border-radius: 8px; border: 1px solid #cce9ae; font-size: 14px; }
+  .prModos { display: flex; gap: 6px; margin-bottom: 8px; }
+  .prModos button { flex: 1; padding: 7px 4px; border-radius: 999px; border: 1px solid #cce9ae; background: #fff; font-size: 13px; cursor: pointer; }
+  .prModos button.activo { background: #2d7a0c; color: #fff; border-color: #2d7a0c; }
+  .prMarcador { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: #4b5563; margin-bottom: 8px; }
+  .prCarta { background: #f7fbf3; border: 1px solid #e0efd3; border-radius: 14px; padding: 14px; text-align: center; }
+  .prPide { font-size: 13px; color: #4b5563; }
+  .prPalabra { font-size: 24px; font-weight: 700; color: #1f2937; margin: 6px 0; word-break: break-word; }
+  .prNota { font-size: 12.5px; color: #6b7280; margin: 4px 0; }
+  .prOpciones { display: grid; gap: 8px; margin-top: 10px; }
+  .prOpcion { padding: 10px; border-radius: 10px; border: 1px solid #cce9ae; background: #fff; font-size: 16px; cursor: pointer; }
+  .prOpcion.bien { background: #dcfce7; border-color: #16a34a; }
+  .prOpcion.mal { background: #fee2e2; border-color: #dc2626; }
+  #prResp { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px; font-size: 18px; border-radius: 10px; border: 1px solid #cce9ae; text-align: center; }
+  .prTeclas { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 8px; }
+  .prTecla { min-width: 36px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; font-size: 17px; cursor: pointer; }
+  .prTecla.marca { color: #245f09; }
+  .prAcciones { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+  .prAcciones button { padding: 8px 14px; border-radius: 10px; border: 1px solid #cce9ae; background: #fff; font-size: 14px; cursor: pointer; }
+  .prAcciones button.ok { background: #2d7a0c; color: #fff; border-color: #2d7a0c; }
+  .prResultado { margin-top: 8px; }
+  .prBien { color: #15803d; font-weight: 700; }
+  .prMal { color: #b91c1c; font-weight: 700; }
+  .prRespuesta { font-size: 20px; font-weight: 700; margin: 4px 0; }
   .dictItem { padding: 8px; border-bottom: 1px solid #eee; }
   .dictLectura { background: #fbfdf8; }
   .dictLectura .dlTitulo { display: flex; align-items: baseline; gap: 6px; width: 100%; border: 0; background: none; padding: 2px 0; font-size: 15px; font-weight: 700; color: #245f09; text-align: left; cursor: pointer; }
@@ -29374,6 +29407,7 @@ document.getElementById('fnClose').addEventListener('click', function () {
 // DICCIONARIO INDÍGENA COLABORATIVO (Firestore compartido)
 // ══════════════════════════════════════════════
 var dictCache = [];      // palabras que la comunidad agregó (Firestore)
+var dictVisibles = [];   // las palabras que se ven ahora en la lista (para 🎙)
 var dictLocal = null;    // vocabulario incluido en la app (se arma la primera vez)
 var dictLangActual = 'todos';
 var DICT_MAX_MOSTRAR = 200;
@@ -29451,6 +29485,7 @@ function dictCargar() {
     });
     dictActualizarTotal();
     dictRenderLista();
+    dictCargarAudios().then(function () { if (Object.keys(dictAudios).length) dictRenderLista(); });
   }).catch(function (err) {
     var aviso = document.getElementById('dictAviso');
     if (aviso) aviso.textContent = 'No se pudieron traer las palabras que agregó la comunidad. ' + (err && err.message ? err.message : '');
@@ -29491,11 +29526,12 @@ function dictRenderLista() {
     wrap.innerHTML = html + '<div class="dictItem">Sin resultados. ¡Sé la primera persona en agregar esta palabra!</div>';
     return;
   }
-  html += filtrado.slice(0, DICT_MAX_MOSTRAR).map(function (w) {
+  dictVisibles = filtrado.slice(0, DICT_MAX_MOSTRAR);
+  html += dictVisibles.map(function (w, i) {
     var meta = dictEsc(DICT_NOMBRES[w.idioma] || w.idioma);
     if (w.notas) meta += ' · ' + dictEsc(w.notas);
     if (!w.incluida) meta += ' · aporte de la comunidad' + (w.autor ? ' (' + dictEsc(w.autor) + ')' : '');
-    return '<div class="dictItem"><b>' + dictEsc(w.palabraIndigena) + '</b> — ' + dictEsc(w.palabraEspanol) +
+    return '<div class="dictItem"><span class="dictAud">' + dictBotonAudioHtml(w) + '<button type="button" class="dictGrabar" data-i="' + i + '" title="Grabar cómo se pronuncia">🎙</button></span><b>' + dictEsc(w.palabraIndigena) + '</b> — ' + dictEsc(w.palabraEspanol) +
       '<div class="meta">' + meta + '</div></div>';
   }).join('');
   if (filtrado.length > DICT_MAX_MOSTRAR) {
@@ -29631,6 +29667,380 @@ document.getElementById('dictAddBtn').addEventListener('click', function () {
     statusEl.textContent = 'No se pudo guardar: ' + (err && err.message ? err.message : 'error desconocido');
   });
 });
+
+// ══════════════════════════════════════════════
+// DICCIONARIO: PRACTICAR, PRONUNCIACIÓN CON AUDIO Y DESCARGAR A EXCEL
+// ══════════════════════════════════════════════
+
+// ── Formas de una palabra (para revisar respuestas) ─────────────
+// «cuiní, yáᵛ cún̈ (haber)» → ['cuiní', 'yáᵛ cún̈']; se quitan los paréntesis.
+function dictFormasDe(texto) {
+  return String(texto || '').replace(/\([^)]*\)/g, ' ').split(/\s*[,;/]\s*/)
+    .map(function (f) { return f.replace(/^[¡¿!?."«»\s]+|[¡¿!?."«»:\s]+$/g, '').replace(/\s+/g, ' ').trim(); })
+    .filter(function (f) { return f && f.length <= 40; });
+}
+function dictNormRespuesta(s) {
+  return dictNorm(s).replace(/[’‘`´]/g, "'").replace(/^(el|la|los|las|un|una|unos|unas) /, '').replace(/[¡¿!?.,;:"«»]/g, '').replace(/\s+/g, ' ').trim();
+}
+function dictRespuestaCorrecta(dada, formas) {
+  var d = dictNormRespuesta(dada); if (!d) return false;
+  return formas.some(function (f) { return dictNormRespuesta(f) === d; });
+}
+
+// ── Palabras para practicar de una lengua ──────────────────────
+var dictPracticaPoolCache = {};
+function dictPracticaPool(idioma) {
+  var todas = dictTodas(), clave = idioma + ':' + todas.length;
+  if (dictPracticaPoolCache[clave]) return dictPracticaPoolCache[clave];
+  var vistos = {}, pool = [];
+  todas.forEach(function (w) {
+    if (w.idioma !== idioma) return;
+    var es = String(w.palabraEspanol || '').trim();
+    if (!es || es.length > 45 || es.split(/\s+/).length > 6) return;
+    var fin = dictFormasDe(w.palabraIndigena), fes = dictFormasDe(es);
+    if (!fin.length || !fes.length) return;
+    var k = dictNorm(es) + '|' + dictNorm(fin[0]);
+    if (vistos[k]) return; vistos[k] = 1;
+    pool.push({ w: w, es: es, formasEs: fes, formasIn: fin, ind: fin.slice(0, 3).join(', ') });
+  });
+  dictPracticaPoolCache = {}; dictPracticaPoolCache[clave] = pool;
+  return pool;
+}
+function dictTeclasDe(idioma) {
+  var t = (typeof TECLADOS_INDIGENAS !== 'undefined' ? TECLADOS_INDIGENAS : []).filter(function (x) { return x.idioma === idioma; })[0];
+  if (!t) return [];
+  return (t.propias || []).map(function (c) { return { c: c, t: c, marca: false }; })
+    .concat((t.marcas || []).map(function (m) { var c = Array.isArray(m) ? m[0] : m; return { c: c, t: '◌' + c, marca: true, titulo: Array.isArray(m) ? m[1] : '' }; }));
+}
+
+var dictPractica = null;
+function dictPracticaMejor(idioma, valor) {
+  var o = {}; try { o = JSON.parse(localStorage.getItem('mcr_practica_mejor') || '{}') || {}; } catch (e) {}
+  if (valor !== undefined) { o[idioma] = valor; try { localStorage.setItem('mcr_practica_mejor', JSON.stringify(o)); } catch (e) {} }
+  return o[idioma] || 0;
+}
+function abrirPracticaDiccionario() {
+  var idioma = dictLangActual !== 'todos' ? dictLangActual : ((dictPractica && dictPractica.idioma) || 'bribri');
+  dictPractica = { idioma: idioma, dir: (dictPractica && dictPractica.dir) || 'es', modo: (dictPractica && dictPractica.modo) || 'elegir', aciertos: 0, intentos: 0, racha: 0, recientes: [], repasar: [], actual: null, respondida: false };
+  var opts = Object.keys(DICT_NOMBRES).map(function (k) { return '<option value="' + k + '"' + (k === idioma ? ' selected' : '') + '>' + DICT_NOMBRES[k] + '</option>'; }).join('');
+  var html = '<div class="prCtl"><select id="prLengua">' + opts + '</select>' +
+    '<select id="prDir"><option value="es">Español → lengua</option><option value="in">Lengua → español</option></select></div>' +
+    '<div class="prModos" role="tablist"><button type="button" data-m="elegir">☑ Elegir</button><button type="button" data-m="escribir">✍ Escribir</button><button type="button" data-m="tarjetas">🃏 Tarjetas</button></div>' +
+    '<div id="prMarcador" class="prMarcador"></div><div id="prCarta" class="prCarta"></div>';
+  abrirPanel('🎯 Practicar el diccionario', html, [{ texto: 'Cerrar' }]);
+  document.getElementById('prDir').value = dictPractica.dir;
+  document.getElementById('prLengua').addEventListener('change', function () { dictPractica.idioma = this.value; dictPracticaReiniciar(); });
+  document.getElementById('prDir').addEventListener('change', function () { dictPractica.dir = this.value; dictPracticaReiniciar(); });
+  document.querySelectorAll('.prModos button').forEach(function (b) {
+    b.addEventListener('click', function () { dictPractica.modo = b.dataset.m; dictPracticaReiniciar(); });
+  });
+  dictPracticaReiniciar();
+}
+function dictPracticaReiniciar() {
+  var P = dictPractica; P.aciertos = 0; P.intentos = 0; P.racha = 0; P.recientes = []; P.repasar = [];
+  document.querySelectorAll('.prModos button').forEach(function (b) { b.classList.toggle('activo', b.dataset.m === P.modo); });
+  dictPracticaSiguiente();
+}
+function dictPracticaElegirPalabra(pool) {
+  var P = dictPractica;
+  // Las que se fallaron vuelven después de 3 preguntas
+  if (P.repasar.length && P.repasar[0].en <= P.intentos) return P.repasar.shift().item;
+  for (var i = 0; i < 40; i++) {
+    var it = pool[Math.floor(Math.random() * pool.length)];
+    if (P.recientes.indexOf(it) === -1) return it;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function dictPracticaMarcador() {
+  var P = dictPractica, m = document.getElementById('prMarcador'); if (!m) return;
+  var mejor = dictPracticaMejor(P.idioma);
+  m.innerHTML = '<span><b>' + P.aciertos + '</b> de ' + P.intentos + ' bien</span><span>Racha <b>' + P.racha + '</b></span><span>Mejor racha en ' + dictEsc(DICT_NOMBRES[P.idioma]) + ': <b>' + mejor + '</b></span>';
+}
+function dictPracticaSiguiente() {
+  var P = dictPractica, carta = document.getElementById('prCarta'); if (!carta) return;
+  var pool = dictPracticaPool(P.idioma);
+  dictPracticaMarcador();
+  if (pool.length < 4) { carta.innerHTML = '<div class="mcrNota">Todavía hay pocas palabras en ' + dictEsc(DICT_NOMBRES[P.idioma]) + ' para practicar.</div>'; return; }
+  var it = dictPracticaElegirPalabra(pool);
+  P.actual = it; P.respondida = false;
+  P.recientes.push(it); if (P.recientes.length > 25) P.recientes.shift();
+  var lengua = DICT_NOMBRES[P.idioma], haciaIn = P.dir === 'es';
+  var pide = haciaIn ? it.es : it.ind;
+  var pregunta = '<div class="prPide">' + (haciaIn ? '¿Cómo se dice en ' + dictEsc(lengua) + '?' : '¿Qué significa en español?') + '</div>' +
+    '<div class="prPalabra"' + (haciaIn ? '' : ' data-no-i18n') + '>' + dictEsc(pide) + '</div>' +
+    (it.w.notas ? '<div class="prNota">' + dictEsc(it.w.notas) + '</div>' : '');
+  var cuerpo = '';
+  if (P.modo === 'elegir') {
+    var opciones = [it], guardia = 0;
+    while (opciones.length < 4 && guardia++ < 200) {
+      var o = pool[Math.floor(Math.random() * pool.length)];
+      var dup = opciones.some(function (x) { return x === o || dictNorm(x.es) === dictNorm(o.es) || dictNorm(x.formasIn[0]) === dictNorm(o.formasIn[0]); });
+      if (!dup) opciones.push(o);
+    }
+    opciones.sort(function () { return Math.random() - 0.5; });
+    cuerpo = '<div class="prOpciones">' + opciones.map(function (o, i) {
+      return '<button type="button" class="prOpcion" data-i="' + i + '"' + (haciaIn ? ' data-no-i18n' : '') + '>' + dictEsc(haciaIn ? o.ind : o.es) + '</button>';
+    }).join('') + '</div>';
+    P.opciones = opciones;
+  } else if (P.modo === 'escribir') {
+    var teclas = haciaIn ? dictTeclasDe(P.idioma) : [];
+    cuerpo = '<input id="prResp" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (haciaIn ? 'Escribí la palabra en ' + dictEsc(lengua) : 'Escribí qué significa') + '">' +
+      (teclas.length ? '<div class="prTeclas">' + teclas.map(function (t, i) { return '<button type="button" class="prTecla' + (t.marca ? ' marca' : '') + '" data-i="' + i + '"' + (t.titulo ? ' title="' + dictEsc(t.titulo) + '"' : '') + '>' + dictEsc(t.t) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="prAcciones"><button type="button" class="ok" id="prRevisar">Revisar</button><button type="button" id="prSaltar">Saltar</button></div>';
+    P.teclas = teclas;
+  } else {
+    cuerpo = '<div class="prAcciones"><button type="button" class="ok" id="prVer">Ver respuesta</button></div>';
+  }
+  carta.innerHTML = pregunta + cuerpo + '<div id="prResultado" class="prResultado"></div>';
+  if (P.modo === 'elegir') {
+    carta.querySelectorAll('.prOpcion').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (P.respondida) return;
+        var bien = P.opciones[+b.dataset.i] === it;
+        carta.querySelectorAll('.prOpcion').forEach(function (x) { if (P.opciones[+x.dataset.i] === it) x.classList.add('bien'); });
+        if (!bien) b.classList.add('mal');
+        dictPracticaResultado(bien);
+      });
+    });
+  } else if (P.modo === 'escribir') {
+    var inp = document.getElementById('prResp');
+    carta.querySelectorAll('.prTecla').forEach(function (b) {
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () {
+        var t = P.teclas[+b.dataset.i], s = inp.selectionStart || inp.value.length, e2 = inp.selectionEnd || s;
+        inp.value = inp.value.slice(0, s) + t.c + inp.value.slice(e2);
+        inp.selectionStart = inp.selectionEnd = s + t.c.length; inp.focus();
+      });
+    });
+    var revisar = function () {
+      if (P.respondida) { dictPracticaSiguiente(); return; }
+      if (!inp.value.trim()) { inp.focus(); return; }
+      dictPracticaResultado(dictRespuestaCorrecta(inp.value, haciaIn ? it.formasIn : it.formasEs));
+    };
+    document.getElementById('prRevisar').addEventListener('click', revisar);
+    document.getElementById('prSaltar').addEventListener('click', function () { if (!P.respondida) dictPracticaResultado(false, true); else dictPracticaSiguiente(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); revisar(); } });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
+  } else {
+    document.getElementById('prVer').addEventListener('click', function () {
+      var r = document.getElementById('prResultado');
+      r.innerHTML = '<div class="prRespuesta"' + (haciaIn ? ' data-no-i18n' : '') + '>' + dictEsc(haciaIn ? it.ind : it.es) + '</div>' + dictBotonAudioHtml(it.w) +
+        '<div class="prAcciones"><button type="button" class="ok" id="prSabia">✓ Me la sabía</button><button type="button" id="prNoSabia">Todavía no</button></div>';
+      this.style.display = 'none';
+      document.getElementById('prSabia').addEventListener('click', function () { dictPracticaContar(true); dictPracticaSiguiente(); });
+      document.getElementById('prNoSabia').addEventListener('click', function () { dictPracticaContar(false); dictPracticaSiguiente(); });
+    });
+  }
+}
+function dictPracticaContar(bien) {
+  var P = dictPractica;
+  P.intentos++;
+  if (bien) { P.aciertos++; P.racha++; if (P.racha > dictPracticaMejor(P.idioma)) dictPracticaMejor(P.idioma, P.racha); }
+  else { P.racha = 0; P.repasar.push({ item: P.actual, en: P.intentos + 3 }); }
+}
+function dictPracticaResultado(bien, salto) {
+  var P = dictPractica, it = P.actual, haciaIn = P.dir === 'es';
+  P.respondida = true; dictPracticaContar(bien); dictPracticaMarcador();
+  var r = document.getElementById('prResultado'); if (!r) return;
+  var resp = haciaIn ? it.ind : it.es;
+  r.innerHTML = (bien ? '<div class="prBien">✓ ¡Bien!</div>' : '<div class="prMal">' + (salto ? 'La respuesta era' : '✗ Era') + '</div>') +
+    '<div class="prRespuesta"' + (haciaIn ? ' data-no-i18n' : '') + '>' + dictEsc(resp) + '</div>' +
+    (!haciaIn || !bien ? '<div class="prNota">' + dictEsc(it.w.palabraIndigena) + ' — ' + dictEsc(it.es) + '</div>' : '') +
+    dictBotonAudioHtml(it.w) +
+    (P.modo === 'escribir' ? '' : '<div class="prAcciones"><button type="button" class="ok" id="prSigue">Siguiente →</button></div>');
+  var rv = document.getElementById('prRevisar'); if (rv) rv.textContent = 'Siguiente →';
+  var sl = document.getElementById('prSaltar'); if (sl) sl.style.display = 'none';
+  var sg = document.getElementById('prSigue'); if (sg) { sg.addEventListener('click', dictPracticaSiguiente); sg.focus(); }
+}
+
+// ── Pronunciación: grabar y escuchar ───────────────────────────
+// Cada persona deja una grabación por palabra. El índice (liviano) se baja
+// con el diccionario; el audio se baja solo cuando alguien lo quiere oír.
+var dictAudios = {};      // clave → [{ id, uid, autor, seg, fecha }]
+var dictAudioDatos = {};  // id → data URL
+var DICT_AUDIO_MAX_SEG = 10, DICT_AUDIO_MAX_CHARS = 300000;
+function dictClaveAudio(w) { return (w.idioma + '|' + dictNorm(w.palabraEspanol).trim() + '|' + dictNorm(w.palabraIndigena).trim()).slice(0, 300); }
+function dictHashCorto(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function dictIdAudio(w, uid) { var c = dictClaveAudio(w); return uid + '_' + dictHashCorto(c) + dictHashCorto(c.split('').reverse().join('')); }
+function dictCargarAudios() {
+  if (!firestoreDB) return Promise.resolve();
+  return firestoreDB.collection('diccionarioAudiosIndice').get().then(function (snap) {
+    dictAudios = {};
+    snap.forEach(function (doc) {
+      var d = doc.data() || {};
+      if (!d.clave) return;
+      (dictAudios[d.clave] = dictAudios[d.clave] || []).push({ id: doc.id, uid: d.uid, autor: dictAutorVisible(d.autor), seg: d.seg || 0, fecha: d.fecha || '' });
+    });
+    Object.keys(dictAudios).forEach(function (k) { dictAudios[k].sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); }); });
+  }).catch(function () {});
+}
+function dictBotonAudioHtml(w) {
+  var lista = dictAudios[dictClaveAudio(w)];
+  if (!lista || !lista.length) return '';
+  return '<button type="button" class="dictPlay" data-clave="' + dictEsc(dictClaveAudio(w)) + '" title="Escuchar cómo se pronuncia">🔊' + (lista.length > 1 ? ' ' + lista.length : '') + '</button>';
+}
+var dictAudioTurno = {};
+function dictReproducir(clave, boton) {
+  var lista = dictAudios[clave]; if (!lista || !lista.length) return;
+  var n = dictAudioTurno[clave] || 0, a = lista[n % lista.length];
+  dictAudioTurno[clave] = n + 1;
+  var tocar = function (src) {
+    try { var au = new Audio(src); au.play().catch(function () {}); } catch (e) {}
+    if (boton) boton.title = 'Grabación' + (a.autor ? ' de ' + a.autor : '') + (lista.length > 1 ? ' (' + ((n % lista.length) + 1) + ' de ' + lista.length + ')' : '');
+  };
+  if (dictAudioDatos[a.id]) { tocar(dictAudioDatos[a.id]); return; }
+  if (!firestoreDB) return;
+  if (boton) boton.classList.add('cargando');
+  firestoreDB.collection('diccionarioAudios').doc(a.id).get().then(function (doc) {
+    if (boton) boton.classList.remove('cargando');
+    var d = doc && doc.exists ? doc.data() : null;
+    if (!d || !d.audio) return;
+    dictAudioDatos[a.id] = d.audio; tocar(d.audio);
+  }).catch(function () { if (boton) boton.classList.remove('cargando'); });
+}
+function dictGrabarPronunciacion(w) {
+  if (!firestoreDB || !currentUser) {
+    abrirPanel('🎙 Pronunciación', '<div class="mcrNota">Iniciá sesión para grabar cómo se pronuncia una palabra. Las grabaciones se comparten con todas las personas que usan el diccionario.</div>', [{ texto: 'Entendido' }]);
+    return;
+  }
+  var id = dictIdAudio(w, currentUser.uid), clave = dictClaveAudio(w);
+  var mia = (dictAudios[clave] || []).filter(function (a) { return a.id === id; })[0];
+  var puede = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  var html = '<div class="prPalabra" data-no-i18n>' + dictEsc(w.palabraIndigena) + '</div><div class="prNota">' + dictEsc(w.palabraEspanol) + ' · ' + dictEsc(DICT_NOMBRES[w.idioma] || w.idioma) + '</div>' +
+    '<div class="mcrNota">Grabá cómo se dice (hasta ' + DICT_AUDIO_MAX_SEG + ' segundos). Lo ideal es que grabe una persona que habla la lengua. La grabación queda a la vista de todas las personas que usan el diccionario.</div>' +
+    (mia ? '<div class="mcrNota">Ya tenés una grabación de esta palabra; si grabás otra, la reemplaza.</div>' : '') +
+    (puede ? '<div class="vozGrabar"><button type="button" class="egAccion" id="dpBtn">⏺ Grabar</button><span id="dpTiempo">0:00</span></div><audio id="dpNueva" controls style="width:100%;display:none"></audio><div id="dpEstado" class="prNota"></div>'
+      : '<div class="mcrNota mcrMal">Este navegador no permite grabar audio. En la app hace falta dar permiso al micrófono.</div>');
+  var nueva = null;
+  var botones = [{ texto: 'Cancelar' }];
+  if (mia) botones.unshift({ texto: '🗑 Borrar mi grabación', accion: function () {
+    var lote = firestoreDB.batch();
+    lote.delete(firestoreDB.collection('diccionarioAudiosIndice').doc(id));
+    lote.delete(firestoreDB.collection('diccionarioAudios').doc(id));
+    lote.commit().then(function () {
+      dictAudios[clave] = (dictAudios[clave] || []).filter(function (a) { return a.id !== id; });
+      if (!dictAudios[clave].length) delete dictAudios[clave];
+      delete dictAudioDatos[id]; dictRenderLista();
+    }).catch(function (e) { alert('No se pudo borrar: ' + (e && e.message || e)); });
+  } });
+  botones.push({ texto: 'Compartir grabación', ok: true, accion: function () {
+    var st = document.getElementById('dpEstado');
+    if (!nueva) { if (st) st.textContent = 'Primero grabá la palabra.'; return false; }
+    if (nueva.data.length > DICT_AUDIO_MAX_CHARS) { if (st) st.textContent = 'La grabación quedó muy pesada. Probá con una más corta.'; return false; }
+    var fecha = new Date().toISOString(), seg = Math.min(DICT_AUDIO_MAX_SEG, Math.round(nueva.seg * 10) / 10) || 0.1;
+    var lote = firestoreDB.batch();
+    lote.set(firestoreDB.collection('diccionarioAudios').doc(id), { uid: currentUser.uid, audio: nueva.data, fecha: fecha });
+    lote.set(firestoreDB.collection('diccionarioAudiosIndice').doc(id), {
+      uid: currentUser.uid, idioma: w.idioma, clave: clave,
+      palabraIndigena: String(w.palabraIndigena).slice(0, 120), palabraEspanol: String(w.palabraEspanol).slice(0, 120),
+      autor: dictNombreAutor(), seg: seg, fecha: fecha
+    });
+    if (st) st.textContent = 'Guardando…';
+    lote.commit().then(function () {
+      var l = (dictAudios[clave] || []).filter(function (a) { return a.id !== id; });
+      l.unshift({ id: id, uid: currentUser.uid, autor: dictNombreAutor(), seg: seg, fecha: fecha });
+      dictAudios[clave] = l; dictAudioDatos[id] = nueva.data;
+      cerrarPanel(); dictRenderLista();
+      var s = document.getElementById('saveStatus'); if (s) s.textContent = '🎙 Gracias: la pronunciación de «' + w.palabraIndigena + '» quedó compartida';
+    }).catch(function (e) {
+      if (st) st.textContent = (e && e.code === 'permission-denied') ? 'No se pudo guardar: la nube todavía no acepta grabaciones (falta publicar las reglas nuevas).' : 'No se pudo guardar: ' + (e && e.message || e);
+    });
+    return false;
+  } });
+  abrirPanel('🎙 Pronunciación', html, botones);
+  if (!puede) return;
+  var rec = null, trozos = [], t0 = 0, reloj = null, stream = null;
+  var btn = document.getElementById('dpBtn'), lbl = document.getElementById('dpTiempo');
+  var parar = function () { if (rec && rec.state !== 'inactive') rec.stop(); clearInterval(reloj); };
+  btn.addEventListener('click', function () {
+    if (rec && rec.state === 'recording') { parar(); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      stream = s; trozos = [];
+      var tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', ''].filter(function (t) { return !t || (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)); })[0];
+      rec = new MediaRecorder(s, Object.assign({ audioBitsPerSecond: 32000 }, tipo ? { mimeType: tipo } : {}));
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) trozos.push(e.data); };
+      rec.onstop = function () {
+        stream.getTracks().forEach(function (tr) { tr.stop(); });
+        var blob = new Blob(trozos, { type: rec.mimeType || 'audio/mp4' }), seg = (Date.now() - t0) / 1000;
+        var fr = new FileReader();
+        fr.onload = function () {
+          nueva = { data: String(fr.result).replace(/^data:([^;,]+)[^,]*,/, 'data:$1;base64,'), seg: seg };
+          var a = document.getElementById('dpNueva'); if (a) { a.src = nueva.data; a.style.display = ''; }
+          if (btn) btn.textContent = '⏺ Grabar de nuevo';
+        };
+        fr.readAsDataURL(blob);
+      };
+      rec.start(); t0 = Date.now(); btn.textContent = '⏹ Detener';
+      reloj = setInterval(function () { var s2 = Math.floor((Date.now() - t0) / 1000); lbl.textContent = '0:' + dosDig(s2); if (s2 >= DICT_AUDIO_MAX_SEG) parar(); }, 250);
+    }).catch(function (e) { alert('No se pudo usar el micrófono (' + (e && e.message || e) + '). Revisá el permiso.'); });
+  });
+  var obs = new MutationObserver(function () { if (!document.getElementById('mcrPanelOv').classList.contains('show')) { parar(); obs.disconnect(); } });
+  obs.observe(document.getElementById('mcrPanelOv'), { attributes: true, attributeFilter: ['class'] });
+}
+
+// ── Descargar el diccionario a Excel ───────────────────────────
+function dictArmarLibroExcel() {
+  var todas = dictTodas(), wb = XLSX.utils.book_new();
+  var enc = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '2D7A0C' } }, alignment: { vertical: 'center' } };
+  var porLengua = {};
+  todas.forEach(function (w) { (porLengua[w.idioma] = porLengua[w.idioma] || []).push(w); });
+  var lenguas = Object.keys(DICT_NOMBRES).filter(function (k) { return porLengua[k] && porLengua[k].length; });
+  // Resumen
+  var filasR = [['Lengua', 'Palabras', 'Incluidas en la app', 'Aportes de la comunidad', 'Con pronunciación']];
+  lenguas.forEach(function (k) {
+    var l = porLengua[k], com = l.filter(function (w) { return !w.incluida; }).length;
+    var aud = l.filter(function (w) { return dictAudios[dictClaveAudio(w)]; }).length;
+    filasR.push([DICT_NOMBRES[k], l.length, l.length - com, com, aud]);
+  });
+  filasR.push(['Total', todas.length, todas.filter(function (w) { return w.incluida; }).length, todas.filter(function (w) { return !w.incluida; }).length, todas.filter(function (w) { return dictAudios[dictClaveAudio(w)]; }).length]);
+  var wsR = XLSX.utils.aoa_to_sheet(filasR);
+  wsR['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 20 }, { wch: 24 }, { wch: 18 }];
+  for (var c = 0; c < 5; c++) { var a = XLSX.utils.encode_cell({ r: 0, c: c }); if (wsR[a]) wsR[a].s = enc; var t = XLSX.utils.encode_cell({ r: filasR.length - 1, c: c }); if (wsR[t]) wsR[t].s = { font: { bold: true } }; }
+  XLSX.utils.book_append_sheet(wb, wsR, 'Resumen');
+  lenguas.forEach(function (k) {
+    var l = porLengua[k].slice().sort(function (a, b) { return a._es.localeCompare(b._es); });
+    var filas = [['Español', DICT_NOMBRES[k], 'Notas', 'Origen', 'Pronunciación']];
+    l.forEach(function (w) {
+      var aud = dictAudios[dictClaveAudio(w)];
+      filas.push([w.palabraEspanol, w.palabraIndigena, w.notas || '', w.incluida ? 'Incluida en la app' : 'Aporte de la comunidad' + (w.autor ? ' (' + w.autor + ')' : ''), aud ? aud.length + ' grabación' + (aud.length === 1 ? '' : 'es') : '']);
+    });
+    var ws = XLSX.utils.aoa_to_sheet(filas);
+    ws['!cols'] = [{ wch: 38 }, { wch: 34 }, { wch: 28 }, { wch: 24 }, { wch: 14 }];
+    ws['!autofilter'] = { ref: 'A1:E' + filas.length };
+    for (var c2 = 0; c2 < 5; c2++) { var a2 = XLSX.utils.encode_cell({ r: 0, c: c2 }); if (ws[a2]) ws[a2].s = enc; }
+    XLSX.utils.book_append_sheet(wb, ws, DICT_NOMBRES[k]);
+  });
+  return wb;
+}
+function dictDescargarExcel() {
+  if (typeof XLSX === 'undefined') { alert('Falta cargar la parte que arma archivos de Excel. Revisá la conexión a internet y probá de nuevo.'); return; }
+  var wb = dictArmarLibroExcel();
+  var b64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', compression: true });
+  var hoy = new Date(), nombre = 'Diccionario-indigena-' + hoy.getFullYear() + '-' + dosDig(hoy.getMonth() + 1) + '-' + dosDig(hoy.getDate()) + '.xlsx';
+  guardarArchivoNativo(nombre, b64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  var s = document.getElementById('saveStatus'); if (s) s.textContent = '⬇ Diccionario descargado: ' + dictTodas().length.toLocaleString('es-CR') + ' palabras, una hoja por lengua';
+}
+
+// ── Botones del diccionario ────────────────────────────────────
+(function () {
+  var fila = document.getElementById('dictSearchRow');
+  if (fila && !document.getElementById('dictPracticarBtn')) {
+    var b1 = document.createElement('button'); b1.type = 'button'; b1.id = 'dictPracticarBtn'; b1.textContent = '🎯 Practicar'; b1.title = 'Practicar palabras de la lengua elegida';
+    var b2 = document.createElement('button'); b2.type = 'button'; b2.id = 'dictExcelBtn'; b2.textContent = '⬇ Excel'; b2.title = 'Descargar todo el diccionario a Excel (una hoja por lengua)';
+    b1.addEventListener('click', abrirPracticaDiccionario);
+    b2.addEventListener('click', dictDescargarExcel);
+    fila.appendChild(b1); fila.appendChild(b2);
+  }
+  // 🔊 y 🎙 en cada palabra
+  document.getElementById('dictList').addEventListener('click', function (e) {
+    var p = e.target.closest('.dictPlay'); if (p) { e.stopPropagation(); dictReproducir(p.dataset.clave, p); return; }
+    var g = e.target.closest('.dictGrabar');
+    if (g && dictVisibles[+g.dataset.i]) { e.stopPropagation(); dictGrabarPronunciacion(dictVisibles[+g.dataset.i]); }
+  });
+  document.addEventListener('click', function (e) {
+    var p = e.target.closest && e.target.closest('#mcrPanelBody .dictPlay'); if (p) dictReproducir(p.dataset.clave, p);
+  });
+})();
 
 // ══════════════════════════════════════════════
 // CLIENTES / PROVEEDORES
