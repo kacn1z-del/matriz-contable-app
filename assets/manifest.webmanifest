@@ -49,5 +49,63 @@
         }
       ]
     }
+  ],
+  "share_target": {
+    "action": "./hoja-matriz-contable.html?compartido=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "archivo",
+          "accept": [
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-excel.sheet.macroEnabled.12",
+            "application/vnd.ms-excel",
+            "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+            "application/vnd.oasis.opendocument.spreadsheet",
+            "text/csv",
+            "application/vnd.apple.numbers",
+            ".csv",
+            ".numbers",
+            ".ods",
+            ".xls",
+            ".xlsb",
+            ".xlsm",
+            ".xlsx",
+            "application/octet-stream"
+          ]
+        }
+      ]
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "./hoja-matriz-contable.html?origen=archivo",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+          ".xlsx"
+        ],
+        "application/vnd.ms-excel.sheet.macroEnabled.12": [
+          ".xlsm"
+        ],
+        "application/vnd.ms-excel": [
+          ".xls"
+        ],
+        "application/vnd.ms-excel.sheet.binary.macroEnabled.12": [
+          ".xlsb"
+        ],
+        "application/vnd.oasis.opendocument.spreadsheet": [
+          ".ods"
+        ],
+        "text/csv": [
+          ".csv"
+        ],
+        "application/vnd.apple.numbers": [
+          ".numbers"
+        ]
+      },
+      "launch_type": "single-client"
+    }
   ]
 }
