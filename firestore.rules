@@ -115,6 +115,40 @@ service cloud.firestore {
       }
     }
 
+    // ── Recepción de facturas ─────────────────────────────────────
+    // El contador crea un enlace por cliente. Quien tenga el enlace ve a
+    // quién le manda las facturas y sube archivos (XML, PDF o imagen), sin
+    // cuenta; no puede ver nada de lo que hay. Solo el contador lista sus
+    // enlaces y lee, marca o borra lo que llegó.
+    // entradas: los datos del archivo (livianos). datos: el archivo en base64.
+    function recepcion(idEnl) { return get(/databases/$(database)/documents/recepciones/$(idEnl)).data; }
+    match /recepciones/{idEnl} {
+      allow get: if true;
+      allow list: if esMio(resource.data.ownerId);
+      allow create: if esMio(request.resource.data.ownerId);
+      allow update: if esMio(resource.data.ownerId) && esMio(request.resource.data.ownerId);
+      allow delete: if esMio(resource.data.ownerId);
+
+      match /entradas/{idArch} {
+        allow create: if recepcion(idEnl).activo == true
+          && request.resource.data.keys().hasOnly(['nombre', 'tipo', 'tam', 'fecha', 'nota', 'estado'])
+          && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 200
+          && request.resource.data.tipo in ['xml', 'pdf', 'imagen']
+          && request.resource.data.tam is int && request.resource.data.tam <= 1000000
+          && request.resource.data.fecha is int
+          && request.resource.data.nota is string && request.resource.data.nota.size() <= 500
+          && request.resource.data.estado == 'nueva';
+        allow read, delete: if esMio(recepcion(idEnl).ownerId);
+        allow update: if esMio(recepcion(idEnl).ownerId) && cambia().hasOnly(['estado']);
+      }
+      match /datos/{idArch} {
+        allow create: if recepcion(idEnl).activo == true
+          && request.resource.data.keys().hasOnly(['datos'])
+          && request.resource.data.datos is string && request.resource.data.datos.size() <= 1000000;
+        allow read, delete: if esMio(recepcion(idEnl).ownerId);
+      }
+    }
+
     // ── Páginas publicadas (se ven sin cuenta) ────────────────────
     match /publicaciones/{idPub} {
       allow read: if true;

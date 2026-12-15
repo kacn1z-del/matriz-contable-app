@@ -125,6 +125,45 @@ async function ver(nombre, prom, debe) {
   await ver('otro NO pausa ni borra', dani.collection('formularios').doc('f1').delete(), false);
   await ver('dueño borra el formulario', beto.collection('formularios').doc('f1').delete(), true);
 
+  // Recepción de facturas
+  const rec = c => c.collection('recepciones').doc('r1');
+  const ent = (o) => Object.assign({ nombre: 'factura.xml', tipo: 'xml', tam: 1200, fecha: Date.now(), nota: '', estado: 'nueva' }, o || {});
+  await ver('contador crea un enlace de recepción', rec(beto).set({ ownerId: 'uB', contador: 'Beto', cliente: 'Ferretería', activo: true, creado: 1 }), true);
+  await ver('NO crea un enlace a nombre de otro', dani.collection('recepciones').doc('r2').set({ ownerId: 'uB', activo: true }), false);
+  await ver('sin cuenta abre el enlace (ve a quién le manda)', rec(nadie).get(), true);
+  await ver('sin cuenta NO lista los enlaces', nadie.collection('recepciones').where('ownerId', '==', 'uB').get(), false);
+  await ver('otro NO lista los enlaces del contador', dani.collection('recepciones').where('ownerId', '==', 'uB').get(), false);
+  await ver('contador lista sus enlaces', beto.collection('recepciones').where('ownerId', '==', 'uB').get(), true);
+  await ver('sin cuenta sube una factura (entrada)', rec(nadie).collection('entradas').doc('a1').set(ent()), true);
+  await ver('…y su archivo (datos)', rec(nadie).collection('datos').doc('a1').set({ datos: 'PD94bWw=' }), true);
+  await ver('sube un PDF y una imagen', Promise.all([rec(nadie).collection('entradas').doc('a2').set(ent({ nombre: 'f.pdf', tipo: 'pdf' })), rec(nadie).collection('entradas').doc('a3').set(ent({ nombre: 'f.jpg', tipo: 'imagen' }))]), true);
+  await ver('NO sube otro tipo de archivo', rec(nadie).collection('entradas').doc('a4').set(ent({ tipo: 'exe' })), false);
+  await ver('NO sube con campos de más', rec(nadie).collection('entradas').doc('a5').set(ent({ ownerId: 'uX' })), false);
+  await ver('NO sube marcada como ya registrada', rec(nadie).collection('entradas').doc('a6').set(ent({ estado: 'registrada' })), false);
+  await ver('NO sube un nombre larguísimo', rec(nadie).collection('entradas').doc('a7').set(ent({ nombre: 'x'.repeat(201) })), false);
+  await ver('NO sube un archivo de más de 1 MB', rec(nadie).collection('datos').doc('a8').set({ datos: 'A'.repeat(1000001) }), false);
+  await ver('NO sube datos con campos de más', rec(nadie).collection('datos').doc('a9').set({ datos: 'x', otro: 1 }), false);
+  await ver('sin cuenta NO pisa un archivo que ya llegó', rec(nadie).collection('datos').doc('a1').set({ datos: 'otro' }), false);
+  await ver('sin cuenta NO pisa una entrada que ya llegó', rec(nadie).collection('entradas').doc('a1').set(ent({ nombre: 'cambiada.xml' })), false);
+  await ver('sin cuenta NO lee lo que llegó', rec(nadie).collection('entradas').get(), false);
+  await ver('sin cuenta NO lee los archivos', rec(nadie).collection('datos').doc('a1').get(), false);
+  await ver('otro con cuenta NO lee lo que llegó', rec(dani).collection('entradas').get(), false);
+  await ver('otro con cuenta NO lee los archivos', rec(dani).collection('datos').doc('a1').get(), false);
+  await ver('otro NO pausa el enlace', rec(dani).update({ activo: false }), false);
+  await ver('contador lee lo que llegó', rec(beto).collection('entradas').get(), true);
+  await ver('contador lee el archivo', rec(beto).collection('datos').doc('a1').get(), true);
+  await ver('contador marca una entrada como registrada', rec(beto).collection('entradas').doc('a1').update({ estado: 'registrada' }), true);
+  await ver('contador NO cambia el nombre de lo que llegó', rec(beto).collection('entradas').doc('a1').update({ nombre: 'otro' }), false);
+  await ver('otro NO marca entradas', rec(dani).collection('entradas').doc('a2').update({ estado: 'registrada' }), false);
+  await ver('otro NO borra lo que llegó', rec(dani).collection('datos').doc('a1').delete(), false);
+  await ver('contador pausa el enlace', rec(beto).update({ activo: false }), true);
+  await ver('pausado: NO entran archivos', rec(nadie).collection('entradas').doc('b1').set(ent()), false);
+  await ver('pausado: NO entran datos', rec(nadie).collection('datos').doc('b1').set({ datos: 'x' }), false);
+  await ver('NO sube a un enlace que no existe', nadie.collection('recepciones').doc('nada').collection('entradas').doc('c1').set(ent()), false);
+  await ver('contador borra lo que llegó', Promise.all(['a1', 'a2', 'a3'].map(id => rec(beto).collection('entradas').doc(id).delete()).concat([rec(beto).collection('datos').doc('a1').delete()])), true);
+  await ver('otro NO borra el enlace', rec(dani).delete(), false);
+  await ver('contador borra el enlace', rec(beto).delete(), true);
+
   // Publicaciones
   await ver('publica un rango', beto.collection('publicaciones').doc('pub1').set({ ownerId: 'uB', titulo: 'Precios', filas: '[]', activo: true }), true);
   await ver('sin cuenta ve la página publicada', nadie.collection('publicaciones').doc('pub1').get(), true);
