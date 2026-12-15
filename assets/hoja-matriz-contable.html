@@ -1850,6 +1850,11 @@ body.modo-oscuro #inspectorPro, body.dark #inspectorPro { --insFondo: #1f2937; }
 #tecladoMCR .tkInd .tkPropias button { grid-column: auto; height: 38px; background: #e6f0df; color: #1f4e3d; font-size: 20px; }
 #tecladoMCR .tkInd .tkPropias .tkMarca { background: #cfe3c2; font-size: 22px; }
 #tecladoMCR .tkInd .tkMedio { grid-column: span 1; visibility: hidden; }
+#tecladoMCR .tkInd .tkSugs { grid-column: span 20; display: flex; gap: 4px; min-height: 40px; align-items: stretch; }
+#tecladoMCR .tkInd .tkSugs .tkSug { grid-column: auto; flex: 1 1 0; min-width: 0; height: 40px; background: #f8fafc; color: #1f2937; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 0 4px; }
+#tecladoMCR .tkInd .tkSugs .tkSug b { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tecladoMCR .tkInd .tkSugs .tkSug small { font-size: 10.5px; color: #64748b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tecladoMCR .tkInd .tkSugs .tkSugVacia { flex: 1; align-self: center; text-align: center; font-size: 12.5px; color: #6b7280; }
 #tecladoMCR .tkInd .tkMayus, #tecladoMCR .tkInd .tkBorrarL { grid-column: span 3; }
 #tecladoMCR .tkInd .tkMayus.on { background: #2d7a0c; color: #fff; }
 #tecladoMCR .tkInd .tk123 { grid-column: span 3; font-size: 15px; font-weight: 600; }
@@ -59689,6 +59694,113 @@ function teclaMCR(cod, boton) {
     var el = e.target; if (!esEditableTeclado(el)) return;
     delete el.dataset.tecladoNativo;
     setTimeout(function () { if (!esEditableTeclado(document.activeElement)) ocultarTecladoMCR(); }, 120);
+  });
+})();
+// ── Sugerencias del diccionario en el teclado indígena ─────────
+// Como las sugerencias de los teclados del teléfono: mientras escribís una
+// palabra, arriba de las letras salen palabras del diccionario de esa lengua
+// que empiezan igual (sin fijarse en tildes, marcas ni mayúsculas). Al tocar
+// una, reemplaza lo que llevabas escrito de esa palabra y deja un espacio.
+var sugTeclado = { idioma: null, lista: null, items: [] };
+function sugListaLengua(idioma) {
+  var todas = typeof dictTodas === 'function' ? dictTodas() : [];
+  if (sugTeclado.idioma === idioma && sugTeclado.lista && sugTeclado.n === todas.length) return sugTeclado.lista;
+  var vistos = {}, lista = [];
+  var add = function (w, es) {
+    w = String(w || '').trim().replace(/[.,;:¿?¡!()"]+$/g, '').replace(/^[.,;:¿?¡!()"]+/g, '');
+    if (!w || w.length > 40) return;
+    var k = w.toLowerCase();
+    if (vistos[k]) { if (es && !vistos[k].es) vistos[k].es = es; return; }
+    var x = { w: w, n: dictNorm(w), es: es || '' }; vistos[k] = x; lista.push(x);
+  };
+  todas.forEach(function (e) {
+    if (e.idioma !== idioma) return;
+    // Una entrada puede traer varias formas separadas por coma ("ajkàchök, á̱ritsök")
+    String(e.palabraIndigena || '').split(/\s*[,;/]\s*/).forEach(function (forma) {
+      var palabras = forma.split(/\s+/);
+      add(forma, palabras.length === 1 ? e.palabraEspanol : '');
+      if (palabras.length > 1) palabras.forEach(function (p) { add(p, ''); });
+    });
+  });
+  sugTeclado.idioma = idioma; sugTeclado.lista = lista; sugTeclado.n = todas.length;
+  return lista;
+}
+// La palabra que se está escribiendo (lo que hay justo antes del cursor)
+function sugTextoAntes(el) {
+  if (!el) return '';
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') return el.value.slice(0, el.selectionStart || 0);
+  var sl = getSelection(); if (!sl.rangeCount || !el.contains(sl.anchorNode)) return '';
+  var r = sl.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(sl.getRangeAt(0).startContainer, sl.getRangeAt(0).startOffset);
+  return r.toString();
+}
+function sugPalabraActual(el) {
+  var m = /[\p{L}\p{M}’'ᵛ]+$/u.exec(sugTextoAntes(el));
+  return m ? m[0] : '';
+}
+function sugBuscar(idioma, pref, max) {
+  var n = dictNorm(pref); if (!n) return [];
+  var lista = sugListaLengua(idioma), out = [];
+  for (var i = 0; i < lista.length; i++) { var x = lista[i]; if (x.n.indexOf(n) === 0 && x.w !== pref) out.push(x); }
+  out.sort(function (a, b) { return (a.w.indexOf(' ') !== -1) - (b.w.indexOf(' ') !== -1) || a.n.length - b.n.length || a.n.localeCompare(b.n); });
+  return out.slice(0, max || 3);
+}
+function pintarSugerenciasTeclado() {
+  var k = document.getElementById('tecladoMCR'), cont = k && k.querySelector('.tkSugs');
+  if (!cont) return;
+  var TI = tecladoIndigenaActual(), pref = sugPalabraActual(tecladoMCR.objetivo);
+  var items = pref ? sugBuscar(TI.idioma, pref, 3) : [];
+  sugTeclado.items = items;
+  if (!items.length) { cont.innerHTML = '<span class="tkSugVacia">' + (pref ? 'Sin sugerencias para «' + escHtml(pref) + '»' : 'Sugerencias del diccionario de ' + escHtml(TI.nombre)) + '</span>'; return; }
+  var may = pref.charAt(0) !== pref.charAt(0).toLowerCase();
+  cont.innerHTML = items.map(function (x, i) {
+    var w = may ? x.w.charAt(0).toUpperCase() + x.w.slice(1) : x.w;
+    return '<button type="button" data-k="sug:' + i + '" class="tkSug"><b>' + escHtml(w) + '</b>' + (x.es ? '<small>' + escHtml(x.es.slice(0, 28)) + '</small>' : '') + '</button>';
+  }).join('');
+}
+// Cambia lo escrito de la palabra por la sugerencia y agrega un espacio
+function elegirSugerenciaTeclado(i) {
+  var x = sugTeclado.items[i], el = tecladoMCR.objetivo; if (!x || !el) return;
+  var pref = sugPalabraActual(el); if (!pref) return;
+  var w = pref.charAt(0) !== pref.charAt(0).toLowerCase() ? x.w.charAt(0).toUpperCase() + x.w.slice(1) : x.w;
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+    var fin = el.selectionStart; el.setRangeText(w + ' ', fin - pref.length, el.selectionEnd, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  } else {
+    var sl = getSelection();
+    // Se selecciona hacia atrás lo escrito de la palabra y se escribe encima
+    var antes = sugTextoAntes(el), total = el.textContent, despues = total.slice(antes.length);
+    el.textContent = antes.slice(0, antes.length - pref.length) + w + ' ' + despues;
+    var nodo = el.firstChild, pos = antes.length - pref.length + w.length + 1;
+    if (nodo) { var r2 = document.createRange(); r2.setStart(nodo, Math.min(pos, nodo.length)); r2.collapse(true); sl.removeAllRanges(); sl.addRange(r2); }
+    el.dataset.editado = '1';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  pintarSugerenciasTeclado();
+}
+(function () {
+  var pintarPrev = pintarTecladoMCR;
+  pintarTecladoMCR = function () {
+    var r = pintarPrev.apply(this, arguments);
+    var ind = document.querySelector('#tecladoMCR .tkInd');
+    if (ind && !ind.querySelector('.tkSugs')) {
+      var s = document.createElement('div'); s.className = 'tkSugs'; s.setAttribute('aria-live', 'polite');
+      ind.insertBefore(s, ind.firstChild);
+      pintarSugerenciasTeclado();
+    }
+    return r;
+  };
+  var teclaPrev = teclaMCR;
+  teclaMCR = function (cod, boton) {
+    if (cod && cod.indexOf('sug:') === 0) { var el = tecladoMCR.objetivo; if (el && document.activeElement !== el) el.focus(); elegirSugerenciaTeclado(parseInt(cod.slice(4), 10)); return; }
+    var r = teclaPrev.apply(this, arguments);
+    if (tecladoMCR.modo === 'ind') pintarSugerenciasTeclado();
+    return r;
+  };
+  // También al escribir con otro teclado o al mover el cursor
+  document.addEventListener('input', function (e) { if (tecladoMCR.modo === 'ind' && e.target === tecladoMCR.objetivo) pintarSugerenciasTeclado(); }, true);
+  document.addEventListener('selectionchange', function () {
+    if (tecladoMCR.modo !== 'ind' || !document.body.classList.contains('tecladoMCR')) return;
+    clearTimeout(sugTeclado.t); sugTeclado.t = setTimeout(pintarSugerenciasTeclado, 60);
   });
 })();
 // Una celda con texto (un nombre, una descripción) se edita con el teclado del teléfono
