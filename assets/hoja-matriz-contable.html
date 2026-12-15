@@ -28731,6 +28731,151 @@ INSTRUCCIONES_ACCIONES_SIBO = INSTRUCCIONES_ACCIONES_SIBO.replace(/\]\]\}\n\]\}\
   'Más reglas: "formato" usa negrita, cursiva, subrayado, relleno y colorLetra (#rrggbb), tamano, alineacion (izquierda|centro|derecha), formatoNumero (moneda|dolares|porcentaje|miles|decimal|fecha|texto o un código de Excel) y bordes. "condicional": regla mayor|mayorIgual|menor|menorIgual|igual|distinto|contiene|vacia|noVacia|formula (valor "=$E2<0") o barras|escala|iconos (sin valor). "ordenar" y "filtrar": las columnas por el nombre del encabezado o por letra; el rango incluye la fila de encabezados; filtrar con "valores" (lista) o "condicion" (">1000", "<>Pagado", "*café*"); {"tipo":"filtrar","hoja":"X","quitar":true} quita el filtro. "grafico": tipoGrafico columnas|lineas|circular|dona|area|agrupadas|dispersion|mapa; valores2 para una segunda serie. "dinamica": nombres exactos de los encabezados de la hoja origen, funcion suma|promedio|contar|max|min. "columna": la fórmula es la de la primera fila de datos y se copia hacia abajo; sin "columna" va a la derecha de los datos. Si no sabés el rango exacto, omití "rango" y se usa toda la zona con datos de la hoja.'
 ].join('\n');
 (function () { var st = document.createElement('style'); st.textContent = '.sbMuestra{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-2px;margin-left:2px}'; document.head.appendChild(st); })();
+// ── Sibö ve todo el libro (resumido) y las instrucciones ya no se pierden ──
+// Antes se mandaban 120 celdas sueltas de la hoja activa y las instrucciones
+// al final, donde el servidor recortaba. Ahora: las instrucciones van con la
+// pregunta (no se recortan) y el contexto va ordenado de lo más importante a
+// lo menos, con un resumen de cada hoja (columnas, totales, ejemplos).
+var SB_MAX_CONTEXTO = 11000;
+function sbTipoValor(v) {
+  if (v === '' || v == null) return '';
+  if (typeof v === 'number') return 'n';
+  var s = String(v).trim();
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) return 'f';
+  if (/^-?[₡$]?\s?-?[\d.,\s]+%?$/.test(s) && !isNaN(parseFloat(s.replace(/[₡$\s]/g, '').replace(/\./g, '').replace(',', '.')))) return 'n';
+  return 't';
+}
+function sbNumero(v) { if (typeof v === 'number') return v; var s = String(v).replace(/[₡$\s%]/g, ''); if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, s.indexOf('.') !== -1 ? '' : '.'); return parseFloat(s); }
+function sbFmt(n) { return Math.abs(n) >= 1000 ? Math.round(n * 100) / 100 : Math.round(n * 10000) / 10000; }
+// Resumen de una hoja: zona, columnas con su tipo y estadísticas, fórmulas de ejemplo y algunas filas
+function sbResumenHoja(h, filasEjemplo) {
+  var z = sbZonaDatos(h);
+  if (!z) return 'Hoja «' + h + '»: vacía.';
+  var d = sheetData[h] || {}, n = z.r2 - z.r1, cols = [], partes = [], ant = cacheCalculo;
+  try {
+    for (var c = z.c1; c <= Math.min(z.c2, z.c1 + 25); c++) {
+      var enc = String(computeValueEnHoja(h, cellId(z.r1, c)) || '').trim(), tipos = { n: 0, t: 0, f: 0 }, nums = [], textos = {}, fechas = [], formula = '';
+      for (var r = z.r1 + 1; r <= Math.min(z.r2, z.r1 + 3000); r++) {
+        var id = cellId(r, c), v = computeValueEnHoja(h, id), t = sbTipoValor(v); if (!t) continue;
+        tipos[t]++;
+        if (t === 'n') nums.push(sbNumero(v)); else if (t === 'f') fechas.push(String(v)); else textos[String(v)] = (textos[String(v)] || 0) + 1;
+        if (!formula && typeof d[id] === 'string' && d[id].charAt(0) === '=') formula = id + ': ' + textoCorto(d[id], 70);
+      }
+      var total = tipos.n + tipos.t + tipos.f, desc = colLetter(c) + ' ' + (enc || '(sin título)');
+      if (!total) desc += ' (vacía)';
+      else if (tipos.n >= tipos.t && tipos.n >= tipos.f) {
+        var s = nums.reduce(function (a, b) { return a + b; }, 0), mn = Math.min.apply(null, nums), mx = Math.max.apply(null, nums);
+        desc += ' (número: suma ' + sbFmt(s) + ', prom ' + sbFmt(s / nums.length) + ', mín ' + sbFmt(mn) + ', máx ' + sbFmt(mx) + ')';
+      } else if (tipos.f >= tipos.t) desc += ' (fecha: ' + fechas[0] + ' … ' + fechas[fechas.length - 1] + ')';
+      else { var ks = Object.keys(textos).sort(function (a, b) { return textos[b] - textos[a]; }); desc += ' (texto, ' + ks.length + ' distintos: ' + ks.slice(0, 6).map(function (k) { return textoCorto(k, 20) + (textos[k] > 1 ? '×' + textos[k] : ''); }).join(', ') + (ks.length > 6 ? '…' : '') + ')'; }
+      if (formula) desc += ' [fórmula ' + formula + ']';
+      cols.push(desc);
+    }
+    partes.push('Hoja «' + h + '» ' + sbTextoRango(z) + ': encabezados en la fila ' + (z.r1 + 1) + ', ' + n + ' fila(s) de datos.');
+    partes.push('Columnas: ' + cols.join(' | ') + (z.c2 > z.c1 + 25 ? ' | …' : ''));
+    var extra = [];
+    if (sheetAutoFiltro[h]) extra.push('tiene filtro en la fila ' + (sheetAutoFiltro[h].fila + 1));
+    if (sheetFreeze[h] && (sheetFreeze[h].row || sheetFreeze[h].col)) extra.push('inmovilizadas ' + sheetFreeze[h].row + ' fila(s)');
+    if ((sheetGraficos[h] || []).length) extra.push((sheetGraficos[h] || []).length + ' gráfico(s)');
+    if ((sheetCondFormats[h] || []).length + (sheetCondFormatsAvanzado[h] || []).length) extra.push('formato condicional');
+    if (sheetPivoteConfig[h]) extra.push('es una tabla dinámica de «' + sheetPivoteConfig[h].origen + '»');
+    if (extra.length) partes.push('Además: ' + extra.join(', ') + '.');
+    if (filasEjemplo) {
+      var ej = [];
+      for (var r2 = z.r1 + 1; r2 <= Math.min(z.r2, z.r1 + filasEjemplo); r2++) {
+        var f = []; for (var c2 = z.c1; c2 <= Math.min(z.c2, z.c1 + 15); c2++) f.push(textoCorto(computeValueEnHoja(h, cellId(r2, c2)), 22));
+        ej.push((r2 + 1) + ': ' + f.join(' | '));
+      }
+      if (ej.length) partes.push('Primeras filas:\n' + ej.join('\n'));
+      if (z.r2 > z.r1 + filasEjemplo) {
+        var fu = []; for (var c3 = z.c1; c3 <= Math.min(z.c2, z.c1 + 15); c3++) fu.push(textoCorto(computeValueEnHoja(h, cellId(z.r2, c3)), 22));
+        partes.push('Última fila ' + (z.r2 + 1) + ': ' + fu.join(' | '));
+      }
+    }
+  } finally { cacheCalculo = ant; }
+  return partes.join('\n');
+}
+function sbContextoLibro() {
+  var bloques = [], extra = '';
+  try { extra = contextoExtraSibo(); } catch (e) {}
+  var lineas = extra.split('\n'), primero = [], despues = [];
+  lineas.forEach(function (l) { if (/^(CATÁLOGO|SALDOS|RESUMEN|Este libro todavía)/.test(l)) despues.push(l); else if (!/^Hojas del libro/.test(l)) primero.push(l); });
+  bloques.push(primero.join('\n'));
+  bloques.push('HOJA ACTIVA\n' + sbResumenHoja(activeSheet, 25));
+  var otras = sheets.filter(function (h) { return h !== activeSheet && sbZonaDatos(h); }), vacias = sheets.filter(function (h) { return !sbZonaDatos(h); });
+  if (otras.length) bloques.push('OTRAS HOJAS\n' + otras.map(function (h) { return sbResumenHoja(h, 3); }).join('\n'));
+  if (vacias.length) bloques.push('Hojas vacías: ' + vacias.join(', '));
+  var nombres = Object.keys(rangosNombrados || {}).slice(0, 30).map(function (k) { var r = rangosNombrados[k]; return (r.nombreXl || r.nombre || k) + (r.esTabla ? ' (tabla)' : '') + ' = ' + r.hoja + '!' + r.from + (r.to && r.to !== r.from ? ':' + r.to : ''); });
+  if (nombres.length) bloques.push('Nombres y tablas: ' + nombres.join('; '));
+  if (despues.length) bloques.push(despues.join('\n'));
+  // De lo más importante a lo menos: si hay que recortar, se va lo último
+  var out = '', i;
+  for (i = 0; i < bloques.length; i++) {
+    var b = bloques[i]; if (!b) continue;
+    if (out.length + b.length + 2 > SB_MAX_CONTEXTO) { out += '\n\n' + b.slice(0, Math.max(0, SB_MAX_CONTEXTO - out.length - 30)) + '…(recortado)'; break; }
+    out += (out ? '\n\n' : '') + b;
+  }
+  return out;
+}
+// ¿La respuesta quedó cortada a mitad del bloque de acciones?
+function sbRespuestaCortada(t) {
+  var s = String(t || ''), i = s.search(/```\s*acciones/i);
+  if (i === -1) return false;
+  return s.indexOf('```', i + 3) === -1;
+}
+// Pide a Sibö; si el servidor corta la respuesta (largo máximo), pide que siga donde quedó (hasta 3 veces)
+function sbPedir(texto, historial, contexto) {
+  var mensaje = texto + '\n\n' + INSTRUCCIONES_ACCIONES_SIBO;
+  var pedir = function (msg, hist) {
+    return fetchViaXHR(SIBO_CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, history: hist, sheetContext: contexto }) })
+      .then(function (r) { return r.json(); });
+  };
+  return pedir(mensaje, historial).then(function (data) {
+    var total = data.text || '', vueltas = 0;
+    var seguir = function () {
+      if (!sbRespuestaCortada(total) || vueltas >= 3) return { text: total, error: data.error };
+      vueltas++;
+      var hist = historial.concat([{ user: true, texto: texto }, { user: false, texto: total }]);
+      return pedir('Tu respuesta anterior se cortó por largo. Continuá EXACTAMENTE desde el último carácter, sin repetir nada, sin saludos y sin explicar: solo el resto del bloque de acciones hasta cerrar ```.', hist).then(function (d2) {
+        var mas = String(d2.text || ''); if (!mas) return { text: total };
+        total += mas.replace(/^\s*```\s*(acciones|json)?\s*/i, ''); return seguir();
+      });
+    };
+    return seguir();
+  });
+}
+// El envío del chat, ahora con el contexto nuevo y la continuación
+siboSnapshotHoja = function () { return sbContextoLibro(); };
+siboEnviarTexto = function (texto) {
+  texto = (texto || '').trim();
+  if (!texto) return;
+  var hist = siboGetHistorial();
+  hist.push({ user: true, texto: texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') });
+  siboRenderMensaje(hist[hist.length - 1].texto, true);
+  siboGuardarHistorial(hist);
+  var wrap = document.getElementById('siboMessages'), typingEl = document.createElement('div');
+  typingEl.className = 'siboMsgBot'; typingEl.id = 'siboTypingIndicator'; typingEl.textContent = 'Sibö está escribiendo...';
+  wrap.appendChild(typingEl); wrap.scrollTop = wrap.scrollHeight;
+  var contexto = ''; try { contexto = sbContextoLibro(); } catch (e) { contexto = 'Hoja activa: ' + activeSheet; }
+  sbPedir(texto, hist.slice(0, -1), contexto).then(function (data) {
+    var el = document.getElementById('siboTypingIndicator'); if (el) el.remove();
+    var respuesta = data.text || siboBuscarRespuesta(texto);
+    var ext = extraerAccionesSibo(respuesta), cortada = sbRespuestaCortada(respuesta);
+    respuesta = ext.texto || (ext.acciones ? 'Esto es lo que propongo:' : respuesta);
+    if (cortada) respuesta = respuesta.replace(/```\s*acciones[\s\S]*$/i, '').trim() + '<br><small class="mcrMal">(La propuesta salió demasiado larga y se cortó. Pedímela en partes, por ejemplo primero el formato y después el gráfico.)</small>';
+    var h2 = siboGetHistorial();
+    h2.push({ user: false, texto: respuesta + (ext.acciones ? ' (propuse ' + ext.acciones.length + ' acción(es) para aplicar)' : '') });
+    siboGuardarHistorial(h2);
+    siboRenderMensaje(respuesta, false);
+    if (ext.acciones) siboMostrarAcciones(ext.acciones); else if (!cortada) siboOfrecerInsertar(respuesta);
+  }).catch(function () {
+    var el = document.getElementById('siboTypingIndicator'); if (el) el.remove();
+    var respuesta = siboBuscarRespuesta(texto) + '<br><small style="opacity:.6">(sin conexión a Sibö IA — respuesta básica)</small>';
+    var h3 = siboGetHistorial(); h3.push({ user: false, texto: respuesta }); siboGuardarHistorial(h3);
+    siboRenderMensaje(respuesta, false);
+  });
+};
+INSTRUCCIONES_ACCIONES_SIBO += '\nEscribí el JSON de acciones compacto (sin espacios de más) y con un máximo de 10 acciones por respuesta. El contexto trae un resumen de TODAS las hojas: usá los nombres de hoja y de columna exactamente como aparecen ahí.';
 // ── 3) "¿Por qué?" en celdas con error ──
 function refsDeFormula(f) {
   var out = [], vistos = {};
