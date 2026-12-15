@@ -5,7 +5,7 @@ const { spawnSync, execSync } = require('child_process');
 const fs = require('fs');
 const real = process.argv[2] === 'real';
 const env = Object.assign({}, process.env, real ? { REAL: '1' } : {});
-const lista = ['p1.js', 'p2.js', 'p3.js', 'p6-estructura.js', 'p7-principal.js', 'p8-deshacer.js', 'p9-deshacer-vivo.js', 'p10-hojas-grandes.js', 'p11-cuadro-nombres.js', 'p12-excel-ida-vuelta.js', 'p13-contrasena.js', 'p20-solver.js', 'p21-menciones.js', 'p22-vista-hoja.js', 'p23-sugerencias-teclado.js', 'p24-teclas-indigenas.js', 'p25-guia.js', 'p26-lectura-bribri.js', 'p27-practica-audio-excel.js', 'p28-cerrar-libros.js', 'p29-libros-mejoras.js', 'p30-respaldo.js', 'p31-papelera.js', '../api/prueba-enviar-aviso.mjs'].concat(real ? ['p4-roles.js'] : []);
+const lista = ['p1.js', 'p2.js', 'p3.js', 'p6-estructura.js', 'p7-principal.js', 'p8-deshacer.js', 'p9-deshacer-vivo.js', 'p10-hojas-grandes.js', 'p11-cuadro-nombres.js', 'p12-excel-ida-vuelta.js', 'p13-contrasena.js', 'p20-solver.js', 'p21-menciones.js', 'p22-vista-hoja.js', 'p23-sugerencias-teclado.js', 'p24-teclas-indigenas.js', 'p25-guia.js', 'p26-lectura-bribri.js', 'p27-practica-audio-excel.js', 'p28-cerrar-libros.js', 'p29-libros-mejoras.js', 'p30-respaldo.js', 'p31-papelera.js', 'p32-abrir-compartido.js', '../api/prueba-enviar-aviso.mjs'].concat(real ? ['p4-roles.js'] : []);
 // La versión que está hoy en main, para ver que también funciona con las reglas
 if (real) {
   try {

@@ -5,7 +5,8 @@
 // - Librerías de CDN, íconos y fuentes: se sirven de la copia y se renuevan
 //   por detrás.
 // - Firebase, Hacienda, Sibö y demás servicios: nunca se guardan (van directo).
-const VERSION = 'matriz-v4';
+const VERSION = 'matriz-v5';
+const COMPARTIDO = 'mcr-compartido';   // archivo que llega de otra app (Compartir → Matriz Contable)
 const BASICOS = ['./hoja-matriz-contable.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +16,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== COMPARTIDO).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -25,6 +26,23 @@ const ESTATICOS = /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.(
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  // Compartir → Matriz Contable (share_target del manifiesto): se guarda el archivo y se abre la app
+  if (req.method === 'POST' && /[?&]compartido=1/.test(req.url)) {
+    e.respondWith((async () => {
+      try {
+        const datos = await req.formData();
+        const f = datos.getAll('archivo').find((x) => x && typeof x === 'object' && x.size);
+        if (f) {
+          const c = await caches.open(COMPARTIDO);
+          await c.put(new URL('__compartido', self.registration.scope).href, new Response(f, {
+            headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Nombre': encodeURIComponent(f.name || 'archivo.xlsx') }
+          }));
+        }
+      } catch (err) {}
+      return Response.redirect(new URL('hoja-matriz-contable.html?compartido=1', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = req.url;
   if (NUNCA.test(url)) return;
