@@ -506,6 +506,7 @@ function crearHostMatriz() {
     estado: function (t) { var s = document.getElementById('saveStatus'); if (s) s.textContent = t ? '📜 ' + t : ''; },
     pantalla: function (si) { vbaRun.pantalla = !!si; if (si) vbaRefrescarSiHaceFalta(false); },
     calcular: function () { if (typeof invalidarCalculoTodo === 'function') invalidarCalculoTodo(); },
+    solver: function (op, a) { if (typeof slvVBA === 'undefined') return 13; var r = slvVBA[op].apply(null, a || []); vbaRefrescarSiHaceFalta(false); return r === undefined ? 0 : r; },
     calculoManual: function () { return typeof calculoManual !== 'undefined' && !!calculoManual; },
     ponerCalculoManual: function (si) { if (typeof calculoManual !== 'undefined') calculoManual = !!si; },
     guardar: function () { autoSave(); },

@@ -520,7 +520,7 @@ async function handler4(req, res) {
     }
     const asunto = String(body.asunto || "\u{1F514} Aviso de Matriz Contable CR").slice(0, 150);
     const texto = String(body.texto || "").slice(0, 3e3);
-    const html = '<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:560px;margin:auto;padding:20px;border:1px solid #e5e7eb;border-radius:14px"><h2 style="margin:0 0 10px;color:#217346">' + escapar2(asunto) + '</h2><pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;color:#1f2937;margin:0">' + escapar2(texto) + '</pre><p style="color:#9ca3af;font-size:12px;margin-top:18px">Este aviso lo configur\xF3 una regla en Matriz Contable CR. El cambio lo hizo ' + escapar2(quien.email) + ".</p></div>";
+    const html = '<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:560px;margin:auto;padding:20px;border:1px solid #e5e7eb;border-radius:14px"><h2 style="margin:0 0 10px;color:#217346">' + escapar2(asunto) + '</h2><pre style="white-space:pre-wrap;font-family:inherit;font-size:15px;color:#1f2937;margin:0">' + escapar2(texto) + '</pre><p style="color:#9ca3af;font-size:12px;margin-top:18px">' + (body.tipo === "mencion" ? escapar2(quien.email) + " te mencion\xF3 en un comentario de Matriz Contable CR. Abr\xED la matriz y busc\xE1 el comentario en \u{1F4AC} Comentarios \u2192 @ Para m\xED." : "Este aviso lo configur\xF3 una regla en Matriz Contable CR. El cambio lo hizo " + escapar2(quien.email) + ".") + "</p></div>";
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
