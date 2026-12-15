@@ -1018,6 +1018,9 @@
   .dictLectura .dlTitulo small { font-weight: 500; color: #6b8f48; }
   .dictLectura .dlTitulo span { margin-left: auto; font-size: 11px; color: #6b8f48; }
   .dictLectura .dlTexto p { margin: 8px 0; line-height: 1.9; font-size: 15.5px; }
+  .dictLectura .dlEs { margin: -4px 0 14px; padding-left: 10px; border-left: 3px solid #cfe5bf; color: #4b5563; font-style: italic; font-size: 14px; line-height: 1.6; }
+  .dictLectura .dlVerEs { margin: 6px 0 2px; border: 1px solid #cfe5bf; background: #fff; color: #245f09; border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+  .dictLectura .dlAutores { font-size: 12px; color: #6b7280; margin-top: 4px; }
   .dictLectura .dlPal { border: 0; background: none; padding: 0; font: inherit; color: #9ca3af; cursor: pointer; }
   .dictLectura .dlPal.esta { color: #1f2937; text-decoration: underline dotted #2d7a0c; text-underline-offset: 3px; }
   .dictItem b { color: #2d7a0c; }
@@ -29506,9 +29509,12 @@ function dictRenderLista() {
 // puede tocar: si está en el diccionario, se busca y se ve su significado;
 // si todavía no está, se abre "Agregar palabra" con esa palabra ya puesta.
 var LECTURAS_INDIGENAS = [
-  { idioma: 'bribri', titulo: 'Himno Nacional de Costa Rica', texto: "kákibi bua'ë be' wakwöar buála\nbe' sérmi e' ujtè amé sa' a\nb-kájköltösiê icha manênê rikia\nsurûrû ena wöchka bërë enu\n\nDarêrê dicháne a kanè tsikir ë e' icha\ntö mât wén yök i wö ameat\nb-alar íyök sóswak bèrë wätsemi\nkekràmi daló daléritse ena idolò\n\n¡Kibimi öh íyök bua'ë!\n¡Kibimi öh daléritse ami!\n\nMìka yile ena be' ser bua'e' iawak\nbe'tö be' ká swemi dalóta ena wémês\ntabèchka daló maneuk anikato ie\n\n¡Kibimi öh ká kibi! be' kamulu irné ë\nbua'e' apàbakö ena chekè amé sa'a\nb-kaköltösiê icha manênê rikia\n¡Kané ena bèrë kékra e' sen!" }
+  { idioma: 'bribri', titulo: 'Himno Nacional de Costa Rica', texto: "kákibi bua'ë be' wakwöar buála\nbe' sérmi e' ujtè amé sa' a\nb-kájköltösiê icha manênê rikia\nsurûrû ena wöchka bërë enu\n\nDarêrê dicháne a kanè tsikir ë e' icha\ntö mât wén yök i wö ameat\nb-alar íyök sóswak bèrë wätsemi\nkekràmi daló daléritse ena idolò\n\n¡Kibimi öh íyök bua'ë!\n¡Kibimi öh daléritse ami!\n\nMìka yile ena be' ser bua'e' iawak\nbe'tö be' ká swemi dalóta ena wémês\ntabèchka daló maneuk anikato ie\n\n¡Kibimi öh ká kibi! be' kamulu irné ë\nbua'e' apàbakö ena chekè amé sa'a\nb-kaköltösiê icha manênê rikia\n¡Kané ena bèrë kékra e' sen!",
+    textoEs: "Noble patria, tu hermosa bandera\nexpresión de tu vida nos da;\nbajo el límpido azul de tu cielo\nblanca y pura descansa la paz.\n\nEn la lucha tenaz, de fecunda labor\nque enrojece del hombre la faz,\nconquistaron tus hijos, labriegos sencillos,\neterno prestigio, estima y honor.\n\n¡Salve, oh tierra gentil!\n¡Salve, oh madre de amor!\n\nCuando alguno pretenda tu gloria manchar,\nverás a tu pueblo valiente y viril\nla tosca herramienta en arma trocar.\n\nSalve, oh Patria, tu pródigo suelo\ndulce abrigo y sustento nos da;\nbajo el límpido azul de tu cielo\n¡vivan siempre el trabajo y la paz!",
+    autores: 'Letra: José María Zeledón · Música: Manuel María Gutiérrez' }
 ];
 var dictLecturaAbierta = {};
+var dictLecturaEs = true;   // mostrar la versión en español debajo de cada estrofa
 function dictNormLectura(w) { return dictNorm(w).replace(/[’‘`]/g, "'"); }
 function dictFormasLengua(idioma) {
   var formas = {};
@@ -29526,7 +29532,9 @@ function dictPintarLecturas() {
   var formas = dictFormasLengua(dictLangActual);
   var html = lecturas.map(function (L, i) {
     var abierta = !!dictLecturaAbierta[L.idioma + i], conocidas = 0, total = 0, vistas = {};
-    var cuerpo = L.texto.split('\n\n').map(function (estrofa) {
+    var esEstrofas = L.textoEs ? L.textoEs.split('\n\n') : [];
+    var cuerpo = L.texto.split('\n\n').map(function (estrofa, ie) {
+      var trad = (dictLecturaEs && esEstrofas[ie]) ? '<p class="dlEs">' + esEstrofas[ie].split('\n').map(dictEsc).join('<br>') + '</p>' : '';
       return '<p>' + estrofa.split('\n').map(function (linea) {
         return linea.split(/(\s+)/).map(function (tok) {
           if (!tok.trim()) return tok;
@@ -29536,17 +29544,20 @@ function dictPintarLecturas() {
           if (!vistas[k]) { vistas[k] = 1; total++; if (esta) conocidas++; }
           return dictEsc(m[1]) + '<button type="button" class="dlPal' + (esta ? ' esta' : '') + '" data-w="' + dictEsc(w) + '">' + dictEsc(w) + '</button>' + dictEsc(m[3]);
         }).join('');
-      }).join('<br>') + '</p>';
+      }).join('<br>') + '</p>' + trad;
     }).join('');
+    var barraEs = L.textoEs ? '<button type="button" class="dlVerEs">' + (dictLecturaEs ? '🙈 Ocultar el español' : '🇨🇷 Ver en español') + '</button>' : '';
     return '<div class="dictItem dictLectura' + (abierta ? ' abierta' : '') + '" data-i="' + i + '">' +
       '<button type="button" class="dlTitulo">📜 ' + dictEsc(L.titulo) + ' <small>en ' + dictEsc(DICT_NOMBRES[L.idioma] || L.idioma) + '</small><span>' + (abierta ? '▲' : '▼') + '</span></button>' +
-      (abierta ? '<div class="dlTexto" data-no-i18n>' + cuerpo + '</div><div class="meta">' + conocidas + ' de ' + total + ' palabras están en el diccionario. Tocá una subrayada para ver qué significa, o una gris para agregar su significado.</div>' : '') +
+      (abierta ? barraEs + '<div class="dlTexto" data-no-i18n>' + cuerpo + '</div>' + (L.autores ? '<div class="dlAutores">' + dictEsc(L.autores) + '</div>' : '') + '<div class="meta">' + conocidas + ' de ' + total + ' palabras están en el diccionario. Tocá una subrayada para ver qué significa, o una gris para agregar su significado.</div>' : '') +
       '</div>';
   }).join('');
   wrap.insertAdjacentHTML('afterbegin', html);
   wrap.querySelectorAll('.dictLectura').forEach(function (div) {
     var L = lecturas[parseInt(div.dataset.i, 10)], clave = L.idioma + div.dataset.i;
     div.querySelector('.dlTitulo').addEventListener('click', function () { dictLecturaAbierta[clave] = !dictLecturaAbierta[clave]; dictRenderLista(); });
+    var verEs = div.querySelector('.dlVerEs');
+    if (verEs) verEs.addEventListener('click', function () { dictLecturaEs = !dictLecturaEs; dictRenderLista(); });
     div.querySelectorAll('.dlPal').forEach(function (b) {
       b.addEventListener('click', function () {
         var w = b.dataset.w;
