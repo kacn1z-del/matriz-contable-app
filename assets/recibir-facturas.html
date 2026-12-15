@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Enviar facturas · Matriz Contable CR</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef3ea; color: #1f2937; }
+  .caja { max-width: 560px; margin: 0 auto; padding: 22px 18px 40px; }
+  .tarjeta { background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.07); padding: 20px; }
+  h1 { font-size: 21px; margin: 0 0 4px; color: #245f09; }
+  .para { font-size: 15px; color: #374151; margin: 0 0 14px; }
+  .nota { font-size: 13px; color: #4b5563; line-height: 1.45; background: #f6f9f4; border-left: 3px solid #245f09; padding: 8px 10px; border-radius: 6px; margin: 10px 0; }
+  .elegir { display: block; width: 100%; border: 2px dashed #8fb47a; border-radius: 12px; padding: 22px 12px; text-align: center; background: #fbfdf9; cursor: pointer; font-size: 16px; color: #245f09; font-weight: 600; }
+  .elegir.encima { background: #e7f2df; }
+  .elegir small { display: block; font-weight: 400; color: #6b7280; font-size: 12.5px; margin-top: 6px; }
+  #archivo { display: none; }
+  label.campo { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+  textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; }
+  .lista { list-style: none; padding: 0; margin: 12px 0 0; }
+  .lista li { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 13.5px; }
+  .lista li .ic { font-size: 18px; line-height: 1.2; }
+  .lista li .tx { flex: 1; min-width: 0; word-break: break-word; }
+  .lista li small { display: block; color: #6b7280; }
+  .lista li.mal { border-color: #fca5a5; background: #fef2f2; }
+  .lista li.mal small { color: #b91c1c; }
+  .lista li.ok { border-color: #86efac; background: #f0fdf4; }
+  .lista li button { border: 0; background: none; font-size: 16px; cursor: pointer; color: #6b7280; }
+  .enviar { display: block; width: 100%; margin-top: 16px; padding: 14px; font-size: 16px; font-weight: 700; color: #fff; background: #245f09; border: 0; border-radius: 10px; cursor: pointer; }
+  .enviar:disabled { opacity: .55; cursor: default; }
+  .error { color: #b91c1c; font-size: 15px; }
+  .listo { font-size: 46px; text-align: center; }
+  .pie { text-align: center; font-size: 12px; color: #6b7280; margin-top: 16px; }
+  .cargando { text-align: center; color: #6b7280; }
+</style>
+</head>
+<body>
+<div class="caja"><div class="tarjeta" id="t"><div class="cargando">Cargando…</div></div>
+<div class="pie">Hecho con Matriz Contable CR</div></div>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+  var FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBxyfSmdUMUY5d-QHzh2l1qus6GNsr28EI",
+    authDomain: "matriz-contable-cr-app.firebaseapp.com",
+    projectId: "matriz-contable-cr-app",
+    storageBucket: "matriz-contable-cr-app.firebasestorage.app",
+    messagingSenderId: "687675833771",
+    appId: "1:687675833771:web:fe3ff15c4a26ca04c326ee"
+  };
+  var MAX_DATOS = 1000000;      // lo que deja guardar la nube por archivo (en base64)
+  var MAX_ARCHIVOS = 30;
+  var t = document.getElementById('t');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var kb = function (n) { return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; };
+  var colones = function (n) { return '₡' + Number(n || 0).toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var m = /[?&#](?:e=)?([A-Za-z0-9_-]{15,40})/.exec(location.search + location.hash);
+  if (!m) { t.innerHTML = '<div class="error">Este enlace está incompleto. Pedile el enlace de nuevo a tu contador.</div>'; return; }
+  var idEnl = m[1], db;
+  try { firebase.initializeApp(FIREBASE_CONFIG); db = firebase.firestore(); }
+  catch (e) { t.innerHTML = '<div class="error">No se pudo conectar. Revisá tu internet y volvé a abrir el enlace.</div>'; return; }
+  var enl = db.collection('recepciones').doc(idEnl);
+
+  // Lo que dice un XML de Hacienda, solo para mostrárselo a quien lo sube
+  function resumenXml(texto) {
+    try {
+      var doc = new DOMParser().parseFromString(texto, 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) return null;
+      var raiz = doc.documentElement, tx = function (p, n) { var x = p && p.getElementsByTagNameNS('*', n)[0]; return x ? x.textContent.trim() : ''; };
+      var tipo = raiz.localName;
+      if (/MensajeHacienda/.test(tipo)) return { texto: 'Respuesta de Hacienda: ' + (tx(raiz, 'EstadoMensaje') || 'sin estado') };
+      if (!/Factura|Tiquete|NotaCredito|NotaDebito/.test(tipo)) return { texto: 'XML (no parece una factura electrónica)', raro: true };
+      var nombres = { FacturaElectronica: 'Factura', TiqueteElectronico: 'Tiquete', NotaCreditoElectronica: 'Nota de crédito', NotaDebitoElectronica: 'Nota de débito', FacturaElectronicaCompra: 'Factura de compra', FacturaElectronicaExportacion: 'Factura de exportación' };
+      return { texto: (nombres[tipo] || tipo) + ' de ' + (tx(raiz.getElementsByTagNameNS('*', 'Emisor')[0], 'Nombre') || 'emisor sin nombre') + ' · ' + colones(tx(raiz, 'TotalComprobante')) };
+    } catch (e) { return null; }
+  }
+  function leer(file, como) {
+    return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; if (como === 'texto') r.readAsText(file); else r.readAsDataURL(file); });
+  }
+  // Las fotos se achican para que pesen poco y se lean bien
+  function achicarFoto(url) {
+    return new Promise(function (ok) {
+      var im = new Image();
+      im.onload = function () {
+        var lado = 1800, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, lado / Math.max(w, h));
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+        var q = 0.85, out = cv.toDataURL('image/jpeg', q);
+        while (out.length > MAX_DATOS * 0.95 && q > 0.4) { q -= 0.15; out = cv.toDataURL('image/jpeg', q); }
+        ok(out);
+      };
+      im.onerror = function () { ok(null); };
+      im.src = url;
+    });
+  }
+  async function preparar(file) {
+    var n = file.name || 'archivo', tipo = /\.xml$/i.test(n) || /xml/.test(file.type) ? 'xml' : /\.pdf$/i.test(n) || file.type === 'application/pdf' ? 'pdf' : /^image\//.test(file.type) || /\.(jpe?g|png|heic|webp)$/i.test(n) ? 'imagen' : '';
+    var a = { nombre: n.slice(0, 200), tipo: tipo, tam: file.size || 0 };
+    if (!tipo) { a.error = 'Solo se aceptan XML, PDF o fotos.'; return a; }
+    try {
+      if (tipo === 'xml') {
+        var texto = await leer(file, 'texto'), r = resumenXml(texto);
+        if (!r) { a.error = 'No es un XML válido.'; return a; }
+        a.detalle = r.texto;
+        a.datos = btoa(unescape(encodeURIComponent(texto)));
+      } else if (tipo === 'imagen') {
+        var url = await achicarFoto(await leer(file));
+        if (!url) { a.error = 'No se pudo leer la foto (probá con JPG o PNG).'; return a; }
+        a.datos = url.split(',')[1]; a.nombre = a.nombre.replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+      } else {
+        a.datos = String(await leer(file)).split(',')[1] || '';
+      }
+    } catch (e) { a.error = 'No se pudo leer el archivo.'; return a; }
+    if (a.datos.length > MAX_DATOS) { a.error = 'Pesa ' + kb(file.size) + ': el máximo es ' + kb(Math.floor(MAX_DATOS * 3 / 4)) + '. Mandalo por otro medio.'; delete a.datos; }
+    return a;
+  }
+
+  enl.get().then(function (d) {
+    if (!d.exists) { t.innerHTML = '<div class="error">Este enlace ya no existe. Pedile uno nuevo a tu contador.</div>'; return; }
+    var e = d.data();
+    var titulo = '<h1>Enviar facturas</h1><p class="para">Para <b>' + esc(e.contador || 'tu contador') + '</b>' + (e.cliente ? ' · de <b>' + esc(e.cliente) + '</b>' : '') + '</p>';
+    if (!e.activo) { t.innerHTML = titulo + '<div class="error">Este enlace no está recibiendo facturas por ahora.</div>'; return; }
+    var lista = [];
+    var pintar = function () {
+      t.innerHTML = titulo +
+        '<label class="elegir" id="zona" for="archivo">📎 Elegir facturas<small>XML de factura electrónica, PDF o fotos de facturas en papel. Podés elegir varias.</small></label>' +
+        '<input type="file" id="archivo" multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf,image/*">' +
+        '<ul class="lista" id="lista"></ul>' +
+        '<label class="campo" for="nota">Comentario para tu contador (opcional)</label><textarea id="nota" rows="2" maxlength="500" placeholder="Ej: son las compras de noviembre"></textarea>' +
+        '<button type="button" class="enviar" id="enviar" disabled>Enviar</button>' +
+        '<div class="nota">Mandá el <b>XML</b> de cada factura electrónica: es lo que tu contador registra. El PDF y las fotos le sirven para revisar. Solo tu contador ve lo que enviás.</div>';
+      var zona = document.getElementById('zona'), inp = document.getElementById('archivo'), btn = document.getElementById('enviar'), ul = document.getElementById('lista');
+      var dibujar = function () {
+        ul.innerHTML = lista.map(function (a, i) {
+          var ic = a.tipo === 'xml' ? '🧾' : a.tipo === 'pdf' ? '📕' : a.tipo === 'imagen' ? '📷' : '📄';
+          return '<li class="' + (a.error ? 'mal' : a.listo ? 'ok' : '') + '"><span class="ic">' + (a.listo ? '✅' : ic) + '</span><span class="tx">' + esc(a.nombre) +
+            '<small>' + esc(a.error || a.detalle || kb(a.tam)) + (a.listo ? ' · enviado' : '') + '</small></span>' + (a.listo || a.enviando ? '' : '<button type="button" data-i="' + i + '" title="Quitar">✕</button>') + '</li>';
+        }).join('');
+        btn.disabled = !lista.some(function (a) { return a.datos && !a.listo; });
+        ul.querySelectorAll('button').forEach(function (b) { b.onclick = function () { lista.splice(+b.dataset.i, 1); dibujar(); }; });
+      };
+      var agregar = async function (files) {
+        var arr = Array.prototype.slice.call(files || []);
+        for (var i = 0; i < arr.length; i++) {
+          if (lista.length >= MAX_ARCHIVOS) { alert('Se pueden mandar hasta ' + MAX_ARCHIVOS + ' archivos por vez.'); break; }
+          lista.push(await preparar(arr[i])); dibujar();
+        }
+      };
+      inp.onchange = function () { agregar(inp.files).then(function () { inp.value = ''; }); };
+      ['dragenter', 'dragover'].forEach(function (ev) { zona.addEventListener(ev, function (x) { x.preventDefault(); zona.classList.add('encima'); }); });
+      ['dragleave', 'drop'].forEach(function (ev) { zona.addEventListener(ev, function (x) { x.preventDefault(); zona.classList.remove('encima'); }); });
+      zona.addEventListener('drop', function (x) { agregar(x.dataTransfer && x.dataTransfer.files); });
+      btn.onclick = async function () {
+        var nota = document.getElementById('nota').value.trim().slice(0, 500), ok = 0, mal = 0;
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        for (var i = 0; i < lista.length; i++) {
+          var a = lista[i]; if (!a.datos || a.listo) continue;
+          a.enviando = true; dibujar();
+          try {
+            var ref = enl.collection('entradas').doc();
+            // Primero el archivo y después la entrada: el contador solo ve entradas con su archivo ya guardado
+            await enl.collection('datos').doc(ref.id).set({ datos: a.datos });
+            await ref.set({ nombre: a.nombre, tipo: a.tipo, tam: a.tam, fecha: Date.now(), nota: nota, estado: 'nueva' });
+            a.listo = true; delete a.datos; ok++;
+          } catch (er) { a.error = /permission/i.test(String(er && (er.code || er.message))) ? 'El enlace dejó de recibir facturas.' : 'No se pudo enviar. Revisá tu internet.'; delete a.datos; mal++; }
+          a.enviando = false; dibujar();
+        }
+        btn.textContent = 'Enviar';
+        if (ok && !mal) {
+          t.innerHTML = titulo + '<div class="listo">✅</div><p class="para" style="text-align:center">¡Listo! ' + (ok === 1 ? 'Se envió 1 archivo' : 'Se enviaron ' + ok + ' archivos') + ' a ' + esc(e.contador || 'tu contador') + '.</p><button type="button" class="enviar" id="otra">Enviar más facturas</button>';
+          document.getElementById('otra').onclick = function () { lista = []; pintar(); };
+        } else if (mal) { alert(ok + ' enviado(s), ' + mal + ' con problema. Revisá la lista.'); dibujar(); }
+      };
+    };
+    pintar();
+  }).catch(function () { t.innerHTML = '<div class="error">No se pudo abrir el enlace. Revisá tu internet.</div>'; });
+})();
+</script>
+</body>
+</html>
