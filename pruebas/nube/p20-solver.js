@@ -64,6 +64,13 @@ async function abrir(b) {
   ver('Objetivo sin límite', r.estado === 'unb', r);
   r = await resolver({ B2: '0', D1: '=SI(B2>5;10-B2;B2)' }, { obj: 'D1', tipo: 'max', vars: 'B2', restr: [{ izq: 'B2', op: '<=', der: '10' }, { izq: 'B2', op: 'int' }], noNeg: true, metodo: 'evo' });
   ver('Evolutivo con SI', r.estado === 'evo' && cerca(r.obj, 5), r);
+  // Evolutivo sin límites en las variables: antes pedía límites; ahora busca igual (rango que crece solo)
+  r = await resolver({ B2: '0', B3: '0', D1: '=(B2-3)^2+(B3+2)^2' }, { obj: 'D1', tipo: 'min', vars: 'B2:B3', restr: [], noNeg: false, metodo: 'evo' });
+  ver('Evolutivo sin ningún límite: mínimo en (3; -2)', r.estado === 'evo' && r.obj < 1e-3 && Math.abs(r.x[0] - 3) < 0.05 && Math.abs(r.x[1] + 2) < 0.05, r);
+  r = await resolver({ B2: '1', D1: '=ABS(B2-250)' }, { obj: 'D1', tipo: 'min', vars: 'B2', restr: [], noNeg: true, metodo: 'evo' });
+  ver('Evolutivo sin límite superior llega lejos (250)', r.estado === 'evo' && Math.abs(r.x[0] - 250) < 0.5, r);
+  r = await resolver({ B2: '0', D1: '=0-(B2+5000)^2', D2: '=B2' }, { obj: 'D1', tipo: 'max', vars: 'B2', restr: [{ izq: 'D2', op: '<=', der: '0' }], noNeg: false, metodo: 'evo' });
+  ver('Evolutivo sin límite inferior llega a -5000', r.estado === 'evo' && Math.abs(r.x[0] + 5000) < 1, r);
 
   // ── Cuadro, informe y deshacer ──
   await page.evaluate(() => { var h = activeSheet; sheetData[h] = { A2: 'Mesas', A3: 'Sillas', B1: 'Cantidad', C1: 'Ganancia', C2: '20', C3: '30', A5: 'Ganancia total', D5: '=SUMAPRODUCTO(B2:B3;C2:C3)', D6: '=B2+2*B3', D7: '=3*B2+B3', E6: '40' }; buildTable(); abrirSolver(); });
