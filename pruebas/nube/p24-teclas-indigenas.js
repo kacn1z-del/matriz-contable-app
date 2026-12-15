@@ -45,14 +45,14 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   bar = await barra();
   ver('Alt+0 cambia de lengua (bribri)', bar && /Bribri/.test(bar[0]), bar);
   await page.keyboard.type('o');
-  await page.click('#barraTeclasInd .btiTecla[data-i="4"]');
+  await page.click('#barraTeclasInd .btiTecla[data-i="5"]');
   v = await page.evaluate(() => ({ v: document.getElementById('formulaInput').value, foco: document.activeElement.id }));
   ver('Tocar una tecla de la barrita escribe sin perder el cursor', v.v === 'o̱' && v.foco === 'formulaInput', v);
   await page.keyboard.press('Escape');
 
   // También en los comentarios
   await page.evaluate(() => { document.getElementById('cellRef').textContent = 'B2'; document.getElementById('btnNote').click(); });
-  await page.click('#noteText'); await page.keyboard.type('n'); await page.keyboard.press('Alt+3');
+  await page.click('#noteText'); await page.keyboard.type('n'); await page.keyboard.press('Alt+4');
   v = await page.evaluate(() => document.getElementById('noteText').value);
   ver('Funciona en los comentarios', v === 'nñ', v);
   await page.evaluate(() => document.getElementById('noteOverlay').classList.remove('show'));
