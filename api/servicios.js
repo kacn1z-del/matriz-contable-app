@@ -1016,7 +1016,8 @@ async function handler10(req, res) {
     return;
   }
   const pastMessages = (Array.isArray(history) ? history : []).slice(-10).map((h) => ({ role: h.user ? "user" : "assistant", content: String(h.texto || "") }));
-  const userContent = sheetContext ? "Contexto de la hoja activa (celda=valor):\n" + String(sheetContext).slice(0, 4e3) + "\n\nPregunta del usuario: " + message : message;
+  const pregunta = String(message).slice(0, 16e3);
+  const userContent = sheetContext ? "Contexto del libro (resumen de las hojas y la celda seleccionada):\n" + String(sheetContext).slice(0, 12e3) + "\n\nPregunta del usuario: " + pregunta : pregunta;
   pastMessages.push({ role: "user", content: userContent });
   try {
     const apiRes = await fetch("https://api.anthropic.com/v1/messages", {

@@ -39,9 +39,11 @@ export default async function handler(req, res) {
   const pastMessages = (Array.isArray(history) ? history : [])
     .slice(-10)
     .map((h) => ({ role: h.user ? 'user' : 'assistant', content: String(h.texto || '') }))
+  // El contexto llega ordenado de lo más importante a lo menos (si hay que recortar, se pierde lo último)
+  const pregunta = String(message).slice(0, 16000)
   const userContent = sheetContext
-    ? 'Contexto de la hoja activa (celda=valor):\n' + String(sheetContext).slice(0, 4000) + '\n\nPregunta del usuario: ' + message
-    : message
+    ? 'Contexto del libro (resumen de las hojas y la celda seleccionada):\n' + String(sheetContext).slice(0, 12000) + '\n\nPregunta del usuario: ' + pregunta
+    : pregunta
   pastMessages.push({ role: 'user', content: userContent })
 
   try {
