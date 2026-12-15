@@ -2678,7 +2678,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
   <!-- Barra superior estilo Excel móvil: inicio, nombre del libro y pocos íconos.
        Lo demás (idioma, ayuda, cuenta, plantillas, factura…) vive en el menú "⋯". -->
   <div id="ribbonTrigger">
-    <button id="btnPantallaInicio" class="tbIcon" title="Pantalla de inicio" aria-label="Pantalla de inicio">🏠</button>
+    <button id="btnPantallaInicio" class="tbIcon" title="Cerrar el libro e ir al inicio" aria-label="Cerrar el libro e ir al inicio">🏠</button>
     <div id="tbTitulo" data-no-i18n>
       <div id="tbLibro">Libro local</div>
       <div id="tbHoja">Hoja1</div>
@@ -2690,6 +2690,8 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
     <button id="tbMas" class="tbIcon" title="Más opciones" aria-label="Más opciones">⋯</button>
   </div>
   <div id="tbMasPanel">
+    <button id="btnGuardarLibro">💾 Guardar</button>
+    <button id="btnCerrarLibro">✖ Cerrar libro</button>
     <button id="btnTemplateGallery">📁 Nuevo desde plantilla</button>
     <button id="btnMisMatrices">☁️ Mis libros en la nube</button>
     <button id="btnFactura">🧾 Factura</button>
@@ -35339,7 +35341,7 @@ function vdbAbrir() {
   });
 }
 function vdbTx(modo, fn) { return vdbAbrir().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('v', modo), st = tx.objectStore('v'), r = fn(st); tx.oncomplete = function () { ok(r && r.result !== undefined ? r.result : undefined); }; tx.onerror = function () { no(tx.error); }; }); }); }
-function claveLibroVersiones() { return String(currentMatrizId || 'local'); }
+function claveLibroVersiones() { return String(currentMatrizId || (typeof libroAbierto !== 'undefined' && libroAbierto.tipo === 'dispositivo' && libroAbierto.id) || 'local'); }
 function vdbListar() { return vdbTx('readonly', function (st) { return st.getAll(); }).then(function (l) { return (l || []).filter(function (x) { return x.libro === claveLibroVersiones(); }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }); }); }
 function guardarVersionLocal(nota, manual) {
   var texto = JSON.stringify(estadoActualComoObjeto());
@@ -39142,14 +39144,18 @@ function ehRender() {
 
   // Libro que está abierto ahora mismo
   var enIngles = typeof i18nLang !== 'undefined' && i18nLang === 'en';
-  var nombreActual = currentMatrizName || (enIngles ? 'Local workbook (this device)' : 'Libro local (este dispositivo)');
+  var nombreActual = lbNombreVisible();
   var ultima = ehLeer('mcr_ultima_edicion', '');
-  html += '<div class="ehTitulo">Libro abierto</div>' +
-    '<div class="ehFila"><button class="ehFilaMain" data-accion="continuar">' +
-      '<div class="ehIcono"></div>' +
-      '<div class="ehTextos"><div class="ehNombre" data-no-i18n>' + escHtml(nombreActual) + '</div>' +
-      '<div class="ehSub">' + sheets.length + ' <span>' + (sheets.length === 1 ? 'hoja' : 'hojas') + '</span>' + (ultima ? ' · <span>editado</span> ' + ehFecha(ultima) : '') + '</div></div>' +
-    '</button></div>';
+  if (libroAbierto.tipo !== 'ninguno') {
+    var dondeLibro = libroAbierto.tipo === 'nube' ? 'En la nube' : libroAbierto.tipo === 'dispositivo' ? 'En este dispositivo' : 'Sin guardar';
+    html += '<div class="ehTitulo">Libro abierto</div>' +
+      '<div class="ehFila"><button class="ehFilaMain" data-accion="continuar">' +
+        '<div class="ehIcono"></div>' +
+        '<div class="ehTextos"><div class="ehNombre" data-no-i18n>' + escHtml(nombreActual) + '</div>' +
+        '<div class="ehSub"><span>' + dondeLibro + '</span> · ' + sheets.length + ' <span>' + (sheets.length === 1 ? 'hoja' : 'hojas') + '</span>' + (ultima ? ' · <span>editado</span> ' + ehFecha(ultima) : '') + '</div></div>' +
+      '</button><button class="ehPin" data-accion="cerrarLibro" title="Cerrar libro">✖</button></div>';
+  }
+  html += '<div class="ehTitulo">En este dispositivo</div><div id="ehDispositivo"><div class="ehNota">Buscando…</div></div>';
 
   if (!currentUser) {
     html += '<div class="ehTitulo">Recientes</div>' +
@@ -39178,8 +39184,9 @@ function ehRender() {
     b.addEventListener('click', function () {
       var a = b.dataset.accion;
       if (a === 'continuar') { ehCerrar(); }
-      else if (a === 'nuevo') { ehCerrar(); document.getElementById('btnTemplateGallery').click(); }
-      else if (a === 'abrir') { ehCerrar(); document.getElementById('btnExcelImport').click(); }
+      else if (a === 'cerrarLibro') { lbCerrar(function () { ehRender(); }); }
+      else if (a === 'nuevo') { ehCerrar(); lbAccionNuevo(); }
+      else if (a === 'abrir') { ehCerrar(); lbAccionAbrirExcel(); }
       else if (a === 'nube') { ehCerrar(); document.getElementById('btnMisMatrices').click(); }
       else if (a === 'cuenta') { ehCerrar(); document.getElementById('btnAccount').click(); }
       else if (a === 'factura') { ehCerrar(); abrirConfigFactura(); }
@@ -39203,6 +39210,7 @@ function ehRender() {
   });
   var chk = document.getElementById('ehMostrarAlAbrir');
   if (chk) chk.addEventListener('change', function () { ehGuardar('mcr_home_al_abrir', chk.checked ? '1' : '0'); });
+  lbPintarDispositivo();
 }
 
 function ehAbrir() {
@@ -39221,7 +39229,7 @@ function ehRefrescarSiAbierta() {
 }
 
 document.getElementById('excelHomeClose').addEventListener('click', ehCerrar);
-document.getElementById('btnPantallaInicio').addEventListener('click', ehAbrir);
+document.getElementById('btnPantallaInicio').addEventListener('click', function () { lbSalirAlInicio(); });
 
 // Al abrir la hoja en el navegador se muestra la pantalla de inicio.
 // Dentro de la app móvil no, porque la app ya tiene su propia pantalla de inicio.
@@ -39232,6 +39240,360 @@ window.addEventListener('load', function () {
     ehAbrir();
   }, 500);
 });
+
+// ══════════════════════════════════════════════
+// ABRIR, GUARDAR Y CERRAR LIBROS (como en Excel)
+// ══════════════════════════════════════════════
+// Antes había un solo "Libro local" que se guardaba solo y quedaba abierto para
+// siempre (y al abrir un libro de la nube se escribía encima de él). Ahora cada
+// libro se abre y se cierra. Al cerrarlo, si tiene cambios sin guardar, se pregunta
+// "¿Querés guardar los cambios?" (Guardar · No guardar · Cancelar).
+// · Los libros se guardan con nombre en este dispositivo (IndexedDB "mcr_libros")
+//   o en la nube. Los de la nube se guardan solos, como el Autoguardado de Excel.
+// · La copia de trabajo de siempre (localStorage) queda como autorrecuperación:
+//   si la app se cierra de golpe, el libro aparece abierto la próxima vez.
+// · Al cerrar, la hoja queda en blanco y se ve la pantalla de inicio.
+var LB_META = 'mcr_libro_abierto';
+var libroAbierto = { tipo: 'ninguno', id: null, nombre: '', firma: '' }; // tipo: ninguno | nuevo | dispositivo | nube
+var lbContadorNuevos = 0;
+
+function lbGuardarMeta() { try { localStorage.setItem(LB_META, JSON.stringify(libroAbierto)); } catch (e) {} }
+function lbLeerMeta() { try { return JSON.parse(localStorage.getItem(LB_META) || 'null'); } catch (e) { return null; } }
+function lbEstado(t) { var s = document.getElementById('saveStatus'); if (s) s.textContent = t; }
+
+// Huella del contenido del libro: sirve para saber si cambió desde que se guardó.
+// No cuenta el zoom ni los objetos vacíos que la hoja crea sola al dibujarse.
+function lbFirma() {
+  var o = Object.assign({}, estadoActualComoObjeto());
+  delete o.zoomLevel;
+  // La fecha y el autor de "última modificación" se anotan solos cada rato: no cuentan
+  if (o.opcionesLibro && o.opcionesLibro.propiedades) {
+    var pr = Object.assign({}, o.opcionesLibro.propiedades);
+    delete pr.creado; delete pr.modificado; delete pr.modificadoPor;
+    o.opcionesLibro = Object.assign({}, o.opcionesLibro, { propiedades: pr });
+  }
+  var s = JSON.stringify(o, function (k, v) {
+    if (k && v && typeof v === 'object' && (Array.isArray(v) ? !v.length : !Object.keys(v).length)) return undefined;
+    return v;
+  }) || '';
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + '.' + s.length;
+}
+function lbHayCambios() {
+  if (!libroAbierto || libroAbierto.tipo === 'ninguno' || libroAbierto.tipo === 'nube') return false;
+  try { return lbFirma() !== libroAbierto.firma; } catch (e) { return true; }
+}
+function lbNombreVisible() {
+  if (currentMatrizName) return currentMatrizName;
+  if (libroAbierto && libroAbierto.tipo !== 'ninguno' && libroAbierto.nombre) return libroAbierto.nombre;
+  return 'Libro1';
+}
+function lbNombreNuevo() { lbContadorNuevos++; return 'Libro' + lbContadorNuevos; }
+
+// ── Libros guardados en este dispositivo ──
+var lbDbProm = null;
+function lbDb() {
+  if (lbDbProm) return lbDbProm;
+  lbDbProm = new Promise(function (ok, no) {
+    if (!window.indexedDB) { no(new Error('este navegador no deja guardar libros en el dispositivo')); return; }
+    var r = indexedDB.open('mcr_libros', 1);
+    r.onupgradeneeded = function () {
+      var db = r.result;
+      if (!db.objectStoreNames.contains('info')) db.createObjectStore('info', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('datos')) db.createObjectStore('datos', { keyPath: 'id' });
+    };
+    r.onsuccess = function () { ok(r.result); };
+    r.onerror = function () { lbDbProm = null; no(r.error || new Error('no se pudo abrir el almacenamiento del dispositivo')); };
+  });
+  return lbDbProm;
+}
+function lbTx(tiendas, modo, fn) {
+  return lbDb().then(function (db) {
+    return new Promise(function (ok, no) {
+      var tx = db.transaction(tiendas, modo), pedido = fn(tx);
+      tx.oncomplete = function () { ok(pedido ? pedido.result : undefined); };
+      tx.onerror = tx.onabort = function () { no(tx.error || new Error('no se pudo guardar (¿falta espacio en el dispositivo?)')); };
+    });
+  });
+}
+function lbListarDispositivo() {
+  return lbTx(['info'], 'readonly', function (tx) { return tx.objectStore('info').getAll(); })
+    .then(function (l) { return (l || []).sort(function (a, b) { return (b.fecha || 0) - (a.fecha || 0); }); });
+}
+function lbGuardarDispositivo(id, nombre) {
+  var json = JSON.stringify(estadoActualComoObjeto());
+  var info = { id: id, nombre: nombre, fecha: Date.now(), hojas: sheets.length, tam: json.length };
+  return lbTx(['info', 'datos'], 'readwrite', function (tx) {
+    tx.objectStore('info').put(info);
+    tx.objectStore('datos').put({ id: id, json: json });
+  }).then(function () { return info; });
+}
+function lbLeerDispositivo(id) {
+  return lbTx(['datos'], 'readonly', function (tx) { return tx.objectStore('datos').get(id); })
+    .then(function (r) { if (!r) throw new Error('ese libro ya no está en este dispositivo'); return JSON.parse(r.json); });
+}
+function lbBorrarDispositivo(id) {
+  return lbTx(['info', 'datos'], 'readwrite', function (tx) { tx.objectStore('info').delete(id); tx.objectStore('datos').delete(id); });
+}
+function lbNuevoId() { return 'dev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ── Cambiar el contenido de la hoja ──
+function lbCargarEstado(obj) {
+  cargarEstadoDesdeObjeto(obj || {});
+  try { if (typeof x26Reiniciar === 'function') x26Reiniciar(); else { undoStack.length = 0; redoStack.length = 0; } } catch (e) { undoStack.length = 0; redoStack.length = 0; }
+  try { renderTabs(); } catch (e) {}
+}
+function lbFijar(a) {
+  libroAbierto = a;
+  lbGuardarMeta();
+  try { autoSave(); } catch (e) {}
+  try { tbActualizarTitulo(); } catch (e) {}
+}
+// Cierra de verdad: deja de escuchar la nube y la hoja queda en blanco
+function lbDejarEnBlanco() {
+  if (typeof matrizListenerUnsub !== 'undefined' && matrizListenerUnsub) { try { matrizListenerUnsub(); } catch (e) {} matrizListenerUnsub = null; }
+  try { limpiarPresenciaPropia(); } catch (e) {}
+  try { clearTimeout(saveDebounceTimer); } catch (e) {}
+  celdasPendientesSync = {};
+  currentMatrizId = null; currentMatrizName = null;
+  try { nubeEmpezar(null, false); } catch (e) {}
+  try { escucharCursoresRemotos(); } catch (e) {}
+  personasDelLibro = [];
+  lbCargarEstado({});
+  libroAbierto = { tipo: 'ninguno', id: null, nombre: '', firma: '' };
+  libroAbierto.firma = lbFirma();
+  lbFijar(libroAbierto);
+  try { setSyncStatus(currentUser ? 'online' : '', currentUser ? currentUser.email : 'Sin cuenta'); } catch (e) {}
+  lbEstado('Libro cerrado');
+}
+// Si se empieza a escribir en la hoja en blanco, pasa a ser un libro nuevo ("Libro1")
+function lbTrasCambio() {
+  if (!libroAbierto || libroAbierto.tipo !== 'ninguno') return;
+  if (lbFirma() === libroAbierto.firma) return;
+  libroAbierto = { tipo: 'nuevo', id: null, nombre: lbNombreNuevo(), firma: libroAbierto.firma };
+  lbGuardarMeta();
+  try { tbActualizarTitulo(); } catch (e) {}
+}
+function lbNuevoLibro() {
+  lbFijar({ tipo: 'nuevo', id: null, nombre: lbNombreNuevo(), firma: libroAbierto.firma || lbFirma() });
+}
+function lbMarcarNube(id, nombre) {
+  libroAbierto = { tipo: 'nube', id: id, nombre: nombre, firma: '', pendienteNube: false };
+  lbGuardarMeta();
+  try { tbActualizarTitulo(); } catch (e) {}
+}
+// Lo llama setSyncStatus: recuerda si quedaron cambios sin subir a la nube
+function lbNotarSync(estado) {
+  if (!libroAbierto || libroAbierto.tipo !== 'nube') return;
+  var pend = estado === 'error' || estado === 'syncing';
+  if (!!libroAbierto.pendienteNube !== pend) { libroAbierto.pendienteNube = pend; lbGuardarMeta(); }
+}
+// Manda a la nube lo que falte y espera a que termine (máximo 8 segundos)
+function lbSubirPendiente() {
+  return new Promise(function (ok) {
+    try { if (currentMatrizId && currentUser) { clearTimeout(saveDebounceTimer); guardarMatrizEnNube(); } } catch (e) {}
+    var t0 = Date.now();
+    (function esperar() {
+      var dot = document.getElementById('syncStatusDot');
+      if (!dot || dot.className !== 'syncing' || Date.now() - t0 > 8000) { ok(); return; }
+      setTimeout(esperar, 150);
+    })();
+  });
+}
+
+// ── Guardar ──
+function lbGuardar() {
+  var a = libroAbierto;
+  if (a.tipo === 'nube') return lbSubirPendiente().then(function () { lbEstado('☁️ Guardado en la nube'); return true; });
+  if (a.tipo === 'dispositivo' && a.id) {
+    var f = lbFirma();
+    return lbGuardarDispositivo(a.id, a.nombre).then(function () {
+      if (libroAbierto === a) { a.firma = f; lbGuardarMeta(); }
+      lbEstado('💾 «' + a.nombre + '» guardado en este dispositivo');
+      return true;
+    }).catch(function (e) { alert('No se pudo guardar: ' + (e && e.message || e)); return false; });
+  }
+  return lbGuardarComo(a.nombre || 'Libro1');
+}
+function lbGuardarComoDispositivo(nombre) {
+  var id = lbNuevoId(), f = lbFirma();
+  return lbGuardarDispositivo(id, nombre).then(function () {
+    lbFijar({ tipo: 'dispositivo', id: id, nombre: nombre, firma: f });
+    lbEstado('💾 «' + nombre + '» guardado en este dispositivo');
+  });
+}
+// Ventana "Guardar como": nombre y lugar. Devuelve una promesa: true si se guardó.
+function lbGuardarComo(sugerido, soloDispositivo) {
+  return new Promise(function (resolver) {
+    var puedeNube = !soloDispositivo && !!(currentUser && firestoreDB);
+    var opcion = function (valor, texto, marcado, apagado) {
+      return '<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;margin-top:8px;' + (apagado ? 'opacity:.55;' : '') + '">' +
+        '<input type="radio" name="lbDestino" value="' + valor + '"' + (marcado ? ' checked' : '') + (apagado ? ' disabled' : '') + '> <span>' + texto + '</span></label>';
+    };
+    var html = '<label class="mcrNota" for="lbNombre" style="display:block;margin-bottom:6px;">Nombre del libro</label>' +
+      '<input id="lbNombre" type="text" maxlength="80" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;" value="' + escHtml(sugerido || '') + '">' +
+      '<div class="mcrNota" style="margin-top:12px;">Dónde guardarlo</div>' +
+      opcion('dispositivo', '📱 En este dispositivo', true, false) +
+      (soloDispositivo ? '' : opcion('nube', '☁️ En la nube (Mis libros)' + (puedeNube ? ' — se guarda solo y lo podés compartir' : ' — iniciá sesión con 👤 Cuenta'), false, !puedeNube)) +
+      '<div id="lbGuardarEstado" class="mcrNota" style="margin-top:10px;"></div>';
+    abrirPanel('💾 Guardar como', html, [
+      { texto: 'Cancelar', accion: function () { resolver(false); } },
+      { texto: 'Guardar', ok: true, accion: function () {
+        var st = document.getElementById('lbGuardarEstado');
+        var nombre = (document.getElementById('lbNombre').value || '').trim();
+        if (!nombre) { st.textContent = 'Ponele un nombre al libro.'; return false; }
+        var marcado = document.querySelector('input[name="lbDestino"]:checked');
+        var destino = marcado ? marcado.value : 'dispositivo';
+        st.textContent = 'Guardando…';
+        var p = destino === 'nube' ? crearMatrizEnNube(nombre) : lbGuardarComoDispositivo(nombre);
+        p.then(function () { cerrarPanel(); resolver(true); })
+          .catch(function (e) { st.textContent = '⚠️ No se pudo guardar: ' + (e && e.message || e); });
+        return false;
+      } }
+    ]);
+    setTimeout(function () { var i = document.getElementById('lbNombre'); if (i) { i.focus(); i.select(); } }, 60);
+  });
+}
+
+// ── Cerrar ──
+// despues(): lo que se hace cuando el libro ya se cerró (abrir otro, ir al inicio…).
+// Si la persona toca Cancelar, no se cierra y despues() no se llama.
+function lbCerrar(despues) {
+  despues = despues || function () {};
+  try { lbTrasCambio(); } catch (e) {}
+  var a = libroAbierto || { tipo: 'ninguno' };
+  if (a.tipo === 'ninguno') { despues(); return; }
+  if (a.tipo === 'nube') {
+    var dot = document.getElementById('syncStatusDot');
+    var sinSubir = !navigator.onLine || (dot && dot.className === 'error');
+    if (!sinSubir) { lbSubirPendiente().then(function () { lbDejarEnBlanco(); despues(); }); return; }
+    abrirPanel('Cerrar «' + a.nombre + '»', '<div class="mcrNota">Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.</div>', [
+      { texto: 'Cancelar' },
+      { texto: 'Cerrar sin subir', accion: function () { lbDejarEnBlanco(); despues(); } },
+      { texto: '📱 Guardar copia aquí', ok: true, accion: function () {
+        setTimeout(function () { lbGuardarComo(a.nombre + ' (copia)', true).then(function (ok) { if (ok) { lbDejarEnBlanco(); despues(); } }); }, 0);
+      } }
+    ]);
+    return;
+  }
+  if (!lbHayCambios()) { lbDejarEnBlanco(); despues(); return; }
+  abrirPanel('¿Guardar los cambios?',
+    '<div class="mcrNota" style="font-size:15px;">¿Querés guardar los cambios en «<b data-no-i18n>' + escHtml(a.nombre) + '</b>»?</div>' +
+    '<div class="mcrNota" style="margin-top:8px;">' + (a.tipo === 'nuevo' ? 'Si no lo guardás, este libro se pierde.' : 'Si no los guardás, el libro queda como estaba la última vez que lo guardaste.') + '</div>', [
+    { texto: 'Cancelar' },
+    { texto: 'No guardar', accion: function () { lbDejarEnBlanco(); despues(); } },
+    { texto: 'Guardar', ok: true, accion: function () {
+      setTimeout(function () { lbGuardar().then(function (ok) { if (ok) { lbDejarEnBlanco(); despues(); } }); }, 0);
+    } }
+  ]);
+}
+// 🏠 = salir del libro: se cierra (preguntando si hace falta) y se ve el inicio
+function lbSalirAlInicio() { lbCerrar(function () { ehAbrir(); }); }
+
+// ── Abrir ──
+function lbAbrirDispositivo(id, nombre) {
+  if (libroAbierto.tipo === 'dispositivo' && libroAbierto.id === id) return;
+  lbCerrar(function () {
+    lbLeerDispositivo(id).then(function (obj) {
+      lbCargarEstado(obj);
+      lbFijar({ tipo: 'dispositivo', id: id, nombre: nombre, firma: lbFirma() });
+      lbEstado('📂 ' + nombre);
+    }).catch(function (e) { alert('No se pudo abrir «' + nombre + '»: ' + (e && e.message || e)); ehAbrir(); });
+  });
+}
+function lbAccionNuevo() {
+  lbCerrar(function () { lbNuevoLibro(); document.getElementById('btnTemplateGallery').click(); });
+}
+function lbAccionAbrirExcel() {
+  lbCerrar(function () { document.getElementById('btnExcelImport').click(); });
+}
+// Al importar un Excel en la hoja en blanco, el libro toma el nombre del archivo
+document.getElementById('excelFileInput').addEventListener('change', function (e) {
+  var f = e.target.files && e.target.files[0];
+  if (!f || !libroAbierto) return;
+  var enBlanco = libroAbierto.tipo === 'ninguno' || (libroAbierto.tipo === 'nuevo' && !lbHayCambios());
+  if (!enBlanco) return;
+  var base = String(f.name || '').replace(/\.[^.]+$/, '') || lbNombreNuevo();
+  libroAbierto = { tipo: 'nuevo', id: null, nombre: base, firma: libroAbierto.firma };
+  lbGuardarMeta();
+  try { tbActualizarTitulo(); } catch (e2) {}
+});
+
+// Lista de libros de este dispositivo en la pantalla de inicio
+function lbPintarDispositivo() {
+  var cont = document.getElementById('ehDispositivo');
+  if (!cont) return;
+  lbListarDispositivo().then(function (l) {
+    if (!l.length) { cont.innerHTML = '<div class="ehNota">Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.</div>'; return; }
+    cont.innerHTML = l.map(function (it) {
+      var abierto = libroAbierto.tipo === 'dispositivo' && libroAbierto.id === it.id;
+      return '<div class="ehFila"><button class="ehFilaMain" data-dev="' + escHtml(it.id) + '">' +
+        '<div class="ehIcono"></div>' +
+        '<div class="ehTextos"><div class="ehNombre" data-no-i18n>' + escHtml(it.nombre) + '</div>' +
+        '<div class="ehSub">' + (abierto ? '<span>Abierto</span> · ' : '') + it.hojas + ' <span>' + (it.hojas === 1 ? 'hoja' : 'hojas') + '</span> · ' + ehFecha(it.fecha) + '</div></div>' +
+        '</button><button class="ehPin" data-devborrar="' + escHtml(it.id) + '" title="Borrar de este dispositivo">🗑</button></div>';
+    }).join('');
+    cont.querySelectorAll('[data-dev]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var it = l.filter(function (x) { return x.id === b.dataset.dev; })[0]; if (!it) return;
+        ehCerrar(); lbAbrirDispositivo(it.id, it.nombre);
+      });
+    });
+    cont.querySelectorAll('[data-devborrar]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var it = l.filter(function (x) { return x.id === b.dataset.devborrar; })[0]; if (!it) return;
+        confirmarPro('¿Borrar «' + it.nombre + '» de este dispositivo? No se puede deshacer.').then(function (ok) {
+          if (!ok) return;
+          lbBorrarDispositivo(it.id).then(function () {
+            if (libroAbierto.tipo === 'dispositivo' && libroAbierto.id === it.id) { libroAbierto.tipo = 'nuevo'; libroAbierto.id = null; libroAbierto.firma = ''; lbGuardarMeta(); }
+            ehRender();
+          });
+        });
+      });
+    });
+  }).catch(function (e) { cont.innerHTML = '<div class="ehNota">No se pudo leer la lista: ' + escHtml(String(e && e.message || e)) + '</div>'; });
+}
+
+// Al arrancar (después de restore): decide qué libro queda abierto
+function lbIniciar() {
+  var m = lbLeerMeta();
+  if (!m) {
+    // Primera vez con esta versión: el "Libro local" de siempre pasa a ser un libro
+    // guardado en el dispositivo, para no perder nada.
+    var hay = Object.keys(sheetData || {}).some(function (h) { var d = sheetData[h]; return d && Object.keys(d).length; }) ||
+      (typeof x21Cargando !== 'undefined' && Object.keys(x21Cargando).length > 0);
+    if (!hay) { libroAbierto = { tipo: 'ninguno', id: null, nombre: '', firma: lbFirma() }; lbGuardarMeta(); }
+    else {
+      libroAbierto = { tipo: 'dispositivo', id: 'local', nombre: 'Libro local', firma: '' };
+      lbGuardarMeta();
+      var migrar = function () {
+        if (typeof x21Cargando !== 'undefined' && Object.keys(x21Cargando).length) { setTimeout(migrar, 1500); return; }
+        if (libroAbierto.id !== 'local') return;
+        var f = lbFirma();
+        lbGuardarDispositivo('local', 'Libro local').then(function () {
+          if (libroAbierto.id === 'local' && libroAbierto.firma === '') { libroAbierto.firma = f; lbGuardarMeta(); }
+        }).catch(function () {});
+      };
+      setTimeout(migrar, 2500);
+    }
+  } else if (m.tipo === 'nube') {
+    // Un libro de la nube no se reabre solo: ya está guardado allá. Si quedaron
+    // cambios sin subir, se conservan como libro nuevo para poder guardarlos.
+    if (m.pendienteNube) { libroAbierto = { tipo: 'nuevo', id: null, nombre: (m.nombre || 'Libro') + ' (cambios sin subir)', firma: '' }; lbGuardarMeta(); }
+    else lbDejarEnBlanco();
+  } else {
+    libroAbierto = { tipo: m.tipo || 'ninguno', id: m.id || null, nombre: m.nombre || '', firma: m.firma || '' };
+    if (libroAbierto.tipo === 'nuevo') { var n = /^Libro(\d+)$/.exec(libroAbierto.nombre); if (n) lbContadorNuevos = Math.max(lbContadorNuevos, +n[1]); }
+  }
+  try { tbActualizarTitulo(); } catch (e) {}
+}
+// En la computadora, el navegador avisa si se cierra la pestaña con cambios sin guardar
+window.addEventListener('beforeunload', function (e) {
+  try { if (lbHayCambios()) { e.preventDefault(); e.returnValue = ''; } } catch (err) {}
+});
+document.getElementById('btnGuardarLibro').addEventListener('click', function () { lbGuardar(); });
+document.getElementById('btnCerrarLibro').addEventListener('click', lbSalirAlInicio);
 
 
 
@@ -54544,6 +54906,7 @@ var FIREBASE_CONFIG = {
 function setSyncStatus(state, text) {
   var dot = document.getElementById('syncStatusDot');
   dot.className = state;
+  try { lbNotarSync(state); } catch (eLb) {}
   document.getElementById('syncStatusText').textContent = text;
 }
 
@@ -54578,6 +54941,7 @@ function initFirebaseOnce() {
         setTimeout(function () { if (typeof sincronizarMisPlantillasNube === 'function') sincronizarMisPlantillasNube(); }, 1500);
       } else {
         setSyncStatus('', 'Sin cuenta');
+        if (libroAbierto.tipo === 'nube') { try { lbDejarEnBlanco(); } catch (eLb) {} }
         currentMatrizId = null; currentMatrizName = null;
         if (matrizListenerUnsub) { matrizListenerUnsub(); matrizListenerUnsub = null; }
       }
@@ -54765,6 +55129,11 @@ function renderListaMatrices(items) {
 document.getElementById('crearMatrizBtn').addEventListener('click', function () {
   var nombre = document.getElementById('nuevaMatrizNombre').value.trim();
   if (!nombre) { alert('Ponele un nombre a la matriz.'); return; }
+  crearMatrizEnNube(nombre).catch(function (e) { alert('No se pudo crear en la nube: ' + (e && e.message || e)); });
+});
+// Guarda el libro abierto como libro nuevo de la nube. La promesa termina cuando ya subió todo.
+function crearMatrizEnNube(nombre) {
+  if (!currentUser || !firestoreDB) return Promise.reject(new Error('iniciá sesión primero'));
   if (matrizListenerUnsub) { matrizListenerUnsub(); matrizListenerUnsub = null; }
   limpiarPresenciaPropia();
   celdasPendientesSync = {};
@@ -54774,11 +55143,12 @@ document.getElementById('crearMatrizBtn').addEventListener('click', function () 
   payload.name = nombre; payload.ownerId = currentUser.uid; payload.ownerEmail = currentUser.email;
   payload.sharedWith = []; payload.updatedAt = Date.now();
   ultimoUpdatedAtEnviado = payload.updatedAt;
-  firestoreDB.collection('matrices').add(payload).then(function (doc) {
+  return firestoreDB.collection('matrices').add(payload).then(function (doc) {
     subirAdjuntos(doc.id, sepNueva.adjuntos).catch(function () {});
     nubeEmpezar(doc.id, true); nube.cargado = true;
-    escribirHojasNube(doc.id, datosNueva, formatosNueva, true).then(function () { escucharHojasNube(doc.id); }).catch(function (e) { setSyncStatus('error', mensajeErrorNube(e)); });
+    var hojasListas = escribirHojasNube(doc.id, datosNueva, formatosNueva, true).then(function () { escucharHojasNube(doc.id); }).catch(function (e) { setSyncStatus('error', mensajeErrorNube(e)); throw e; });
     currentMatrizId = doc.id; currentMatrizName = nombre;
+    lbMarcarNube(doc.id, nombre);
     document.getElementById('nuevaMatrizNombre').value = '';
     document.getElementById('matricesOverlay').classList.remove('show');
     setSyncStatus('online', currentUser.email + ' · ' + nombre);
@@ -54789,11 +55159,16 @@ document.getElementById('crearMatrizBtn').addEventListener('click', function () 
       if (!docSnap.exists) return;
       nubeAplicarPrincipal(docSnap.data(), doc.id, nombre);
     });
+    return hojasListas;
   });
-});
+}
 var matrizListenerUnsub = null;
 var ultimoUpdatedAtEnviado = 0;
 function abrirMatriz(id, name) {
+  if (libroAbierto.tipo === 'nube' && libroAbierto.id === id && currentMatrizId === id) { document.getElementById('matricesOverlay').classList.remove('show'); return; }
+  lbCerrar(function () { abrirMatrizDirecto(id, name); });
+}
+function abrirMatrizDirecto(id, name) {
   if (matrizListenerUnsub) { matrizListenerUnsub(); matrizListenerUnsub = null; }
   limpiarPresenciaPropia();
   celdasPendientesSync = {};
@@ -54804,9 +55179,10 @@ function abrirMatriz(id, name) {
     return resolverAdjuntos(doc.data(), id).then(function (datos) { return { doc: doc, datos: datos }; });
   }).then(function (r) {
     if (!r) return;
-    snapshot();
     cargarEstadoDesdeObjeto(r.datos);
     currentMatrizId = id; currentMatrizName = name;
+    try { if (typeof x26Reiniciar === 'function') x26Reiniciar(); } catch (eX26) {}
+    lbMarcarNube(id, name);
     document.getElementById('matricesOverlay').classList.remove('show');
     setSyncStatus('online', currentUser.email + ' · ' + name);
     escucharCursoresRemotos();
@@ -56290,6 +56666,7 @@ function guardarMatrizEnNubeV1() {
 // PERSISTENCIA
 // ══════════════════════════════════════════════
 function autoSave() {
+  try { lbTrasCambio(); } catch (eLb) {}
   if (typeof vbaDetectarCambiosUsuario === 'function') { try { vbaDetectarCambiosUsuario(); } catch (eDet) {} }
   try { if (typeof propagarCambiosGrupo === 'function') propagarCambiosGrupo(); } catch (eGr) {}
   try { programarHistorialLocal(); } catch (eHist) {}
@@ -57268,7 +57645,7 @@ function qaAplicar(pestana, accion, b) {
 function tbActualizarTitulo() {
   var libro = document.getElementById('tbLibro'), hoja = document.getElementById('tbHoja');
   if (!libro || !hoja) return;
-  var nombre = currentMatrizName || (typeof i18nLang !== 'undefined' && i18nLang === 'en' ? 'Local workbook' : 'Libro local');
+  var nombre = lbNombreVisible();
   if (libro.textContent !== nombre) libro.textContent = nombre;
   if (hoja.textContent !== activeSheet) hoja.textContent = activeSheet;
   // Deshacer / rehacer se ven apagados cuando no hay nada que deshacer
@@ -64029,7 +64406,7 @@ function xlAbrirWeb(url) { try { window.open(url, '_blank', 'noopener'); } catch
 // { fila: [...] } fila compacta · { sel: 'fuente'|'tamano'|'numero' } lista · { t, chk, f } casilla
 var XL_CINTA = [
   ['archivo', [
-    ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { xlClic('btnTemplateGallery'); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { xlClic('btnMisMatrices'); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
+    ['Libro', [{ t: 'Nuevo', i: '📄', g: 1, f: function () { lbAccionNuevo(); } }, { t: 'Abrir', i: '📂', g: 1, f: function () { ehAbrir(); } }, { t: 'Guardar', i: '💾', g: 1, f: function () { lbGuardar(); } }, { t: 'Guardar como', i: '🗂', f: function () { lbGuardarComo(lbNombreVisible() + (libroAbierto.tipo === 'nuevo' ? '' : ' (copia)')); } }, { t: 'Cerrar', i: '✖', f: function () { lbSalirAlInicio(); } }, '#btnExcelImport', '#btnImportarCSV', '#btnCSV']],
     ['Guardar y exportar', ['#btnExcelExport!', { t: 'Respaldo en Drive', i: '🗂', g: 1, f: function () { abrirRespaldoDrive(); } }, '#btnPdfReporte', '#btnBackup', '#btnRestore', '#btnExportPDF', '#btnExportD104']],
     ['Imprimir', [{ t: 'Imprimir', i: '🖨', g: 1, f: function () { xlClic('btnImprimir'); } }, { t: 'Imprimir todo el libro', i: '📚', g: 1, f: function () { abrirImprimirLibroX15(); } }]],
     ['Información', [{ t: 'Instalar app', i: '📲', g: 1, f: function () { abrirInstalarAppPwa(); } }, '#btnVersiones!', '#btnSello', '#btnInspeccionar', { t: 'Propiedades', i: 'ℹ️', g: 1, f: function () { abrirPropiedadesLibro(); } }, { t: 'Comprobar compatibilidad', i: '🧪', f: function () { abrirCompatibilidadExcel(); } }, { t: 'Comprobar rendimiento', i: '⚡', f: function () { abrirRendimientoX11(); } }, '#btnCifrarLibro', '#btnBloqueoBio']],
@@ -69514,7 +69891,7 @@ function insertarComboX10() {
 // EXCEL (10) · 8) Propiedades del libro (Archivo → Información)
 // ════════════════════════════════════════════════════════════════
 function x10Props() { if (!opcionesLibro.propiedades) opcionesLibro.propiedades = {}; var p = opcionesLibro.propiedades; if (!p.creado) p.creado = new Date().toISOString(); return p; }
-function x10NombreLibro() { return (typeof currentMatrizName !== 'undefined' && currentMatrizName) || 'Libro local'; }
+function x10NombreLibro() { return lbNombreVisible(); }
 // A Excel: propiedades del documento (se llama al armar el libro exportado)
 function x10PropsAlWorkbook(wb) {
   try { var p = x10Props(); wb.Props = { Title: p.titulo || x10NombreLibro(), Subject: p.asunto || '', Author: p.autor || '', Company: p.empresa || '', Keywords: p.etiquetas || '', Category: p.categoria || '', Comments: p.comentarios || '', CreatedDate: p.creado ? new Date(p.creado) : new Date(), LastAuthor: p.modificadoPor || '' }; } catch (e) {}
@@ -87480,7 +87857,7 @@ document.addEventListener('keydown', function (e) {
   var overlayAbierto = document.querySelector('.show[id$="Overlay"]');
   if (key === 's') {
     e.preventDefault();
-    var guardarCtrlS = function () { autoSave(); document.getElementById('saveStatus').textContent = '💾 Guardado (Ctrl+S)'; if (typeof vbaDespuesDeGuardar === 'function') vbaDespuesDeGuardar(true); };
+    var guardarCtrlS = function () { autoSave(); lbGuardar().then(function (ok) { if (ok && typeof vbaDespuesDeGuardar === 'function') vbaDespuesDeGuardar(true); }); };
     if (typeof vbaHayEventoLibro === 'function' && vbaHayEventoLibro('Workbook_BeforeSave')) vbaAntesDeGuardar(false).then(function (cancelar) { if (cancelar) document.getElementById('saveStatus').textContent = '💾 Guardado cancelado por la macro (Workbook_BeforeSave)'; else guardarCtrlS(); });
     else guardarCtrlS();
     return;
@@ -88406,6 +88783,7 @@ restore();
 buildTable();
 zoomLevel = 100; // abrir siempre al 100%
 applyZoom();
+try { lbIniciar(); } catch (eLbIni) { console.error('Libro abierto:', eLbIni); }
 window.addEventListener('beforeunload', autoSave);
 setInterval(autoSave, 20000);
 
