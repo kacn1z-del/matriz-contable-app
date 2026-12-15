@@ -29003,6 +29003,153 @@ function sbAgenteCorrer(pedido, etapas, card) {
     '.sbAgente .sbPlan{margin:6px 0 6px 18px;padding:0}.sbAgente .sbPlan li{margin:2px 0}.sbAgente .sbLog{font-size:.92em;border-top:1px dashed #cfe3c4;margin-top:6px;padding-top:4px}.sbAgente .sbPaso{margin:4px 0}.sbAgente .sbPens{opacity:.7;font-style:italic}';
   document.head.appendChild(st);
 })();
+// ── 📑 Informe de datos (como el "Analista" de Copilot) ──
+// Desde 💡 Analizar datos: arma una hoja nueva con las conclusiones,
+// recomendaciones y alertas que escribe Sibö, los hallazgos que calcula la
+// app, tablas de resumen con fórmulas vivas (SUMAR.SI sobre la tabla) y
+// sus gráficos. Si Sibö no está disponible, el informe sale igual con lo
+// que calcula la app. Todo se deshace con un solo ↶.
+function sbColumnasTabla(h, P) {
+  var cols = [], ant = cacheCalculo;
+  try {
+    cacheCalculo = {};
+    for (var c = P.c1; c <= P.c2; c++) {
+      var col = { c: c, nombre: String(computeValueEnHoja(h, cellId(P.r1, c)) || '').trim() || 'Columna ' + colLetter(c), vals: [], nums: 0, fechas: 0, llenas: 0, unicos: {} };
+      for (var r = P.r1 + 1; r <= P.r2; r++) {
+        var v = String(computeValueEnHoja(h, cellId(r, c)) == null ? '' : computeValueEnHoja(h, cellId(r, c))); col.vals.push(v);
+        if (!v.trim()) continue; col.llenas++; col.unicos[v] = (col.unicos[v] || 0) + 1;
+        if (fechaDeTexto(v)) col.fechas++; else if (!isNaN(parseFloat(limpiaNum(v))) && /^[-+₡$€\s]*[\d.,\s]+%?$/.test(v.trim())) col.nums++;
+      }
+      var u = Object.keys(col.unicos).length;
+      col.tipo = !col.llenas ? 'vacia' : col.fechas >= col.llenas * 0.8 ? 'fecha' : col.nums >= col.llenas * 0.8 ? 'num' : 'texto';
+      col.nUnicos = u; col.categoria = col.tipo === 'texto' && u >= 2 && u <= 15 && u < col.llenas;
+      cols.push(col);
+    }
+  } finally { cacheCalculo = ant; }
+  return cols;
+}
+function sbElegirColumnas(cols) {
+  var nums = cols.filter(function (x) { return x.tipo === 'num'; }), pref = nums.filter(function (x) { return /monto|total|importe|venta|valor|precio|saldo|ingreso|gasto|costo/i.test(x.nombre); });
+  var num = pref[0] || nums.filter(function (x) { return !/^(id|n[°º.]?|num|número|codigo|código|cédula|cedula|año|mes)$/i.test(x.nombre); })[0] || nums[0];
+  return { num: num, cat: cols.filter(function (x) { return x.categoria; })[0], fecha: cols.filter(function (x) { return x.tipo === 'fecha'; })[0] };
+}
+function sbPedirTexto(msg) {
+  return fetchViaXHR(SIBO_CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, history: [], sheetContext: '' }) })
+    .then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.text) throw new Error(d && d.error || 'sin respuesta'); return d.text; });
+}
+function sbSecciones(t) {
+  var out = { titulo: '', conclusiones: [], recomendaciones: [], alertas: [] }, act = null;
+  String(t || '').replace(/```[\s\S]*?```/g, '').split('\n').forEach(function (l) {
+    var s = l.trim().replace(/\*\*/g, ''); if (!s) return;
+    var m = /^#*\s*(T[IÍ]TULO|CONCLUSIONES|RECOMENDACIONES|ALERTAS)\s*:?\s*(.*)$/i.exec(s);
+    if (m) { var k = sbSinTildes(m[1]); act = k === 'titulo' ? 'titulo' : k; if (k === 'titulo') out.titulo = m[2]; else if (m[2]) out[act].push(m[2]); return; }
+    if (act && act !== 'titulo') out[act].push(s.replace(/^([-•*]|\d+[.)])\s*/, ''));
+  });
+  return out;
+}
+// Pone los gráficos del informe junto a su tabla (o debajo de todo en el teléfono), midiendo las filas ya dibujadas
+// porque las filas con texto largo se ajustan y quedan más altas
+function sbUbicarGraficos(graficos, filaFin, cel) {
+  var cont = document.getElementById('gridWrap'); if (!cont) return;
+  var cr = cont.getBoundingClientRect(), pos = function (id) { var el = document.getElementById('cell_' + id); if (!el) return null; var r = el.getBoundingClientRect(); return { x: r.left - cr.left + cont.scrollLeft, y: r.top - cr.top + cont.scrollTop }; };
+  var abajo = cel ? pos('A' + (filaFin + 2)) : null, y = abajo ? abajo.y : 0;
+  graficos.forEach(function (g, i) {
+    if (g._fila == null) return;
+    if (abajo) { g.x = Math.round(abajo.x + 4); g.y = Math.round(y); g.w = Math.max(240, Math.min(360, window.innerWidth - 70)); y += g.h + 16; }
+    else { var p = pos('D' + (g._fila + 1)); if (p) { g.x = Math.round(p.x + 16); g.y = Math.round(p.y); } if (i && graficos[i - 1]._fila != null) g.y = Math.max(g.y, graficos[i - 1].y + graficos[i - 1].h + 16); }
+    delete g._fila;
+  });
+}
+
+function sbHacerInforme(h, P, opciones) {
+  opciones = opciones || {};
+  var cols = sbColumnasTabla(h, P), el = sbElegirColumnas(cols), ins = [], antAct = activeSheet;
+  activeSheet = h; try { ins = analizarTabla(P); } catch (e) {} finally { activeSheet = antAct; }
+  // Totales por categoría y por mes (los calcula la app, no la IA)
+  var porCat = null, porMes = null, num = el.num;
+  if (el.cat && num) {
+    var t = {}; el.cat.vals.forEach(function (k, i) { if (!k.trim()) return; var n = parseFloat(limpiaNum(num.vals[i])); if (!isNaN(n)) t[k] = (t[k] || 0) + n; });
+    porCat = Object.keys(t).sort(function (a, b) { return t[b] - t[a]; }).map(function (k) { return [k, t[k]]; });
+  }
+  if (el.fecha && num) {
+    var mm = {}; el.fecha.vals.forEach(function (v, i) { var f = fechaDeTexto(v); if (!f) return; var n = parseFloat(limpiaNum(num.vals[i])); if (isNaN(n)) return; var k = f.y * 100 + f.m; mm[k] = (mm[k] || 0) + n; });
+    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    porMes = Object.keys(mm).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return [MES[k % 100 - 1] + ' ' + Math.floor(k / 100), mm[k]]; });
+    if (porMes.length < 2) porMes = null;
+  }
+  var r2 = function (n) { return Math.round(n * 100) / 100; };
+  var hallazgos = ins.map(function (x) { return x.titulo + ': ' + x.detalle; });
+  var datos = sbResumenHoja(h, 12) + '\nHallazgos calculados por la app:\n- ' + hallazgos.join('\n- ') +
+    (porCat ? '\nTotal de ' + num.nombre + ' por ' + el.cat.nombre + ': ' + porCat.slice(0, 12).map(function (x) { return x[0] + ' ' + r2(x[1]); }).join('; ') : '') +
+    (porMes ? '\nTotal de ' + num.nombre + ' por mes: ' + porMes.map(function (x) { return x[0] + ' ' + r2(x[1]); }).join('; ') : '');
+  var pedir = opciones.sinIA ? Promise.reject(new Error(opciones.sinIA)) : sbPedirTexto('Sos analista de datos de un negocio en Costa Rica. Con estos datos de la hoja «' + h + '» escribí un informe breve en español de Costa Rica, con números concretos tomados de los datos (no inventes). Usá EXACTAMENTE este formato, sin markdown ni acciones:\nTITULO: (una línea)\nCONCLUSIONES:\n- (3 a 5 viñetas)\nRECOMENDACIONES:\n- (2 o 3 viñetas)\nALERTAS:\n- (0 a 3 viñetas: datos raros, vacíos, riesgos)\n\nDATOS:\n' + datos.slice(0, 9000));
+  return pedir.then(function (t) { return { ia: sbSecciones(t) }; }, function (e) { return { ia: null, motivo: e && e.message || String(e) }; }).then(function (res) {
+    snapshot();
+    var nombre = crearHojaDestino(('Informe ' + h).slice(0, 31).replace(/[\\\/?*\[\]:]/g, ''));
+    if (sheets.indexOf(nombre) === -1) crearHojaVaciaConNombre(nombre);
+    var d = sheetData[nombre] || (sheetData[nombre] = {}), F = sheetFormats[nombre] || (sheetFormats[nombre] = {}), fila = 0;
+    var cel = window.innerWidth < 700, anchoA = cel ? Math.max(150, Math.min(520, window.innerWidth - 262)) : 520, largo = { ajustar: true };
+    var put = function (r, c, v, fmt) { if (v === '' || v == null) return; d[cellId(r, c)] = String(v); if (fmt) F[cellId(r, c)] = vbaAplicarCambiosFormato(F[cellId(r, c)] || {}, fmt); };
+    var seccion = function (titulo) { fila++; for (var c = 0; c <= 3; c++) F[cellId(fila, c)] = vbaAplicarCambiosFormato(F[cellId(fila, c)] || {}, { relleno: '#e2efda' }); put(fila, 0, titulo, { negrita: true, colorLetra: '#1f4e3d', relleno: '#e2efda' }); fila++; };
+    var ia = res.ia;
+    put(0, 0, '📑 ' + (ia && ia.titulo ? ia.titulo : 'Informe de «' + h + '»'), { negrita: true, tamano: 15, colorLetra: '#1f4e3d', ajustar: true });
+    put(1, 0, 'Datos: ' + h + '!' + cellId(P.r1, P.c1) + ':' + cellId(P.r2, P.c2) + ' · ' + (P.r2 - P.r1) + ' filas · ' + textoDeFecha(new Date()) + (ia ? ' · conclusiones escritas por Sibö (IA): revisalas' : ' · sin Sibö (' + (res.motivo || 'no disponible') + '): solo lo que calcula la app'), { cursiva: true, colorLetra: '#6b7280', ajustar: true });
+    fila = 2;
+    if (ia) {
+      [['Conclusiones', ia.conclusiones], ['Recomendaciones', ia.recomendaciones], ['Alertas', ia.alertas]].forEach(function (s) {
+        if (!s[1].length) return; seccion(s[0]); s[1].slice(0, 8).forEach(function (x) { put(fila++, 0, '• ' + x, largo); });
+      });
+    }
+    seccion('Hallazgos calculados por la app');
+    ins.forEach(function (x) { put(fila++, 0, x.icono + ' ' + x.titulo + ': ' + x.detalle, largo); });
+    var graficos = sheetGraficos[nombre] || (sheetGraficos[nombre] = []), xG = 34 + anchoA + 100 + 100 + 24;
+    var formatoNum = { formatoNumero: '#,##0.00' }, q = "'" + h.replace(/'/g, "''") + "'!";
+    if (porCat) {
+      seccion(num.nombre + ' por ' + el.cat.nombre);
+      var ini = fila; put(fila, 0, el.cat.nombre, { negrita: true }); put(fila, 1, 'Total', { negrita: true }); put(fila, 2, '% del total', { negrita: true }); fila++;
+      var rc = q + '$' + colLetter(el.cat.c) + '$' + (P.r1 + 2) + ':$' + colLetter(el.cat.c) + '$' + (P.r2 + 1), rn = q + '$' + colLetter(num.c) + '$' + (P.r1 + 2) + ':$' + colLetter(num.c) + '$' + (P.r2 + 1);
+      var lista = porCat.slice(0, 12), p0 = fila, p1 = fila + lista.length - 1;
+      lista.forEach(function (x) { put(fila, 0, x[0]); put(fila, 1, '=SUMAR.SI(' + rc + ';A' + (fila + 1) + ';' + rn + ')', formatoNum); put(fila, 2, '=B' + (fila + 1) + '/B' + (p1 + 2), { formatoNumero: '0.0%' }); fila++; });
+      put(fila, 0, 'Total', { negrita: true }); put(fila, 1, '=SUMA(B' + (p0 + 1) + ':B' + (p1 + 1) + ')', Object.assign({ negrita: true }, formatoNum)); put(fila, 2, '=B' + (fila + 1) + '/B' + (fila + 1), { formatoNumero: '0.0%', negrita: true }); fila++;
+      graficos.push({ id: nuevoIdGrafico(), tipo: lista.length <= 6 ? 'donut' : 'bar', titulo: num.nombre + ' por ' + el.cat.nombre, x: xG, y: 31 + ini * 27, w: 360, h: 250, _fila: ini, fuente: { rango: 'B' + (p0 + 1) + ':B' + (p1 + 1), rango2: '', rangoEtiquetas: 'A' + (p0 + 1) + ':A' + (p1 + 1) } });
+    }
+    if (porMes) {
+      seccion(num.nombre + ' por mes');
+      var ini2 = fila; put(fila, 0, 'Mes', { negrita: true }); put(fila, 1, 'Total', { negrita: true }); fila++;
+      var m0 = fila; porMes.forEach(function (x) { put(fila, 0, x[0]); put(fila, 1, r2(x[1]), formatoNum); fila++; });
+      put(fila++, 0, '(valores del día del informe)', { cursiva: true, colorLetra: '#6b7280', ajustar: true });
+      var yM = 31 + ini2 * 27; if (graficos.length) yM = Math.max(yM, graficos[graficos.length - 1].y + 270);
+      graficos.push({ id: nuevoIdGrafico(), tipo: 'line', titulo: num.nombre + ' por mes', x: xG, y: yM, w: 360, h: 250, _fila: ini2, fuente: { rango: 'B' + (m0 + 1) + ':B' + (fila - 1), rango2: '', rangoEtiquetas: 'A' + (m0 + 1) + ':A' + (fila - 1) } });
+    }
+    colWidths[nombre] = colWidths[nombre] || {}; colWidths[nombre][0] = anchoA; colWidths[nombre][1] = 100; colWidths[nombre][2] = 100;
+    activeSheet = nombre; cacheCalculo = null; renderTabs(); buildTable(); renderAllCells(); sbUbicarGraficos(graficos, fila, cel); if (typeof renderizarGraficos === 'function') renderizarGraficos(); autoSave();
+    document.getElementById('saveStatus').textContent = '📑 Informe listo en la hoja «' + nombre + '»' + (ia ? '' : ' (sin Sibö)');
+    return { hoja: nombre, ia: !!ia, motivo: res.motivo };
+  });
+}
+// Botón en 💡 Analizar datos (se agrega al panel, se abra como se abra)
+function sbInyectarInforme() {
+  var body = document.getElementById('mcrPanelBody'); if (!body || !body.querySelector('.anCard') || body.querySelector('.sbInfCaja')) return;
+  var b0 = limitesDeSeleccionOCelda(); if (!b0) return;
+  var reg = (b0.minR === b0.maxR && b0.minC === b0.maxC) ? regionActualDeDatos(b0.minR, b0.minC) : b0; if (!reg) return;
+  var P = { r1: reg.minR, r2: reg.maxR, c1: reg.minC, c2: reg.maxC }, h = activeSheet;
+  var caja = document.createElement('div'); caja.className = 'sbInfCaja';
+  var pro = typeof tienePro !== 'function' || tienePro();
+  caja.innerHTML = '<button type="button" class="egAccion" id="sbInformeBtn">📑 Informe completo en una hoja nueva</button><div class="mcrNota">' +
+    (pro ? 'Conclusiones y recomendaciones de Sibö, los hallazgos, totales con fórmulas y gráficos. Para eso le manda a Sibö (IA) un resumen de esta tabla.' : 'Con los hallazgos, totales con fórmulas y gráficos. Las conclusiones de Sibö son del plan Pro.') + '</div>';
+  body.insertBefore(caja, body.firstChild);
+  document.getElementById('sbInformeBtn').onclick = function () {
+    var bt = this; bt.disabled = true; bt.textContent = pro ? '✦ Sibö está escribiendo el informe…' : 'Armando el informe…';
+    sbHacerInforme(h, P, pro ? {} : { sinIA: 'es del plan Pro' }).then(function (r) { cerrarPanel(); aviso('📑 Informe listo en «' + r.hoja + '»' + (r.ia ? '' : ' (sin conclusiones de Sibö: ' + r.motivo + ')')); })
+      .catch(function (e) { bt.disabled = false; bt.textContent = '📑 Informe completo en una hoja nueva'; aviso('No se pudo armar el informe: ' + (e && e.message || e)); });
+  };
+}
+(function () {
+  var orig = abrirAnalizarDatos;
+  abrirAnalizarDatos = function () { var r = orig.apply(this, arguments); sbInyectarInforme(); return r; };
+  var btn = document.getElementById('btnAnalizarDatos'); if (btn) btn.addEventListener('click', function () { sbInyectarInforme(); });
+  var st = document.createElement('style'); st.textContent = '.sbInfCaja{border:1px solid #cfe3c4;background:#f3f9ef;border-radius:10px;padding:8px 10px;margin-bottom:6px}.sbInfCaja .egAccion{width:100%}'; document.head.appendChild(st);
+})();
 // ── 3) "¿Por qué?" en celdas con error ──
 function refsDeFormula(f) {
   var out = [], vistos = {};
