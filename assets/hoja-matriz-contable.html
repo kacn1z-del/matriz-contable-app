@@ -1850,6 +1850,13 @@ body.modo-oscuro #inspectorPro, body.dark #inspectorPro { --insFondo: #1f2937; }
 #tecladoMCR .tkInd .tkPropias button { grid-column: auto; height: 38px; background: #e6f0df; color: #1f4e3d; font-size: 20px; }
 #tecladoMCR .tkInd .tkPropias .tkMarca { background: #cfe3c2; font-size: 22px; }
 #tecladoMCR .tkInd .tkMedio { grid-column: span 1; visibility: hidden; }
+#barraTeclasInd { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 9400; display: none; gap: 4px; align-items: stretch; background: #1f2937; padding: 5px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.28); max-width: 96vw; overflow-x: auto; }
+#barraTeclasInd.ver { display: flex; }
+#barraTeclasInd button { border: 0; border-radius: 8px; background: #f3f4f6; color: #111827; min-width: 40px; height: 42px; padding: 0 8px; font-size: 19px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+#barraTeclasInd button small { font-size: 9.5px; color: #6b7280; margin-bottom: 2px; }
+#barraTeclasInd .btiTecla.marca { background: #dcfce7; }
+#barraTeclasInd .btiLengua { background: #374151; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+#barraTeclasInd .btiCerrar { background: transparent; color: #d1d5db; font-size: 15px; min-width: 30px; }
 #tecladoMCR .tkInd .tkSugs { grid-column: span 20; display: flex; gap: 4px; min-height: 40px; align-items: stretch; }
 #tecladoMCR .tkInd .tkSugs .tkSug { grid-column: auto; flex: 1 1 0; min-width: 0; height: 40px; background: #f8fafc; color: #1f2937; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 0 4px; }
 #tecladoMCR .tkInd .tkSugs .tkSug b { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2779,6 +2786,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnVistaLectura" title="Solo mirar: recorrer y hacer zoom sin cambiar nada por accidente">👁 Vista de lectura</button>
         <button id="btnIconosClasicos" title="Cambiar entre íconos de línea y los emojis de antes">🎨 Íconos clásicos</button>
         <button id="btnTecladoPro" title="Usar el teclado de la matriz o el del teléfono">⌨ Teclado de la matriz</button>
+        <button id="btnTeclasIndFisico" title="Escribir las letras y marcas de las lenguas indígenas con el teclado de la computadora (Alt+1, Alt+2…)">🌐 Teclas indígenas</button>
         <button id="btnEncabezados" title="Mostrar u ocultar las letras de columna y los números de fila de esta hoja">🔠 Encabezados</button>
         <button id="btnEnfoque" title="Resaltar la fila y la columna de la celda seleccionada, para no perderse en tablas grandes">🎯 Enfoque</button>
         <button id="btnDividir" title="Ver dos partes de la misma hoja a la vez, cada una con su propio desplazamiento">⊟ Dividir pantalla</button>
@@ -59803,6 +59811,79 @@ function elegirSugerenciaTeclado(i) {
     clearTimeout(sugTeclado.t); sugTeclado.t = setTimeout(pintarSugerenciasTeclado, 60);
   });
 })();
+// ── Letras indígenas con el teclado de la computadora ─────────
+// Con "🌐 Teclas indígenas" encendido, al escribir en una celda, en la barra
+// de fórmulas o en un comentario aparece abajo una barrita con las letras
+// propias y las marcas de la lengua elegida, numeradas: Alt+1, Alt+2… las
+// escribe (también se pueden tocar con el mouse) y Alt+0 cambia de lengua.
+// Las marcas (la rayita de las nasales, las tildes de tono) van sobre la
+// letra que ya escribiste, igual que en el teclado del teléfono.
+Object.assign(I18N_EN, {"🌐 Teclas indígenas":"🌐 Indigenous keys","Teclas indígenas":"Indigenous keys"});
+function teclasIndFisicoOn() { try { return localStorage.getItem('mcr_teclas_ind') === '1'; } catch (e) { return false; } }
+function teclasIndLista() {
+  var TI = tecladoIndigenaActual();
+  return TI.propias.map(function (ch) { return { ins: ch, ver: ch, tit: ch }; })
+    .concat(TI.marcas.map(function (p) { return { ins: p[0], ver: '◌' + p[0], tit: p[1], marca: true }; })).slice(0, 9);
+}
+var teclasIndObjetivo = null;
+function teclasIndEditable(el) { return !!(el && (esEditableTeclado(el) || el.id === 'noteText')); }
+function teclasIndEscribir(el, i) {
+  var x = teclasIndLista()[i]; if (!x || !el) return false;
+  if (document.activeElement !== el) el.focus();
+  if (x.marca) {
+    var antes = sugTextoAntes(el);
+    if (!/\p{L}[̀-ͯ]*$/u.test(antes)) { aviso('La marca va después de una letra: escribí la letra primero'); return true; }
+  }
+  insertarEnEditable(el, x.ins);
+  return true;
+}
+function pintarBarraTeclasInd() {
+  var b = document.getElementById('barraTeclasInd');
+  var ver = teclasIndFisicoOn() && teclasIndEditable(teclasIndObjetivo) && document.activeElement === teclasIndObjetivo && !document.body.classList.contains('tecladoMCR');
+  if (!ver) { if (b) b.classList.remove('ver'); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'barraTeclasInd'; b.setAttribute('data-no-i18n', ''); b.setAttribute('role', 'toolbar');
+    document.body.appendChild(b);
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.a === 'lengua') { teclasIndCambiarLengua(); return; }
+      if (t.dataset.a === 'cerrar') { try { localStorage.setItem('mcr_teclas_ind', '0'); } catch (er) {} pintarBarraTeclasInd(); aviso('🌐 Teclas indígenas apagadas'); return; }
+      teclasIndEscribir(teclasIndObjetivo, parseInt(t.dataset.i, 10));
+    });
+  }
+  var TI = tecladoIndigenaActual();
+  b.innerHTML = '<button type="button" data-a="lengua" class="btiLengua" title="Cambiar de lengua (Alt+0)">🌐 ' + escHtml(TI.nombre) + '</button>' +
+    teclasIndLista().map(function (x, i) { return '<button type="button" data-i="' + i + '" class="btiTecla' + (x.marca ? ' marca' : '') + '" title="' + escHtml(x.tit) + ' (Alt+' + (i + 1) + ')"><small>Alt+' + (i + 1) + '</small>' + escHtml(x.ver) + '</button>'; }).join('') +
+    '<button type="button" data-a="cerrar" class="btiCerrar" title="Apagar las teclas indígenas">✕</button>';
+  b.classList.add('ver');
+}
+function teclasIndCambiarLengua() {
+  var TI = tecladoIndigenaActual(), i = TECLADOS_INDIGENAS.indexOf(TI), sig = TECLADOS_INDIGENAS[(i + 1) % TECLADOS_INDIGENAS.length];
+  try { localStorage.setItem('mcr_teclado_lengua', sig.idioma); } catch (e) {}
+  pintarBarraTeclasInd(); aviso('🌐 ' + sig.nombre);
+}
+function alternarTeclasIndFisico() {
+  var on = !teclasIndFisicoOn();
+  try { localStorage.setItem('mcr_teclas_ind', on ? '1' : '0'); } catch (e) {}
+  aviso(on ? '🌐 Teclas indígenas: al escribir usá Alt+1, Alt+2… (Alt+0 cambia de lengua)' : '🌐 Teclas indígenas apagadas');
+  pintarBarraTeclasInd();
+}
+(function () {
+  document.addEventListener('focusin', function (e) { if (teclasIndEditable(e.target)) teclasIndObjetivo = e.target; pintarBarraTeclasInd(); });
+  document.addEventListener('focusout', function () { setTimeout(pintarBarraTeclasInd, 120); });
+  document.addEventListener('keydown', function (e) {
+    if (!teclasIndFisicoOn() || !e.altKey || e.ctrlKey || e.metaKey) return;
+    var el = document.activeElement; if (!teclasIndEditable(el)) return;
+    var m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || ''); if (!m) return;
+    var n = parseInt(m[1], 10);
+    e.preventDefault(); e.stopPropagation();
+    if (n === 0) { teclasIndCambiarLengua(); return; }
+    teclasIndObjetivo = el; teclasIndEscribir(el, n - 1);
+  }, true);
+  var b = document.getElementById('btnTeclasIndFisico');
+  if (b) b.addEventListener('click', alternarTeclasIndFisico);
+})();
 // Una celda con texto (un nombre, una descripción) se edita con el teclado del teléfono
 function celdaEsTextoTeclado(el) {
   var crudo = '';
@@ -63531,7 +63612,7 @@ var XL_CINTA = [
     ['Macros', ['#btnMacros!', { t: 'Grabar macro', i: '⏺', g: 1, f: function () { if (grabandoMacro) detenerGrabacionMacro(); else abrirGrabarMacro(); } },
       { t: 'Usar referencias relativas', chk: function () { return grabVBA ? grabVBA.rel : grabRelPref; }, f: function () { grabRelPref = !(grabVBA ? grabVBA.rel : grabRelPref); if (grabVBA) { grabVBA.rel = grabRelPref; grabPintarRel(); } } },
       { t: 'Visual Basic', i: '📜', g: 1, f: function () { vbaAbrir('codigo'); } }, { t: 'Macros VBA', i: '▶', g: 1, f: function () { vbaAbrir('macros'); } }, { t: 'Scripts', i: '⚙', g: 1, m: scriptsMenu }]],
-    ['Opciones', ['#btnTecladoPro', { t: 'Dirección de Enter', i: '↵', g: 1, m: function () { var d = x15DirEnter(); return [['↓ Hacia abajo', 'abajo'], ['→ A la derecha', 'derecha'], ['↑ Hacia arriba', 'arriba'], ['← A la izquierda', 'izquierda'], ['• Quedarse en la celda', 'quedarse']].map(function (x) { return [x[0], function () { x15PonerDirEnter(x[1]); }, '', d === x[1]]; }); } }]]
+    ['Opciones', ['#btnTecladoPro', '#btnTeclasIndFisico', { t: 'Dirección de Enter', i: '↵', g: 1, m: function () { var d = x15DirEnter(); return [['↓ Hacia abajo', 'abajo'], ['→ A la derecha', 'derecha'], ['↑ Hacia arriba', 'arriba'], ['← A la izquierda', 'izquierda'], ['• Quedarse en la celda', 'quedarse']].map(function (x) { return [x[0], function () { x15PonerDirEnter(x[1]); }, '', d === x[1]]; }); } }]]
   ]],
   ['ayuda', [
     ['Ayuda', [{ t: 'Ayuda', i: '❔', g: 1, f: function () { xlClic('btnAyuda'); } },
