@@ -145,6 +145,26 @@ async function ver(nombre, prom, debe) {
   await ver('NO acepta textos enormes', beto.collection('diccionarioIndigena').add(Object.assign({}, palabra, { notas: 'x'.repeat(5000) })), false);
   await ver('NO cambia una palabra ya puesta', beto.collection('diccionarioIndigena').doc('fija').set(palabra).then(() => beto.collection('diccionarioIndigena').doc('fija').update({ palabraIndigena: 'otra' })), false);
 
+  // Pronunciación (grabaciones del diccionario)
+  const idB = 'uB_0123456789abcdef', idA = 'uA_0123456789abcdef';
+  const ind = { uid: 'uB', idioma: 'bribri', clave: 'bribri|sol|diwo', palabraIndigena: 'diwö', palabraEspanol: 'sol', autor: 'Beto', seg: 2.5, fecha: '2026-12-15T10:00:00Z' };
+  const aud = { uid: 'uB', audio: 'data:audio/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAAA', fecha: '2026-12-15T10:00:00Z' };
+  await ver('graba la pronunciación de una palabra (índice)', beto.collection('diccionarioAudiosIndice').doc(idB).set(ind), true);
+  await ver('graba la pronunciación de una palabra (audio)', beto.collection('diccionarioAudios').doc(idB).set(aud), true);
+  await ver('cualquiera ve qué palabras tienen grabación', nadie.collection('diccionarioAudiosIndice').get(), true);
+  await ver('cualquiera escucha una grabación', nadie.collection('diccionarioAudios').doc(idB).get(), true);
+  await ver('la cambia por otra (la suya)', beto.collection('diccionarioAudios').doc(idB).set(Object.assign({}, aud, { fecha: '2026-12-16' })), true);
+  await ver('NO graba a nombre de otra persona (id)', beto.collection('diccionarioAudios').doc(idA).set(aud), false);
+  await ver('NO graba a nombre de otra persona (uid)', beto.collection('diccionarioAudiosIndice').doc(idB).set(Object.assign({}, ind, { uid: 'uA' })), false);
+  await ver('NO cambia ni borra la grabación de otra persona', ana.collection('diccionarioAudios').doc(idB).delete(), false);
+  await ver('sin sesión NO graba', nadie.collection('diccionarioAudios').doc(idB).set(aud), false);
+  await ver('NO acepta algo que no es audio', beto.collection('diccionarioAudios').doc(idB).set(Object.assign({}, aud, { audio: 'data:text/html;base64,PHNjcmlwdD4=' })), false);
+  await ver('NO acepta audios enormes', beto.collection('diccionarioAudios').doc(idB).set(Object.assign({}, aud, { audio: 'data:audio/webm;base64,' + 'A'.repeat(310000) })), false);
+  await ver('NO acepta grabaciones de más de 10 segundos', beto.collection('diccionarioAudiosIndice').doc(idB).set(Object.assign({}, ind, { seg: 60 })), false);
+  await ver('NO guarda un correo como autor de la grabación', beto.collection('diccionarioAudiosIndice').doc(idB).set(Object.assign({}, ind, { autor: 'beto@prueba.cr' })), false);
+  await ver('NO acepta campos de más en la grabación', beto.collection('diccionarioAudiosIndice').doc(idB).set(Object.assign({}, ind, { html: '<b>' })), false);
+  await ver('borra su propia grabación', beto.collection('diccionarioAudios').doc(idB).delete().then(() => beto.collection('diccionarioAudiosIndice').doc(idB).delete()), true);
+
   // Lo que no es de la app queda cerrado
   await ver('avisosVencimientos cerrado para la app', beto.collection('avisosVencimientos').doc('uB').get(), false);
   await ver('colección desconocida cerrada', beto.collection('loquesea').add({ a: 1 }), false);
