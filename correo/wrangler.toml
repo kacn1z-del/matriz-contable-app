@@ -1,0 +1,11 @@
+# Servidor de correo de la Recepción de facturas (Cloudflare Email Worker).
+# Los pasos para ponerlo a andar están en LEEME.md.
+name = "matriz-correo-recepcion"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Proyecto de Firebase de la app y su clave web (es pública: es la misma
+# que va dentro de la app; lo que protege los datos son las reglas).
+FIREBASE_PROJECT = "matriz-contable-cr-app"
+FIREBASE_API_KEY = "AIzaSyBxyfSmdUMUY5d-QHzh2l1qus6GNsr28EI"

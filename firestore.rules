@@ -149,6 +149,21 @@ service cloud.firestore {
       }
     }
 
+    // ── Buzones de correo de la recepción ─────────────────────────
+    // alias@dominio del contador → enlace de recepción. El servidor de
+    // correo (correo/worker.js) lee el buzón sin cuenta para saber a qué
+    // enlace van los adjuntos; el contador crea o borra los suyos.
+    match /buzones/{alias} {
+      allow get: if true;
+      allow create: if conSesion()
+        && alias.matches('^[a-z0-9][a-z0-9-]{2,40}$')
+        && request.resource.data.keys().hasOnly(['enlace', 'ownerId'])
+        && request.resource.data.enlace is string
+        && esMio(request.resource.data.ownerId)
+        && esMio(recepcion(request.resource.data.enlace).ownerId);
+      allow delete: if esMio(resource.data.ownerId);
+    }
+
     // ── Páginas publicadas (se ven sin cuenta) ────────────────────
     match /publicaciones/{idPub} {
       allow read: if true;
