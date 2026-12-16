@@ -68365,6 +68365,23 @@ function pyPrepararImports(p, codigo, avisoFn) {
     });
   });
 }
+// ── Python en la nube (opcional) ──
+// Con el servidor de python-nube/ (ver su LEEME) el código corre con el Python normal y las bibliotecas completas.
+// La opción no aparece hasta poner aquí su dirección, por ejemplo 'https://python-nube-xxxxx-uc.a.run.app'.
+var PYTHON_NUBE_URL = '';
+function pyNubeDisponible() { return !!PYTHON_NUBE_URL; }
+// Solo se mandan los rangos escritos tal cual en xl("...")
+function pyRangosDe(codigo) { var refs = {}; String(codigo).replace(/xl\(\s*["']([^"']+)["']\s*\)/g, function (_, r) { refs[r.trim()] = 1; return _; }); return Object.keys(refs); }
+function pyCorrerEnNube(codigo) {
+  if (!currentUser || typeof currentUser.getIdToken !== 'function') return Promise.reject(new Error('Iniciá sesión para usar Python en la nube.'));
+  var datos = {}; pyRangosDe(codigo).forEach(function (r) { datos[r] = pyValoresRango(r); });
+  return currentUser.getIdToken().then(function (token) {
+    return fetch(PYTHON_NUBE_URL.replace(/\/+$/, '') + '/correr', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, body: JSON.stringify({ codigo: codigo, datos: datos }) });
+  }).catch(function (e) { throw new Error(/sesión/.test(String(e && e.message)) ? e.message : 'No se pudo llegar al servidor de Python en la nube (revisá la conexión).'); })
+    .then(function (r) { return r.json().catch(function () { return { error: 'El servidor respondió ' + r.status + '.' }; }); })
+    .then(function (j) { if (!j || j.error) throw new Error((j && j.error) || 'Respuesta vacía.'); return j; });
+}
+var PY_NUBE_AVISO = 'Con ☁️ En la nube, el código y los rangos que lee con xl("...") se mandan al servidor de Python de Matriz Contable para correrlo con las bibliotecas completas. No se guardan: se borran al terminar. El resto del libro no sale de este dispositivo. Si los datos son confidenciales, usá 📱 En este dispositivo.';
 function pyCorrer(p, codigo, avisoFn) {
   return pyPrepararImports(p, codigo, avisoFn).then(function () { return p.runPythonAsync(codigo); });
 }
@@ -68406,6 +68423,8 @@ function abrirEditorPython() {
   abrirPanel('🐍 Python',
     '<div class="mcrNota">Escribí Python. Con <code>xl("A1:B10")</code> leés celdas de la hoja (también <code>xl("Hoja2!A1:C5")</code>). Podés usar <code>import pandas</code>, <code>numpy</code>, <code>matplotlib</code>, <code>scipy</code>, <code>sklearn</code>, <code>statsmodels</code>, <code>sympy</code> y otras: la primera vez se descargan Python (unos 10 MB) y las bibliotecas que uses; quedan guardados en este dispositivo y después funcionan sin internet. Las que no trae Pyodide se buscan en PyPI (sirven las hechas solo en Python, como openpyxl).</div>' +
     '<textarea id="pyCodigo" class="mcrI pyCodigo" rows="9" spellcheck="false">' + escHtml(guardado || 'datos = xl("B2:B13")\nventas = [f[0] for f in datos if isinstance(f[0], (int, float))]\nsum(ventas) / len(ventas) if ventas else 0') + '</textarea>' +
+    (pyNubeDisponible() ? '<label class="mcrF" for="pyDonde">Dónde corre</label><select id="pyDonde" class="mcrI"><option value="local">📱 En este dispositivo (sin internet; los datos no salen)</option><option value="nube">☁️ En la nube (todas las bibliotecas)</option></select>' +
+      '<div class="mcrNota pyNubeAviso" id="pyNubeAviso" style="display:none"><span>' + escHtml(PY_NUBE_AVISO) + '</span> <button type="button" class="mcrBtnSec" id="pyNubeAcepto">Entiendo, usar la nube</button></div>' : '') +
     '<div class="acBotones"><button type="button" class="mcrBtnSec" id="pyCorrer">▶ Ejecutar</button><button type="button" class="mcrBtnSec" id="pyCelda">Poner como =PY() en la celda</button></div>' +
     '<label class="mcrF">Resultado</label><pre id="pySalida" class="pySalida">—</pre><div id="pyFiguras" class="pyFiguras"></div>' +
     '<div class="mcrNota" id="pyGuardado">Guardado en este dispositivo: …</div>' +
@@ -68420,8 +68439,31 @@ function abrirEditorPython() {
     } }]);
   var area = document.getElementById('pyCodigo');
   area.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); var s = area.selectionStart; area.value = area.value.slice(0, s) + '    ' + area.value.slice(area.selectionEnd); area.selectionStart = area.selectionEnd = s + 4; } });
+  var donde = document.getElementById('pyDonde'), avisoNube = document.getElementById('pyNubeAviso');
+  var nubeAceptada = function () { try { return localStorage.getItem('mcr_py_nube_ok') === '1'; } catch (e) { return false; } };
+  if (donde) {
+    try { if (localStorage.getItem('mcr_py_donde') === 'nube') donde.value = 'nube'; } catch (e) {}
+    var verAviso = function () { avisoNube.style.display = donde.value === 'nube' && !nubeAceptada() ? '' : 'none'; };
+    donde.onchange = function () { try { localStorage.setItem('mcr_py_donde', donde.value); } catch (e) {} verAviso(); };
+    document.getElementById('pyNubeAcepto').onclick = function () { try { localStorage.setItem('mcr_py_nube_ok', '1'); } catch (e) {} verAviso(); };
+    verAviso();
+  }
   document.getElementById('pyCorrer').onclick = function () {
     var out = document.getElementById('pySalida'), cod = area.value; try { localStorage.setItem('mcr_py_codigo', cod); } catch (e) {}
+    if (donde && donde.value === 'nube') {
+      if (!nubeAceptada()) { avisoNube.style.display = ''; out.textContent = 'Leé el aviso y aceptalo para usar la nube.'; return; }
+      var figsN = document.getElementById('pyFiguras'); if (figsN) figsN.innerHTML = '';
+      out.textContent = '☁️ Corriendo en la nube…';
+      pyCorrerEnNube(cod).then(function (j) {
+        var v = j.resultado, sal = j.salida || '';
+        py.ultimo = v === null || v === undefined ? (sal ? sal.replace(/\n$/, '') : null) : v;
+        out.textContent = (sal ? sal.replace(/\n?$/, '\n') : '') + (v === null || v === undefined ? '' : '→ ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+        var lista = j.figuras || [];
+        if (figsN && lista.length) figsN.innerHTML = lista.map(function (b) { return '<img alt="Gráfico de Python" src="data:image/png;base64,' + String(b).replace(/[^A-Za-z0-9+\/=]/g, '') + '">'; }).join('');
+        if (!sal && (v === null || v === undefined)) out.textContent = lista.length ? '→ ' + lista.length + (lista.length === 1 ? ' gráfico' : ' gráficos') : '→ (sin resultado)';
+      }, function (e) { out.textContent = '⚠ ' + String(e && e.message || e); });
+      return;
+    }
     var figs = document.getElementById('pyFiguras'); if (figs) figs.innerHTML = '';
     var avance = function (t) { out.textContent = t; };
     out.textContent = py.listo ? 'Ejecutando…' : 'Preparando Python… (la primera vez se descarga; después queda guardado)';

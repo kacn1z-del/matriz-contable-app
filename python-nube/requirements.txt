@@ -1,0 +1,17 @@
+# Lo que necesita el servidor
+google-auth==2.38.0
+requests==2.32.3
+# Bibliotecas para el código de la hoja (como las del Python de Excel)
+numpy==2.2.3
+pandas==2.2.3
+scipy==1.15.2
+scikit-learn==1.6.1
+statsmodels==0.14.4
+matplotlib==3.10.1
+seaborn==0.13.2
+openpyxl==3.1.5
+xlsxwriter==3.2.2
+sympy==1.13.3
+python-dateutil==2.9.0.post0
+pytz==2025.1
+tabulate==0.9.0
