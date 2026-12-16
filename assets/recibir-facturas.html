@@ -123,6 +123,12 @@
     if (!d.exists) { t.innerHTML = '<div class="error">Este enlace ya no existe. Pedile uno nuevo a tu contador.</div>'; return; }
     var e = d.data();
     var titulo = '<h1>Enviar facturas</h1><p class="para">Para <b>' + esc(e.contador || 'tu contador') + '</b>' + (e.cliente ? ' · de <b>' + esc(e.cliente) + '</b>' : '') + '</p>';
+    // Si el contador pidió un mes (…&m=2026-11), se lo recordamos
+    var mp = /[?&]m=(\d{4})-(\d{2})/.exec(location.search), mesPedido = '';
+    if (mp && +mp[2] >= 1 && +mp[2] <= 12) {
+      mesPedido = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'][+mp[2] - 1] + ' de ' + mp[1];
+      titulo += '<div class="nota" id="mesPedido">📅 Te pidió las facturas de <b>' + esc(mesPedido) + '</b>: las de compras y las de ventas.</div>';
+    }
     if (!e.activo) { t.innerHTML = titulo + '<div class="error">Este enlace no está recibiendo facturas por ahora.</div>'; return; }
     var lista = [];
     var pintar = function () {
@@ -130,7 +136,7 @@
         '<label class="elegir" id="zona" for="archivo">📎 Elegir facturas<small>XML de factura electrónica, PDF o fotos de facturas en papel. Podés elegir varias.</small></label>' +
         '<input type="file" id="archivo" multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf,image/*">' +
         '<ul class="lista" id="lista"></ul>' +
-        '<label class="campo" for="nota">Comentario para tu contador (opcional)</label><textarea id="nota" rows="2" maxlength="500" placeholder="Ej: son las compras de noviembre"></textarea>' +
+        '<label class="campo" for="nota">Comentario para tu contador (opcional)</label><textarea id="nota" rows="2" maxlength="500" placeholder="' + esc(mesPedido ? 'Ej: son las de ' + mesPedido.replace(/ de \d+$/, '') : 'Ej: son las compras de noviembre') + '"></textarea>' +
         '<button type="button" class="enviar" id="enviar" disabled>Enviar</button>' +
         '<div class="nota">Mandá el <b>XML</b> de cada factura electrónica: es lo que tu contador registra. El PDF y las fotos le sirven para revisar. Solo tu contador ve lo que enviás.</div>';
       var zona = document.getElementById('zona'), inp = document.getElementById('archivo'), btn = document.getElementById('enviar'), ul = document.getElementById('lista');
