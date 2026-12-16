@@ -2599,6 +2599,8 @@ body.conVistaFiltro #sheetTable th { background: #4b5563 !important; color: #fff
 .recVista img { width: 100%; display: block; }
 .recVista.grande { position: fixed; inset: 3vh 3vw; max-width: none; z-index: 100002; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 .recDudoso { background: #fff3b0 !important; }
+.recHacMal { color: #b91c1c; font-weight: 600; }
+.recHacOk { color: #15803d; }
 .recTexto pre { white-space: pre-wrap; font-size: 11px; max-height: 180px; overflow: auto; background: #f9fafb; padding: 6px; border-radius: 6px; }
 @media (max-width: 640px) { .recLeida { flex-direction: column; } .recVista { position: static; max-width: 100%; flex-basis: auto; max-height: 220px; overflow: auto; } }
 .recAcc button { border: 0; background: #f3f4f6; border-radius: 7px; padding: 4px 7px; font-size: 13px; }
@@ -28308,6 +28310,7 @@ var i18nLang = 'es', i18nRegex = null, i18nObs = null, i18nTocados = [], i18nCol
 var I18N_SALTAR = '#sheetTable, #tabsRow, .cell, textarea, input, script, style, [contenteditable], [data-no-i18n], #contactosList, #feHistList';
 // Abrir, guardar y cerrar libros (pantalla de inicio, menú ⋯, Guardar como, compartir)
 Object.assign(I18N_EN, {"En este dispositivo": "On this device", "Sin guardar": "Not saved", "Cerrar libro": "Close workbook", "Abierto": "Open", "Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.": "You haven't saved workbooks on this device yet. Use 💾 Save.", "No se pudo leer la lista": "Could not read the list", "Más opciones del libro": "More workbook options", "🔎 Buscar libros": "🔎 Search workbooks", "Ordenar los libros": "Sort workbooks", "Más recientes": "Most recent", "Por nombre (A-Z)": "By name (A-Z)", "Ningún libro coincide con": "No workbook matches", "Guardar como": "Save as", "💾 Guardar como": "💾 Save as", "Nombre del libro": "Workbook name", "Dónde guardarlo": "Where to save it", "📱 En este dispositivo": "📱 On this device", "Ponele un nombre al libro.": "Give the workbook a name.", "☁️ En la nube (Mis libros) — se guarda solo y lo podés compartir": "☁️ In the cloud (My workbooks) — saves itself and you can share it", "☁️ En la nube (Mis libros) — iniciá sesión con 👤 Cuenta": "☁️ In the cloud (My workbooks) — sign in with 👤 Account", "No se pudo guardar": "Could not save", "¿Guardar los cambios?": "Save changes?", "No guardar": "Don't save", "¿Querés guardar los cambios en": "Do you want to save the changes to", "Si no lo guardás, este libro se pierde.": "If you don't save it, this workbook is lost.", "Si no los guardás, el libro queda como estaba la última vez que lo guardaste.": "If you don't save them, the workbook stays as it was the last time you saved it.", "Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.": "Some changes to this workbook haven't been uploaded to the cloud yet (no connection, or the cloud didn't accept them). If you close it now, those changes are lost.", "Cerrar sin subir": "Close without uploading", "📱 Guardar copia aquí": "📱 Save a copy here", "Autoguardado: Sí": "AutoSave: On", "Autoguardado: No": "AutoSave: Off", "Compartir como Excel": "Share as Excel", "Guardar solo cada cambio (como el Autoguardado de Excel)": "Save every change automatically (like Excel AutoSave)", "Mandar el libro como archivo de Excel por WhatsApp, correo…": "Send the workbook as an Excel file by WhatsApp, email…", "Cerrar el libro e ir al inicio": "Close the workbook and go to the home screen", "Seguir trabajando": "Keep working", "Cambiar nombre": "Rename", "Duplicar": "Duplicate", "Hace una copia en este dispositivo": "Makes a copy on this device", "Copia lo último que guardaste": "Copies what you last saved", "Pasar a la nube": "Move to the cloud", "Se sube a Mis libros y se quita de este dispositivo": "Uploads to My workbooks and removes it from this device", "Iniciá sesión con 👤 Cuenta": "Sign in with 👤 Account", "WhatsApp, correo… o descargar el archivo": "WhatsApp, email… or download the file", "Versiones anteriores": "Previous versions", "Borrar de este dispositivo": "Delete from this device", "Guardar copia en este dispositivo": "Save a copy on this device", "Para usarlo sin internet": "To use it offline", "Compartir con personas": "Share with people", "Para editarlo juntos": "To edit it together", "Borrar de la nube": "Delete from the cloud", "Tu archivo de Matriz Contable está listo": "Your Matriz Contable file is ready", "para mandarlo por WhatsApp, correo u otra app, o descargalo.": "to send it by WhatsApp, email or another app, or download it.", "Este navegador no deja compartir archivos directamente. Descargalo y adjuntalo en WhatsApp o en el correo.": "This browser can't share files directly. Download it and attach it in WhatsApp or email.", "⬇ Descargar": "⬇ Download", "📤 Compartir": "📤 Share", "guardado en este dispositivo": "saved on this device", "Guardado automáticamente": "Saved automatically", "Libro cerrado": "Workbook closed", "Autoguardado activado": "AutoSave on", "se guarda solo": "saves itself", "Autoguardado desactivado: usá 💾 Guardar": "AutoSave off: use 💾 Save", "Abrí o creá un libro primero.": "Open or create a workbook first.", "Los libros de la nube se guardan solos siempre.": "Cloud workbooks always save themselves.", "El nombre no puede quedar vacío.": "The name can't be empty.", "Nuevo nombre del libro:": "New workbook name:", "Preparando el archivo de Excel…": "Preparing the Excel file…", "Archivo compartido": "File shared", "Para guardar en la nube, iniciá sesión con 👤 Cuenta.": "To save to the cloud, sign in with 👤 Account.", "ahora está en la nube": "is now in the cloud", "Respaldo de los libros": "Workbook backup", "Respaldo de libros": "Workbook backup", "último": "last", "todavía no hiciste uno": "you haven't made one yet", "📥 Restaurar un respaldo de libros": "📥 Restore a workbook backup", "📥 Restaurar…": "📥 Restore…", "🛟 Hacer respaldo": "🛟 Back up now", "Último respaldo:": "Last backup:", "nunca": "never", "Protegidos": "Protected", ": el navegador no los borra solo.": ": the browser won't delete them on its own.", "Sin proteger": "Not protected", ": el navegador podría borrarlos si falta espacio. Hacé respaldos seguido.": ": the browser could delete them if space runs low. Back up often.", "Este navegador no dice si los protege. Hacé respaldos seguido.": "This browser doesn't say whether it protects them. Back up often.", "Restaurar no borra nada: agrega los libros que falten.": "Restoring deletes nothing: it adds the missing workbooks.", "El libro abierto tiene cambios sin guardar: el respaldo lleva lo último que guardaste.": "The open workbook has unsaved changes: the backup has what you last saved.", "Todavía no hay libros guardados en este dispositivo.": "There are no workbooks saved on this device yet.", "Armando el respaldo…": "Building the backup…", "Respaldo listo": "Backup ready", "No se pudo restaurar": "Could not restore", "libros restaurados": "workbooks restored", "libro restaurado": "workbook restored", "Mover a carpeta": "Move to folder", "📁 Mover a carpeta": "📁 Move to folder", "Para ordenar los libros en el inicio": "To organize workbooks on the home screen", "Ahora en": "Now in", "Carpeta nueva…": "New folder…", "Sin carpeta": "No folder", "Nombre de la carpeta:": "Folder name:", "Nuevo nombre de la carpeta:": "New folder name:", "Cambiar nombre de la carpeta": "Rename folder", "Quitar la carpeta": "Remove the folder", "Los libros no se borran: quedan sin carpeta": "Workbooks aren't deleted: they're left without a folder", "Opciones de la carpeta": "Folder options", "Todos": "All", "Movido a": "Moved to", "Quedó sin carpeta": "Now without a folder", "Ningún libro de esta lista está en": "No workbook in this list is in", "📑 Guardar como plantilla": "📑 Save as template", "Guardar como plantilla": "Save as template", "Para empezar libros nuevos con este mismo formato": "To start new workbooks with this same format", "Para empezar libros nuevos con este formato": "To start new workbooks with this format", "Mis plantillas": "My templates", "Nombre de la plantilla:": "Template name:", "quedó en Mis plantillas": "is now in My templates", "La encontrás en Nuevo → Mis plantillas.": "You'll find it in New → My templates.", "Mi plantilla": "My template", "Borrar la plantilla": "Delete the template", "Libro nuevo con la plantilla": "New workbook from template", "Los libros que ya hiciste con ella no cambian.": "Workbooks you already made with it don't change.", "Se borró la plantilla": "Template deleted", "📕 Compartir como PDF": "📕 Share as PDF", "Compartir como PDF": "Share as PDF", "Mandar la hoja como PDF por WhatsApp, correo…": "Send the sheet as a PDF by WhatsApp, email…", "La hoja que estaba abierta, lista para imprimir": "The sheet that was open, ready to print", "La hoja que estás viendo, lista para imprimir": "The sheet you're viewing, ready to print", "está vacía: no hay nada que poner en el PDF.": "is empty: there's nothing to put in the PDF.", "Preparando el PDF…": "Preparing the PDF…", "No se pudo cargar el generador de PDF. Revisá tu conexión a internet.": "Could not load the PDF generator. Check your internet connection.", "no es una hoja de cálculo. Se pueden abrir archivos de Excel (.xlsx, .xls, .xlsm), .ods, .csv y Numbers.": "is not a spreadsheet. You can open Excel files (.xlsx, .xls, .xlsm), .ods, .csv and Numbers.", "No llegó ningún archivo. Probá de nuevo con Compartir → Matriz Contable, o usá Abrir Excel.": "No file arrived. Try again with Share → Matriz Contable, or use Open Excel.", "Este navegador no deja abrir el archivo directamente. Usá Abrir Excel.": "This browser can't open the file directly. Use Open Excel.", "Abriendo": "Opening", "Papelera": "Recycle bin", "🗑 Papelera": "🗑 Recycle bin", "Mover a la papelera": "Move to recycle bin", "Lo podés restaurar durante": "You can restore it for", "días": "days", "día": "day", "quedan": "remaining:", "Nube": "Cloud", "Dispositivo": "Device", "↩️ Restaurar": "↩️ Restore", "Borrar para siempre": "Delete forever", "🗑 Vaciar papelera": "🗑 Empty recycle bin", "Vaciar": "Empty", "La papelera está vacía.": "The recycle bin is empty.", "Lo que movés a la papelera se queda aquí": "What you move to the recycle bin stays here for", "y después se borra para siempre, con sus versiones.": "and is then deleted forever, with its versions.", "se movió a la papelera": "was moved to the recycle bin", "Papelera vacía": "Recycle bin emptied", "se borró para siempre": "was deleted forever", "volvió a este dispositivo": "is back on this device", "volvió a Mis libros": "is back in My workbooks", "se movió a la papelera y se cerró.": "was moved to the recycle bin and closed.", "No se pudo mover a la papelera": "Could not move to the recycle bin", "Deja de verse para quienes lo tienen compartido": "Hidden from the people it is shared with", "quedó en este dispositivo": "is now on this device"});
+Object.assign(I18N_EN, {"🏛 Consultando Hacienda…":"🏛 Checking with Hacienda…","🏛 No se pudo consultar Hacienda":"🏛 Could not check with Hacienda","⚠ Hacienda: no aparece en el padrón":"⚠ Hacienda: not in the taxpayer registry"});
 Object.assign(I18N_EN, {"🔎 Revisá la factura":"🔎 Check the invoice","Es una":"It is a","Compra (el cliente la recibió)":"Purchase (the client received it)","Venta (el cliente la emitió)":"Sale (the client issued it)","Cédula del emisor":"Issuer ID","Número de factura":"Invoice number","Cuenta de gasto o compra":"Expense or purchase account","Cuenta de ingreso":"Income account","Forma de cobro":"Collection method","Texto que se leyó":"Text that was read","Registrar":"Record"});
 Object.assign(I18N_EN, {"📅 Pedir las facturas del mes":"📅 Request this month's invoices","Facturas de":"Invoices for","← Bandeja":"← Inbox","💬 Pedir":"💬 Request","💬 Pedir otra vez":"💬 Request again","WhatsApp del cliente":"Client's WhatsApp","WhatsApp del cliente (opcional)":"Client's WhatsApp (optional)","Mensaje ({cliente}, {mes} y {enlace} se cambian solos)":"Message ({cliente}, {mes} and {enlace} are filled in automatically)","WhatsApp no deja mandarle a todos de un solo clic: se abre el chat de cada cliente con el mensaje listo y vos le das enviar. Cada enlace lleva el mes, así el cliente ve qué le pediste.":"WhatsApp doesn't allow messaging everyone in one click: each client's chat opens with the message ready and you press send. Each link carries the month, so the client sees what you asked for."});
 Object.assign(I18N_EN, {"📥 Recepción de facturas": "📥 Invoice inbox", "Recepción de facturas": "Invoice inbox", "📥 Recepción de facturas de tus clientes": "📥 Invoices from your clients", "➕ Nuevo enlace para un cliente": "➕ New link for a client", "➕ Nuevo enlace de recepción": "➕ New inbox link", "Crear enlace": "Create link", "✅ Enlace listo": "✅ Link ready", "Nombre del cliente": "Client name", "Cédula del cliente": "Client ID", "Tu nombre (lo ve el cliente)": "Your name (the client sees it)", "🧾 Registrar compras marcadas": "🧾 Record checked purchases", "💰 Registrar ventas marcadas": "💰 Record checked sales", "💰 Registrar ventas (XML)": "💰 Record sales (XML)", "Cuenta de ingreso (para todas)": "Income account (for all)", "Forma de cobro (para todas)": "Payment method (for all)", "📂 Abrir su libro": "📂 Open their workbook", "Buscando lo que te mandaron…": "Looking for what they sent you…", "🔄 Actualizar": "🔄 Refresh", "Quien tenga el enlace puede subir archivos, pero no ver nada. Si se filtra, pausalo o borralo.": "Anyone with the link can upload files but can't see anything. If it leaks, pause or delete it.", "Todavía no tenés enlaces. Creá uno por cliente y mandáselo por WhatsApp: el cliente sube sus facturas sin crear cuenta.": "You don't have links yet. Create one per client and send it by WhatsApp: the client uploads their invoices without an account.", "Con la cédula se sabe si cada factura es una venta del cliente (él la emitió) o una compra.": "With the ID the app knows whether each invoice is a sale by the client (they issued it) or a purchase.", "Sin la respuesta de Hacienda": "No response from Hacienda", "✅ Aceptada por Hacienda": "✅ Accepted by Hacienda", "✓ Ya está en este libro": "✓ Already in this workbook", "Iniciá sesión para recibir facturas de tus clientes": "Sign in to receive invoices from your clients"});
@@ -63653,6 +63656,7 @@ function recPintar(enlaces) {
         tit = (venta ? 'Venta a ' + escHtml(x.receptor || 'cliente') : 'Compra a ' + escHtml(x.proveedor || 'proveedor')) + (x.esNC ? ' (nota de crédito)' : ''); ic = venta ? '💰' : '🧾';
         sub.push(recFecha(x.fecha) + ' · Total ₡' + fmtNum(x.total) + ' · IVA ₡' + fmtNum(x.iva));
         var h = hacienda[x.clave]; sub.push(h ? (/^acept/i.test(h) ? '✅ Aceptada por Hacienda' : '⚠ Hacienda: ' + escHtml(h)) : 'Sin la respuesta de Hacienda');
+        if (!venta) { var sp = recSpanPadron(x.cedula, x.iva > 0); if (sp) sub.push(sp); }
         if (veces[x.clave] > 1) sub.push('⚠ Llegó ' + veces[x.clave] + ' veces');
         var ya = !!enDiario['xml-' + x.clave];
         if (ya) sub.push('✓ Ya está en este libro');
@@ -63664,7 +63668,7 @@ function recPintar(enlaces) {
       } else if (a.tipo === 'xml') { tit = escHtml(a.nombre); sub.push('No es una factura electrónica que se pueda leer'); clase = ' recMal'; }
       else {
         var le = leidas[a.id]; tit = escHtml(a.nombre);
-        if (le) { tit = (le.tipo === 'venta' ? 'Venta a ' : 'Compra a ') + escHtml(le.prov) + ' <small>(de ' + (a.tipo === 'pdf' ? 'PDF' : 'foto') + ')</small>'; sub.push('Total ₡' + fmtNum(le.total)); }
+        if (le) { tit = (le.tipo === 'venta' ? 'Venta a ' : 'Compra a ') + escHtml(le.prov) + ' <small>(de ' + (a.tipo === 'pdf' ? 'PDF' : 'foto') + ')</small>'; sub.push('Total ₡' + fmtNum(le.total)); if (le.tipo === 'compra' && le.ced) { var sp2 = recSpanPadron(le.ced, le.iva > 0); if (sp2) sub.push(sp2); } }
         if (le && enDiario[le.origen]) sub.push('✓ Ya está en este libro');
         else if (a.estado === 'registrada') sub.push('✓ Registrada' + (le ? ' en otro libro' : ''));
         else if (a.estado === 'revisada') sub.push('✓ Revisado');
@@ -63683,6 +63687,7 @@ function recPintar(enlaces) {
   var cuerpo = document.getElementById('mcrPanelBody');
   document.getElementById('recNuevo').onclick = function () { recNuevoEnlace(); };
   var bp = document.getElementById('recPedir'); if (bp) bp.onclick = function () { recPedirMes(enlaces); };
+  recRevisarProveedores(cuerpo);
   var aviso2 = function (e) { aviso('No se pudo: ' + ((e && e.message) || e)); };
   cuerpo.querySelectorAll('.recEnl > .fpBotones button').forEach(function (b) {
     b.onclick = function () {
@@ -63722,8 +63727,13 @@ function recPintar(enlaces) {
         var ids = mismas.filter(function (a) { return claves.indexOf(a.xml.clave) !== -1; }).map(function (a) { return a.id; });
         if (ids.length) recMarcar(e.id, ids, 'registrada').catch(function () {});
       };
-      if (tipo === 'compra') mostrarComprasXml(sel.map(function (a) { return a.xml; }), [], marcarRegistradas);
-      else recRegistrarVentas(sel.map(function (a) { return a.xml; }), marcarRegistradas);
+      if (tipo !== 'compra') { recRegistrarVentas(sel.map(function (a) { return a.xml; }), marcarRegistradas); return; }
+      var conAlerta = sel.filter(function (a) { return recEvaluarPadron(recPadronDe(recSoloDigitos(a.xml.cedula)) || { error: 'x' }, a.xml.iva > 0).mal; });
+      var seguir = function () { mostrarComprasXml(sel.map(function (a) { return a.xml; }), [], marcarRegistradas); };
+      if (!conAlerta.length) { seguir(); return; }
+      confirmarPro((conAlerta.length === 1 ? 'Una de las compras marcadas es de un proveedor' : conAlerta.length + ' de las compras marcadas son de proveedores') + ' con alertas en Hacienda (' +
+        conAlerta.map(function (a) { return a.xml.proveedor + ': ' + recEvaluarPadron(recPadronDe(recSoloDigitos(a.xml.cedula)), a.xml.iva > 0).texto.replace(/^⚠ Hacienda: /, ''); }).join('; ') +
+        '). Revisá si el gasto y el IVA se pueden aplicar. ¿Registrarlas igual?').then(function (si) { if (si) seguir(); });
     };
   });
 }
@@ -64017,6 +64027,7 @@ function recRevisarLeida(e, a, f, res) {
     '<label class="mcrF" for="recFTipo">Es una</label><select id="recFTipo" class="mcrI"><option value="compra"' + (venta ? '' : ' selected') + '>Compra (el cliente la recibió)</option><option value="venta"' + (venta ? ' selected' : '') + '>Venta (el cliente la emitió)</option></select>' +
     '<label class="mcrF" for="recFProv" id="recFProvL">' + (venta ? 'Cliente' : 'Proveedor') + '</label><input id="recFProv" class="mcrI' + dud('proveedor') + '" maxlength="120" value="' + escHtml(f.proveedor) + '">' +
     '<label class="mcrF" for="recFCed">Cédula del emisor</label><input id="recFCed" class="mcrI' + dud('cedula') + '" inputmode="numeric" maxlength="20" value="' + escHtml(f.cedula) + '">' +
+    '<div id="recFHac"></div>' +
     '<label class="mcrF" for="recFFecha">Fecha</label><input id="recFFecha" type="date" class="mcrI' + dud('fecha') + '" value="' + escHtml(f.fecha) + '">' +
     '<label class="mcrF" for="recFNum">Número de factura</label><input id="recFNum" class="mcrI" maxlength="60" value="' + escHtml(f.numero) + '">' +
     '<label class="mcrF" for="recFTotal">Total</label><input id="recFTotal" class="mcrI' + dud('total') + '" inputmode="decimal" value="' + (f.total ? f.total.toFixed(2) : '') + '">' +
@@ -64050,7 +64061,7 @@ function recRevisarLeida(e, a, f, res) {
     snapshot();
     if (!escribirAsientoEnDiario(new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-CR'), (tipo === 'venta' ? 'Venta — ' : 'Compra — ') + prov + (num ? ' · Fact. ' + num : ''), L, origen)) { msg.textContent = 'No se pudo registrar: el mes está cerrado o el Diario está lleno.'; return false; }
     activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
-    var le = recLeidas(); le[a.id] = { tipo: tipo, prov: prov.slice(0, 80), total: total, origen: origen }; try { localStorage.setItem('mcr_rec_leidas', JSON.stringify(le)); } catch (er) {}
+    var le = recLeidas(); le[a.id] = { tipo: tipo, prov: prov.slice(0, 80), total: total, iva: iva, ced: recSoloDigitos(g('recFCed').value), origen: origen }; try { localStorage.setItem('mcr_rec_leidas', JSON.stringify(le)); } catch (er) {}
     recMarcar(e.id, [a.id], 'registrada').catch(function () {});
     document.getElementById('saveStatus').textContent = '✓ ' + (tipo === 'venta' ? 'Venta' : 'Compra') + ' registrada desde ' + (a.tipo === 'pdf' ? 'el PDF' : 'la foto') + ': ' + prov + ' · ₡' + fmtNum(total);
   } }]);
@@ -64069,11 +64080,84 @@ function recRevisarLeida(e, a, f, res) {
     var t = recMontoDe(g('recFTotal').value || '0'), i = recMontoDe(g('recFIva').value || '0');
     g('recFBase').textContent = 'Base (total − IVA): ₡' + fmtNum(redondear2(t - i)) + (t > i && i > 0 ? ' · IVA del ' + (Math.round(i / (t - i) * 1000) / 10) + ' %' : '');
   };
-  g('recFTipo').onchange = pintarTipo; g('recFTotal').oninput = pintarBase; g('recFIva').oninput = pintarBase;
+  var pintarHac = function () {
+    var cont = g('recFHac'); if (!cont) return;
+    cont.innerHTML = g('recFTipo').value === 'compra' ? recSpanPadron(g('recFCed').value, recMontoDe(g('recFIva').value || '0') > 0, true) : '';
+    recRevisarProveedores(cont);
+  };
+  g('recFTipo').onchange = function () { pintarTipo(); pintarHac(); }; g('recFTotal').oninput = pintarBase; g('recFIva').oninput = pintarBase;
+  g('recFCed').onchange = pintarHac; g('recFIva').onchange = pintarHac;
   document.querySelectorAll('#mcrPanelBody .recDudoso').forEach(function (x) { x.addEventListener('input', function () { x.classList.remove('recDudoso'); }); });
   var vi = document.querySelector('#mcrPanelBody .recVista');
   if (vi) vi.onclick = function (ev) { ev.preventDefault(); vi.classList.toggle('grande'); };
-  pintarTipo(); pintarBase();
+  pintarTipo(); pintarBase(); pintarHac();
+}
+// ── Revisar al proveedor con Hacienda: la misma consulta pública (api.hacienda.go.cr/fe/ae) del «Padrón de Hacienda».
+//    Avisa si no aparece o no está inscrito, si está moroso u omiso, o si es del régimen simplificado y la factura cobra IVA.
+//    Lo consultado se guarda un día en este dispositivo. ──
+var REC_PADRON_MS = 24 * 3600 * 1000;
+function recPadron() { try { return JSON.parse(localStorage.getItem('mcr_rec_padron') || '{}') || {}; } catch (e) { return {}; } }
+function recPadronDe(ced) { var x = recPadron()[ced]; return x && !x.error && Date.now() - (x.fecha || 0) < REC_PADRON_MS ? x : null; }
+var recPadronPend = {};
+function recConsultarPadron(ced) {
+  if (recPadronPend[ced]) return recPadronPend[ced];
+  var url = 'https://api.hacienda.go.cr/fe/ae?identificacion=' + ced;
+  var pedido = (typeof fetchViaXHR === 'function' ? fetchViaXHR(url, { method: 'GET' }) : fetch(url)).then(function (r) {
+    if (r.status === 404) return { noEsta: true };
+    if (!r.ok) throw new Error('Hacienda respondió ' + r.status);
+    return r.json().then(function (j) {
+      if (!j || !j.nombre) return { noEsta: true };
+      var act = (j.actividades || []).filter(function (a) { return !a.estado || a.estado === 'A'; })[0];
+      var s = j.situacion || {};
+      return { datos: { nombre: j.nombre, regimen: (j.regimen && j.regimen.descripcion) || '', estado: s.estado || '', moroso: s.moroso || '', omiso: s.omiso || '', actividad: act ? act.descripcion || '' : '' } };
+    });
+  }).then(function (x) {
+    x.fecha = Date.now();
+    var p = recPadron(); p[ced] = x;
+    try { localStorage.setItem('mcr_rec_padron', JSON.stringify(p)); } catch (e) {}
+    return x;
+  }, function (e) { return { error: (e && e.message) || 'sin conexión', fecha: Date.now() }; });
+  recPadronPend[ced] = pedido;
+  pedido.then(function () { delete recPadronPend[ced]; });
+  return pedido;
+}
+// Lo que hay que decir de un proveedor: { mal, texto, detalle }
+function recEvaluarPadron(x, conIva) {
+  if (!x) return { mal: false, texto: '🏛 Consultando Hacienda…', detalle: '' };
+  if (x.error) return { mal: false, error: true, texto: '🏛 No se pudo consultar Hacienda', detalle: x.error };
+  if (x.noEsta) return { mal: true, texto: '⚠ Hacienda: no aparece en el padrón', detalle: 'Esa cédula no está en el padrón de contribuyentes' };
+  var d = x.datos, al = [], est = recSinTildes(d.estado);
+  if (est && !/^inscrito/.test(est)) al.push(d.estado.toLowerCase());
+  if (d.moroso && d.moroso !== 'NO') al.push('moroso');
+  if (d.omiso && d.omiso !== 'NO') al.push('omiso');
+  var simpl = /simplificad/i.test(d.regimen);
+  if (simpl && conIva) al.push('régimen simplificado y la factura cobra IVA');
+  var detalle = d.nombre + (d.regimen ? ' · ' + d.regimen : '') + (d.estado ? ' · ' + d.estado : '') + (d.actividad ? ' · ' + d.actividad : '');
+  if (al.length) return { mal: true, texto: '⚠ Hacienda: ' + al.join(', '), detalle: detalle };
+  return { mal: false, texto: '🏛 Hacienda: ✓ ' + (d.estado || 'inscrito').toLowerCase() + ' y al día' + (simpl ? ' · régimen simplificado' : ''), detalle: detalle };
+}
+function recPintarPadron(el, x) {
+  var ev = recEvaluarPadron(x, el.getAttribute('data-iva') === '1');
+  el.textContent = ev.texto; el.title = ev.detalle;
+  el.classList.toggle('recHacMal', ev.mal); el.classList.toggle('recHacOk', !!x && !ev.mal && !ev.error);
+}
+// Revisa (de a tres a la vez) todas las cédulas que aparecen en el panel y que no estén consultadas
+function recRevisarProveedores(raiz) {
+  var spans = Array.prototype.slice.call((raiz || document).querySelectorAll('.recHac[data-ced]'));
+  var faltan = [];
+  spans.forEach(function (s) { var c = s.getAttribute('data-ced'), x = recPadronDe(c); recPintarPadron(s, x); if (!x && faltan.indexOf(c) === -1) faltan.push(c); });
+  var siguiente = function () {
+    var ced = faltan.shift(); if (!ced) return Promise.resolve();
+    return recConsultarPadron(ced).then(function (x) {
+      document.querySelectorAll('.recHac[data-ced="' + ced + '"]').forEach(function (s) { recPintarPadron(s, x); });
+      return siguiente();
+    });
+  };
+  return Promise.all([siguiente(), siguiente(), siguiente()]);
+}
+function recSpanPadron(ced, conIva, bloque) {
+  var c = recSoloDigitos(ced); if (c.length < 9 || c.length > 12) return '';
+  return '<span class="recHac' + (bloque ? ' mcrNota' : '') + '" data-ced="' + c + '" data-iva="' + (conIva ? 1 : 0) + '">🏛 Consultando Hacienda…</span>';
 }
 // Al entrar con la cuenta, avisa si hay archivos nuevos (una vez por sesión)
 var recAvisadoUid = null;
