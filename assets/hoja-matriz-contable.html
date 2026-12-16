@@ -2601,6 +2601,10 @@ body.conVistaFiltro #sheetTable th { background: #4b5563 !important; color: #fff
 .recDudoso { background: #fff3b0 !important; }
 .recHacMal { color: #b91c1c; font-weight: 600; }
 .recHacOk { color: #15803d; }
+.honPagado { border-left: 3px solid #16a34a; }
+.honAtrasado { border-left: 3px solid #dc2626; }
+.honMeses { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin: 4px 0; }
+.honMeses label { display: flex; gap: 5px; align-items: center; }
 .recTexto pre { white-space: pre-wrap; font-size: 11px; max-height: 180px; overflow: auto; background: #f9fafb; padding: 6px; border-radius: 6px; }
 @media (max-width: 640px) { .recLeida { flex-direction: column; } .recVista { position: static; max-width: 100%; flex-basis: auto; max-height: 220px; overflow: auto; } }
 .recAcc button { border: 0; background: #f3f4f6; border-radius: 7px; padding: 4px 7px; font-size: 13px; }
@@ -2750,6 +2754,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
     <button id="btnCompartirPdfClave" title="El PDF pide una contraseña para abrirlo">🔐 PDF con contraseña</button>
     <button id="btnFirmaDedo" title="Firmar con el dedo y poner la firma en la celda elegida">✍️ Firma</button>
     <button id="btnConstanciaSalarial" title="Carta en PDF con el salario de un empleado de la planilla">📄 Constancia salarial</button>
+    <button id="btnHonorarios" title="Cuánto te paga cada cliente, quién pagó, recordatorio por WhatsApp y recibo en PDF">💼 Honorarios</button>
     <button id="btnRecepcionFacturas" title="Tus clientes te mandan sus facturas (XML, PDF o fotos) con un enlace, y vos las registrás">📥 Recepción de facturas</button>
     <button id="btnGuardarPlantilla" title="Para empezar libros nuevos con este mismo formato">📑 Guardar como plantilla</button>
     <button id="btnTemplateGallery">📁 Nuevo desde plantilla</button>
@@ -28310,6 +28315,7 @@ var i18nLang = 'es', i18nRegex = null, i18nObs = null, i18nTocados = [], i18nCol
 var I18N_SALTAR = '#sheetTable, #tabsRow, .cell, textarea, input, script, style, [contenteditable], [data-no-i18n], #contactosList, #feHistList';
 // Abrir, guardar y cerrar libros (pantalla de inicio, menú ⋯, Guardar como, compartir)
 Object.assign(I18N_EN, {"En este dispositivo": "On this device", "Sin guardar": "Not saved", "Cerrar libro": "Close workbook", "Abierto": "Open", "Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.": "You haven't saved workbooks on this device yet. Use 💾 Save.", "No se pudo leer la lista": "Could not read the list", "Más opciones del libro": "More workbook options", "🔎 Buscar libros": "🔎 Search workbooks", "Ordenar los libros": "Sort workbooks", "Más recientes": "Most recent", "Por nombre (A-Z)": "By name (A-Z)", "Ningún libro coincide con": "No workbook matches", "Guardar como": "Save as", "💾 Guardar como": "💾 Save as", "Nombre del libro": "Workbook name", "Dónde guardarlo": "Where to save it", "📱 En este dispositivo": "📱 On this device", "Ponele un nombre al libro.": "Give the workbook a name.", "☁️ En la nube (Mis libros) — se guarda solo y lo podés compartir": "☁️ In the cloud (My workbooks) — saves itself and you can share it", "☁️ En la nube (Mis libros) — iniciá sesión con 👤 Cuenta": "☁️ In the cloud (My workbooks) — sign in with 👤 Account", "No se pudo guardar": "Could not save", "¿Guardar los cambios?": "Save changes?", "No guardar": "Don't save", "¿Querés guardar los cambios en": "Do you want to save the changes to", "Si no lo guardás, este libro se pierde.": "If you don't save it, this workbook is lost.", "Si no los guardás, el libro queda como estaba la última vez que lo guardaste.": "If you don't save them, the workbook stays as it was the last time you saved it.", "Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.": "Some changes to this workbook haven't been uploaded to the cloud yet (no connection, or the cloud didn't accept them). If you close it now, those changes are lost.", "Cerrar sin subir": "Close without uploading", "📱 Guardar copia aquí": "📱 Save a copy here", "Autoguardado: Sí": "AutoSave: On", "Autoguardado: No": "AutoSave: Off", "Compartir como Excel": "Share as Excel", "Guardar solo cada cambio (como el Autoguardado de Excel)": "Save every change automatically (like Excel AutoSave)", "Mandar el libro como archivo de Excel por WhatsApp, correo…": "Send the workbook as an Excel file by WhatsApp, email…", "Cerrar el libro e ir al inicio": "Close the workbook and go to the home screen", "Seguir trabajando": "Keep working", "Cambiar nombre": "Rename", "Duplicar": "Duplicate", "Hace una copia en este dispositivo": "Makes a copy on this device", "Copia lo último que guardaste": "Copies what you last saved", "Pasar a la nube": "Move to the cloud", "Se sube a Mis libros y se quita de este dispositivo": "Uploads to My workbooks and removes it from this device", "Iniciá sesión con 👤 Cuenta": "Sign in with 👤 Account", "WhatsApp, correo… o descargar el archivo": "WhatsApp, email… or download the file", "Versiones anteriores": "Previous versions", "Borrar de este dispositivo": "Delete from this device", "Guardar copia en este dispositivo": "Save a copy on this device", "Para usarlo sin internet": "To use it offline", "Compartir con personas": "Share with people", "Para editarlo juntos": "To edit it together", "Borrar de la nube": "Delete from the cloud", "Tu archivo de Matriz Contable está listo": "Your Matriz Contable file is ready", "para mandarlo por WhatsApp, correo u otra app, o descargalo.": "to send it by WhatsApp, email or another app, or download it.", "Este navegador no deja compartir archivos directamente. Descargalo y adjuntalo en WhatsApp o en el correo.": "This browser can't share files directly. Download it and attach it in WhatsApp or email.", "⬇ Descargar": "⬇ Download", "📤 Compartir": "📤 Share", "guardado en este dispositivo": "saved on this device", "Guardado automáticamente": "Saved automatically", "Libro cerrado": "Workbook closed", "Autoguardado activado": "AutoSave on", "se guarda solo": "saves itself", "Autoguardado desactivado: usá 💾 Guardar": "AutoSave off: use 💾 Save", "Abrí o creá un libro primero.": "Open or create a workbook first.", "Los libros de la nube se guardan solos siempre.": "Cloud workbooks always save themselves.", "El nombre no puede quedar vacío.": "The name can't be empty.", "Nuevo nombre del libro:": "New workbook name:", "Preparando el archivo de Excel…": "Preparing the Excel file…", "Archivo compartido": "File shared", "Para guardar en la nube, iniciá sesión con 👤 Cuenta.": "To save to the cloud, sign in with 👤 Account.", "ahora está en la nube": "is now in the cloud", "Respaldo de los libros": "Workbook backup", "Respaldo de libros": "Workbook backup", "último": "last", "todavía no hiciste uno": "you haven't made one yet", "📥 Restaurar un respaldo de libros": "📥 Restore a workbook backup", "📥 Restaurar…": "📥 Restore…", "🛟 Hacer respaldo": "🛟 Back up now", "Último respaldo:": "Last backup:", "nunca": "never", "Protegidos": "Protected", ": el navegador no los borra solo.": ": the browser won't delete them on its own.", "Sin proteger": "Not protected", ": el navegador podría borrarlos si falta espacio. Hacé respaldos seguido.": ": the browser could delete them if space runs low. Back up often.", "Este navegador no dice si los protege. Hacé respaldos seguido.": "This browser doesn't say whether it protects them. Back up often.", "Restaurar no borra nada: agrega los libros que falten.": "Restoring deletes nothing: it adds the missing workbooks.", "El libro abierto tiene cambios sin guardar: el respaldo lleva lo último que guardaste.": "The open workbook has unsaved changes: the backup has what you last saved.", "Todavía no hay libros guardados en este dispositivo.": "There are no workbooks saved on this device yet.", "Armando el respaldo…": "Building the backup…", "Respaldo listo": "Backup ready", "No se pudo restaurar": "Could not restore", "libros restaurados": "workbooks restored", "libro restaurado": "workbook restored", "Mover a carpeta": "Move to folder", "📁 Mover a carpeta": "📁 Move to folder", "Para ordenar los libros en el inicio": "To organize workbooks on the home screen", "Ahora en": "Now in", "Carpeta nueva…": "New folder…", "Sin carpeta": "No folder", "Nombre de la carpeta:": "Folder name:", "Nuevo nombre de la carpeta:": "New folder name:", "Cambiar nombre de la carpeta": "Rename folder", "Quitar la carpeta": "Remove the folder", "Los libros no se borran: quedan sin carpeta": "Workbooks aren't deleted: they're left without a folder", "Opciones de la carpeta": "Folder options", "Todos": "All", "Movido a": "Moved to", "Quedó sin carpeta": "Now without a folder", "Ningún libro de esta lista está en": "No workbook in this list is in", "📑 Guardar como plantilla": "📑 Save as template", "Guardar como plantilla": "Save as template", "Para empezar libros nuevos con este mismo formato": "To start new workbooks with this same format", "Para empezar libros nuevos con este formato": "To start new workbooks with this format", "Mis plantillas": "My templates", "Nombre de la plantilla:": "Template name:", "quedó en Mis plantillas": "is now in My templates", "La encontrás en Nuevo → Mis plantillas.": "You'll find it in New → My templates.", "Mi plantilla": "My template", "Borrar la plantilla": "Delete the template", "Libro nuevo con la plantilla": "New workbook from template", "Los libros que ya hiciste con ella no cambian.": "Workbooks you already made with it don't change.", "Se borró la plantilla": "Template deleted", "📕 Compartir como PDF": "📕 Share as PDF", "Compartir como PDF": "Share as PDF", "Mandar la hoja como PDF por WhatsApp, correo…": "Send the sheet as a PDF by WhatsApp, email…", "La hoja que estaba abierta, lista para imprimir": "The sheet that was open, ready to print", "La hoja que estás viendo, lista para imprimir": "The sheet you're viewing, ready to print", "está vacía: no hay nada que poner en el PDF.": "is empty: there's nothing to put in the PDF.", "Preparando el PDF…": "Preparing the PDF…", "No se pudo cargar el generador de PDF. Revisá tu conexión a internet.": "Could not load the PDF generator. Check your internet connection.", "no es una hoja de cálculo. Se pueden abrir archivos de Excel (.xlsx, .xls, .xlsm), .ods, .csv y Numbers.": "is not a spreadsheet. You can open Excel files (.xlsx, .xls, .xlsm), .ods, .csv and Numbers.", "No llegó ningún archivo. Probá de nuevo con Compartir → Matriz Contable, o usá Abrir Excel.": "No file arrived. Try again with Share → Matriz Contable, or use Open Excel.", "Este navegador no deja abrir el archivo directamente. Usá Abrir Excel.": "This browser can't open the file directly. Use Open Excel.", "Abriendo": "Opening", "Papelera": "Recycle bin", "🗑 Papelera": "🗑 Recycle bin", "Mover a la papelera": "Move to recycle bin", "Lo podés restaurar durante": "You can restore it for", "días": "days", "día": "day", "quedan": "remaining:", "Nube": "Cloud", "Dispositivo": "Device", "↩️ Restaurar": "↩️ Restore", "Borrar para siempre": "Delete forever", "🗑 Vaciar papelera": "🗑 Empty recycle bin", "Vaciar": "Empty", "La papelera está vacía.": "The recycle bin is empty.", "Lo que movés a la papelera se queda aquí": "What you move to the recycle bin stays here for", "y después se borra para siempre, con sus versiones.": "and is then deleted forever, with its versions.", "se movió a la papelera": "was moved to the recycle bin", "Papelera vacía": "Recycle bin emptied", "se borró para siempre": "was deleted forever", "volvió a este dispositivo": "is back on this device", "volvió a Mis libros": "is back in My workbooks", "se movió a la papelera y se cerró.": "was moved to the recycle bin and closed.", "No se pudo mover a la papelera": "Could not move to the recycle bin", "Deja de verse para quienes lo tienen compartido": "Hidden from the people it is shared with", "quedó en este dispositivo": "is now on this device"});
+Object.assign(I18N_EN, {"💼 Honorarios":"💼 Fees","💼 Honorarios de tus clientes":"💼 Your clients' fees","Honorarios":"Fees","➕ Cliente":"➕ Client","⚙️ Mis datos de cobro":"⚙️ My billing details","📊 Llevar a una hoja":"📊 Send to a sheet","✓ Pagó":"✓ Paid","💬 Recordar":"💬 Remind","🧾 Recibo":"🧾 Receipt","✏️ Poner tarifa":"✏️ Set fee","Mes":"Month","Honorarios por mes (₡)":"Monthly fee (₡)","Día del mes en que se cobra (opcional)":"Billing day of the month (optional)","Se le cobra desde":"Billed since","✓ Pago de honorarios":"✓ Fee payment","Meses que paga":"Months paid","Monto recibido (₡)":"Amount received (₡)","Fecha del pago":"Payment date","Forma de pago":"Payment method","Detalle (opcional, sale en el recibo)":"Detail (optional, shown on the receipt)","Crear el recibo en PDF":"Create the PDF receipt","Guardar pago":"Save payment","Sin tarifa":"No fee set"});
 Object.assign(I18N_EN, {"🏛 Consultando Hacienda…":"🏛 Checking with Hacienda…","🏛 No se pudo consultar Hacienda":"🏛 Could not check with Hacienda","⚠ Hacienda: no aparece en el padrón":"⚠ Hacienda: not in the taxpayer registry"});
 Object.assign(I18N_EN, {"🔎 Revisá la factura":"🔎 Check the invoice","Es una":"It is a","Compra (el cliente la recibió)":"Purchase (the client received it)","Venta (el cliente la emitió)":"Sale (the client issued it)","Cédula del emisor":"Issuer ID","Número de factura":"Invoice number","Cuenta de gasto o compra":"Expense or purchase account","Cuenta de ingreso":"Income account","Forma de cobro":"Collection method","Texto que se leyó":"Text that was read","Registrar":"Record"});
 Object.assign(I18N_EN, {"📅 Pedir las facturas del mes":"📅 Request this month's invoices","Facturas de":"Invoices for","← Bandeja":"← Inbox","💬 Pedir":"💬 Request","💬 Pedir otra vez":"💬 Request again","WhatsApp del cliente":"Client's WhatsApp","WhatsApp del cliente (opcional)":"Client's WhatsApp (optional)","Mensaje ({cliente}, {mes} y {enlace} se cambian solos)":"Message ({cliente}, {mes} and {enlace} are filled in automatically)","WhatsApp no deja mandarle a todos de un solo clic: se abre el chat de cada cliente con el mensaje listo y vos le das enviar. Cada enlace lleva el mes, así el cliente ve qué le pediste.":"WhatsApp doesn't allow messaging everyone in one click: each client's chat opens with the message ready and you press send. Each link carries the month, so the client sees what you asked for."});
@@ -40582,6 +40588,7 @@ document.getElementById('btnCompartirPdfClave').addEventListener('click', functi
 document.getElementById('btnFirmaDedo').addEventListener('click', function () { firmaInsertar(); });
 document.getElementById('btnConstanciaSalarial').addEventListener('click', function () { constanciaSalarial(); });
 document.getElementById('btnRecepcionFacturas').addEventListener('click', function () { abrirRecepcionFacturas(); });
+document.getElementById('btnHonorarios').addEventListener('click', function () { abrirHonorarios(); });
 document.getElementById('btnGuardarPlantilla').addEventListener('click', function () { plGuardarComoPlantilla(); });
 document.getElementById('tbMas').addEventListener('click', lbPintarAuto);
 
@@ -64175,6 +64182,276 @@ setInterval(function () {
     }).catch(function () {});
   }, 6000);
 }, 5000);
+// ══════════════════════════════════════════════
+// HONORARIOS DEL CONTADOR: la tarifa mensual de cada cliente, quién pagó cada mes, recordatorio por WhatsApp
+// y recibo en PDF con la firma guardada. Se guarda en este dispositivo, como «Mis empresas»;
+// «Llevar a una hoja» lo pasa al libro abierto (y así queda en la nube con el libro).
+// ══════════════════════════════════════════════
+var HON_CLAVE = 'mcr_honorarios';
+var HON_MSG = 'Hola {cliente}, te recuerdo los honorarios de contabilidad de {mes}: {monto}.{debe} {pago}¡Gracias!';
+var HON_FORMAS = ['SINPE Móvil', 'Transferencia', 'Depósito', 'Efectivo', 'Cheque'];
+function honDatos() {
+  var d; try { d = JSON.parse(localStorage.getItem(HON_CLAVE) || '{}') || {}; } catch (e) { d = {}; }
+  ['clientes', 'pagos', 'yo', 'recordados'].forEach(function (k) { if (!d[k] || typeof d[k] !== 'object') d[k] = {}; });
+  if (!Array.isArray(d.extra)) d.extra = [];
+  d.recibo = +d.recibo || 0;
+  return d;
+}
+function honGuardar(d) { try { localStorage.setItem(HON_CLAVE, JSON.stringify(d)); return true; } catch (e) { aviso('No se pudo guardar en este dispositivo'); return false; } }
+// Los clientes: los de «Mis empresas» y los que se agregan aquí, cada uno con su tarifa, WhatsApp y día de cobro
+function honClientes(d) {
+  var lista = [];
+  empresasContador().forEach(function (e) { lista.push(Object.assign({ id: e.id, nombre: e.nombre, cedula: e.cedula || '', empresa: true }, d.clientes[e.id] || {})); });
+  d.extra.forEach(function (x) { lista.push(Object.assign({ empresa: false }, x, d.clientes[x.id] || {})); });
+  return lista;
+}
+function honMesSig(mes) { var p = mes.split('-'); return recMesClave(new Date(+p[0], +p[1], 1)); }
+// Meses sin pagar desde que se le cobra hasta «hasta» (incluido)
+function honDebe(d, c, hasta) {
+  if (!(c.monto > 0)) return [];
+  var m = c.desde || hasta, out = [], pagos = d.pagos[c.id] || {}, n = 0;
+  while (m <= hasta && n++ < 120) { if (!pagos[m]) out.push(m); m = honMesSig(m); }
+  return out;
+}
+function honFecha(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : new Date(); }
+// «octubre, noviembre y diciembre de 2026»; con años distintos, cada mes con su año
+function honMesesTexto(meses, conAnio) {
+  var anios = {}; meses.forEach(function (m) { anios[m.slice(0, 4)] = 1; });
+  var uno = Object.keys(anios).length === 1, n = meses.map(function (m) { return uno ? REC_MESES[+m.slice(5, 7) - 1] : recMesNombre(m, true); });
+  var t = n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1];
+  return t + (uno && meses.length && (conAnio || +meses[0].slice(0, 4) !== new Date().getFullYear()) ? ' de ' + meses[0].slice(0, 4) : '');
+}
+function honMensaje(d, c, mes) {
+  var debe = honDebe(d, c, mes > recMesClave(new Date()) ? mes : recMesClave(new Date()));
+  if (debe.indexOf(mes) === -1) debe.unshift(mes);
+  var yo = d.yo || {};
+  return (yo.mensaje || HON_MSG).replace(/\{cliente\}/g, c.nombre || '').replace(/\{mes\}/g, recMesNombre(mes)).replace(/\{monto\}/g, fmtColones(c.monto))
+    .replace(/\{debe\}/g, debe.length > 1 ? ' Con ' + honMesesTexto(debe.filter(function (m) { return m !== mes; })) + ', en total son ' + fmtColones(redondear2(c.monto * debe.length)) + '.' : '')
+    .replace(/\{pago\}/g, yo.pago ? 'Podés pagar por ' + yo.pago + '. ' : '').replace(/ {2,}/g, ' ').trim();
+}
+function abrirHonorarios(mes) {
+  var d = honDatos(), hoy = new Date(), mesHoy = recMesClave(hoy);
+  mes = mes || mesHoy;
+  var cl = honClientes(d), conTarifa = cl.filter(function (c) { return c.monto > 0 && (c.desde || mes) <= mes; });
+  var pagoDe = function (c) { return (d.pagos[c.id] || {})[mes]; };
+  var cobrado = 0, esperado = 0;
+  conTarifa.forEach(function (c) { esperado += c.monto; var p = pagoDe(c); if (p) cobrado += p.monto; });
+  var faltan = conTarifa.filter(function (c) { return !pagoDe(c); });
+  var porRecordar = faltan.filter(function (c) { return !((d.recordados[c.id] || {})[mes]); });
+  var opc = '';
+  for (var i = -1; i < 12; i++) { var dd = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), k = recMesClave(dd); opc += '<option value="' + k + '"' + (k === mes ? ' selected' : '') + '>' + escHtml(recMesNombre(k, true)) + '</option>'; }
+  var html = '<label class="mcrF" for="honMes">Mes</label><select id="honMes" class="mcrI">' + opc + '</select>' +
+    (conTarifa.length ? '<div class="mcrNota" id="honResumen">' + escHtml(recMesNombre(mes, true).replace(/^./, function (x) { return x.toUpperCase(); })) + ': cobrado <b>' + fmtColones(redondear2(cobrado)) + '</b> de ' + fmtColones(redondear2(esperado)) +
+      (faltan.length ? ' · faltan ' + faltan.length + ' (' + fmtColones(redondear2(esperado - cobrado)) + '): ' + faltan.map(function (c) { return escHtml(c.nombre); }).join(', ') : ' · ¡todos pagaron!') + '</div>' : '') +
+    (porRecordar.length ? '<button type="button" class="egAccion" id="honSig">💬 ' + (porRecordar.length === faltan.length ? 'Recordar a los que faltan, uno por uno (' + porRecordar.length + ')' : 'Siguiente: ' + escHtml(porRecordar[0].nombre) + ' (quedan ' + porRecordar.length + ')') + '</button>' : '') +
+    '<div class="fpBotones honArriba"><button type="button" data-a="nuevo">➕ Cliente</button><button type="button" data-a="datos">⚙️ Mis datos de cobro</button><button type="button" data-a="hoja">📊 Llevar a una hoja</button></div>';
+  if (!cl.length) html += '<div class="mcrNota">Todavía no tenés clientes. Los de «Mis empresas» aparecen aquí solos; también podés agregar otros con ➕ Cliente.</div>';
+  html += cl.map(function (c, ic) {
+    var p = pagoDe(c), debe = honDebe(d, c, mes), rec = (d.recordados[c.id] || {})[mes], est, cls = '', bots = '';
+    var antes = c.monto > 0 && c.desde && c.desde > mes;
+    if (!(c.monto > 0)) { est = 'Sin tarifa'; bots = '<button type="button" data-a="editar">✏️ Poner tarifa</button>'; }
+    else if (antes) { est = 'Se le cobra desde ' + recMesNombre(c.desde, true); bots = '<button type="button" data-a="editar">✏️</button>'; }
+    else if (p) {
+      est = '✅ Pagó ' + fmtColones(p.monto) + ' el ' + honFecha(p.fecha).toLocaleDateString('es-CR') + ' · ' + escHtml(p.forma || '') + (p.recibo ? ' · recibo N.º ' + p.recibo : ''); cls = ' honPagado';
+      bots = '<button type="button" data-a="recibo">🧾 Recibo</button><button type="button" data-a="anular" title="Anular el pago">↩</button><button type="button" data-a="editar">✏️</button>';
+    } else {
+      var atrasado = mes < mesHoy || (mes === mesHoy && c.dia && hoy.getDate() > c.dia);
+      est = (atrasado ? '⚠ Atrasado' : '⏳ Pendiente') + (c.dia ? ' · se cobra el ' + c.dia : '') + (debe.length > 1 ? ' · debe ' + debe.length + ' meses (' + fmtColones(redondear2(c.monto * debe.length)) + ')' : '') + (rec ? ' · recordado el ' + recFecha(rec) : '');
+      cls = atrasado ? ' honAtrasado' : '';
+      bots = '<button type="button" data-a="pago">✓ Pagó</button><button type="button" data-a="recordar">💬 Recordar</button><button type="button" data-a="editar">✏️</button>';
+    }
+    return '<div class="fpItem honCli' + cls + '" data-ic="' + ic + '"><div><b>' + escHtml(c.nombre) + '</b>' + (c.monto > 0 ? ' <small>· ' + fmtColones(c.monto) + ' al mes</small>' : '') + '<br><small>' + est + '</small></div><div class="fpBotones">' + bots + '</div></div>';
+  }).join('');
+  html += '<div class="mcrNota">Se guarda en este dispositivo. El recibo en PDF hace constar el pago; no sustituye la factura electrónica de tus honorarios.</div>';
+  abrirPanel('💼 Honorarios', html, [{ texto: 'Cerrar', ok: true }]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  document.getElementById('honMes').onchange = function () { abrirHonorarios(this.value); };
+  var recordar = function (c) {
+    abrirEnlaceExterno('https://wa.me/' + recTelWa(c.telefono) + '?text=' + encodeURIComponent(honMensaje(d, c, mes)));
+    d.recordados[c.id] = d.recordados[c.id] || {}; d.recordados[c.id][mes] = Date.now(); honGuardar(d); abrirHonorarios(mes);
+  };
+  var bs = document.getElementById('honSig'); if (bs) bs.onclick = function () { recordar(porRecordar[0]); };
+  cuerpo.querySelectorAll('.honArriba button').forEach(function (b) {
+    b.onclick = function () { if (b.dataset.a === 'nuevo') honEditarCliente(null, mes); else if (b.dataset.a === 'datos') honMisDatos(mes); else honAHoja(+mes.slice(0, 4)); };
+  });
+  cuerpo.querySelectorAll('.honCli .fpBotones button').forEach(function (b) {
+    b.onclick = function () {
+      var c = cl[+b.closest('.honCli').dataset.ic];
+      if (b.dataset.a === 'editar') honEditarCliente(c, mes);
+      else if (b.dataset.a === 'pago') honRegistrarPago(c, mes);
+      else if (b.dataset.a === 'recordar') recordar(c);
+      else if (b.dataset.a === 'recibo') honRecibo(d, c, pagoDe(c).recibo);
+      else if (b.dataset.a === 'anular') {
+        var num = pagoDe(c).recibo, mesesRec = Object.keys(d.pagos[c.id] || {}).filter(function (m) { return d.pagos[c.id][m].recibo === num; }).sort();
+        confirmarPro('¿Anular el pago de ' + c.nombre + ' de ' + honMesesTexto(mesesRec, true) + '? El recibo N.º ' + num + ' queda sin efecto.').then(function (si) {
+          if (!si) return; var dd2 = honDatos(); mesesRec.forEach(function (m) { delete (dd2.pagos[c.id] || {})[m]; }); honGuardar(dd2); abrirHonorarios(mes);
+        });
+      }
+    };
+  });
+}
+function honEditarCliente(c, mes) {
+  var nuevo = !c; c = c || { nombre: '', cedula: '', empresa: false };
+  var html = (c.empresa ? '<div class="mcrNota">De «Mis empresas»: el nombre se cambia allá.</div>' : '<label class="mcrF" for="honNom">Nombre del cliente</label><input id="honNom" class="mcrI" maxlength="120" value="' + escHtml(c.nombre) + '">') +
+    '<label class="mcrF" for="honCed">Cédula</label><input id="honCed" class="mcrI" maxlength="30" value="' + escHtml(c.cedula || '') + '">' +
+    '<label class="mcrF" for="honTel">WhatsApp</label><input id="honTel" class="mcrI" inputmode="tel" maxlength="20" placeholder="Ej: 8888 8888" value="' + escHtml(c.telefono || '') + '">' +
+    '<label class="mcrF" for="honMonto">Honorarios por mes (₡)</label><input id="honMonto" class="mcrI" inputmode="decimal" value="' + (c.monto > 0 ? c.monto : '') + '">' +
+    '<label class="mcrF" for="honDia">Día del mes en que se cobra (opcional)</label><input id="honDia" class="mcrI" type="number" min="1" max="31" value="' + (c.dia || '') + '">' +
+    '<label class="mcrF" for="honDesde">Se le cobra desde</label><input id="honDesde" class="mcrI" type="month" value="' + escHtml(c.desde || mes) + '">' +
+    '<div class="mcrNota" id="honMsg" style="color:#b91c1c;min-height:16px;"></div>';
+  var botones = [{ texto: 'Cancelar', accion: function () { setTimeout(function () { abrirHonorarios(mes); }, 0); } }];
+  if (!nuevo && !c.empresa) botones.push({ texto: '🗑 Quitar', accion: function () {
+    confirmarPro('¿Quitar a ' + c.nombre + ' de tus clientes? Sus pagos anotados se borran de este dispositivo.').then(function (si) {
+      if (!si) { abrirHonorarios(mes); return; }
+      var d = honDatos(); d.extra = d.extra.filter(function (x) { return x.id !== c.id; }); delete d.clientes[c.id]; delete d.pagos[c.id]; delete d.recordados[c.id]; honGuardar(d); abrirHonorarios(mes);
+    });
+  } });
+  botones.push({ texto: 'Guardar', ok: true, accion: function () {
+    var msg = document.getElementById('honMsg'), nom = c.empresa ? c.nombre : document.getElementById('honNom').value.trim();
+    var monto = redondear2(recMontoDe(document.getElementById('honMonto').value || '0')), dia = parseInt(document.getElementById('honDia').value, 10) || 0, desde = document.getElementById('honDesde').value;
+    if (!nom) { msg.textContent = 'Escribí el nombre del cliente.'; return false; }
+    if (monto < 0) { msg.textContent = 'El monto no puede ser negativo.'; return false; }
+    if (dia && (dia < 1 || dia > 31)) { msg.textContent = 'El día tiene que ser de 1 a 31.'; return false; }
+    if (desde && !/^\d{4}-\d{2}$/.test(desde)) desde = '';
+    var d = honDatos(), id = c.id;
+    if (nuevo) { id = 'h' + Date.now().toString(36); d.extra.push({ id: id, nombre: nom.slice(0, 120), cedula: '' }); }
+    else if (!c.empresa) d.extra.forEach(function (x) { if (x.id === id) x.nombre = nom.slice(0, 120); });
+    d.clientes[id] = Object.assign({}, d.clientes[id], { cedula: document.getElementById('honCed').value.trim().slice(0, 30), telefono: document.getElementById('honTel').value.trim().slice(0, 20), monto: monto, dia: dia, desde: desde || mes });
+    if (honGuardar(d)) setTimeout(function () { abrirHonorarios(mes); }, 0);
+  } });
+  abrirPanel(nuevo ? '➕ Cliente' : '✏️ ' + c.nombre, html, botones);
+}
+function honMisDatos(mes) {
+  var d = honDatos(), yo = d.yo, cons = {}; try { cons = JSON.parse(localStorage.getItem('mcr_constancia') || '{}'); } catch (e) {}
+  var hayFirma = !!firmaGuardada();
+  var html = '<label class="mcrF" for="honYoNom">Tu nombre (sale en el recibo)</label><input id="honYoNom" class="mcrI" maxlength="100" value="' + escHtml(yo.nombre || cons.firmante || (currentUser && currentUser.displayName) || '') + '">' +
+    '<label class="mcrF" for="honYoCed">Tu cédula</label><input id="honYoCed" class="mcrI" maxlength="30" value="' + escHtml(yo.cedula || '') + '">' +
+    '<label class="mcrF" for="honYoProf">Profesión</label><input id="honYoProf" class="mcrI" maxlength="80" value="' + escHtml(yo.profesion || 'Contador(a)') + '">' +
+    '<label class="mcrF" for="honYoCarne">Carné del colegio profesional (opcional)</label><input id="honYoCarne" class="mcrI" maxlength="30" value="' + escHtml(yo.carne || '') + '">' +
+    '<label class="mcrF" for="honYoLugar">Lugar</label><input id="honYoLugar" class="mcrI" maxlength="80" placeholder="Ej: San José" value="' + escHtml(yo.lugar || cons.lugar || '') + '">' +
+    '<label class="mcrF" for="honYoPago">Cómo te pagan (sale en el recordatorio)</label><input id="honYoPago" class="mcrI" maxlength="160" placeholder="Ej: SINPE Móvil al 8888 8888" value="' + escHtml(yo.pago || '') + '">' +
+    '<label class="mcrF" for="honYoMsg">Mensaje del recordatorio ({cliente}, {mes}, {monto}, {debe} y {pago} se cambian solos)</label><textarea id="honYoMsg" class="mcrI" rows="4" style="font-family:inherit">' + escHtml(yo.mensaje || HON_MSG) + '</textarea>' +
+    '<div class="mcrNota" id="honFirmaEst">' + (hayFirma ? '✍️ Tu firma guardada sale en los recibos.' : '✍️ No tenés firma guardada: el recibo sale con la línea para firmar.') + ' <button type="button" id="honFirma">' + (hayFirma ? 'Cambiar firma' : 'Dibujar firma') + '</button></div>';
+  var guardar = function () {
+    var dd = honDatos(), v = function (id) { return document.getElementById(id).value.trim(); };
+    dd.yo = Object.assign({}, dd.yo, { nombre: v('honYoNom'), cedula: v('honYoCed'), profesion: v('honYoProf'), carne: v('honYoCarne'), lugar: v('honYoLugar'), pago: v('honYoPago') });
+    var m = v('honYoMsg'); if (m && m !== HON_MSG) dd.yo.mensaje = m; else delete dd.yo.mensaje;
+    return honGuardar(dd);
+  };
+  abrirPanel('⚙️ Mis datos de cobro', html, [{ texto: 'Cancelar', accion: function () { setTimeout(function () { abrirHonorarios(mes); }, 0); } }, { texto: 'Guardar', ok: true, accion: function () { if (guardar()) setTimeout(function () { abrirHonorarios(mes); }, 0); } }]);
+  document.getElementById('honFirma').onclick = function () { guardar(); firmaDibujar(function () { honMisDatos(mes); }); };
+}
+function honRegistrarPago(c, mes) {
+  var d = honDatos(), hasta = mes > recMesClave(new Date()) ? mes : recMesClave(new Date()), debe = honDebe(d, c, hasta);
+  if (debe.indexOf(mes) === -1) debe.unshift(mes);
+  debe.sort();
+  var hoy = new Date(), hoyIso = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+  var html = '<div class="mcrNota"><b>' + escHtml(c.nombre) + '</b> · ' + fmtColones(c.monto) + ' al mes</div>' +
+    (debe.length > 1 ? '<label class="mcrF">Meses que paga</label><div class="honMeses">' + debe.map(function (m) { return '<label><input type="checkbox" class="honMesSel" value="' + m + '"' + (m === mes ? ' checked' : '') + '> ' + escHtml(recMesNombre(m, true)) + '</label>'; }).join('') + '</div>' : '') +
+    '<label class="mcrF" for="honPMonto">Monto recibido (₡)</label><input id="honPMonto" class="mcrI" inputmode="decimal" value="' + c.monto + '">' +
+    '<label class="mcrF" for="honPFecha">Fecha del pago</label><input id="honPFecha" class="mcrI" type="date" value="' + hoyIso + '">' +
+    '<label class="mcrF" for="honPForma">Forma de pago</label><select id="honPForma" class="mcrI">' + HON_FORMAS.map(function (f) { return '<option' + (f === (d.yo.forma || 'SINPE Móvil') ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select>' +
+    '<label class="mcrF" for="honPNota">Detalle (opcional, sale en el recibo)</label><input id="honPNota" class="mcrI" maxlength="160" placeholder="Ej: comprobante SINPE 123456">' +
+    '<label class="egChk" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="honPRecibo" checked> Crear el recibo en PDF</label>' +
+    '<div class="mcrNota" id="honPMsg" style="color:#b91c1c;min-height:16px;"></div>';
+  abrirPanel('✓ Pago de honorarios', html, [{ texto: 'Cancelar', accion: function () { setTimeout(function () { abrirHonorarios(mes); }, 0); } }, { texto: 'Guardar pago', ok: true, accion: function () {
+    var sel = debe.length > 1 ? Array.prototype.map.call(document.querySelectorAll('.honMesSel:checked'), function (x) { return x.value; }) : [mes];
+    var monto = redondear2(recMontoDe(document.getElementById('honPMonto').value || '0')), fecha = document.getElementById('honPFecha').value, msg = document.getElementById('honPMsg');
+    if (!sel.length) { msg.textContent = 'Marcá al menos un mes.'; return false; }
+    if (!(monto > 0)) { msg.textContent = 'Escribí el monto recibido.'; return false; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { msg.textContent = 'Poné la fecha del pago.'; return false; }
+    var dd = honDatos(), forma = document.getElementById('honPForma').value, nota = document.getElementById('honPNota').value.trim();
+    dd.recibo++; dd.yo.forma = forma;
+    var num = dd.recibo, cada = redondear2(monto / sel.length), resto = redondear2(monto - cada * sel.length);
+    dd.pagos[c.id] = dd.pagos[c.id] || {};
+    sel.forEach(function (m, i) { dd.pagos[c.id][m] = { monto: i === sel.length - 1 ? redondear2(cada + resto) : cada, fecha: fecha, forma: forma, nota: nota, recibo: num, meses: sel }; });
+    if (!honGuardar(dd)) return false;
+    lbEstado('✓ Pago de ' + c.nombre + ' anotado (recibo N.º ' + num + ')');
+    var conRecibo = document.getElementById('honPRecibo').checked;
+    setTimeout(function () { abrirHonorarios(mes); if (conRecibo) honRecibo(honDatos(), c, num); }, 0);
+  } }]);
+  var chks = document.querySelectorAll('.honMesSel');
+  chks.forEach(function (x) { x.onchange = function () { document.getElementById('honPMonto').value = redondear2(c.monto * document.querySelectorAll('.honMesSel:checked').length); }; });
+}
+// Arma el PDF del recibo. o: { numero, cliente, cedCliente, monto, meses[], fecha (Date), forma, nota, yo{}, firma }
+function honReciboPdf(o) {
+  var jsPDFLib = window.jspdf && window.jspdf.jsPDF; if (!jsPDFLib) throw new Error('No se pudo cargar el generador de PDF. Revisá tu conexión a internet.');
+  var papel = PAPELES_PDF[configPagina().papel] || PAPELES_PDF.carta;
+  var doc = pdfSeguro(new jsPDFLib({ orientation: 'portrait', unit: 'mm', format: papel.js })), W = doc.internal.pageSize.getWidth(), M = 25, ancho = W - 2 * M, y = 25, yo = o.yo || {};
+  var parrafo = function (t, tam, estilo, alin) {
+    doc.setFont('helvetica', estilo || 'normal'); doc.setFontSize(tam || 11);
+    var lineas = doc.splitTextToSize(textoPdfSeguro(t), ancho);
+    doc.text(lineas, alin === 'center' ? W / 2 : M, y, { align: alin || 'left', maxWidth: ancho, lineHeightFactor: 1.45 });
+    y += lineas.length * (tam || 11) * 0.3528 * 1.45 + 3;
+  };
+  var anchoLogo = dibujarLogoPdf(doc, W - M - 40, 14, 18, 40);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(doc.splitTextToSize(textoPdfSeguro(yo.nombre || 'Contador(a)'), ancho - (anchoLogo ? anchoLogo + 4 : 0))[0], M, y); y += 6;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+  var sub = [yo.profesion, yo.cedula ? 'Cédula ' + yo.cedula : '', yo.carne ? 'Carné ' + yo.carne : ''].filter(Boolean).join(' · ');
+  if (sub) { doc.text(textoPdfSeguro(sub), M, y); y += 5; }
+  doc.setDrawColor(36, 95, 9); doc.setLineWidth(0.5); doc.line(M, y, W - M, y); y += 10;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Recibo N.º ' + ('000' + o.numero).slice(-4), M, y);
+  doc.setFont('helvetica', 'normal'); doc.text(textoPdfSeguro((yo.lugar ? yo.lugar + ', ' : '') + constFechaLarga(o.fecha)), W - M, y, { align: 'right' }); y += 14;
+  parrafo('RECIBO POR HONORARIOS PROFESIONALES', 15, 'bold', 'center'); y += 4;
+  var letras = x15MontoEnLetras(o.monto, 'colones', 0); letras = letras.charAt(0).toLowerCase() + letras.slice(1);
+  parrafo('Recibí de ' + o.cliente + (o.cedCliente ? ', cédula ' + o.cedCliente : '') + ', la suma de ' + fmtColones(o.monto) + ' (' + letras + '), por concepto de honorarios profesionales de contabilidad correspondientes a ' + honMesesTexto(o.meses, true) + '.');
+  y += 2;
+  var xm = M + 8, xv = W - M - 8;
+  [['Forma de pago', o.forma], o.nota ? ['Detalle', o.nota] : null, ['Total recibido', fmtColones(o.monto)]].filter(Boolean).forEach(function (f, i, arr) {
+    if (i === arr.length - 1) { doc.setDrawColor(150, 150, 150); doc.setLineWidth(0.2); doc.line(xm, y - 4.2, xv, y - 4.2); }
+    doc.setFont('helvetica', i === arr.length - 1 ? 'bold' : 'normal'); doc.setFontSize(11);
+    doc.text(textoPdfSeguro(f[0]), xm, y); doc.text(doc.splitTextToSize(textoPdfSeguro(f[1]), 90)[0], xv, y, { align: 'right' }); y += 6.5;
+  });
+  y += 22;
+  if (o.firma) { try { var pr = doc.getImageProperties(o.firma), hF = 20, wF = hF * pr.width / pr.height; if (wF > 70) { wF = 70; hF = wF * pr.height / pr.width; } doc.addImage(o.firma, 'PNG', M, y - hF - 1, wF, hF); } catch (eF) {} }
+  doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.3); doc.line(M, y, M + 75, y); y += 5;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(textoPdfSeguro(yo.nombre || ''), M, y); y += 5;
+  doc.setFont('helvetica', 'normal'); if (sub) { doc.text(textoPdfSeguro(sub), M, y); y += 5; }
+  doc.setFontSize(8.5); doc.setTextColor(110, 110, 110);
+  doc.text(textoPdfSeguro('Este recibo hace constar el pago. No sustituye el comprobante electrónico que corresponda ante Hacienda.'), M, doc.internal.pageSize.getHeight() - 18);
+  doc.setTextColor(0, 0, 0);
+  return doc;
+}
+function honRecibo(d, c, numero) {
+  var pagos = d.pagos[c.id] || {}, meses = [], monto = 0, p0 = null;
+  Object.keys(pagos).sort().forEach(function (m) { if (pagos[m].recibo === numero) { meses.push(m); monto += pagos[m].monto; p0 = p0 || pagos[m]; } });
+  if (!p0) { aviso('Ese recibo ya no existe'); return; }
+  var crear = function () {
+    try {
+      var doc = honReciboPdf({ numero: numero, cliente: c.nombre, cedCliente: c.cedula, monto: redondear2(monto), meses: meses, fecha: honFecha(p0.fecha), forma: p0.forma, nota: p0.nota, yo: d.yo, firma: firmaGuardada() });
+      var b64 = doc.output('datauristring').split(',')[1];
+      if (!window.ReactNativeWebView) lbCapturaExport = { hasta: Date.now() + 2 * 60 * 1000, fn: lbOfrecerArchivo };
+      guardarArchivoNativo('Recibo ' + ('000' + numero).slice(-4) + ' - ' + c.nombre.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf', b64, 'application/pdf');
+      lbEstado('🧾 Recibo N.º ' + numero + ' de ' + c.nombre + ' listo');
+    } catch (e) { lbCapturaExport = null; aviso('No se pudo armar el recibo: ' + ((e && e.message) || e)); }
+  };
+  if (!d.yo.nombre) { aviso('Poné tus datos en ⚙️ Mis datos de cobro: tu nombre sale en el recibo'); honMisDatos(recMesClave(new Date())); return; }
+  crear();
+}
+// Pasa el año a una hoja nueva del libro abierto: un renglón por cliente, un mes por columna, lo pagado y lo pendiente
+function honAHoja(anio) {
+  var d = honDatos(), cl = honClientes(d).filter(function (c) { return c.monto > 0; }), mesHoy = recMesClave(new Date());
+  if (!cl.length) { aviso('Primero poné la tarifa de tus clientes'); return; }
+  snapshot();
+  var nombre = crearHojaDestino('Honorarios ' + anio), h = sheetData[nombre];
+  var cab = ['Cliente', 'Cédula', 'Tarifa'].concat(REC_MESES.map(function (m) { return m.charAt(0).toUpperCase() + m.slice(1, 3); }), ['Pagado', 'Pendiente']);
+  cab.forEach(function (t, c) { h[cellId(0, c)] = t; });
+  var tot = cab.map(function () { return 0; });
+  cl.forEach(function (c, i) {
+    var r = i + 1, pagado = 0, pend = 0;
+    h[cellId(r, 0)] = c.nombre; h[cellId(r, 1)] = c.cedula || ''; h[cellId(r, 2)] = String(c.monto);
+    for (var m = 1; m <= 12; m++) {
+      var k = anio + '-' + ('0' + m).slice(-2), p = (d.pagos[c.id] || {})[k];
+      if (p) { h[cellId(r, 2 + m)] = String(p.monto); pagado += p.monto; tot[2 + m] += p.monto; }
+      else if (k <= mesHoy && (c.desde || k) <= k) { h[cellId(r, 2 + m)] = 'pendiente'; pend += c.monto; }
+    }
+    h[cellId(r, 15)] = String(redondear2(pagado)); h[cellId(r, 16)] = String(redondear2(pend)); tot[15] += pagado; tot[16] += pend;
+  });
+  var rt = cl.length + 1; h[cellId(rt, 0)] = 'Total';
+  for (var c2 = 3; c2 <= 16; c2++) if (tot[c2]) h[cellId(rt, c2)] = String(redondear2(tot[c2]));
+  activeSheet = nombre; buildTable(); renderTabs(); autoSave(); cerrarPanel();
+  lbEstado('📊 Honorarios de ' + anio + ' en la hoja «' + nombre + '»');
+}
 
 Object.assign(I18N_EN, {"🌐 Publicar en la web":"🌐 Publish to the web","🗂 Vista agrupada":"🗂 Grouped view","📈 Panel de actividad":"📈 Activity dashboard","🔗 Link a esta celda":"🔗 Link to this cell","Agrupar por":"Group by","▾ Abrir todos":"▾ Expand all","▸ Cerrar todos":"▸ Collapse all","Tarjeta de resultados (número clave)":"Scorecard (key number)","Lugar":"Place","🚗 Waze":"🚗 Waze","🗺 Google Maps":"🗺 Google Maps"});
 // ══════════════════════════════════════════════
@@ -66217,7 +66494,7 @@ var XL_CINTA = [
     ['Comunidad', [{ t: 'Sitio web', i: '🌐', g: 1, f: function () { xlAbrirWeb('https://kenychinchilla.com'); } }]]
   ]],
   ['cr', [
-    ['Contador', [{ t: 'Mis empresas', i: '🏢', g: 1, f: function () { abrirModoContador(); } }]],
+    ['Contador', [{ t: 'Mis empresas', i: '🏢', g: 1, f: function () { abrirModoContador(); } }, { t: 'Honorarios', i: '💼', g: 1, f: function () { abrirHonorarios(); } }]],
     ['Libros contables', ['#btnPlantillas!', { t: 'Libros legales', i: '📕', g: 1, f: function () { abrirLibrosLegales(); } }, '#btnCatalogoNegocio', '#btnLibroMayorAuto', '#btnBalanceAuto', '#btnAsientosFacturas', '#btnKardex', '#btnActivosFijos', '#btnRegistrarCompra']],
     ['Impuestos', ['#btnResumenIVA!', { t: 'Recepción de facturas', i: '📥', g: 1, f: function () { abrirRecepcionFacturas(); } }, { t: 'Libros de compras y ventas', i: '📚', g: 1, f: function () { abrirLibrosCompraVenta(); } }, '#btnD104', '#btnD101', '#btnD105', '#btnRegimenSimplificado', '#btnXmlHacienda', '#btnLeerXml', '#btnValidarHacienda', '#btnExportXML']],
     ['Hacienda y tipo de cambio', ['#btnTipoCambio!', '#btnPadronHacienda', '#btnVencimientos', { t: 'Avisos de vencimientos', i: '🔔', f: function () { abrirAvisosVencimientos(); } }, '#btnDiferencial']],
@@ -67575,7 +67852,7 @@ function abrirModoContador() {
   var tareas = [['iva', 'IVA'], ['planilla', 'Planilla'], ['cierre', 'Cierre']];
   var venc = vencimientosCR().slice(0, 3);
   var pend = function (k) { return lista.filter(function (e) { return !estadoEmpresaMes(e.id, mes)[k]; }).length; };
-  var html = '<button type="button" class="egAccion" id="ctRecepcion">📥 Recepción de facturas de tus clientes</button><div class="ctVenc">' + venc.map(function (v) {
+  var html = '<button type="button" class="egAccion" id="ctRecepcion">📥 Recepción de facturas de tus clientes</button><button type="button" class="egAccion" id="ctHonorarios">💼 Honorarios de tus clientes</button><div class="ctVenc">' + venc.map(function (v) {
     var k = v.id === 'iva' ? 'iva' : v.id === 'planilla' ? 'planilla' : null;
     return '<div class="ctV"><b>' + escHtml(v.nombre) + '</b><span>' + (v.dias === 0 ? 'HOY' : 'en ' + v.dias + ' días') + ' · ' + v.fecha.toLocaleDateString('es-CR') + '</span>' + (k && lista.length ? '<em>' + pend(k) + ' de ' + lista.length + ' empresas pendientes</em>' : '') + '</div>';
   }).join('') + '</div>' +
@@ -67591,6 +67868,7 @@ function abrirModoContador() {
     agregarEmpresaContador(); return false;
   } }]);
   document.getElementById('ctRecepcion').onclick = function () { abrirRecepcionFacturas(); };
+  document.getElementById('ctHonorarios').onclick = function () { abrirHonorarios(); };
   document.querySelectorAll('#mcrPanelBody .ctChk').forEach(function (c) { c.onchange = function () { var e = lista[+c.dataset.i], est = estadoEmpresaMes(e.id, mes); est[c.dataset.k] = c.checked; try { localStorage.setItem('mcr_contador_est_' + e.id + '_' + mes, JSON.stringify(est)); } catch (er) {} }; });
   document.querySelectorAll('#mcrPanelBody .ctEmp .fpBotones button').forEach(function (b) {
     b.onclick = function () {
