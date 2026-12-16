@@ -16318,6 +16318,8 @@ function rangeVals(a) {
 }
 function resolveArg(a) {
   a = (a || '').trim();
+  // "a""b" es el texto a"b, como en Excel (las comillas dobles dentro de un texto valen una)
+  if (a.charAt(0) === '"' && /^"(?:[^"]|"")*"$/.test(a)) return a.slice(1, -1).replace(/""/g, '"');
   if ((a.startsWith('"') && a.endsWith('"')) || (a.startsWith("'") && a.endsWith("'"))) return a.slice(1, -1);
   // Argumento entre paréntesis ((2+3), (B3-C3)): se calcula lo de adentro. Antes volvía como texto, y
   // SI(1;(2+3)) daba "(2+3)", ABS(-(2-5)) daba 2 y SI.ERROR(-(B3-C3);"") daba el texto "-(B3-C3)"
@@ -16426,6 +16428,155 @@ function x27Transcurrido(n, sec) {
   }
   return (neg ? '-' : '') + out;
 }
+// ── Formato numérico completo de Excel para TEXTO() (y lo que lo necesite) ──
+// Entiende: 0 # ? · separador decimal y de miles (estilo 1,234.56 o 1.234,56) · comas de escala
+// (#,##0, = miles; 0.0,, = millones) · % · E+00 (científica e ingeniería) · fracciones (# ?/?, ?/8) ·
+// plantillas con literales (0000-0000) · "texto", \x, _x (un espacio) y *x (se omite).
+// Devuelve el texto como en Costa Rica (1 234,56) o null si no es un formato de números.
+var X28_MILES = ' ';
+function x28General(n) {
+  if (n === 0) return '0';
+  var a = Math.abs(n), neg = n < 0 ? '-' : '';
+  if (a >= 1e11 || a < 1e-4) {
+    var e = a.toExponential(5).replace(/\.?0+e/, 'e').split('e');
+    return neg + e[0].replace('.', ',') + 'E' + (+e[1] < 0 ? '-' : '+') + String(Math.abs(+e[1])).padStart(2, '0');
+  }
+  var ent = String(Math.floor(a)).length, dec = Math.max(0, 10 - ent - (neg ? 1 : 0) - (Math.floor(a) === 0 ? 0 : 0));
+  if (Math.floor(a) === 0) dec = 9 - (neg ? 1 : 0);
+  var t = String(+redondearExcel(a, dec).toFixed(dec));
+  if (t.indexOf('e') !== -1) t = a.toFixed(dec).replace(/\.?0+$/, '');
+  return neg + t.replace('.', ',');
+}
+function x28Tokens(sec) {
+  var out = [];
+  for (var i = 0; i < sec.length; i++) {
+    var ch = sec.charAt(i);
+    if (ch === '"') { var j = sec.indexOf('"', i + 1); if (j < 0) j = sec.length; out.push({ t: 'lit', v: sec.slice(i + 1, j) }); i = j; continue; }
+    if (ch === '\\') { out.push({ t: 'lit', v: sec.charAt(i + 1) }); i++; continue; }
+    if (ch === '_') { out.push({ t: 'lit', v: ' ' }); i++; continue; }
+    if (ch === '*') { i++; continue; }
+    if (ch === '0' || ch === '#' || ch === '?') { out.push({ t: 'ph', c: ch }); continue; }
+    if (ch === '.' || ch === ',') { out.push({ t: 'sep', c: ch }); continue; }
+    if (ch === '%') { out.push({ t: 'pct' }); continue; }
+    if ((ch === 'E' || ch === 'e') && (sec.charAt(i + 1) === '+' || sec.charAt(i + 1) === '-')) { out.push({ t: 'exp', s: sec.charAt(i + 1) }); i++; continue; }
+    if (ch === '/') { out.push({ t: 'slash' }); continue; }
+    out.push({ t: 'lit', v: ch });
+  }
+  return out;
+}
+function x28Literales(toks) { return toks.map(function (k) { return k.t === 'lit' ? k.v : k.t === 'pct' ? '%' : k.t === 'sep' ? k.c : k.t === 'slash' ? '/' : ''; }).join(''); }
+// Parte entera con plantilla: los dígitos se llenan de derecha a izquierda; los literales quedan en su lugar
+function x28Entera(toks, digitos, agrupar) {
+  var phs = toks.filter(function (k) { return k.t === 'ph'; });
+  var ceros = phs.filter(function (k) { return k.c === '0'; }).length;
+  if (digitos === '0' && !ceros) digitos = '';
+  if (agrupar) {
+    var d = digitos.length < ceros ? '0'.repeat(ceros - digitos.length) + digitos : digitos;
+    var g = d.replace(/\B(?=(\d{3})+(?!\d))/g, X28_MILES);
+    if (!d.length) { var q = phs.filter(function (k) { return k.c === '?'; }).length; g = ' '.repeat(q); }
+    // literales antes del primer marcador y después del último se respetan; los de en medio se pierden con miles
+    var i0 = toks.findIndex(function (k) { return k.t === 'ph'; }), i1 = toks.length - 1; while (i1 >= 0 && toks[i1].t !== 'ph') i1--;
+    return x28Literales(toks.slice(0, Math.max(0, i0))) + g + x28Literales(toks.slice(i1 + 1));
+  }
+  var out = [], p = digitos.length;
+  for (var i = toks.length - 1; i >= 0; i--) {
+    var k = toks[i];
+    if (k.t !== 'ph') { out.unshift(x28Literales([k])); continue; }
+    if (p > 0) { out.unshift(digitos.charAt(--p)); continue; }
+    out.unshift(k.c === '0' ? '0' : k.c === '?' ? ' ' : '');
+  }
+  if (p > 0) { var iPrimero = out.findIndex(function (x, j) { return toks[j].t === 'ph'; }); out[iPrimero < 0 ? 0 : iPrimero] = digitos.slice(0, p) + out[iPrimero < 0 ? 0 : iPrimero]; }
+  return out.join('');
+}
+function x28Decimales(fphs, digitos) {
+  var ult = -1; for (var i = 0; i < digitos.length; i++) if (digitos.charAt(i) !== '0') ult = i;
+  var out = '';
+  for (var j = 0; j < fphs.length; j++) {
+    var c = fphs[j], d = digitos.charAt(j) || '0';
+    out += j <= ult ? d : c === '0' ? '0' : c === '?' ? ' ' : '';
+  }
+  return out;
+}
+function x28Fraccion(v, sec, neg) {
+  var m = /^([^#0?]*?)(?:([#0?]+)(\s+))?([#0?]+)\/([1-9]\d*|[#0?]+)([^#0?]*)$/.exec(sec);
+  if (!m) return null;
+  var pre = x28Literales(x28Tokens(m[1])), suf = x28Literales(x28Tokens(m[6])), entPh = m[2] || '', esp = m[3] || '', numPh = m[4], denTxt = m[5];
+  var ent = entPh ? Math.floor(v) : 0, f = v - ent, num, den;
+  if (/^\d+$/.test(denTxt)) { den = +denTxt; num = Math.round(f * den); }
+  else {
+    var maxD = Math.pow(10, denTxt.length) - 1, mejor = Infinity; num = 0; den = 1;
+    for (var q = 1; q <= maxD; q++) { var pq = Math.round(f * q), err = Math.abs(f - pq / q); if (err < mejor - 1e-12) { mejor = err; num = pq; den = q; } }
+  }
+  if (entPh && num >= den) { ent += Math.floor(num / den); num = num % den; }
+  var largoFr = esp.length + numPh.length + 1 + denTxt.length;
+  var entTxt = entPh ? x28Entera(x28Tokens(entPh), String(ent), false) : '';
+  var r;
+  if (entPh && num === 0) r = (entTxt === '' ? '0' : entTxt) + ' '.repeat(largoFr);
+  else {
+    var nTxt = String(num), dTxt = String(den);
+    if (nTxt.length < numPh.length) nTxt = (/0/.test(numPh) ? '0' : /\?/.test(numPh) ? ' ' : '').repeat(numPh.length - nTxt.length) + nTxt;
+    if (!/^\d+$/.test(denTxt) && dTxt.length < denTxt.length) dTxt += (/\?/.test(denTxt) ? ' ' : '').repeat(denTxt.length - dTxt.length);
+    r = entTxt + esp + nTxt + '/' + dTxt;
+  }
+  return (neg ? '-' : '') + pre + r + suf;
+}
+function x28FormatoNumerico(n, sec) {
+  if (/^\s*(General|Estándar|Estandar)\s*$/i.test(sec)) return x28General(n);
+  var toks = x28Tokens(sec), neg = n < 0, v = Math.abs(n);
+  var phIdx = []; toks.forEach(function (k, i) { if (k.t === 'ph') phIdx.push(i); });
+  if (!phIdx.length) return null;
+  var iSl = toks.findIndex(function (k) { return k.t === 'slash'; });
+  if (iSl > phIdx[0] && (iSl < phIdx[phIdx.length - 1] || /^\/[1-9]/.test(sec.slice(sec.indexOf('/'))))) return x28Fraccion(v, sec.replace(/"[^"]*"/g, function (q) { return q; }), neg);
+  var iExp = toks.findIndex(function (k) { return k.t === 'exp'; });
+  var fin = iExp >= 0 ? iExp : toks.length;
+  var phsAntes = phIdx.filter(function (i) { return i < fin; }), f0 = phsAntes[0], l0 = phsAntes[phsAntes.length - 1];
+  // ¿Cuál separador es el decimal?
+  var internos = [], i;
+  for (i = f0; i <= l0; i++) if (toks[i].t === 'sep') internos.push(i);
+  var hayP = internos.some(function (j) { return toks[j].c === '.'; }), hayC = internos.some(function (j) { return toks[j].c === ','; }), dec = '';
+  if (hayP && hayC) dec = toks[internos[internos.length - 1]].c;
+  else if (hayP || hayC) {
+    var ch = hayP ? '.' : ',', j0 = internos[internos.length - 1], tras = 0, antesHash = false;
+    for (i = j0 + 1; i <= l0; i++) if (toks[i].t === 'ph') tras++; else if (toks[i].t === 'sep') break;
+    for (i = f0; i < j0; i++) if (toks[i].t === 'ph' && toks[i].c === '#') antesHash = true;
+    dec = (tras === 3 && antesHash && internos.length === 1) ? '' : ch;
+    if (dec === '' && internos.length > 1) dec = '';
+  }
+  var milesCh = dec === '.' ? ',' : dec === ',' ? '.' : (hayP ? '.' : ',');
+  var iDec = -1; for (i = 0; i < internos.length; i++) if (toks[internos[i]].c === dec) { iDec = internos[i]; break; }
+  var agrupar = internos.some(function (j) { return toks[j].c === milesCh && (iDec < 0 || j < iDec); });
+  // Comas (o puntos) de escala justo después del último marcador: cada una divide entre mil
+  var escala = 0;
+  for (i = l0 + 1; i < fin && toks[i].t === 'sep'; i++) {
+    if (toks[i].c === milesCh || (dec && toks[i].c !== dec)) { escala++; toks[i] = { t: 'nada' }; }
+    else if (iDec < 0) { iDec = i; }
+  }
+  var nPct = toks.filter(function (k) { return k.t === 'pct'; }).length;
+  v = v * Math.pow(100, nPct) / Math.pow(1000, escala);
+  var cabeza = toks.slice(0, f0), cuerpoEnt = toks.slice(f0, iDec >= 0 ? iDec : l0 + 1).filter(function (k) { return !(k.t === 'sep'); });
+  var fPhs = iDec >= 0 ? toks.slice(iDec + 1, l0 + 1).filter(function (k) { return k.t === 'ph'; }).map(function (k) { return k.c; }) : [];
+  var cola = toks.slice((iDec >= 0 ? Math.max(iDec, l0) : l0) + 1, fin).filter(function (k) { return k.t !== 'nada'; });
+  var expTxt = '';
+  if (iExp >= 0) {
+    var ePhs = toks.slice(iExp + 1).filter(function (k) { return k.t === 'ph'; }).length;
+    var kEnt = cuerpoEnt.filter(function (k) { return k.t === 'ph'; }).length || 1, conHash = cuerpoEnt.some(function (k) { return k.t === 'ph' && k.c === '#'; });
+    var e = v === 0 ? 0 : Math.floor(Math.log10(v));
+    if (conHash && kEnt > 1) e = Math.floor(e / kEnt) * kEnt; else e = e - (kEnt - 1);
+    var mant = v === 0 ? 0 : v / Math.pow(10, e);
+    mant = redondearExcel(mant, fPhs.length);
+    var tope = conHash && kEnt > 1 ? Math.pow(10, kEnt) : Math.pow(10, kEnt);
+    if (mant >= tope) { mant = redondearExcel(mant / (conHash && kEnt > 1 ? Math.pow(10, kEnt) : 10), fPhs.length); e += conHash && kEnt > 1 ? kEnt : 1; }
+    v = mant;
+    var sExp = toks[iExp].s === '+' ? (e < 0 ? '-' : '+') : (e < 0 ? '-' : '');
+    expTxt = 'E' + sExp + String(Math.abs(e)).padStart(ePhs, '0') + x28Literales(toks.slice(iExp + 1).filter(function (k) { return k.t !== 'ph'; }));
+    cola = toks.slice((iDec >= 0 ? Math.max(iDec, l0) : l0) + 1, iExp).filter(function (k) { return k.t !== 'nada'; });
+  }
+  var r = redondearExcel(v, fPhs.length), txt = r.toFixed(fPhs.length);
+  if (txt.indexOf('e') !== -1) txt = BigInt(Math.round(r)).toString();
+  var partes = txt.split('.'), entero = partes[0], fr = partes[1] || '';
+  var salida = x28Literales(cabeza) + x28Entera(cuerpoEnt, entero, agrupar) + (iDec >= 0 ? ',' : '') + x28Decimales(fPhs, fr) + x28Literales(cola) + expTxt;
+  return (neg ? '-' : '') + salida;
+}
 function x27TextoExcel(crudo, fmt) {
   fmt = String(fmt == null ? '' : fmt);
   if (fmt === '') return '';
@@ -16440,11 +16591,7 @@ function x27TextoExcel(crudo, fmt) {
     if (secs.length === 1 && /@/.test(secs[0].replace(/"[^"]*"|\\./g, ''))) return x27TextoLiteral(secs[0], txt);
     return txt;
   }
-  if (/^\s*(General|Estándar|Estandar)\s*$/i.test(fmt)) {
-    try { if (window.XLSX && XLSX.SSF) return String(XLSX.SSF.format('General', num)).replace('.', ','); } catch (eG) {}
-    return null;
-  }
-  if (!tieneCond && !tieneTrans) return null;
+  if (/^\s*(General|Estándar|Estandar)\s*$/i.test(fmt)) return x28General(num);
   // Elegir sección: con condiciones ([<10], [>=100]…) o la de siempre (positivo; negativo; cero)
   var sec = null, abs = false;
   var condDe = function (s) { var m = /\[\s*(<=|>=|<>|<|>|=)\s*(-?[\d.]+)\s*\]/.exec(s); return m ? { op: m[1], v: parseFloat(m[2]) } : null; };
@@ -16453,7 +16600,7 @@ function x27TextoExcel(crudo, fmt) {
   if (c0 || c1) {
     if (c0 && cumple(c0)) sec = secs[0];
     else if (c1 && cumple(c1)) sec = secs[1];
-    else if (c0 && secs.length === 1) { try { return String(XLSX.SSF.format('General', num)).replace('.', ','); } catch (eGc) { return String(num); } }
+    else if (c0 && secs.length === 1) return x28General(num);
     else if (c0 && !c1 && secs.length > 1) sec = secs[1];
     else if (secs.length > 2) sec = secs[2];
     else if (c0 && c1) return '#'.repeat(10);
@@ -16464,12 +16611,14 @@ function x27TextoExcel(crudo, fmt) {
     else sec = secs[0];
   }
   var nUsar = abs ? Math.abs(num) : num;
-  var limpia = sec.replace(/\[\s*(?:<=|>=|<>|<|>|=)\s*-?[\d.]+\s*\]/g, '').replace(/\[(?:Red|Blue|Green|Black|White|Yellow|Magenta|Cyan|Rojo|Azul|Verde|Negro|Blanco|Amarillo|Color\s*\d+)\]/gi, '').replace(/\[\$[^\]]*\]/g, '');
+  // Condiciones y colores fuera; [$₡-140A] deja el símbolo y [$-140A] (solo el idioma) no deja nada
+  var limpia = sec.replace(/\[\s*(?:<=|>=|<>|<|>|=)\s*-?[\d.]+\s*\]/g, '').replace(/\[(?![hms]+\])[A-Za-zÁÉÍÓÚáéíóú]+\s*\d*\]/gi, '')
+    .replace(/\[\$([^\]\-]*)(?:-[^\]]*)?\]/g, function (m, sim) { return sim ? '"' + sim.replace(/"/g, '') + '"' : ''; });
   if (/\[(?:h+|m+|s+)\]/i.test(limpia)) return x27Transcurrido(nUsar, limpia);
   if (esCodigoDeFecha(limpia)) return formatearFechaConCodigo(x27FechaDeSerial(nUsar), limpia);
   if (!/[0#?]/.test(limpia.replace(/"[^"]*"|\\./g, ''))) return x27TextoLiteral(limpia, '');
-  var r = textoConFormatoNumero(nUsar, limpia);
-  return r;
+  var r28 = x28FormatoNumerico(nUsar, limpia);
+  return r28 !== null ? r28 : textoConFormatoNumero(nUsar, limpia);
 }
 function x27FechaDeSerial(n) {
   // Número de serie de Excel (1 = 1/1/1900, con el 29/2/1900 ficticio) a fecha local con hora y milisegundos
