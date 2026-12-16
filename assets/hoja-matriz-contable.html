@@ -18243,7 +18243,7 @@ function computeExprInterno(expr) {
         a = x27UnaCeldaComoRango(a);
         var arrAnidado3 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado3) arrAnidado3.forEach(function (v) { if (String(v).trim() !== '' && v !== 'VERDADERO' && !isNaN(parseFloat(limpiaNum(v)))) { nums.push(numFechaONum(v)); if (!esTextoFecha(v)) todasFechasMx = false; } });
-        else if (isRange(a)) { rangeVals(a).forEach(function (v) { if (esTextoFecha(v)) return; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMx = false; }); rangeNumerosReales(a).forEach(function (n) { nums.push(n); }); }
+        else if (isRange(a)) { if (todasFechasMx) { var vsMx = x30Vals(a); for (var iMx = 0; iMx < vsMx.length && todasFechasMx; iMx++) { var v = vsMx[iMx]; if (esTextoFecha(v)) continue; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMx = false; } } rangeNumerosReales(a).forEach(function (n) { nums.push(n); }); }
         else { var vMx = resolveArg(a); x27SiErrorLanzar(vMx); if (!esTextoFecha(String(vMx))) todasFechasMx = false; nums.push(numFechaONum(vMx)); }
       });
       if (!nums.length) return '0';
@@ -18256,7 +18256,7 @@ function computeExprInterno(expr) {
         a = x27UnaCeldaComoRango(a);
         var arrAnidado4 = valoresDeFuncionArrayAnidada(a);
         if (arrAnidado4) arrAnidado4.forEach(function (v) { if (String(v).trim() !== '' && v !== 'VERDADERO' && !isNaN(parseFloat(limpiaNum(v)))) { nums2.push(numFechaONum(v)); if (!esTextoFecha(v)) todasFechasMn = false; } });
-        else if (isRange(a)) { rangeVals(a).forEach(function (v) { if (esTextoFecha(v)) return; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMn = false; }); rangeNumerosReales(a).forEach(function (n) { nums2.push(n); }); }
+        else if (isRange(a)) { if (todasFechasMn) { var vsMn = x30Vals(a); for (var iMn = 0; iMn < vsMn.length && todasFechasMn; iMn++) { var v = vsMn[iMn]; if (esTextoFecha(v)) continue; var t = String(v == null ? '' : v).trim(); if (t !== '' && typeof v !== 'boolean' && !isNaN(parseFloat(limpiaNum(t)))) todasFechasMn = false; } } rangeNumerosReales(a).forEach(function (n) { nums2.push(n); }); }
         else { var vMn = resolveArg(a); x27SiErrorLanzar(vMn); if (!esTextoFecha(String(vMn))) todasFechasMn = false; nums2.push(numFechaONum(vMn)); }
       });
       if (!nums2.length) return '0';
@@ -18728,6 +18728,8 @@ if ((inner = matchFn('SUMAPRODUCTO|SUMPRODUCT')) !== null) {
           var xSP = vSP[jSP];
           if (typeof xSP === 'number') { numsSP.push(xSP); continue; }
           if (typeof xSP === 'boolean') { numsSP.push(0); continue; }
+          // Número simple escrito como texto ("1234.5", como lo guardan las hojas grandes): se lee directo
+          if (typeof xSP === 'string' && X23_RX_NUM.test(xSP)) { numsSP.push(+xSP); continue; }
           var tSP = String(xSP == null ? '' : xSP).trim();
           if (tSP.charAt(0) === '#') return tSP;
           numsSP.push(tSP !== '' && /^[-+]?[\d\s.,]+$/.test(tSP) && !isNaN(parseFloat(limpiaNum(tSP))) ? parseFloat(limpiaNum(tSP)) : 0);
