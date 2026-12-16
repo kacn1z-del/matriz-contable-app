@@ -22736,13 +22736,17 @@ function expandirFilasColumnasCompletas(expr) {
   }).join('');
 }
 var cacheLimitesHoja = {};
+// Lo recordado sirve mientras la hoja no cambie: en las hojas vigiladas (EXCEL 21) se sabe por su
+// número de versión; en las demás, solo dentro de la misma pasada de cálculo (antes valía mientras
+// no cambiara la cantidad de celdas, y al insertar una fila, que no la cambia, A:A dejaba la última
+// fila afuera).
 function limitesUsadosHoja(hoja) {
-  var d = sheetData[hoja] || {}, claves = Object.keys(d);
-  var memo = cacheLimitesHoja[hoja];
-  if (memo && memo.n === claves.length && cacheCalculo !== null) return memo;
-  var maxF = 0, maxC = 0;
+  var d = sheetData[hoja] || {}, memo = cacheLimitesHoja[hoja];
+  var rec = typeof x21Rec === 'function' ? x21Rec(hoja) : null;
+  if (memo && cacheCalculo !== null && memo.d === d && (rec ? memo.ver === rec.ver : memo.paso === cacheCalculo)) return memo;
+  var claves = Object.keys(d), maxF = 0, maxC = 0;
   claves.forEach(function (k) { var m = /^([A-Z]+)(\d+)$/.exec(k); if (!m || d[k] === '' || d[k] == null) return; var f = parseInt(m[2], 10), c = colIndex(m[1]) + 1; if (f > maxF) maxF = f; if (c > maxC) maxC = c; });
-  return (cacheLimitesHoja[hoja] = { n: claves.length, filas: maxF, cols: maxC });
+  return (cacheLimitesHoja[hoja] = { n: claves.length, filas: maxF, cols: maxC, d: d, ver: rec ? rec.ver : -1, paso: cacheCalculo });
 }
 // ¿Conviene pasarle esta expresión al motor nuevo? Si tiene operadores fuera de comillas/paréntesis
 // de función, constantes de matriz, derrames o intersección implícita.
@@ -79368,6 +79372,22 @@ function abrirBaseDatosX20(editar) {
 // filas, y solo se reescriben los pedazos que cambiaron.
 // ════════════════════════════════════════════════════════════════
 var X21_UMBRAL = 20000, X21_PEDAZO = 5000;
+// EXCEL (33): en un libro grande hecho de varias hojas medianas (12 meses de 4000 filas), cada
+// edición comparaba todas las celdas del libro (deshacer, historial y cálculo incremental). Ahí
+// también se vigilan las hojas medianas: así cada edición anota solo lo que cambió.
+var X33_LIBRO_GRANDE = 100000, X33_HOJA_MEDIANA = 2000, x33 = { apagado: false };
+try { x33.apagado = /[?&]vigilar=no/.test(location.search) || localStorage.getItem('kcn_vigilar_medianas') === '0'; } catch (e) {}
+function x33Tam(o) {
+  if (!o || typeof o !== 'object') return 0;
+  var r = x21PorProxy.get(o); if (r) return r.st ? r.st.n : 0;
+  var st = x25PorVista.get(o); return st ? st.n : Object.keys(o).length;
+}
+function x33TotalLibro() { var t = 0; for (var h in sheetData) t += x33Tam(sheetData[h]); return t; }
+function x33DebeVigilar(n, total) {
+  if (n >= X21_UMBRAL) return true;
+  if (x33.apagado || n < X33_HOJA_MEDIANA) return false;
+  return (total === undefined || total === null ? x33TotalLibro() : total) >= X33_LIBRO_GRANDE;
+}
 var x21Pendientes = [], x21KeysOverride = null, x21Hojas = {}, x21PorProxy = new WeakMap(), x21Cargando = {};
 function x21EsFormula(v) { return typeof v === 'string' && (v.charAt(0) === '=' || v.charAt(0) === '{'); }
 function x21Plano(o) { var r = o && x21PorProxy.get(o); return r ? r.t : o; }
@@ -79617,11 +79637,13 @@ function x21Revisar(alCambiar) {
     // Reemplazada o borrada: queda pendiente para que la próxima foto la pueda deshacer
     if (alCambiar) alCambiar(h, rec); else x21Pendientes.push({ h: h, rec: rec });
   });
+  var totalLibro = null;
   for (var h2 in sheetData) {
     var o = sheetData[h2];
     if (!o || typeof o !== 'object' || x21PorProxy.has(o)) continue;
     var st2 = x25PorVista.get(o);
-    if ((st2 ? st2.n : Object.keys(o).length) >= X21_UMBRAL) x21Envolver(h2);
+    var n2 = st2 ? st2.n : Object.keys(o).length;
+    if (x33DebeVigilar(n2, n2 >= X33_HOJA_MEDIANA && n2 < X21_UMBRAL ? (totalLibro === null ? (totalLibro = x33TotalLibro()) : totalLibro) : 0)) x21Envolver(h2);
   }
 }
 function x21RevertirEn(t, mapa, rec) {
@@ -79755,7 +79777,7 @@ function x26DifCeldas(S, out) {
     v = live[h];
     if (!v || x21PorProxy.has(v) || !x26EsPlano(S[h])) continue;
     // La hoja que pasa de X21_UMBRAL celdas se empieza a vigilar (EXCEL 21); ya está igual que la sombra
-    if (x26DifObj(S[h], v, ['sheetData', h], out) >= X21_UMBRAL && x21Envolver(h)) { S[h] = x26Marca(sheetData[h]); x21PorProxy.get(sheetData[h]).undo = new Map(); }
+    if (x33DebeVigilar(x26DifObj(S[h], v, ['sheetData', h], out)) && x21Envolver(h)) { S[h] = x26Marca(sheetData[h]); x21PorProxy.get(sheetData[h]).undo = new Map(); }
   }
   anotar.forEach(function (h2) {
     var rc = x21PorProxy.get(live[h2]); if (!rc || !rc.undo.size) return;
@@ -80296,13 +80318,19 @@ function x21CargarLista(lista) {
           Object.keys(actual).forEach(function (k2) { poner(k2, actual[k2]); }); // lo que se haya escrito mientras cargaba
           sheetData[h] = x25Vista(st);
           delete x21Cargando[h];
-          var rec = st.n >= X21_UMBRAL ? x21Envolver(h) : null;
+          var rec = x33DebeVigilar(st.n) ? x21Envolver(h) : null;
           if (rec) rec.todoSucio = false;
           setTimeout(sig, 0);
         }).catch(function () { delete x21Cargando[h]; setTimeout(sig, 0); });
       })();
     }).then(function () { return hojas; });
   }).then(function () {
+    // Las hojas medianas se vigilan si el libro es grande (EXCEL 33): eso se sabe recién con todas cargadas
+    var total = x33TotalLibro();
+    lista.forEach(function (h) {
+      var o = sheetData[h], st2 = o && !x21PorProxy.has(o) ? x25PorVista.get(o) : null;
+      if (st2 && x33DebeVigilar(st2.n, total)) { var rec = x21Envolver(h); if (rec) rec.todoSucio = false; }
+    });
     cacheCalculo = null;
     try { reiniciarBaseHistorial(); } catch (e) {}
     buildTable();
@@ -80890,7 +80918,7 @@ function x32Despues() {
 // recalculan).
 // ════════════════════════════════════════════════════════════════
 var X30_MAX_CELDAS = 8000000, X30_MIN_CELDAS = 32;
-var x30 = { paso: null, m: null, celdas: 0, apagado: false };
+var x30 = { paso: null, m: null, celdas: 0, apagado: false, pers: new Map(), persCeldas: 0, vistos: new Map() };
 try { x30.apagado = /[?&]indices=no/.test(location.search) || localStorage.getItem('kcn_indices') === '0'; } catch (e) {}
 var X30_RX_CELDA = /^\$?([A-Za-z]{1,3})\$?(\d+)$/, X30_OPS = ['>=', '<=', '<>', '!=', '>', '<'];
 function x30Tabla() {
@@ -80920,6 +80948,22 @@ function x30Usar(e) {
   (calcInc.dep[e.virt] || (calcInc.dep[e.virt] = {}))[padre] = 1;
   if (calcInc.manchadas[e.virt]) calcInc.manchadas[padre] = 1;
 }
+// ── EXCEL (33) · Los rangos guardados duran entre pasadas ──
+// El cálculo de fondo trabaja en trozos de pocos milisegundos, y cada trozo es una pasada nueva: el
+// rango guardado de EXCEL 30 se volvía a leer en cada trozo (30 SUMAR.SI sobre la misma columna de
+// 4000 filas leían 120 000 celdas después de cada edición). Ahora, si se armó con el cálculo
+// incremental y todo lo que leyó es "puro", queda guardado para las pasadas siguientes. Su clave
+// virtual depende de cada celda del rango: si cambia una, el cálculo incremental la borra (igual que
+// a cualquier fórmula que dependa de esa celda) y el rango se vuelve a leer.
+var X33_MAX_CELDAS = 4000000;
+function x33Recordar(k, e) {
+  if (!e.inc || !calcInc.activo || calcInc.manchadas[e.virt]) return;
+  if (x30.persCeldas + e.vals.length > X33_MAX_CELDAS) { x30.pers = new Map(); x30.persCeldas = 0; }
+  var viejo = x30.pers.get(k); if (viejo && viejo.vals) x30.persCeldas -= viejo.vals.length;
+  e.libro = calcInc.libro;
+  calcInc.valores[e.virt] = ['\u0002', '1'];
+  x30.pers.set(k, e); x30.persCeldas += e.vals.length;
+}
 var x30Leer;
 (function () {
   var oVals = rangeVals, oNums = rangeNums;
@@ -80930,7 +80974,15 @@ var x30Leer;
     var T = x30Tabla(), k = T && x30Clave(a, tipo);
     if (!k) return soloGuardado ? null : { v: orig(a), e: null };
     var e = T.get(k.k), inc = calcInc.activo && calcInc.libro === sheetData;
-    if (!e) { T.set(k.k, { vals: null, no: false }); return soloGuardado ? null : { v: orig(a), e: null }; }
+    // Guardado de una pasada anterior y sin cambios desde entonces (EXCEL 33)
+    if (!e && inc) { var ep = x30.pers.get(k.k); if (ep && ep.libro === calcInc.libro && calcInc.valores[ep.virt]) { T.set(k.k, ep); e = ep; } }
+    if (!e) {
+      // La primera vez solo se anota; la segunda (en esta pasada o, con el cálculo incremental, en una anterior) se guarda
+      var yaVisto = inc && x30.vistos.has(k.k);
+      if (inc) { if (x30.vistos.size > 20000) x30.vistos = new Map(); x30.vistos.set(k.k, 1); }
+      T.set(k.k, e = { vals: null, no: false });
+      if (!yaVisto) return soloGuardado ? null : { v: orig(a), e: null };
+    }
     if (!e.vals) {
       if (e.no || x30.celdas + k.tam > X30_MAX_CELDAS) return soloGuardado ? null : { v: orig(a), e: null };
       var virt = '\u0002x30|' + k.k;
@@ -80945,6 +80997,7 @@ var x30Leer;
         return { v: vals, e: null };
       }
       e.vals = vals; e.virt = virt; e.inc = inc; vals.__x30 = e; x30.celdas += vals.length;
+      x33Recordar(k.k, e);
     }
     if (inc && !e.inc) return soloGuardado ? null : { v: orig(a), e: null };
     x30Usar(e);
