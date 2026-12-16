@@ -38,7 +38,8 @@ async function ruta(ctx) {
     if (/firebase-auth-compat/.test(url)) return r.fulfill({ body: AUTH, contentType: 'application/javascript' });
     if (/firebase-firestore-compat/.test(url)) return r.fulfill({ body: conEmulador(true), contentType: 'application/javascript' });
     if (/firebase|jspdf/.test(url)) return r.fulfill({ body: '', contentType: 'application/javascript' });
-    if (!/guia\/indice\.json/.test(url)) fuera.push(url);
+    // La consulta de la cédula del proveedor en Hacienda es aparte (p43); la foto no sale del equipo
+    if (!/guia\/indice\.json|api\.hacienda\.go\.cr\/fe\/ae\?identificacion=\d+$/.test(url)) fuera.push(url);
     return r.abort();
   });
 }
@@ -135,7 +136,7 @@ function pdfDeTexto(lineas) {
   ver('Avisa en la barra', /Compra registrada desde la foto: DISTRIBUIDORA SOL/i.test(await K.textContent('#saveStatus')), await K.textContent('#saveStatus'));
 
   t = await bandeja(K, 'factura-papel');
-  ver('En la bandeja: «Compra a DISTRIBUIDORA SOL (de foto)» y «Ya está en este libro»', /Compra a DISTRIBUIDORA SOL S\.?A\.? \(de foto\)/i.test(t) && /Total ₡113[\s ]000 · ✓ Ya está en este libro/.test(t), t.slice(0, 600));
+  ver('En la bandeja: «Compra a DISTRIBUIDORA SOL (de foto)» y «Ya está en este libro»', /Compra a DISTRIBUIDORA SOL S\.?A\.? \(de foto\)/i.test(t) && /Total ₡113[\s ]000 · (🏛[^·]+· )?✓ Ya está en este libro/.test(t), t.slice(0, 600));
   ver('En la nube queda «registrada»', (await K.evaluate(o => firestoreDB.collection('recepciones').doc(o.enl).collection('entradas').doc(o.foto).get().then(d => d.data().estado), ids)) === 'registrada', null);
 
   // El XML de la misma factura llega después: no se registra dos veces
