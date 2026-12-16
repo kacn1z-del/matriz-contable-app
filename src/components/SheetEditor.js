@@ -8,6 +8,7 @@ import * as Print from 'expo-print'
 import Constants from 'expo-constants'
 import { Asset } from 'expo-asset'
 import { useLang } from '../context/LangContext'
+import { tomarArchivoPendiente, alLlegarArchivo } from '../services/archivoEntrante'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -156,6 +157,18 @@ export default function SheetEditor({ userId, sheetId }) {
     )
   }, [idiomaHoja])
   const [rutaHojaLista, setRutaHojaLista] = useState(null)
+  // Excel abierto con la app desde afuera: se le pasa a la hoja cuando terminó de cargar
+  const hojaCargada = useRef(false)
+  function pasarArchivoPendiente() {
+    if (!hojaCargada.current || !webViewRef.current) return
+    const a = tomarArchivoPendiente()
+    if (!a) return
+    webViewRef.current.injectJavaScript(
+      `(function(){ var b = ${JSON.stringify(a.base64)}, n = ${JSON.stringify(a.nombre)};
+        if (window.abrirArchivoNativo) window.abrirArchivoNativo(b, n); else window.__archivoNativoPendiente = { base64: b, nombre: n }; })(); true;`
+    )
+  }
+  useEffect(() => alLlegarArchivo(pasarArchivoPendiente), [])
   const [errorPreparandoHoja, setErrorPreparandoHoja] = useState(false)
 
   useEffect(() => {
@@ -289,6 +302,7 @@ export default function SheetEditor({ userId, sheetId }) {
         domStorageEnabled={true}
         mixedContentMode="always"
         allowFileAccess={true}
+        onLoadEnd={() => { hojaCargada.current = true; pasarArchivoPendiente() }}
         // Notas de voz en las celdas: el micrófono se pide una sola vez (iOS 15+ / Android)
         mediaCapturePermissionGrantType="grant"
         allowsInlineMediaPlayback={true}

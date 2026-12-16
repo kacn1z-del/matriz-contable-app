@@ -39838,7 +39838,17 @@ function abrirArchivoRecibido(file) {
     })();
   });
 }
+// App del celular: el Excel abierto con «Abrir con… Matriz Contable» llega en base64 desde React Native
+window.abrirArchivoNativo = function (base64, nombre) {
+  try {
+    var bin = atob(base64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var f = new File([u8], nombre || 'Archivo recibido.xlsx', { type: 'application/octet-stream' });
+    setTimeout(function () { abrirArchivoRecibido(f); }, 600);
+  } catch (e) { aviso('No se pudo abrir el archivo recibido: ' + (e && e.message || e)); }
+};
 function archivoRecibidoIniciar() {
+  if (window.__archivoNativoPendiente) { var ap = window.__archivoNativoPendiente; window.__archivoNativoPendiente = null; window.abrirArchivoNativo(ap.base64, ap.nombre); }
   // Compartido desde otra app: el service worker lo dejó guardado y abrió la app con ?compartido=1
   if (/[?&]compartido=1/.test(location.search)) {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])compartido=1&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}

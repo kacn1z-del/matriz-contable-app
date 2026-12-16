@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { NavigationContainer } from '@react-navigation/native'
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { StatusBar } from 'expo-status-bar'
 import { LangProvider, useLang } from './src/context/LangContext'
@@ -16,6 +16,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from './src/services/firebase'
 import { obtenerPreferenciaBloqueo, pedirAutenticacion } from './src/services/bloqueoBiometrico'
+import { escucharArchivosEntrantes, hayArchivoPendiente, alLlegarArchivo } from './src/services/archivoEntrante'
 
 const Stack = createNativeStackNavigator()
 
@@ -67,9 +68,16 @@ function CargandoScreen() {
   )
 }
 
+const navegacion = createNavigationContainerRef()
+
 function AppNavigator() {
+  // Un Excel abierto con la app ("Abrir con…") lleva directo a la hoja, que lo abre
+  const irALaHoja = () => {
+    if (hayArchivoPendiente() && navegacion.isReady() && navegacion.getCurrentRoute()?.name !== 'Sheet') navegacion.navigate('Sheet')
+  }
+  useEffect(() => alLlegarArchivo(irALaHoja), [])
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navegacion} onReady={irALaHoja}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="Sheet" component={SheetScreen} />
@@ -97,6 +105,9 @@ export default function App() {
   const [bloqueada, setBloqueada] = useState(false)
   const estadoAppAnterior = useRef(AppState.currentState)
   const verificandoAlVolver = useRef(false)
+
+  // Archivos de Excel que llegan desde otras apps (se guardan hasta que la hoja los abra)
+  useEffect(() => escucharArchivosEntrantes(), [])
 
   useEffect(() => {
     const dejarDeEscuchar = onAuthStateChanged(auth, (user) => {
