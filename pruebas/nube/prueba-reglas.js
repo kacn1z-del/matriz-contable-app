@@ -162,6 +162,18 @@ async function ver(nombre, prom, debe) {
   await ver('NO sube a un enlace que no existe', nadie.collection('recepciones').doc('nada').collection('entradas').doc('c1').set(ent()), false);
   await ver('contador borra lo que llegó', Promise.all(['a1', 'a2', 'a3'].map(id => rec(beto).collection('entradas').doc(id).delete()).concat([rec(beto).collection('datos').doc('a1').delete()])), true);
   await ver('otro NO borra el enlace', rec(dani).delete(), false);
+  const buz = (c, a) => c.collection('buzones').doc(a);
+  await ver('contador crea el buzón de correo de su enlace', buz(beto, 'ferreteria-ab12').set({ enlace: 'r1', ownerId: 'uB' }), true);
+  await ver('sin cuenta lee el buzón (servidor de correo)', buz(nadie, 'ferreteria-ab12').get(), true);
+  await ver('sin cuenta NO lista los buzones', nadie.collection('buzones').get(), false);
+  await ver('NO crea un buzón sin cuenta', buz(nadie, 'nadie-1234').set({ enlace: 'r1', ownerId: 'uB' }), false);
+  await ver('otro NO crea un buzón al enlace del contador', buz(dani, 'robado-1234').set({ enlace: 'r1', ownerId: 'uD' }), false);
+  await ver('NO crea un buzón a un enlace que no existe', buz(beto, 'nada-1234').set({ enlace: 'nada', ownerId: 'uB' }), false);
+  await ver('NO crea un buzón con alias raro', buz(beto, 'Con Espacio').set({ enlace: 'r1', ownerId: 'uB' }), false);
+  await ver('NO crea un buzón con campos de más', buz(beto, 'extra-1234').set({ enlace: 'r1', ownerId: 'uB', x: 1 }), false);
+  await ver('NO pisa un buzón que ya existe', buz(beto, 'ferreteria-ab12').set({ enlace: 'r1', ownerId: 'uB' }), false);
+  await ver('otro NO borra el buzón', buz(dani, 'ferreteria-ab12').delete(), false);
+  await ver('contador borra el buzón', buz(beto, 'ferreteria-ab12').delete(), true);
   await ver('contador borra el enlace', rec(beto).delete(), true);
 
   // Publicaciones
