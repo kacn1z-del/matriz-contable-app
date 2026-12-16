@@ -2180,6 +2180,7 @@ body.esAdminPlanes .xlSoloAdmin { display: flex !important; }
 .plOpcion.contador { border-color: #c4b5fd; background: #f5f3ff; } .plOpcion.contador b { color: #5b21b6; }
 .pyCodigo { font-family: 'DejaVu Sans Mono', Consolas, Menlo, monospace !important; font-size: 13px !important; white-space: pre; tab-size: 4; }
 .pySalida { background: #0f2a1a; color: #d9f99d; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; white-space: pre-wrap; max-height: 180px; overflow: auto; margin: 4px 0; }
+.pyFiguras img { max-width: 100%; background: #fff; border-radius: 8px; margin: 4px 0; display: block; }
 .scAyuda summary { cursor: pointer; font-weight: 700; color: #1f7a44; margin-top: 8px; }
 .scAyuda pre { background: #f1f5f0; border-radius: 8px; padding: 8px; font-size: 12px; white-space: pre-wrap; }
 /* EXCEL (7) · referencias de colores, botón de opciones de pegado/autorrelleno, compatibilidad */
@@ -68225,22 +68226,147 @@ function irAPagarPlanClave(clave) {
 // ══════════════════════════════════════════════
 var PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 var py = { cargando: null, listo: null, cache: {}, pendiente: {} };
-function cargarPython() {
+// Lo que Python descarga (el intérprete, sus bibliotecas y lo que se baja de PyPI) se guarda en el
+// dispositivo: en Cache Storage si la página es segura (https) o en IndexedDB si no (app del teléfono,
+// archivo suelto). La segunda vez no se baja nada y funciona sin internet.
+var PY_ALMACEN = 'mcr-python';
+var pyAlmacen = (function () {
+  var cajaP = null, dbP = null;
+  function caja() {
+    if (!cajaP) cajaP = (window.caches && window.isSecureContext) ? caches.open(PY_ALMACEN).catch(function () { return null; }) : Promise.resolve(null);
+    return cajaP;
+  }
+  function db() {
+    if (!dbP) {
+      dbP = new Promise(function (ok, no) {
+        try {
+          var r = indexedDB.open(PY_ALMACEN, 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore('archivos'); };
+          r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+        } catch (e) { no(e); }
+      });
+      dbP.catch(function () { dbP = null; });
+    }
+    return dbP;
+  }
+  function tx(modo, fn) { return db().then(function (d) { return new Promise(function (ok) { var t = d.transaction('archivos', modo), s = t.objectStore('archivos'), r = fn(s); t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { ok(null); }; }); }); }
+  return {
+    lugar: function () { return caja().then(function (c) { return c ? 'cache' : 'indexeddb'; }); },
+    get: function (url) {
+      return caja().then(function (c) {
+        if (c) return c.match(url).then(function (r) { return r || null; });
+        return tx('readonly', function (s) { return s.get(url); }).then(function (v) { return v ? new Response(v.blob, { status: 200, headers: { 'Content-Type': v.tipo || 'application/octet-stream' } }) : null; });
+      }).catch(function () { return null; });
+    },
+    put: function (url, resp) {
+      return caja().then(function (c) {
+        if (c) return c.put(url, resp);
+        var tipo = resp.headers.get('Content-Type') || '';
+        return resp.blob().then(function (b) { return tx('readwrite', function (s) { return s.put({ blob: b, tipo: tipo }, url); }); });
+      }).catch(function () {});
+    },
+    // { archivos, bytes }
+    medir: function () {
+      return caja().then(function (c) {
+        if (c) return c.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return c.match(k).then(function (r) { return r ? r.clone().blob().then(function (b) { return b.size; }) : 0; }); })).then(function (t) { return { archivos: ks.length, bytes: t.reduce(function (a, b) { return a + b; }, 0) }; }); });
+        return tx('readonly', function (s) { return s.getAll(); }).then(function (vs) { vs = vs || []; return { archivos: vs.length, bytes: vs.reduce(function (a, v) { return a + (v.blob ? v.blob.size : 0); }, 0) }; });
+      }).catch(function () { return { archivos: 0, bytes: 0 }; });
+    },
+    borrar: function () {
+      cajaP = null;
+      var a = window.caches ? caches.delete(PY_ALMACEN).catch(function () {}) : Promise.resolve();
+      var b = tx('readwrite', function (s) { return s.clear(); }).catch(function () {});
+      return Promise.all([a, b]);
+    }
+  };
+})();
+// Archivos que no cambian nunca (versión fija de Pyodide, ruedas de PyPI): primero lo guardado.
+// El índice de PyPI sí cambia: primero internet y, sin conexión, lo guardado.
+function pyEsFijo(url) { return url.indexOf(PYODIDE_URL) === 0 || /^https:\/\/files\.pythonhosted\.org\//.test(url); }
+function pyEsIndice(url) { return /^https:\/\/pypi\.org\/(pypi|simple)\//.test(url); }
+function pyInstalarFetch() {
+  if (window.__mcrPyFetch) return;
+  window.__mcrPyFetch = true;
+  var orig = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) ? input.url : String(input);
+    if (pyEsFijo(url)) {
+      return pyAlmacen.get(url).then(function (g) {
+        if (g) return g;
+        return orig(input, init).then(function (r) { if (r && r.ok) pyAlmacen.put(url, r.clone()); return r; });
+      });
+    }
+    if (pyEsIndice(url)) {
+      return orig(input, init).then(function (r) { if (r && r.ok) pyAlmacen.put(url, r.clone()); return r; }, function (e) {
+        return pyAlmacen.get(url).then(function (g) { if (g) return g; throw e; });
+      });
+    }
+    return orig(input, init);
+  };
+}
+// Un script de Pyodide desde lo guardado (o de internet la primera vez)
+function pyCargarScript(nombre) {
+  return fetch(PYODIDE_URL + nombre).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  }).then(function (t) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), s = document.createElement('script');
+      s.src = u; s.onload = function () { URL.revokeObjectURL(u); ok(); }; s.onerror = function () { no(new Error('No se pudo iniciar ' + nombre)); };
+      document.head.appendChild(s);
+    });
+  });
+}
+function cargarPython(avisoFn) {
   if (py.listo) return Promise.resolve(py.listo);
   if (py.cargando) return py.cargando;
-  py.cargando = new Promise(function (ok, no) {
-    var s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js';
-    s.onload = function () {
-      window.loadPyodide({ indexURL: PYODIDE_URL }).then(function (p) {
-        p.globals.set('_xl_js', function (ref) { return pyValoresRango(String(ref)); });
-        return p.runPythonAsync('import js\nfrom pyodide.ffi import to_js\ndef xl(ref):\n    v = _xl_js(ref).to_py()\n    if len(v) == 1 and len(v[0]) == 1:\n        return v[0][0]\n    return v\n').then(function () { py.listo = p; ok(p); });
-      }).catch(no);
-    };
-    s.onerror = function () { no(new Error('No se pudo descargar Python (revisá la conexión).')); };
-    document.head.appendChild(s);
-  });
+  pyInstalarFetch();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  py.cargando = (window.loadPyodide ? Promise.resolve() : pyCargarScript('pyodide.js'))
+    .then(function () { return window._createPyodideModule ? null : pyCargarScript('pyodide.asm.js'); })
+    .catch(function () { throw new Error('No se pudo descargar Python (revisá la conexión). Después de la primera vez queda guardado y funciona sin internet.'); })
+    .then(function () { return window.loadPyodide({ indexURL: PYODIDE_URL, env: { MPLBACKEND: 'AGG' } }); })
+    .then(function (p) {
+      p.globals.set('_xl_js', function (ref) { return pyValoresRango(String(ref)); });
+      return p.runPythonAsync(PY_INICIO).then(function () { py.listo = p; return p; });
+    });
   py.cargando.catch(function () { py.cargando = null; });
   return py.cargando;
+}
+var PY_INICIO = 'import js\nfrom pyodide.ffi import to_js\ndef xl(ref):\n    v = _xl_js(ref).to_py()\n    if len(v) == 1 and len(v[0]) == 1:\n        return v[0][0]\n    return v\n' +
+  'def __mcr_faltan(codigo):\n    import importlib.util\n    from pyodide.code import find_imports\n    r = []\n    for m in find_imports(codigo):\n        try:\n            if importlib.util.find_spec(m) is None: r.append(m)\n        except Exception:\n            r.append(m)\n    return r\n' +
+  'def __mcr_figuras():\n    import sys\n    if "matplotlib.pyplot" not in sys.modules: return []\n    import io, base64\n    import matplotlib.pyplot as plt\n    out = []\n    for n in plt.get_fignums():\n        b = io.BytesIO()\n        plt.figure(n).savefig(b, format="png", dpi=110, bbox_inches="tight")\n        out.append(base64.b64encode(b.getvalue()).decode())\n    plt.close("all")\n    return out\n';
+// Nombre del import → nombre del paquete en PyPI, cuando no son iguales
+var PY_PAQUETE_DE = { sklearn: 'scikit-learn', yaml: 'pyyaml', bs4: 'beautifulsoup4', dateutil: 'python-dateutil', PIL: 'pillow', skimage: 'scikit-image', docx: 'python-docx', pptx: 'python-pptx', dotenv: 'python-dotenv', Crypto: 'pycryptodome', attr: 'attrs', jwt: 'pyjwt', fitz: 'pymupdf', cv2: 'opencv-python' };
+// Antes de correr: baja las bibliotecas que el código importa. Primero las que Pyodide trae listas
+// (numpy, pandas, matplotlib, scipy, scikit-learn, statsmodels, sympy…); lo que falte, desde PyPI con micropip
+// (sirve para las hechas solo en Python, como openpyxl o xlsxwriter).
+function pyPrepararImports(p, codigo, avisoFn) {
+  var di = function (t) { if (avisoFn) try { avisoFn(t); } catch (e) {} };
+  return p.loadPackagesFromImports(codigo, {
+    messageCallback: function (m) { var x = /^Loading (.+)$/.exec(String(m)); if (x) di('Descargando ' + x[1] + '… (solo la primera vez)'); },
+    errorCallback: function () {}
+  }).then(function () {
+    var f = p.globals.get('__mcr_faltan')(codigo), faltan = f.toJs(); f.destroy();
+    if (!faltan.length) return;
+    return p.loadPackage('micropip', { messageCallback: function () {}, errorCallback: function () {} }).then(function () {
+      var mp = p.pyimport('micropip'), cadena = Promise.resolve();
+      faltan.forEach(function (m) {
+        cadena = cadena.then(function () {
+          var paquete = PY_PAQUETE_DE[m] || m;
+          di('Descargando ' + paquete + ' desde PyPI… (solo la primera vez)');
+          return mp.install(paquete).catch(function (e) {
+            var det = String(e && e.message || e).split('\n').filter(Boolean).slice(-1)[0] || '';
+            throw new Error('La biblioteca «' + m + '» no se pudo instalar en el navegador. Funcionan las que Pyodide trae listas y las hechas solo en Python; las que necesitan programas compilados aparte o acceso a la computadora no. (' + det + ')');
+          });
+        });
+      });
+      return cadena.then(function () { mp.destroy && mp.destroy(); });
+    });
+  });
+}
+function pyCorrer(p, codigo, avisoFn) {
+  return pyPrepararImports(p, codigo, avisoFn).then(function () { return p.runPythonAsync(codigo); });
 }
 // Valores de un rango para Python: números como números, lo demás como texto
 function pyValoresRango(ref) {
@@ -68269,7 +68395,7 @@ function evaluarPythonEnCelda(codigo) {
   if (Object.prototype.hasOwnProperty.call(py.cache, firma)) return py.cache[firma];
   if (!py.pendiente[firma]) {
     py.pendiente[firma] = true;
-    cargarPython().then(function (p) { return p.runPythonAsync(codigo); })
+    cargarPython().then(function (p) { return pyCorrer(p, codigo); })
       .then(function (r) { py.cache[firma] = pyAValorCelda(r); }, function (e) { py.cache[firma] = '#PYTHON! ' + String(e && e.message || e).split('\n').filter(Boolean).slice(-1)[0]; })
       .then(function () { delete py.pendiente[firma]; if (typeof renderAllCells === 'function') renderAllCells(); });
   }
@@ -68278,10 +68404,12 @@ function evaluarPythonEnCelda(codigo) {
 function abrirEditorPython() {
   var guardado = ''; try { guardado = localStorage.getItem('mcr_py_codigo') || ''; } catch (e) {}
   abrirPanel('🐍 Python',
-    '<div class="mcrNota">Escribí Python. Con <code>xl("A1:B10")</code> leés celdas de la hoja (también <code>xl("Hoja2!A1:C5")</code>). La primera vez descarga Python (unos 10 MB) y después queda listo.</div>' +
+    '<div class="mcrNota">Escribí Python. Con <code>xl("A1:B10")</code> leés celdas de la hoja (también <code>xl("Hoja2!A1:C5")</code>). Podés usar <code>import pandas</code>, <code>numpy</code>, <code>matplotlib</code>, <code>scipy</code>, <code>sklearn</code>, <code>statsmodels</code>, <code>sympy</code> y otras: la primera vez se descargan Python (unos 10 MB) y las bibliotecas que uses; quedan guardados en este dispositivo y después funcionan sin internet. Las que no trae Pyodide se buscan en PyPI (sirven las hechas solo en Python, como openpyxl).</div>' +
     '<textarea id="pyCodigo" class="mcrI pyCodigo" rows="9" spellcheck="false">' + escHtml(guardado || 'datos = xl("B2:B13")\nventas = [f[0] for f in datos if isinstance(f[0], (int, float))]\nsum(ventas) / len(ventas) if ventas else 0') + '</textarea>' +
     '<div class="acBotones"><button type="button" class="mcrBtnSec" id="pyCorrer">▶ Ejecutar</button><button type="button" class="mcrBtnSec" id="pyCelda">Poner como =PY() en la celda</button></div>' +
-    '<label class="mcrF">Resultado</label><pre id="pySalida" class="pySalida">—</pre>',
+    '<label class="mcrF">Resultado</label><pre id="pySalida" class="pySalida">—</pre><div id="pyFiguras" class="pyFiguras"></div>' +
+    '<div class="mcrNota" id="pyGuardado">Guardado en este dispositivo: …</div>' +
+    '<div class="acBotones"><button type="button" class="mcrBtnSec" id="pyBajarComunes">⬇ Guardar pandas, numpy y matplotlib para usar sin internet</button><button type="button" class="mcrBtnSec" id="pyBorrarGuardado">🗑 Borrar lo descargado</button></div>',
     [{ texto: 'Cerrar' }, { texto: 'Pegar resultado en la hoja', ok: true, accion: function () {
       var v = py.ultimo; if (v === undefined) { aviso('Ejecutá primero el código'); return false; }
       var id = document.getElementById('cellRef').textContent, m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return false;
@@ -68294,15 +68422,38 @@ function abrirEditorPython() {
   area.addEventListener('keydown', function (e) { if (e.key === 'Tab') { e.preventDefault(); var s = area.selectionStart; area.value = area.value.slice(0, s) + '    ' + area.value.slice(area.selectionEnd); area.selectionStart = area.selectionEnd = s + 4; } });
   document.getElementById('pyCorrer').onclick = function () {
     var out = document.getElementById('pySalida'), cod = area.value; try { localStorage.setItem('mcr_py_codigo', cod); } catch (e) {}
-    out.textContent = py.listo ? 'Ejecutando…' : 'Descargando Python… (solo la primera vez)';
+    var figs = document.getElementById('pyFiguras'); if (figs) figs.innerHTML = '';
+    var avance = function (t) { out.textContent = t; };
+    out.textContent = py.listo ? 'Ejecutando…' : 'Preparando Python… (la primera vez se descarga; después queda guardado)';
     cargarPython().then(function (p) {
       var salida = [];
       p.setStdout({ batched: function (t) { salida.push(t); } });
-      return p.runPythonAsync(cod).then(function (r) {
+      return pyPrepararImports(p, cod, avance).then(function () { out.textContent = 'Ejecutando…'; return p.runPythonAsync(cod); }).then(function (r) {
         var v = r && typeof r.toJs === 'function' ? r.toJs() : r; py.ultimo = v === undefined ? (salida.length ? salida.join('\n') : null) : v;
         out.textContent = (salida.length ? salida.join('\n') + '\n' : '') + (v === undefined ? '' : '→ ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+        // Gráficos de matplotlib: se muestran como imagen
+        var lista = []; try { var f = p.globals.get('__mcr_figuras')(); lista = f.toJs(); f.destroy(); } catch (eF) {}
+        if (figs && lista.length) figs.innerHTML = lista.map(function (b) { return '<img alt="Gráfico de Python" src="data:image/png;base64,' + b + '">'; }).join('');
+        if (!salida.length && v === undefined && lista.length) out.textContent = '→ ' + lista.length + (lista.length === 1 ? ' gráfico' : ' gráficos');
       });
-    }).catch(function (e) { out.textContent = '⚠ ' + String(e && e.message || e); });
+    }).catch(function (e) { out.textContent = '⚠ ' + String(e && e.message || e); }).then(pyMostrarGuardado);
+  };
+  var pyMostrarGuardado = function () {
+    pyAlmacen.medir().then(function (m) {
+      var el = document.getElementById('pyGuardado'); if (!el) return;
+      el.textContent = m.bytes ? 'Guardado en este dispositivo: ' + (m.bytes / 1048576).toFixed(1).replace('.', ',') + ' MB (' + m.archivos + ' archivos). Funciona sin internet con lo que ya se descargó.' : 'Todavía no hay nada de Python guardado en este dispositivo.';
+    });
+  };
+  pyMostrarGuardado();
+  document.getElementById('pyBajarComunes').onclick = function () {
+    var out = document.getElementById('pySalida');
+    out.textContent = 'Descargando Python, pandas, numpy y matplotlib (unos 40 MB, una sola vez)…';
+    cargarPython().then(function (p) {
+      return p.loadPackage(['numpy', 'pandas', 'matplotlib'], { messageCallback: function (m) { var x = /^Loading (.+)$/.exec(String(m)); if (x) out.textContent = 'Descargando ' + x[1] + '…'; }, errorCallback: function () {} });
+    }).then(function () { out.textContent = '✓ Listo: pandas, numpy y matplotlib quedaron guardados en este dispositivo.'; }, function (e) { out.textContent = '⚠ ' + String(e && e.message || e); }).then(pyMostrarGuardado);
+  };
+  document.getElementById('pyBorrarGuardado').onclick = function () {
+    pyAlmacen.borrar().then(function () { pyMostrarGuardado(); aviso('🗑 Se borró lo descargado de Python. La próxima vez se vuelve a bajar.'); });
   };
   document.getElementById('pyCelda').onclick = function () {
     var id = document.getElementById('cellRef').textContent; if (!/^[A-Z]+\d+$/.test(id)) return;
@@ -69188,7 +69339,7 @@ var PY_A_LISTAS = 'def __mcr_listas(v):\n' +
   '        return list(v)\n' +
   '    return v\n';
 function pyCorrerComoMatriz(p, codigo) {
-  return p.runPythonAsync(codigo).then(function (r) {
+  return pyCorrer(p, codigo).then(function (r) {
     var conv = r;
     if (r && typeof r === 'object' && r.type) {
       try { p.runPython(PY_A_LISTAS); conv = p.globals.get('__mcr_listas')(r); } catch (e) { conv = r; }

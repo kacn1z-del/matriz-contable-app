@@ -7,6 +7,7 @@
 // - Firebase, Hacienda, Sibö y demás servicios: nunca se guardan (van directo).
 const VERSION = 'matriz-v5';
 const COMPARTIDO = 'mcr-compartido';   // archivo que llega de otra app (Compartir → Matriz Contable)
+const PYTHON = 'mcr-python';          // Python y sus bibliotecas: los guarda la propia hoja y no se borran al actualizar
 const BASICOS = ['./hoja-matriz-contable.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +17,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== COMPARTIDO).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== COMPARTIDO && k !== PYTHON).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -46,6 +47,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = req.url;
   if (NUNCA.test(url)) return;
+  // Python (Pyodide, PyPI): la hoja ya los guarda en su propio almacén; aquí no se duplican
+  if (/cdn\.jsdelivr\.net\/pyodide\/|files\.pythonhosted\.org|\/\/pypi\.org\//.test(url)) return;
 
   // La hoja: primero internet, si no hay, la copia
   if (req.mode === 'navigate' || /hoja-matriz-contable\.html/.test(url)) {
