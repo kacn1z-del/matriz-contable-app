@@ -2593,6 +2593,14 @@ body.conVistaFiltro #sheetTable th { background: #4b5563 !important; color: #fff
 .recTx small { display: block; color: #6b7280; }
 .recAcc { display: flex; gap: 3px; }
 .recPedOk { border-left: 3px solid #16a34a; }
+.recLeida { display: flex; gap: 12px; align-items: flex-start; }
+.recLeida .recCampos { flex: 1; min-width: 0; }
+.recVista { flex: 0 0 38%; max-width: 38%; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #f9fafb; position: sticky; top: 0; cursor: zoom-in; }
+.recVista img { width: 100%; display: block; }
+.recVista.grande { position: fixed; inset: 3vh 3vw; max-width: none; z-index: 100002; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.recDudoso { background: #fff3b0 !important; }
+.recTexto pre { white-space: pre-wrap; font-size: 11px; max-height: 180px; overflow: auto; background: #f9fafb; padding: 6px; border-radius: 6px; }
+@media (max-width: 640px) { .recLeida { flex-direction: column; } .recVista { position: static; max-width: 100%; flex-basis: auto; max-height: 220px; overflow: auto; } }
 .recAcc button { border: 0; background: #f3f4f6; border-radius: 7px; padding: 4px 7px; font-size: 13px; }
 .fpBotones button { border: 0; background: #f3f4f6; border-radius: 8px; padding: 6px 9px; font-size: 12px; }
 .fpLink { word-break: break-all; background: #f1f5f9; border-radius: 9px; padding: 10px; font-size: 13px; }
@@ -28300,6 +28308,7 @@ var i18nLang = 'es', i18nRegex = null, i18nObs = null, i18nTocados = [], i18nCol
 var I18N_SALTAR = '#sheetTable, #tabsRow, .cell, textarea, input, script, style, [contenteditable], [data-no-i18n], #contactosList, #feHistList';
 // Abrir, guardar y cerrar libros (pantalla de inicio, menú ⋯, Guardar como, compartir)
 Object.assign(I18N_EN, {"En este dispositivo": "On this device", "Sin guardar": "Not saved", "Cerrar libro": "Close workbook", "Abierto": "Open", "Todavía no guardaste libros en este dispositivo. Usá 💾 Guardar.": "You haven't saved workbooks on this device yet. Use 💾 Save.", "No se pudo leer la lista": "Could not read the list", "Más opciones del libro": "More workbook options", "🔎 Buscar libros": "🔎 Search workbooks", "Ordenar los libros": "Sort workbooks", "Más recientes": "Most recent", "Por nombre (A-Z)": "By name (A-Z)", "Ningún libro coincide con": "No workbook matches", "Guardar como": "Save as", "💾 Guardar como": "💾 Save as", "Nombre del libro": "Workbook name", "Dónde guardarlo": "Where to save it", "📱 En este dispositivo": "📱 On this device", "Ponele un nombre al libro.": "Give the workbook a name.", "☁️ En la nube (Mis libros) — se guarda solo y lo podés compartir": "☁️ In the cloud (My workbooks) — saves itself and you can share it", "☁️ En la nube (Mis libros) — iniciá sesión con 👤 Cuenta": "☁️ In the cloud (My workbooks) — sign in with 👤 Account", "No se pudo guardar": "Could not save", "¿Guardar los cambios?": "Save changes?", "No guardar": "Don't save", "¿Querés guardar los cambios en": "Do you want to save the changes to", "Si no lo guardás, este libro se pierde.": "If you don't save it, this workbook is lost.", "Si no los guardás, el libro queda como estaba la última vez que lo guardaste.": "If you don't save them, the workbook stays as it was the last time you saved it.", "Hay cambios de este libro que todavía no se subieron a la nube (no hay conexión o la nube no los aceptó). Si lo cerrás ahora, esos cambios se pierden.": "Some changes to this workbook haven't been uploaded to the cloud yet (no connection, or the cloud didn't accept them). If you close it now, those changes are lost.", "Cerrar sin subir": "Close without uploading", "📱 Guardar copia aquí": "📱 Save a copy here", "Autoguardado: Sí": "AutoSave: On", "Autoguardado: No": "AutoSave: Off", "Compartir como Excel": "Share as Excel", "Guardar solo cada cambio (como el Autoguardado de Excel)": "Save every change automatically (like Excel AutoSave)", "Mandar el libro como archivo de Excel por WhatsApp, correo…": "Send the workbook as an Excel file by WhatsApp, email…", "Cerrar el libro e ir al inicio": "Close the workbook and go to the home screen", "Seguir trabajando": "Keep working", "Cambiar nombre": "Rename", "Duplicar": "Duplicate", "Hace una copia en este dispositivo": "Makes a copy on this device", "Copia lo último que guardaste": "Copies what you last saved", "Pasar a la nube": "Move to the cloud", "Se sube a Mis libros y se quita de este dispositivo": "Uploads to My workbooks and removes it from this device", "Iniciá sesión con 👤 Cuenta": "Sign in with 👤 Account", "WhatsApp, correo… o descargar el archivo": "WhatsApp, email… or download the file", "Versiones anteriores": "Previous versions", "Borrar de este dispositivo": "Delete from this device", "Guardar copia en este dispositivo": "Save a copy on this device", "Para usarlo sin internet": "To use it offline", "Compartir con personas": "Share with people", "Para editarlo juntos": "To edit it together", "Borrar de la nube": "Delete from the cloud", "Tu archivo de Matriz Contable está listo": "Your Matriz Contable file is ready", "para mandarlo por WhatsApp, correo u otra app, o descargalo.": "to send it by WhatsApp, email or another app, or download it.", "Este navegador no deja compartir archivos directamente. Descargalo y adjuntalo en WhatsApp o en el correo.": "This browser can't share files directly. Download it and attach it in WhatsApp or email.", "⬇ Descargar": "⬇ Download", "📤 Compartir": "📤 Share", "guardado en este dispositivo": "saved on this device", "Guardado automáticamente": "Saved automatically", "Libro cerrado": "Workbook closed", "Autoguardado activado": "AutoSave on", "se guarda solo": "saves itself", "Autoguardado desactivado: usá 💾 Guardar": "AutoSave off: use 💾 Save", "Abrí o creá un libro primero.": "Open or create a workbook first.", "Los libros de la nube se guardan solos siempre.": "Cloud workbooks always save themselves.", "El nombre no puede quedar vacío.": "The name can't be empty.", "Nuevo nombre del libro:": "New workbook name:", "Preparando el archivo de Excel…": "Preparing the Excel file…", "Archivo compartido": "File shared", "Para guardar en la nube, iniciá sesión con 👤 Cuenta.": "To save to the cloud, sign in with 👤 Account.", "ahora está en la nube": "is now in the cloud", "Respaldo de los libros": "Workbook backup", "Respaldo de libros": "Workbook backup", "último": "last", "todavía no hiciste uno": "you haven't made one yet", "📥 Restaurar un respaldo de libros": "📥 Restore a workbook backup", "📥 Restaurar…": "📥 Restore…", "🛟 Hacer respaldo": "🛟 Back up now", "Último respaldo:": "Last backup:", "nunca": "never", "Protegidos": "Protected", ": el navegador no los borra solo.": ": the browser won't delete them on its own.", "Sin proteger": "Not protected", ": el navegador podría borrarlos si falta espacio. Hacé respaldos seguido.": ": the browser could delete them if space runs low. Back up often.", "Este navegador no dice si los protege. Hacé respaldos seguido.": "This browser doesn't say whether it protects them. Back up often.", "Restaurar no borra nada: agrega los libros que falten.": "Restoring deletes nothing: it adds the missing workbooks.", "El libro abierto tiene cambios sin guardar: el respaldo lleva lo último que guardaste.": "The open workbook has unsaved changes: the backup has what you last saved.", "Todavía no hay libros guardados en este dispositivo.": "There are no workbooks saved on this device yet.", "Armando el respaldo…": "Building the backup…", "Respaldo listo": "Backup ready", "No se pudo restaurar": "Could not restore", "libros restaurados": "workbooks restored", "libro restaurado": "workbook restored", "Mover a carpeta": "Move to folder", "📁 Mover a carpeta": "📁 Move to folder", "Para ordenar los libros en el inicio": "To organize workbooks on the home screen", "Ahora en": "Now in", "Carpeta nueva…": "New folder…", "Sin carpeta": "No folder", "Nombre de la carpeta:": "Folder name:", "Nuevo nombre de la carpeta:": "New folder name:", "Cambiar nombre de la carpeta": "Rename folder", "Quitar la carpeta": "Remove the folder", "Los libros no se borran: quedan sin carpeta": "Workbooks aren't deleted: they're left without a folder", "Opciones de la carpeta": "Folder options", "Todos": "All", "Movido a": "Moved to", "Quedó sin carpeta": "Now without a folder", "Ningún libro de esta lista está en": "No workbook in this list is in", "📑 Guardar como plantilla": "📑 Save as template", "Guardar como plantilla": "Save as template", "Para empezar libros nuevos con este mismo formato": "To start new workbooks with this same format", "Para empezar libros nuevos con este formato": "To start new workbooks with this format", "Mis plantillas": "My templates", "Nombre de la plantilla:": "Template name:", "quedó en Mis plantillas": "is now in My templates", "La encontrás en Nuevo → Mis plantillas.": "You'll find it in New → My templates.", "Mi plantilla": "My template", "Borrar la plantilla": "Delete the template", "Libro nuevo con la plantilla": "New workbook from template", "Los libros que ya hiciste con ella no cambian.": "Workbooks you already made with it don't change.", "Se borró la plantilla": "Template deleted", "📕 Compartir como PDF": "📕 Share as PDF", "Compartir como PDF": "Share as PDF", "Mandar la hoja como PDF por WhatsApp, correo…": "Send the sheet as a PDF by WhatsApp, email…", "La hoja que estaba abierta, lista para imprimir": "The sheet that was open, ready to print", "La hoja que estás viendo, lista para imprimir": "The sheet you're viewing, ready to print", "está vacía: no hay nada que poner en el PDF.": "is empty: there's nothing to put in the PDF.", "Preparando el PDF…": "Preparing the PDF…", "No se pudo cargar el generador de PDF. Revisá tu conexión a internet.": "Could not load the PDF generator. Check your internet connection.", "no es una hoja de cálculo. Se pueden abrir archivos de Excel (.xlsx, .xls, .xlsm), .ods, .csv y Numbers.": "is not a spreadsheet. You can open Excel files (.xlsx, .xls, .xlsm), .ods, .csv and Numbers.", "No llegó ningún archivo. Probá de nuevo con Compartir → Matriz Contable, o usá Abrir Excel.": "No file arrived. Try again with Share → Matriz Contable, or use Open Excel.", "Este navegador no deja abrir el archivo directamente. Usá Abrir Excel.": "This browser can't open the file directly. Use Open Excel.", "Abriendo": "Opening", "Papelera": "Recycle bin", "🗑 Papelera": "🗑 Recycle bin", "Mover a la papelera": "Move to recycle bin", "Lo podés restaurar durante": "You can restore it for", "días": "days", "día": "day", "quedan": "remaining:", "Nube": "Cloud", "Dispositivo": "Device", "↩️ Restaurar": "↩️ Restore", "Borrar para siempre": "Delete forever", "🗑 Vaciar papelera": "🗑 Empty recycle bin", "Vaciar": "Empty", "La papelera está vacía.": "The recycle bin is empty.", "Lo que movés a la papelera se queda aquí": "What you move to the recycle bin stays here for", "y después se borra para siempre, con sus versiones.": "and is then deleted forever, with its versions.", "se movió a la papelera": "was moved to the recycle bin", "Papelera vacía": "Recycle bin emptied", "se borró para siempre": "was deleted forever", "volvió a este dispositivo": "is back on this device", "volvió a Mis libros": "is back in My workbooks", "se movió a la papelera y se cerró.": "was moved to the recycle bin and closed.", "No se pudo mover a la papelera": "Could not move to the recycle bin", "Deja de verse para quienes lo tienen compartido": "Hidden from the people it is shared with", "quedó en este dispositivo": "is now on this device"});
+Object.assign(I18N_EN, {"🔎 Revisá la factura":"🔎 Check the invoice","Es una":"It is a","Compra (el cliente la recibió)":"Purchase (the client received it)","Venta (el cliente la emitió)":"Sale (the client issued it)","Cédula del emisor":"Issuer ID","Número de factura":"Invoice number","Cuenta de gasto o compra":"Expense or purchase account","Cuenta de ingreso":"Income account","Forma de cobro":"Collection method","Texto que se leyó":"Text that was read","Registrar":"Record"});
 Object.assign(I18N_EN, {"📅 Pedir las facturas del mes":"📅 Request this month's invoices","Facturas de":"Invoices for","← Bandeja":"← Inbox","💬 Pedir":"💬 Request","💬 Pedir otra vez":"💬 Request again","WhatsApp del cliente":"Client's WhatsApp","WhatsApp del cliente (opcional)":"Client's WhatsApp (optional)","Mensaje ({cliente}, {mes} y {enlace} se cambian solos)":"Message ({cliente}, {mes} and {enlace} are filled in automatically)","WhatsApp no deja mandarle a todos de un solo clic: se abre el chat de cada cliente con el mensaje listo y vos le das enviar. Cada enlace lleva el mes, así el cliente ve qué le pediste.":"WhatsApp doesn't allow messaging everyone in one click: each client's chat opens with the message ready and you press send. Each link carries the month, so the client sees what you asked for."});
 Object.assign(I18N_EN, {"📥 Recepción de facturas": "📥 Invoice inbox", "Recepción de facturas": "Invoice inbox", "📥 Recepción de facturas de tus clientes": "📥 Invoices from your clients", "➕ Nuevo enlace para un cliente": "➕ New link for a client", "➕ Nuevo enlace de recepción": "➕ New inbox link", "Crear enlace": "Create link", "✅ Enlace listo": "✅ Link ready", "Nombre del cliente": "Client name", "Cédula del cliente": "Client ID", "Tu nombre (lo ve el cliente)": "Your name (the client sees it)", "🧾 Registrar compras marcadas": "🧾 Record checked purchases", "💰 Registrar ventas marcadas": "💰 Record checked sales", "💰 Registrar ventas (XML)": "💰 Record sales (XML)", "Cuenta de ingreso (para todas)": "Income account (for all)", "Forma de cobro (para todas)": "Payment method (for all)", "📂 Abrir su libro": "📂 Open their workbook", "Buscando lo que te mandaron…": "Looking for what they sent you…", "🔄 Actualizar": "🔄 Refresh", "Quien tenga el enlace puede subir archivos, pero no ver nada. Si se filtra, pausalo o borralo.": "Anyone with the link can upload files but can't see anything. If it leaks, pause or delete it.", "Todavía no tenés enlaces. Creá uno por cliente y mandáselo por WhatsApp: el cliente sube sus facturas sin crear cuenta.": "You don't have links yet. Create one per client and send it by WhatsApp: the client uploads their invoices without an account.", "Con la cédula se sabe si cada factura es una venta del cliente (él la emitió) o una compra.": "With the ID the app knows whether each invoice is a sale by the client (they issued it) or a purchase.", "Sin la respuesta de Hacienda": "No response from Hacienda", "✅ Aceptada por Hacienda": "✅ Accepted by Hacienda", "✓ Ya está en este libro": "✓ Already in this workbook", "Iniciá sesión para recibir facturas de tus clientes": "Sign in to receive invoices from your clients"});
 Object.assign(I18N_EN, {"📄 Constancia salarial": "📄 Salary certificate", "Constancia salarial": "Salary certificate", "Carta en PDF con el salario bruto, las deducciones y el neto del empleado, tomados de la planilla. Revisá los datos antes de mandarla.": "A PDF letter with the employee's gross salary, deductions and net pay, taken from the payroll. Check the details before sending it.", "Planilla": "Payroll", "Empleado": "Employee", "Cédula del empleado": "Employee ID", "Puesto (opcional)": "Position (optional)", "Fecha de ingreso (opcional)": "Start date (optional)", "Empresa o patrono": "Company or employer", "Cédula jurídica (opcional)": "Company ID (optional)", "Dirigida a": "Addressed to", "Lugar (opcional)": "Place (optional)", "Quien firma": "Signed by", "Cargo de quien firma": "Signer's position", "Poner mi firma guardada": "Use my saved signature", "Firmar con el dedo": "Sign with your finger", "Contraseña del PDF (opcional)": "PDF password (optional)", "📕 Crear constancia": "📕 Create certificate", "Escribí el nombre de la empresa o del patrono.": "Type the company or employer name.", "La contraseña necesita al menos 4 caracteres (o dejala vacía).": "The password needs at least 4 characters (or leave it empty).", "No encontré una planilla con empleados: hace falta una tabla con las columnas «Empleado» y «Salario bruto» (Planilla → Planilla de sueldos).": "I couldn't find a payroll with employees: it needs a table with the columns «Employee» and «Gross salary» (Payroll → Salary payroll)."});
@@ -34012,7 +34021,7 @@ function leerPdfParaImportar(archivo) {
       return cadena.then(function () { return paginas; });
     }).then(function (paginas) {
       var conTexto = paginas.some(function (p) { return p.length; });
-      if (!conTexto) { alert('Este PDF no trae texto (parece escaneado o una foto). Probá con 📷 Escanear factura (OCR).'); document.getElementById('saveStatus').textContent = ''; return; }
+      if (!conTexto) { alert('Este PDF no trae texto (parece escaneado o una foto). Probá con 📷 Datos desde imagen.'); document.getElementById('saveStatus').textContent = ''; return; }
       pdfImportado = { nombre: archivo.name.replace(/\.pdf$/i, ''), paginas: paginas };
       abrirImportarPdf();
     }).catch(function (e) { alert('No se pudo leer el PDF: ' + (e && e.message ? e.message : e)); document.getElementById('saveStatus').textContent = ''; });
@@ -63618,7 +63627,7 @@ function abrirRecepcionFacturas() {
   });
 }
 function recPintar(enlaces) {
-  var enDiario = origenesEnDiario(), libro = typeof lbNombreVisible === 'function' ? lbNombreVisible() : '';
+  var enDiario = origenesEnDiario(), leidas = recLeidas(), libro = typeof lbNombreVisible === 'function' ? lbNombreVisible() : '';
   // Respuestas de Hacienda (por clave) y cuántas veces llegó cada comprobante
   var hacienda = {}, veces = {};
   enlaces.forEach(function (e) { e.entradas.forEach(function (a) { if (!a.xml) return; if (a.xml.hacienda) hacienda[a.xml.clave] = a.xml.estado; else veces[a.xml.clave] = (veces[a.xml.clave] || 0) + 1; }); });
@@ -63653,10 +63662,17 @@ function recPintar(enlaces) {
         marcar = '<input type="checkbox" class="recSel" data-tipo="' + tipo + '" data-ie="' + ie + '" data-ia="' + ia + '"' + (ya || x.sinTipoCambio ? ' disabled' : (a.estado === 'nueva' && !yaMarcada[x.clave] ? ' checked' : '')) + '>';
         if (a.estado === 'nueva') yaMarcada[x.clave] = true;
       } else if (a.tipo === 'xml') { tit = escHtml(a.nombre); sub.push('No es una factura electrónica que se pueda leer'); clase = ' recMal'; }
-      else { tit = escHtml(a.nombre); if (a.estado === 'revisada') sub.push('✓ Revisado'); }
+      else {
+        var le = leidas[a.id]; tit = escHtml(a.nombre);
+        if (le) { tit = (le.tipo === 'venta' ? 'Venta a ' : 'Compra a ') + escHtml(le.prov) + ' <small>(de ' + (a.tipo === 'pdf' ? 'PDF' : 'foto') + ')</small>'; sub.push('Total ₡' + fmtNum(le.total)); }
+        if (le && enDiario[le.origen]) sub.push('✓ Ya está en este libro');
+        else if (a.estado === 'registrada') sub.push('✓ Registrada' + (le ? ' en otro libro' : ''));
+        else if (a.estado === 'revisada') sub.push('✓ Revisado');
+        else sub.push('Tocá 🔎 para leerla y registrarla');
+      }
       return '<div class="recArch' + clase + (a.estado === 'nueva' ? ' recNueva' : '') + '">' + marcar + '<span class="recIc">' + ic + '</span><div class="recTx"><b>' + tit + '</b><small>' + sub.join(' · ') + '</small>' +
         '<small>' + escHtml(a.nombre) + ' · llegó el ' + recFecha(a.fecha) + (a.nota ? ' · «' + escHtml(a.nota) + '»' : '') + '</small></div>' +
-        '<div class="recAcc" data-ie="' + ie + '" data-ia="' + ia + '">' + (a.tipo !== 'xml' && a.estado === 'nueva' ? '<button type="button" data-a="revisado" title="Marcar como revisado">✓</button>' : '') +
+        '<div class="recAcc" data-ie="' + ie + '" data-ia="' + ia + '">' + (a.tipo !== 'xml' ? '<button type="button" data-a="leer" title="Leer la factura y registrarla">🔎</button>' : '') + (a.tipo !== 'xml' && a.estado === 'nueva' ? '<button type="button" data-a="revisado" title="Marcar como revisado">✓</button>' : '') +
         '<button type="button" data-a="bajar" title="Descargar">⬇</button><button type="button" data-a="quitar" title="Borrar">🗑</button></div></div>';
     }).join('');
     var nC = e.entradas.filter(function (a) { return a.clase === 'compra'; }).length, nV = e.entradas.filter(function (a) { return a.clase === 'venta'; }).length;
@@ -63688,6 +63704,7 @@ function recPintar(enlaces) {
       var p = b.parentNode, e = enlaces[+p.dataset.ie], a = e.entradas[+p.dataset.ia];
       if (b.dataset.a === 'bajar') recCol(e.id).collection('datos').doc(a.id).get().then(function (d) { if (!d.exists) { aviso('Ese archivo ya no está'); return; } guardarArchivoNativo(a.nombre, d.data().datos, recMime(a.tipo)); }, aviso2);
       else if (b.dataset.a === 'revisado') recMarcar(e.id, [a.id], 'revisada').then(abrirRecepcionFacturas, aviso2);
+      else if (b.dataset.a === 'leer') recLeerArchivo(e, a);
       else if (b.dataset.a === 'quitar') confirmarPro('¿Borrar «' + a.nombre + '» de la bandeja?').then(function (si) { if (si) recBorrarEntrada(e.id, a.id).then(abrirRecepcionFacturas, aviso2); });
     };
   });
@@ -63842,6 +63859,221 @@ function recPedirMes(enlaces, mes) {
       });
     };
   });
+}
+// ── Leer fotos y PDF de facturas en papel: el texto se reconoce en este equipo (Tesseract, o pdf.js si el PDF trae texto),
+//    se sacan proveedor, cédula, fecha, total e IVA, y el contador los revisa contra la foto antes de registrar. ──
+function recSinTildes(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+// "₡12 500,00", "12,500.00", "12.500,00", "1.250" → número
+function recMontoDe(t) {
+  t = String(t).replace(/[\s ]/g, '');
+  var i = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  if (i !== -1 && t.length - i - 1 <= 2) return parseFloat(t.slice(0, i).replace(/[.,]/g, '') + '.' + t.slice(i + 1)) || 0;
+  return parseFloat(t.replace(/[.,]/g, '')) || 0;
+}
+// Los montos de una línea (sin porcentajes, fechas, horas ni números largos como teléfonos o consecutivos)
+function recMontosLinea(l) {
+  var s = String(l).replace(/\d+(?:[.,]\d+)?\s*%/g, ' ').replace(/\b\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/g, ' ').replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ');
+  var m = s.match(/\d{1,3}(?:[ ., ]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)/g) || [];
+  return m.filter(function (x) { return x.replace(/\D/g, '').length <= 11; }).map(recMontoDe).filter(function (n) { return n > 0; });
+}
+var REC_MESES_RE = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, setiembre: 9, septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+function recFechaDeLinea(l) {
+  var d, m, y, x = /\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/.exec(l);
+  if (x) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = /\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/.exec(l))) { d = +x[1]; m = +x[2]; y = +x[3]; if (y < 100) y += 2000; }
+  else if ((x = /\b(\d{1,2})\s+de\s+([a-z]+)\s+(?:de(?:l)?\s+)?(\d{4})\b/.exec(recSinTildes(l))) && REC_MESES_RE[x[2]]) { d = +x[1]; m = REC_MESES_RE[x[2]]; y = +x[3]; }
+  else return '';
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return '';
+  return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+}
+// Texto de una factura → { proveedor, cedula, fecha, numero, clave, total, iva, base, condicion, faltan[] }
+function recFacturaDeTexto(texto) {
+  var lineas = String(texto || '').split(/\r?\n/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  var bajo = lineas.map(recSinTildes);
+  var r = { proveedor: '', cedula: '', fecha: '', numero: '', clave: '', total: 0, iva: 0, base: 0, condicion: '01', faltan: [] };
+  // Clave de 50 dígitos de una factura electrónica: trae la fecha y la cédula del emisor
+  var claveOk = function (c) { var d = +c.slice(3, 5), m = +c.slice(5, 7); return d >= 1 && d <= 31 && m >= 1 && m <= 12; };
+  for (var i = 0; i < lineas.length && !r.clave; i++) {
+    [lineas[i], lineas[i] + (lineas[i + 1] || '')].some(function (s) {
+      var x = /506\d{47}/.exec(s.replace(/[\s\-.]/g, ''));
+      if (x && claveOk(x[0])) { r.clave = x[0]; return true; }
+    });
+  }
+  if (r.clave) { r.fecha = '20' + r.clave.slice(7, 9) + '-' + r.clave.slice(5, 7) + '-' + r.clave.slice(3, 5); r.cedula = r.clave.slice(9, 21).replace(/^0+/, ''); r.numero = r.clave.slice(21, 41); }
+  // Desde dónde empiezan los datos del cliente (receptor): la cédula y el nombre del emisor están antes
+  var fin = lineas.length;
+  for (i = 0; i < bajo.length; i++) if (/^(cliente|receptor|senor(es)?|sr\.?|sra\.?|facturar a|nombre del cliente)\b|\breceptor\b|\bcliente\s*:/.test(bajo[i])) { fin = i; break; }
+  // Cédula del emisor
+  if (!r.cedula) {
+    var reCed = /(?:^|[^\d])(\d[-\s]?\d{3,4}[-\s]?\d{4,6}|\d{9,12})(?!\d)/;
+    for (var pasada = 0; pasada < 2 && !r.cedula; pasada++) for (i = 0; i < fin && !r.cedula; i++) {
+      if (pasada === 0 && !/\bced|\bident|\bc\.\s?j\b|\bcj\b|juridica|fisica|dimex|nite\b/.test(bajo[i])) continue;
+      if (pasada === 1 && !/(?:^|[^\d])[1-9]-\d{3,4}-\d{4,6}(?!\d)/.test(lineas[i])) continue;
+      if (/tel|fax|cel|whatsapp/.test(bajo[i]) && pasada === 1) continue;
+      var xc = reCed.exec(lineas[i]); if (xc) { var dg = xc[1].replace(/\D/g, ''); if (dg.length >= 9 && dg.length <= 12) r.cedula = dg; }
+    }
+  }
+  // Fecha
+  if (!r.fecha) for (var p2 = 0; p2 < 2 && !r.fecha; p2++) for (i = 0; i < lineas.length && !r.fecha; i++) { if (p2 === 0 && !/fecha|emision|emitid/.test(bajo[i])) continue; r.fecha = recFechaDeLinea(lineas[i]) || (p2 === 0 && lineas[i + 1] ? recFechaDeLinea(lineas[i + 1]) : ''); }
+  // Número de factura o consecutivo
+  if (!r.numero) for (i = 0; i < lineas.length && !r.numero; i++) { var xn = /(?:consecutivo|factura|tiquete|n[°ºo.]|numero|no\.)\s*(?:electronica)?\s*(?:n[°ºo.]|#|:)?\s*:?\s*([A-Z]?-?\d[\d\-]{2,24})/i.exec(recSinTildes(lineas[i])); if (xn && xn[1].replace(/\D/g, '').length >= 3) r.numero = xn[1].toUpperCase(); }
+  // Proveedor (nombre del emisor)
+  var salta = /factura|tiquete|electronic|fecha|\bced|\bident|\btel\b|telefono|\bfax\b|correo|e-?mail|@|www|\.com|direcc|clave|consecutivo|numero|recibo|original|copia|pagina|\bhora\b|\bcaja\b|cajero|^\W*$|provincia|canton|distrito|apdo|apartado|costa rica|san jose|alajuela|cartago|heredia|guanacaste|puntarenas|\blimon\b|metros|contiguo|frente a|costado/;
+  for (i = 0; i < Math.min(fin, 14) && !r.proveedor; i++) { var xr = /(?:emisor|razon social|nombre comercial|nombre|proveedor)\s*:\s*(.{3,})/.exec(bajo[i]); if (xr && !/cliente|receptor/.test(bajo[i])) r.proveedor = lineas[i].slice(lineas[i].length - xr[1].length).trim(); }
+  if (!r.proveedor) for (i = 0; i < Math.min(fin, 12) && !r.proveedor; i++) if (/\bs[.,]?\s?a(?:[.,]|\s|$)|\bs[.,]?\s?r[.,]?\s?l\b|ltda|limitada|sociedad|\binc\b|\bcorp/.test(bajo[i]) && !salta.test(bajo[i])) r.proveedor = lineas[i];
+  if (!r.proveedor) for (i = 0; i < Math.min(fin, 8) && !r.proveedor; i++) { var letras = (bajo[i].match(/[a-zñ]/g) || []).length; if (letras >= 3 && letras / bajo[i].length > 0.5 && !salta.test(bajo[i])) r.proveedor = lineas[i]; }
+  r.proveedor = r.proveedor.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9]+|[^A-Za-zÁÉÍÓÚÑáéíóúñ0-9.)]+$/g, '').slice(0, 120);
+  // Montos: el de la línea (el último, van a la derecha) o, si la línea no trae, el de la siguiente
+  var montoDe = function (k) { var a = recMontosLinea(lineas[k]); if (!a.length && lineas[k + 1] && !/[a-z]{3}/.test(bajo[k + 1])) a = recMontosLinea(lineas[k + 1]); return a.length ? a[a.length - 1] : 0; };
+  var buscar = function (re, no) { var v = []; for (var k = 0; k < bajo.length; k++) if (re.test(bajo[k]) && !(no && no.test(bajo[k]))) { var n = montoDe(k); if (n) v.push(n); } return v; };
+  var maxDe = function (a) { return a.length ? Math.max.apply(null, a) : 0; };
+  var noTotal = /sub\s*-?\s*total|total\s*(de\s*)?(descuento|exent|exoner|gravad|venta|servicio|mercancia|impuesto|iva|i\.v\.a|linea|articulo|item|otros|unidades|cantidad)|cantidad|pago con|efectivo|vuelto|cambio/;
+  r.total = maxDe(buscar(/total\s*(del\s*)?(comprobante|factura|a\s*pagar|general|documento|neto a pagar)/)) || maxDe(buscar(/(^|[^a-z])total\b/, noTotal));
+  if (!r.total) r.total = maxDe(buscar(/monto|importe|a pagar|pagar/, /cambio|vuelto/));
+  var ivaT = buscar(/total\s*(de\s*)?(impuesto|iva|i\.v\.a)/), ivas = ivaT.length ? ivaT : buscar(/impuesto|(^|[^a-z])i\.?\s?v\.?\s?a\b|imp\.?\s*(de\s*)?venta/, /exent|exoner|incluid|sin\s*iva|cabys/);
+  ivas = ivas.filter(function (n) { return !r.total || n < r.total * 0.2; });
+  r.iva = maxDe(ivas);
+  var bases = buscar(/sub\s*-?\s*total|total\s*(venta\s*)?neta|monto\s*neto|base\s*imponible|total\s*gravado|total\s*venta\b/).filter(function (n) { return !r.total || n <= r.total; });
+  var base = maxDe(bases);
+  if (!r.total && base) r.total = redondear2(base + r.iva);
+  if (!r.iva && base && r.total > base && (r.total - base) / base <= 0.135) r.iva = redondear2(r.total - base);
+  r.base = redondear2(Math.max(0, r.total - r.iva));
+  if (bajo.some(function (l) { return /condici|plazo|venta a|^credito\b/.test(l) && /credito/.test(l); })) r.condicion = '02';
+  ['proveedor', 'cedula', 'fecha', 'total', 'iva'].forEach(function (k) { if (!r[k]) r.faltan.push(k); });
+  return r;
+}
+// Reconocer el texto de una imagen (Blob o lienzo) en este equipo
+function recOcrImagen(fuente, avance) {
+  var prep = fuente instanceof Blob ? prepararImagenOcr(fuente) : Promise.resolve(fuente);
+  return Promise.all([prep, cargarTesseract()]).then(function (res) {
+    return res[1].createWorker(['spa', 'eng'], 1, { workerPath: OCR_WORKER, corePath: OCR_CORE, logger: function (m) { if (avance) avance(m); } }).then(function (w) {
+      return w.setParameters({ preserve_interword_spaces: '1' }).then(function () { return w.recognize(res[0]); })
+        .then(function (r) { w.terminate(); return (r.data && r.data.text) || ''; }, function (e) { w.terminate(); throw e; });
+    });
+  });
+}
+// PDF: si trae texto se lee tal cual (es exacto); si es escaneado, se pasa la primera página a imagen y se reconoce
+function recTextoPdf(b64, avance) {
+  var bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return cargarPdfJs().then(function (pdfjs) { return pdfjs.getDocument({ data: bytes }).promise; }).then(function (doc) {
+    var partes = [], cadena = Promise.resolve();
+    for (var p = 1; p <= Math.min(doc.numPages, 3); p++) (function (n) {
+      cadena = cadena.then(function () { return doc.getPage(n); }).then(function (pg) { return pg.getTextContent(); })
+        .then(function (tc) { partes.push(filasDePaginaPdf(tc.items).map(function (f) { return f.map(function (c) { return c.t; }).join('   '); }).join('\n')); });
+    })(p);
+    return cadena.then(function () {
+      var texto = partes.join('\n');
+      return doc.getPage(1).then(function (pg) {
+        var vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+        return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () {
+          var vista = cv.toDataURL('image/jpeg', 0.8);
+          if (texto.replace(/\s/g, '').length >= 30) return { texto: texto, vista: vista, deTexto: true };
+          return recOcrImagen(cv, avance).then(function (t) { return { texto: t, vista: vista, deTexto: false }; });
+        });
+      });
+    });
+  });
+}
+function recLeidas() { try { return JSON.parse(localStorage.getItem('mcr_rec_leidas') || '{}') || {}; } catch (e) { return {}; } }
+var recOcrActual = null;
+function recLeerArchivo(e, a) {
+  var tok = {}; recOcrActual = tok;
+  abrirPanel('🔎 Leyendo ' + a.nombre, '<div class="mcrNota" id="recOcrEstado">Bajando el archivo…</div><div class="ocrBarra"><div id="recOcrProg"></div></div>' +
+    '<div class="mcrNota" style="font-size:11.5px;">El texto se reconoce en este equipo; el archivo no se manda a ningún lado. La primera vez se descarga el lector (unos 5 MB).</div>',
+    [{ texto: 'Cancelar', accion: function () { recOcrActual = null; setTimeout(abrirRecepcionFacturas, 0); } }]);
+  var estado = function (t, pct) { if (recOcrActual !== tok) return; var x = document.getElementById('recOcrEstado'); if (x) x.textContent = t; var b = document.getElementById('recOcrProg'); if (b && pct != null) b.style.width = Math.round(pct * 100) + '%'; };
+  var avance = function (m) {
+    var nombres = { 'loading tesseract core': 'Cargando el lector…', 'initializing tesseract': 'Preparando…', 'loading language traineddata': 'Descargando el idioma…', 'initializing api': 'Preparando…', 'recognizing text': 'Leyendo la factura…' };
+    estado(nombres[m.status] || 'Trabajando…', m.status === 'recognizing text' ? 0.3 + 0.7 * (m.progress || 0) : 0.05 + 0.25 * (m.progress || 0));
+  };
+  recCol(e.id).collection('datos').doc(a.id).get().then(function (d) {
+    if (!d.exists) throw new Error('Ese archivo ya no está');
+    var datos = d.data().datos || '';
+    estado(a.tipo === 'pdf' ? 'Leyendo el PDF…' : 'Preparando la foto…', 0.03);
+    if (a.tipo === 'pdf') return recTextoPdf(datos, avance);
+    var bin = atob(datos), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return recOcrImagen(new Blob([bytes], { type: 'image/jpeg' }), avance).then(function (t) { return { texto: t, vista: 'data:image/jpeg;base64,' + datos, deTexto: false }; });
+  }).then(function (res) {
+    if (recOcrActual !== tok) return;
+    recRevisarLeida(e, a, recFacturaDeTexto(res.texto), res);
+  }).catch(function (err) {
+    if (recOcrActual !== tok) return;
+    estado('⚠ ' + ((err && err.message) || 'No se pudo leer el archivo.') + (navigator.onLine === false ? ' (sin internet)' : ''), 0);
+  });
+}
+function recOpcionesCuentas(prefijo, porDefecto) {
+  var cat = sheetData.Catalogo || {}, opc = '';
+  for (var r = 2; r < 60; r++) { var cod = String(cat[cellId(r, 0)] || '').trim(); if (cod && cod.indexOf(prefijo) === 0) opc += '<option value="' + escHtml(cod) + '">' + escHtml(cod + ' — ' + (cat[cellId(r, 1)] || '')) + '</option>'; }
+  return opc || '<option value="' + porDefecto[0] + '">' + escHtml(porDefecto[0] + ' — ' + porDefecto[1]) + '</option>';
+}
+function recRevisarLeida(e, a, f, res) {
+  var ced = recSoloDigitos(e.cedula), venta = !!(ced && f.cedula && recSoloDigitos(f.cedula) === ced);
+  var dud = function (k) { return f.faltan.indexOf(k) !== -1 ? ' recDudoso' : ''; };
+  var html = '<div class="recLeida">' + (res.vista ? '<a class="recVista" href="#" title="Ver más grande"><img id="recFVista" src="' + res.vista + '" alt="Factura"></a>' : '') + '<div class="recCampos">' +
+    '<div class="mcrNota" style="background:#fff7e6;border-left-color:#d97706">⚠ ' + (res.deTexto ? 'Leída del texto del PDF.' : 'La lectura de fotos no es perfecta.') + ' Compará cada dato con la factura antes de registrar' + (f.faltan.length ? '; lo que está en amarillo no se encontró' : '') + '.</div>' +
+    (f.clave ? '<div class="mcrNota">Tiene clave de factura electrónica (…' + escHtml(f.clave.slice(-10)) + '). El XML es más exacto: si el cliente te lo manda después, no se registra dos veces.</div>' : '') +
+    '<label class="mcrF" for="recFTipo">Es una</label><select id="recFTipo" class="mcrI"><option value="compra"' + (venta ? '' : ' selected') + '>Compra (el cliente la recibió)</option><option value="venta"' + (venta ? ' selected' : '') + '>Venta (el cliente la emitió)</option></select>' +
+    '<label class="mcrF" for="recFProv" id="recFProvL">' + (venta ? 'Cliente' : 'Proveedor') + '</label><input id="recFProv" class="mcrI' + dud('proveedor') + '" maxlength="120" value="' + escHtml(f.proveedor) + '">' +
+    '<label class="mcrF" for="recFCed">Cédula del emisor</label><input id="recFCed" class="mcrI' + dud('cedula') + '" inputmode="numeric" maxlength="20" value="' + escHtml(f.cedula) + '">' +
+    '<label class="mcrF" for="recFFecha">Fecha</label><input id="recFFecha" type="date" class="mcrI' + dud('fecha') + '" value="' + escHtml(f.fecha) + '">' +
+    '<label class="mcrF" for="recFNum">Número de factura</label><input id="recFNum" class="mcrI" maxlength="60" value="' + escHtml(f.numero) + '">' +
+    '<label class="mcrF" for="recFTotal">Total</label><input id="recFTotal" class="mcrI' + dud('total') + '" inputmode="decimal" value="' + (f.total ? f.total.toFixed(2) : '') + '">' +
+    '<label class="mcrF" for="recFIva">IVA</label><input id="recFIva" class="mcrI' + dud('iva') + '" inputmode="decimal" value="' + (f.iva ? f.iva.toFixed(2) : '0') + '">' +
+    '<div class="mcrNota" id="recFBase"></div>' +
+    '<label class="mcrF" for="recFCuenta" id="recFCuentaL">Cuenta</label><select id="recFCuenta" class="mcrI"></select>' +
+    '<label class="mcrF" for="recFPago" id="recFPagoL">Forma de pago</label><select id="recFPago" class="mcrI"></select>' +
+    '<div class="mcrNota" id="recFMsg" style="color:#b91c1c;min-height:16px;"></div></div></div>' +
+    '<details class="recTexto"><summary>Texto que se leyó</summary><pre id="recFTexto">' + escHtml(res.texto) + '</pre></details>';
+  abrirPanel('🔎 Revisá la factura', html, [{ texto: '← Bandeja', accion: function () { setTimeout(abrirRecepcionFacturas, 0); } }, { texto: 'Registrar', ok: true, accion: function () {
+    var tipo = document.getElementById('recFTipo').value, msg = document.getElementById('recFMsg');
+    var prov = document.getElementById('recFProv').value.trim(), fecha = document.getElementById('recFFecha').value;
+    var total = redondear2(recMontoDe(document.getElementById('recFTotal').value || '0')), iva = redondear2(recMontoDe(document.getElementById('recFIva').value || '0')), base = redondear2(total - iva);
+    if (!prov) { msg.textContent = 'Escribí el nombre del ' + (tipo === 'venta' ? 'cliente' : 'proveedor') + '.'; return false; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { msg.textContent = 'Poné la fecha de la factura.'; return false; }
+    if (!(total > 0)) { msg.textContent = 'Poné el total de la factura.'; return false; }
+    if (iva < 0 || iva >= total) { msg.textContent = 'El IVA tiene que ser menor que el total.'; return false; }
+    if (!asegurarSistemaContable()) return false;
+    var origen = f.clave ? 'xml-' + f.clave : 'foto-' + a.id;
+    if (origenesEnDiario()[origen]) { msg.textContent = 'Esta factura ya está registrada en este libro.'; return false; }
+    var cuenta = document.getElementById('recFCuenta').value, pago = document.getElementById('recFPago').value, L;
+    if (tipo === 'compra') {
+      L = [{ codigo: cuenta, debe: base, haber: 0 }];
+      if (iva) L.push({ codigo: asegurarCuentaEnCatalogo(CUENTAS_AUTO.ivaCredito), debe: iva, haber: 0 });
+      L.push({ codigo: asegurarCuentaEnCatalogo(CUENTAS_AUTO[pago]), debe: 0, haber: total });
+    } else {
+      L = [{ codigo: asegurarCuentaEnCatalogo(CUENTAS_AUTO[pago]), debe: total, haber: 0 }, { codigo: cuenta, debe: 0, haber: base }];
+      if (iva) L.push({ codigo: asegurarCuentaEnCatalogo(CUENTAS_AUTO.ivaPagar), debe: 0, haber: iva });
+    }
+    var p = fecha.split('-'), num = document.getElementById('recFNum').value.trim();
+    snapshot();
+    if (!escribirAsientoEnDiario(new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('es-CR'), (tipo === 'venta' ? 'Venta — ' : 'Compra — ') + prov + (num ? ' · Fact. ' + num : ''), L, origen)) { msg.textContent = 'No se pudo registrar: el mes está cerrado o el Diario está lleno.'; return false; }
+    activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
+    var le = recLeidas(); le[a.id] = { tipo: tipo, prov: prov.slice(0, 80), total: total, origen: origen }; try { localStorage.setItem('mcr_rec_leidas', JSON.stringify(le)); } catch (er) {}
+    recMarcar(e.id, [a.id], 'registrada').catch(function () {});
+    document.getElementById('saveStatus').textContent = '✓ ' + (tipo === 'venta' ? 'Venta' : 'Compra') + ' registrada desde ' + (a.tipo === 'pdf' ? 'el PDF' : 'la foto') + ': ' + prov + ' · ₡' + fmtNum(total);
+  } }]);
+  var g = function (id) { return document.getElementById(id); };
+  var pintarTipo = function () {
+    var v = g('recFTipo').value === 'venta';
+    g('recFProvL').textContent = v ? 'Cliente' : 'Proveedor';
+    g('recFCuentaL').textContent = v ? 'Cuenta de ingreso' : 'Cuenta de gasto o compra';
+    g('recFPagoL').textContent = v ? 'Forma de cobro' : 'Forma de pago';
+    g('recFCuenta').innerHTML = v ? recOpcionesCuentas('4', CUENTAS_AUTO.ventas) : recOpcionesCuentas('5', ['5.2.03', 'Servicios públicos']);
+    var cond = f.condicion === '02';
+    g('recFPago').innerHTML = '<option value="caja">Contado — Caja</option><option value="bancos"' + (cond ? '' : ' selected') + '>Contado — Bancos</option>' +
+      (v ? '<option value="clientes"' + (cond ? ' selected' : '') + '>Crédito — Clientes</option>' : '<option value="proveedores"' + (cond ? ' selected' : '') + '>A crédito — Proveedores</option>');
+  };
+  var pintarBase = function () {
+    var t = recMontoDe(g('recFTotal').value || '0'), i = recMontoDe(g('recFIva').value || '0');
+    g('recFBase').textContent = 'Base (total − IVA): ₡' + fmtNum(redondear2(t - i)) + (t > i && i > 0 ? ' · IVA del ' + (Math.round(i / (t - i) * 1000) / 10) + ' %' : '');
+  };
+  g('recFTipo').onchange = pintarTipo; g('recFTotal').oninput = pintarBase; g('recFIva').oninput = pintarBase;
+  document.querySelectorAll('#mcrPanelBody .recDudoso').forEach(function (x) { x.addEventListener('input', function () { x.classList.remove('recDudoso'); }); });
+  var vi = document.querySelector('#mcrPanelBody .recVista');
+  if (vi) vi.onclick = function (ev) { ev.preventDefault(); vi.classList.toggle('grande'); };
+  pintarTipo(); pintarBase();
 }
 // Al entrar con la cuenta, avisa si hay archivos nuevos (una vez por sesión)
 var recAvisadoUid = null;
