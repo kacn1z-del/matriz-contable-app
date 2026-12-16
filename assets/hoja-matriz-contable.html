@@ -37612,6 +37612,8 @@ function programarErroresFondo() {
       erroresFondo = { hoja: hoja, mapa: mapa, firma: firma };
       if (hoja === activeSheet) { aplicarMarcasRevision(); if (typeof posicionarManijaRelleno === 'function') try { posicionarManijaRelleno(); } catch (e2) {} }
     };
+    // Si otros núcleos están calculando una columna grande (EXCEL 32), se revisa cuando terminen
+    if (typeof x32Ocupado === 'function' && x32Ocupado()) { x32.revisarLuego = true; return; }
     // Hojas grandes: se revisa en pedacitos para no trabar la pantalla
     if (Object.keys(sheetData[hoja] || {}).length > 3000) { revisarHojaPorPartes(hoja, listo); return; }
     try { listo(revisarHoja(hoja)); } catch (e) { listo([]); }
@@ -66175,6 +66177,7 @@ function revisarHojaPorPartes(hoja, alTerminar) {
   var paso = function () {
     if (revisionPartesToken !== token) return;
     if (revisionVersion !== version || sheetData[hoja] !== d) { alTerminar(null); return; }
+    if (typeof x32Ocupado === 'function' && x32Ocupado()) { setTimeout(paso, 200); return; }
     var t0 = performance.now(), guardado = cacheCalculo, ant = activeSheet, antF = hojaFormulaActual;
     try {
       activeSheet = hoja; hojaFormulaActual = null; cacheCalculo = cache;
@@ -80338,8 +80341,16 @@ function x23Clase(raw) {
 function x23Columna(rec, c) {
   var cols = rec.col || (rec.col = {}), col = cols[c];
   if (col && col.vals.length > rec.maxFila) return col;
-  var t = rec.t, L = colLetter(c), n = rec.maxFila + 1, vals = new Array(n), hayF = false;
-  for (var r = 0; r < n; r++) {
+  var t = rec.t, L = colLetter(c), n = rec.maxFila + 1, vals = new Array(n), hayF = false, st = rec.st;
+  if (st && x25PorVista.get(t) === st) {
+    // Directo de la hoja por columnas (EXCEL 25): sin armar "B123" para cada fila
+    var sc = st.cols[c], cap = sc ? sc.cap : 0;
+    for (var r0 = 0; r0 < n; r0++) {
+      var v0 = r0 < cap ? st.get(c, r0) : undefined;
+      v0 = x23Clase(v0); vals[r0] = v0;
+      if (v0 === X23_F) hayF = true;
+    }
+  } else for (var r = 0; r < n; r++) {
     var v = x23Clase(t[L + (r + 1)]);
     vals[r] = v;
     if (v === X23_F) hayF = true;
@@ -80499,18 +80510,33 @@ function x23CompilarCrit(critOriginal) {
     if (R.derr || calcInc.apagado) return null;
     if (R.sinRapida === undefined) R.sinRapida = hayNombresConFormaDeCelda();
     if (R.sinRapida) return null;
+    // Ya calculada antes y sin cambios desde entonces (EXCEL 31): se usa lo guardado
+    var cc = x31Columna(R.rec, R.p.c1 + j, r), cr = R.colsRef || (R.colsRef = {});
+    if (cc.ok[r]) {
+      if (!R.vig31 || !R.vig31[j]) {
+        // La fórmula que suma sigue vigilando las columnas que leen esas filas
+        (R.vig31 || (R.vig31 = {}))[j] = 1;
+        var vg = R.vigCols || (R.vigCols = {});
+        for (var cs in cc.cols) if (!vg[cs]) { vg[cs] = 1; x23Vigilar(R.hoja, { r1: 0, c1: +cs, r2: Math.max(R.rec.maxFila, cc.cols[cs].maxRef), c2: +cs }); }
+      }
+      return cc.res[r];
+    }
+    // La primera vez, una columna grande se reparte entre varios núcleos (EXCEL 32): mientras, "…"
+    if (x32Antes(R, cc, j, r)) { x16Pendiente = true; throw new X16Espera(); }
     var L = R.letras || (R.letras = []), lj = L[j] || (L[j] = colLetter(R.p.c1 + j));
     var raw = R.rec.t[lj + (r + 1)];
     if (typeof raw !== 'string' || raw.charAt(0) !== '=' || raw.length > 161) return null;
     var pr = plantillaRapidaPorForma(raw.slice(1)); if (!pr) return null;
     var pl = pr.fn;
-    var v = new Array(pr.refs.length), cr = R.colsRef || (R.colsRef = {});
+    var v = new Array(pr.refs.length), cis = new Array(pr.refs.length), ris = new Array(pr.refs.length);
     for (var i = 0; i < pr.refs.length; i++) {
       var m = RX_REF_RAPIDA.exec(pr.refs[i]); if (!m) return null;
       var ci = colIndex(m[1]), ri = +m[2] - 1, col = cr[ci];
+      cis[i] = ci; ris[i] = ri;
       if (!col) {
         col = cr[ci] = x23Columna(R.rec, ci);
-        x23Vigilar(R.hoja, { r1: 0, c1: ci, r2: Math.max(R.rec.maxFila, ri), c2: ci });
+        var vg2 = R.vigCols || (R.vigCols = {});
+        if (!vg2[ci] || ri > R.rec.maxFila) { vg2[ci] = 1; x23Vigilar(R.hoja, { r1: 0, c1: ci, r2: Math.max(R.rec.maxFila, ri), c2: ci }); }
       }
       var x = ri < col.vals.length ? col.vals[ri] : '';
       if (x === '' || x === undefined || x === null) { v[i] = 0; continue; }
@@ -80521,7 +80547,9 @@ function x23CompilarCrit(critOriginal) {
     var res;
     try { res = pl(v, RAPIDAS_FN); } catch (e) { return null; }
     if (typeof res !== 'number' || !isFinite(res)) return null;
-    return Math.abs(res) < 1e-15 ? 0 : +res.toPrecision(15);
+    res = Math.abs(res) < 1e-15 ? 0 : +res.toPrecision(15);
+    x31Guardar(cc, r, res, cis, ris);
+    return res;
   }
   function preparar(a) {
     if (!x21Activo() || parseRef3D(a)) return null;
@@ -80595,6 +80623,258 @@ function x23CompilarCrit(critOriginal) {
   };
   var oRei = calcIncReiniciar;
   calcIncReiniciar = function () { var r = oRei.apply(this, arguments); calcInc.x23 = {}; return r; };
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (31) · Columnas calculadas que se recuerdan fila por fila
+// En una hoja grande, una columna como =REDONDEAR(B2*C2*0.13;2) se evalúa con su plantilla
+// compilada. Antes se volvía a evaluar entera cada vez que una suma la leía (y entera otra vez
+// al editar una sola celda). Ahora cada fila guarda su resultado y solo se borra cuando cambia
+// algo que esa fila lee: la propia celda, o una celda de las columnas que lee en la misma
+// posición relativa (B5 → fila 5). Si las filas leen de muchas posiciones distintas de una
+// columna (por ejemplo $F$1), cualquier cambio en esa columna borra todo lo guardado.
+// ════════════════════════════════════════════════════════════════
+var X31_MAX_DESFASES = 4;
+function x31Columna(rec, c, r) {
+  var rap = rec.rap || (rec.rap = {}), cc = rap[c];
+  if (!cc) cc = rap[c] = { res: new Float64Array(0), ok: new Uint8Array(0), cols: {}, ver: 0, n: 0 };
+  if (r >= cc.ok.length) {
+    var n = Math.max(r + 1, rec.maxFila + 1, Math.min(cc.ok.length * 2, r + 65536)), res = new Float64Array(n), ok = new Uint8Array(n);
+    res.set(cc.res); ok.set(cc.ok); cc.res = res; cc.ok = ok;
+  }
+  return cc;
+}
+// Se anota qué lee la fila: columna y desfase (B5 desde la fila 5 → columna B, desfase 0)
+function x31Guardar(cc, r, res, cis, ris) {
+  for (var i = 0; i < cis.length; i++) {
+    var d = cc.cols[cis[i]] || (cc.cols[cis[i]] = { offs: [], gruesa: false, maxRef: -1 }), o = ris[i] - r;
+    if (ris[i] > d.maxRef) d.maxRef = ris[i];
+    if (!d.gruesa && d.offs.indexOf(o) < 0) { if (d.offs.length >= X31_MAX_DESFASES) { d.gruesa = true; d.offs = []; } else d.offs.push(o); }
+  }
+  cc.res[r] = res; if (!cc.ok[r]) { cc.ok[r] = 1; cc.n++; }
+}
+// Cada vez que se escribe una celda de la hoja vigilada: se borra lo guardado que dependía de ella
+function x31Tocar(rec, k) {
+  var rap = rec.rap; if (!rap) return;
+  var m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) return;
+  var c = colIndex(m[1]), r = +m[2] - 1;
+  for (var cs in rap) {
+    var cc = rap[cs], n = cc.ok.length;
+    if (+cs === c && r < n && cc.ok[r]) { cc.ok[r] = 0; cc.n--; cc.ver++; }
+    var d = cc.cols[c]; if (!d || !cc.n) continue;
+    cc.ver++;
+    // (si ya no queda nada guardado no se recorre: pegar un millón de celdas no borra un millón de veces)
+    if (d.gruesa) { cc.ok.fill(0); cc.n = 0; continue; }
+    for (var q = 0; q < d.offs.length; q++) { var rr = r - d.offs[q]; if (rr >= 0 && rr < n && cc.ok[rr]) { cc.ok[rr] = 0; cc.n--; } }
+  }
+}
+(function () {
+  var oToc = x23Tocar;
+  x23Tocar = function (rec, k, v) { x31Tocar(rec, k); return oToc.apply(this, arguments); };
+})();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (32) · Columnas calculadas en varios núcleos
+// Excel reparte el cálculo entre todos los núcleos de la computadora. Aquí, la primera vez que
+// hace falta una columna grande de fórmulas simples (=REDONDEAR(B2*C2*0.13;2) en un millón de
+// filas) y la pantalla puede esperar, las filas se reparten entre varios "trabajadores" (Web
+// Workers) que calculan a la vez con el mismo código de la página, y lo que devuelven queda
+// guardado fila por fila (EXCEL 31). Mientras tanto la celda que suma muestra "…" y la pantalla
+// no se congela. Si se escribe algo en la hoja antes de que terminen, lo que devuelven se
+// descarta (se vuelve a pedir o se calcula aquí mismo). Si el navegador no tiene trabajadores,
+// todo sigue como antes, en un solo núcleo.
+// ════════════════════════════════════════════════════════════════
+var X32_MIN_FILAS = 20000, X32_ESPERA_MAX_MS = 20000;
+var x32 = { ws: null, falla: false, apagado: false, enFondo: 0, seq: 0, trabajos: {}, ultimo: null, hechos: [] };
+try { x32.apagado = /[?&]nucleos=no/.test(location.search) || localStorage.getItem('kcn_nucleos') === '0'; } catch (e) {}
+function x32Cuantos() {
+  var n = 0; try { n = +navigator.hardwareConcurrency || 0; } catch (e) {}
+  return Math.max(0, Math.min(4, n - 1));
+}
+// Lo que corre en cada trabajador: las mismas funciones de la página, copiadas tal cual
+function x32CodigoTrabajador() {
+  self.onmessage = function (e) {
+    var d = e.data, f = d.f, n = f.length, res = new Float64Array(n), est = new Uint8Array(n), cols = d.cols, info = {};
+    var RX = /^([A-Z]{1,3})(\d+)$/, hechas = 0;
+    for (var i = 0; i < n; i++) {
+      var raw = f[i];
+      if (typeof raw !== 'string' || raw.charAt(0) !== '=' || raw.length > 161) continue;
+      var pr = plantillaRapidaPorForma(raw.slice(1)); if (!pr) continue;
+      var refs = pr.refs, L = refs.length, v = new Array(L), cis = new Array(L), ris = new Array(L), ok = true, r = d.r0 + i;
+      for (var q = 0; q < L; q++) {
+        var m = RX.exec(refs[q]); if (!m) { ok = false; break; }
+        var ci = colIndex(m[1]), ri = +m[2] - 1, C = cols[ci];
+        if (!C) { ok = false; break; }
+        cis[q] = ci; ris[q] = ri;
+        if (ri >= C.v.length) { v[q] = 0; continue; }
+        if (!C.ok[ri]) { ok = false; break; }
+        v[q] = C.v[ri];
+      }
+      if (!ok) continue;
+      var x;
+      try { x = pr.fn(v, RAPIDAS_FN); } catch (er) { continue; }
+      if (typeof x !== 'number' || !isFinite(x)) continue;
+      res[i] = Math.abs(x) < 1e-15 ? 0 : +x.toPrecision(15); est[i] = 1; hechas++;
+      for (q = 0; q < L; q++) {
+        var dd = info[cis[q]] || (info[cis[q]] = { offs: [], gruesa: false, maxRef: -1 }), o = ris[q] - r;
+        if (ris[q] > dd.maxRef) dd.maxRef = ris[q];
+        if (!dd.gruesa && dd.offs.indexOf(o) < 0) { if (dd.offs.length >= X31_MAX_DESFASES) { dd.gruesa = true; dd.offs = []; } else dd.offs.push(o); }
+      }
+    }
+    self.postMessage({ id: d.id, k: d.k, r0: d.r0, res: res, est: est, info: info, hechas: hechas }, [res.buffer, est.buffer]);
+  };
+}
+function x32Fuente() {
+  var fns = [colIndex, redondearExcel, plantillaRapida, plantillaRapidaPorForma, compilarPlantillaRapida].map(function (f) { return f.toString(); }).join('\n');
+  return fns +
+    '\nvar X31_MAX_DESFASES = ' + X31_MAX_DESFASES + ';' +
+    '\nvar MAPA_RAPIDAS_FN = ' + JSON.stringify(MAPA_RAPIDAS_FN) + ';' +
+    '\nvar RX_RAPIDA_FN = ' + String(RX_RAPIDA_FN) + ', RX_RAPIDA_REF = ' + String(RX_RAPIDA_REF) + ', RX_REFS_FORMA = ' + String(RX_REFS_FORMA) + ';' +
+    '\nvar PLANTILLAS_RAPIDAS = new Map(), FORMAS_RAPIDAS = new Map();' +
+    '\nvar RAPIDAS_FN = [' + RAPIDAS_FN.map(function (f) { return f.toString(); }).join(',\n') + '];' +
+    '\n(' + x32CodigoTrabajador.toString() + ')();\n';
+}
+function x32Trabajadores() {
+  if (x32.ws) return x32.ws;
+  if (x32.falla || x32.apagado) return null;
+  var n = x32Cuantos();
+  if (n < 2 || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) { x32.falla = true; return null; }
+  try {
+    var url = URL.createObjectURL(new Blob([x32Fuente()], { type: 'text/javascript' })), ws = [];
+    for (var i = 0; i < n; i++) {
+      var w = new Worker(url);
+      w.onmessage = function (e) { x32Recibir(e.data); };
+      w.onerror = function (ev) { try { ev.preventDefault(); } catch (e) {} x32Fallar(); };
+      ws.push(w);
+    }
+    x32.ws = ws;
+    return ws;
+  } catch (e) { x32.falla = true; return null; }
+}
+// Si un trabajador falla, se apagan todos y se sigue en un solo núcleo
+function x32Fallar() {
+  x32.falla = true;
+  try { (x32.ws || []).forEach(function (w) { w.terminate(); }); } catch (e) {}
+  x32.ws = null;
+  var ts = x32.trabajos; x32.trabajos = {};
+  for (var id in ts) { var cc = ts[id].cc; if (cc.x32 === ts[id]) cc.x32 = { hecho: true, n: 0 }; }
+  x32Despues();
+}
+// ¿Se puede mostrar "…" y esperar? Al pintar la pantalla y en el cálculo de fondo, sí; cuando
+// algo necesita el valor ya (exportar, VBA, una fórmula escrita), no: se calcula aquí mismo
+function x32PuedeEsperar() {
+  if (!(x16Pintando > 0 || x32.enFondo > 0)) return false;
+  if (x32.apagado || x32.falla || calcInc.apagado || (typeof calculoManual !== 'undefined' && calculoManual) || iterActiva()) return false;
+  return true;
+}
+// Lo llama rapidaEnColumna cuando la fila no está guardada: true = hay que esperar a los trabajadores
+function x32Antes(R, cc, j, r) {
+  if (!x32PuedeEsperar()) return false;
+  var job = cc.x32;
+  if (job && job.pend) { if (performance.now() - job.t0 < X32_ESPERA_MAX_MS) return true; x32Fallar(); return false; }
+  // Ya se repartió una vez: se vuelve a repartir solo si se borró más de la mitad de lo guardado
+  if (job && job.hecho && !(job.n >= X32_MIN_FILAS && cc.n < job.n / 2)) return false;
+  return x32Empezar(R.rec, R.p.c1 + j, cc);
+}
+function x32Empezar(rec, c, cc) {
+  var col = rec.st && rec.st.cols[c];
+  if (!col || !col.vals) { cc.x32 = { hecho: true, n: 0 }; return false; }
+  // Las fórmulas de la columna (y cuántas hay)
+  var tope = Math.min(rec.maxFila, col.cap - 1), desde = -1, hasta = -1, nF = 0, tipos = col.tipos, vals = col.vals;
+  for (var r = 0; r <= tope; r++) if (tipos[r] === 3) { var s = vals[r]; if (typeof s === 'string' && s.charAt(0) === '=') { if (desde < 0) desde = r; hasta = r; nF++; } }
+  if (nF < X32_MIN_FILAS) { cc.x32 = { hecho: true, n: cc.n }; return false; }
+  var ws = x32Trabajadores(); if (!ws) return false;
+  var f = new Array(hasta - desde + 1);
+  for (r = desde; r <= hasta; r++) { var s2 = tipos[r] === 3 ? vals[r] : null; f[r - desde] = typeof s2 === 'string' && s2.charAt(0) === '=' ? s2 : null; }
+  // Las columnas que leen (se mira una muestra de filas); las filas que lean otras se calculan aquí
+  var leidas = {}, paso = Math.max(1, Math.floor(f.length / 200)), muestra = [];
+  for (var i = 0; i < f.length; i += (i < 64 ? 1 : paso)) {
+    var raw = f[i]; if (!raw || raw.length > 161) continue;
+    var pr = plantillaRapidaPorForma(raw.slice(1)); if (!pr) continue;
+    var refsM = [];
+    pr.refs.forEach(function (ref) { var m = /^([A-Z]{1,3})(\d+)$/.exec(ref); if (m) { leidas[colIndex(m[1])] = 1; refsM.push([colIndex(m[1]), +m[2] - 1]); } else refsM.push(null); });
+    muestra.push(refsM);
+  }
+  // Cada columna leída va como números, con una marca de las celdas que sirven
+  // (vacía = 0, número, texto que es un número exacto; una fórmula o un texto no sirven)
+  var cols = {};
+  for (var cs in leidas) {
+    var ci = +cs, cv = x23Columna(rec, ci).vals, n = cv.length, nv = new Float64Array(n), ok = new Uint8Array(n);
+    for (var q = 0; q < n; q++) {
+      var x = cv[q];
+      if (x === '' || x === undefined || x === null) { ok[q] = 1; continue; }
+      if (typeof x === 'number') { if (isFinite(x)) { nv[q] = x; ok[q] = 1; } continue; }
+      if (typeof x === 'string' && String(+x) === x) { nv[q] = +x; ok[q] = 1; }
+    }
+    cols[ci] = { v: nv, ok: ok };
+  }
+  // Si ninguna fila de la muestra se puede calcular así (por ejemplo, leen otra columna de fórmulas), no se reparte
+  var sirve = muestra.some(function (refsM) { return refsM.every(function (x) { return x && (x[1] >= cols[x[0]].v.length || cols[x[0]].ok[x[1]]); }); });
+  if (!sirve) { cc.x32 = { hecho: true, n: cc.n }; return false; }
+  var id = ++x32.seq, partes = ws.length, largo = Math.ceil(f.length / partes);
+  var job = { id: id, pend: true, rec: rec, c: c, cc: cc, ver: rec.ver, desde: desde, hasta: hasta, faltan: 0, partes: [], t0: performance.now() };
+  try {
+    for (var k = 0; k < partes; k++) {
+      var a = k * largo, b = Math.min(f.length, a + largo); if (a >= b) break;
+      job.faltan++;
+      ws[k].postMessage({ id: id, k: k, r0: desde + a, f: f.slice(a, b), cols: cols });
+    }
+  } catch (e) { x32Fallar(); return false; }
+  x32.trabajos[id] = job; cc.x32 = job;
+  // Si no contestan a tiempo (un navegador que no los deja trabajar), se sigue en un solo núcleo
+  setTimeout(function () { if (x32.trabajos[id]) x32Fallar(); }, X32_ESPERA_MAX_MS);
+  return true;
+}
+function x32Recibir(d) {
+  var job = x32.trabajos[d.id]; if (!job) return;
+  job.partes.push(d);
+  if (--job.faltan > 0) return;
+  delete x32.trabajos[d.id];
+  var rec = job.rec, cc = job.cc;
+  if (cc.x32 !== job) return;
+  // Si la hoja cambió mientras calculaban, no sirve: se vuelve a pedir la próxima vez
+  if (rec.ver !== job.ver || x21Hojas[rec.h] !== rec || !rec.rap || rec.rap[job.c] !== cc) { cc.x32 = null; x32Despues(); return; }
+  x31Columna(rec, job.c, job.hasta);
+  var hechas = 0;
+  job.partes.forEach(function (p) {
+    var res = p.res, est = p.est, r0 = p.r0;
+    for (var i = 0; i < est.length; i++) if (est[i]) { var r = r0 + i; cc.res[r] = res[i]; if (!cc.ok[r]) { cc.ok[r] = 1; cc.n++; } }
+    hechas += p.hechas;
+    for (var cs in p.info) {
+      var e = p.info[cs], dd = cc.cols[cs] || (cc.cols[cs] = { offs: [], gruesa: false, maxRef: -1 });
+      if (e.maxRef > dd.maxRef) dd.maxRef = e.maxRef;
+      if (dd.gruesa) continue;
+      if (e.gruesa) { dd.gruesa = true; dd.offs = []; continue; }
+      for (var q = 0; q < e.offs.length && !dd.gruesa; q++) if (dd.offs.indexOf(e.offs[q]) < 0) { if (dd.offs.length >= X31_MAX_DESFASES) { dd.gruesa = true; dd.offs = []; } else dd.offs.push(e.offs[q]); }
+    }
+  });
+  cc.x32 = { hecho: true, n: cc.n };
+  x32.ultimo = { hoja: rec.h, col: colLetter(job.c), filas: job.hasta - job.desde + 1, hechas: hechas, trabajadores: job.partes.length, ms: Math.round(performance.now() - job.t0) };
+  x32.hechos.push(x32.ultimo); if (x32.hechos.length > 20) x32.hechos.shift();
+  x32Despues();
+}
+function x32Ocupado() { for (var k in x32.trabajos) return true; return false; }
+// Ya está: se vuelven a pintar las celdas que mostraban "…", sigue el cálculo de fondo y la revisión de errores
+function x32Despues() {
+  if (x32.despues) return;
+  x32.despues = setTimeout(function () {
+    x32.despues = null;
+    if (cacheCalculo !== null) { x32Despues(); return; }
+    var hay = false; for (var k in x16Esperando) { hay = true; break; }
+    try { if (hay) { x16Esperando = {}; renderAllCells(); } else x16FondoProgramar(); } catch (e) { console.warn(e); }
+    if (x32.revisarLuego && !x32Ocupado()) { x32.revisarLuego = false; try { programarErroresFondo(); } catch (e2) {} }
+  }, 0);
+}
+(function () {
+  // El cálculo de fondo también puede esperar a los trabajadores (la celda se calcula en la vuelta siguiente)
+  var oPaso = x16FondoPaso;
+  x16FondoPaso = function () { x32.enFondo++; try { return oPaso.apply(this, arguments); } finally { x32.enFondo--; x16Pendiente = false; } };
+  var oCVH = computeValueEnHoja;
+  computeValueEnHoja = function () {
+    if (!x32.enFondo || pilaEvaluacionFormulas.length) return oCVH.apply(this, arguments);
+    x16Pendiente = false;
+    try { return oCVH.apply(this, arguments); } finally { x16Pendiente = false; }
+  };
 })();
 
 // ════════════════════════════════════════════════════════════════
