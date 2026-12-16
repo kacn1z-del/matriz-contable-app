@@ -16,13 +16,23 @@ service cloud.firestore {
     // Comentarista: solo los comentarios. Lector: solo ver.
     // Alguien que está en sharedWith sin rol anotado cuenta como editor
     // (igual que en la app). Cualquiera puede salirse él mismo.
+    // Acceso que vence: vence = { correo: milisegundos }. Pasada esa hora la
+    // persona ya no abre la matriz ni sus hojas (la lista "compartidas
+    // conmigo" la sigue trayendo hasta que el dueño o el servidor la quitan,
+    // y la app no la muestra).
 
     function esDueno(m) { return conSesion() && m.ownerId == request.auth.uid; }
-    function esMiembro(m) {
+    function invitado(m) {
       return conSesion()
-        && (m.ownerId == request.auth.uid
-            || correo() in m.get('sharedWith', [])
+        && (correo() in m.get('sharedWith', [])
             || correo().lower() in m.get('sharedWith', []));
+    }
+    function venceDe(m) {
+      return m.get('vence', {}).get(correo().lower(), m.get('vence', {}).get(correo(), 0));
+    }
+    function vigente(m) { return venceDe(m) == 0 || request.time.toMillis() < venceDe(m); }
+    function esMiembro(m) {
+      return conSesion() && (m.ownerId == request.auth.uid || (invitado(m) && vigente(m)));
     }
     function rolDe(m) {
       return m.get('roles', {}).get(correo().lower(), m.get('roles', {}).get(correo(), 'editor'));
@@ -34,16 +44,17 @@ service cloud.firestore {
     function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     match /matrices/{id} {
-      allow read: if esMiembro(resource.data);
+      allow get: if esMiembro(resource.data);
+      allow list: if esDueno(resource.data) || invitado(resource.data);
       allow create: if conSesion() && request.resource.data.ownerId == request.auth.uid;
       allow delete: if esDueno(resource.data);
       allow update: if esDueno(resource.data)
         || (puedeEditar(resource.data)
-            && !cambia().hasAny(['ownerId', 'ownerEmail', 'sharedWith', 'roles']))
+            && !cambia().hasAny(['ownerId', 'ownerEmail', 'sharedWith', 'roles', 'vence', 'venceMin', 'sinDescargar']))
         || (esMiembro(resource.data) && rolDe(resource.data) == 'comentarista'
             && cambia().hasOnly(['sheetNotes', 'updatedAt']))
         // Salirse de una matriz compartida (al borrar la cuenta)
-        || (esMiembro(resource.data) && cambia().hasOnly(['sharedWith'])
+        || (invitado(resource.data) && cambia().hasOnly(['sharedWith'])
             && request.resource.data.sharedWith
                == resource.data.sharedWith.removeAll([correo(), correo().lower()]));
 

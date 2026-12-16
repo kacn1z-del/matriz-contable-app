@@ -58,6 +58,29 @@ async function ver(nombre, prom, debe) {
   await ver('lector NO cambia celdas', dani.collection('matrices').doc('m1').collection('hojas').doc('Hoja1__0').update({ 'datos.B1': 'x' }), false);
   await ver('lector NO guarda el documento', dani.collection('matrices').doc('m1').update({ updatedAt: 9 }), false);
 
+  // Acceso que vence
+  const venceB = (ms) => ana.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('vence', 'beto@prueba.cr'), ms, 'venceMin', ms);
+  await ver('dueña pone fecha de vencimiento (futura)', venceB(Date.now() + 86400000), true);
+  await ver('antes de vencer, entra', beto.collection('matrices').doc('m1').get(), true);
+  await ver('antes de vencer, lee las hojas', beto.collection('matrices').doc('m1').collection('hojas').get(), true);
+  await ver('editor NO cambia su propio vencimiento', beto.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('vence', 'beto@prueba.cr'), Date.now() + 9e10), false);
+  await ver('editor NO cambia venceMin', beto.collection('matrices').doc('m1').update({ venceMin: 0 }), false);
+  await ver('editor NO se borra el vencimiento', beto.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('vence', 'beto@prueba.cr'), del()), false);
+  await ver('dueña lo vence (ya pasó)', venceB(Date.now() - 1000), true);
+  await ver('vencido: NO abre la matriz', beto.collection('matrices').doc('m1').get(), false);
+  await ver('vencido: NO lee las hojas', beto.collection('matrices').doc('m1').collection('hojas').get(), false);
+  await ver('vencido: NO escribe celdas', beto.collection('matrices').doc('m1').collection('hojas').doc('Hoja1__0').update({ 'datos.B1': 'tarde' }), false);
+  await ver('vencido: NO guarda el documento', beto.collection('matrices').doc('m1').update({ updatedAt: 10 }), false);
+  await ver('vencido: NO lee los cursores', beto.collection('matrices').doc('m1').collection('cursores').get(), false);
+  await ver('vencido: la lista "compartidas conmigo" no se rompe', beto.collection('matrices').where('sharedWith', 'array-contains', 'beto@prueba.cr').get(), true);
+  await ver('los demás siguen entrando', dani.collection('matrices').doc('m1').get(), true);
+  await ver('correo con mayúsculas: también vence', ana.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('vence', 'eva@prueba.cr'), Date.now() - 1000).then(() => eva.collection('matrices').doc('m1').get()), false);
+  await ver('dueña le quita el vencimiento y vuelve a entrar', ana.collection('matrices').doc('m1').update(new FV.firestore.FieldPath('vence', 'beto@prueba.cr'), del(), new FV.firestore.FieldPath('vence', 'eva@prueba.cr'), del(), 'venceMin', del()).then(() => beto.collection('matrices').doc('m1').get()), true);
+  await ver('dueña elige que lectores no descarguen', ana.collection('matrices').doc('m1').update({ sinDescargar: true }), true);
+  await ver('editor NO cambia eso', beto.collection('matrices').doc('m1').update({ sinDescargar: del() }), false);
+  await ver('lector NO cambia eso', dani.collection('matrices').doc('m1').update({ sinDescargar: false }), false);
+  await ver('editor sí guarda lo demás con eso puesto', beto.collection('matrices').doc('m1').update({ updatedAt: 11 }), true);
+
   // Presencia y actividad: cada quien lo suyo
   await ver('lector anota su cursor', dani.collection('matrices').doc('m1').collection('cursores').doc('uD').set({ celda: 'A1' }), true);
   await ver('editor ve los cursores', beto.collection('matrices').doc('m1').collection('cursores').get(), true);
@@ -76,6 +99,8 @@ async function ver(nombre, prom, debe) {
   await ver('miembro se sale él mismo', beto.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('beto@prueba.cr') }), true);
   await ver('miembro NO saca a otra persona', dani.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('carla@prueba.cr', 'dani@prueba.cr') }), false);
   await ver('lector también se puede salir', dani.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('dani@prueba.cr') }), true);
+  await ana.collection('matrices').doc('m3').update(new FV.firestore.FieldPath('vence', 'carla@prueba.cr'), Date.now() - 1000);
+  await ver('con el acceso vencido también se puede salir', carla.collection('matrices').doc('m3').update({ sharedWith: FV.firestore.FieldValue.arrayRemove('carla@prueba.cr') }), true);
 
   // Directorio
   await ver('cada quien escribe su directorio', beto.collection('userDirectory').doc('beto@prueba.cr').set({ uid: 'uB', email: 'beto@prueba.cr' }), true);
