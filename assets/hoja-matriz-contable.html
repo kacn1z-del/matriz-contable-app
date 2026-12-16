@@ -16220,6 +16220,13 @@ function buscarVEnRango(buscado, rngTxt, colN, aprox) {
   if (!info.to) return '#N/A';
   var fc = colIndex((info.from.match(/[A-Za-z]+/) || ['A'])[0]), fr = parseInt(info.from.match(/\d+/)[0], 10) - 1, tr = parseInt(info.to.match(/\d+/)[0], 10) - 1;
   var sv = String(buscado).toLowerCase(), mejor = -1, nb = parseFloat(limpiaNum(buscado));
+  // Exacto: si la primera columna ya está guardada con su índice (EXCEL 30), la fila sale al instante
+  if (!aprox && fr <= tr && typeof x30ValsGuardados === 'function') {
+    var iBang = String(rngTxt).lastIndexOf('!'), letraC = colLetter(fc);
+    var colI = x30ValsGuardados((iBang >= 0 ? String(rngTxt).slice(0, iBang + 1) : '') + letraC + (fr + 1) + ':' + letraC + (tr + 1));
+    var pI = colI ? x30PrimeraIgual(colI, sv) : null;
+    if (pI !== null) return pI >= 0 ? String(computeValueEnHoja(info.hoja, cellId(fr + pI, fc + colN))) : '#N/A';
+  }
   for (var ri = fr; ri <= tr; ri++) {
     var v = computeValueEnHoja(info.hoja, cellId(ri, fc));
     if (!aprox) { if (String(v).toLowerCase() === sv) return String(computeValueEnHoja(info.hoja, cellId(ri, fc + colN))); }
@@ -18222,10 +18229,11 @@ function computeExprInterno(expr) {
     }
     if ((inner = matchFn('PROMEDIO\\.SI|AVERAGEIF')) !== null) {
       args = splitArgs(inner);
-      var critRng2 = isRange(args[0]) ? rangeVals(args[0]) : [];
+      var critRng2 = isRange(args[0]) ? x30Vals(args[0]) : [];
       var crit2 = String(resolveArg(args[1] || ''));
-      var avgRng = args[2] ? (isRange(args[2]) ? rangeNums(args[2]) : []) : critRng2.map(toNum);
-      var t2 = 0, cnt5 = 0;
+      var avgRng = args[2] ? (isRange(args[2]) ? x30Nums(args[2]) : []) : critRng2.map(toNum);
+      var t2 = 0, cnt5 = 0, fA = x30Filas(critRng2, crit2);
+      if (fA) { for (var kA = 0; kA < fA.length; kA++) { t2 += avgRng[fA[kA]] || 0; cnt5++; } return cnt5 ? fmtNum(t2 / cnt5) : '#DIV/0!'; }
       critRng2.forEach(function (v, i) { if (matchCrit(v, crit2)) { t2 += avgRng[i] || 0; cnt5++; } });
       return cnt5 ? fmtNum(t2 / cnt5) : '#DIV/0!';
     }
@@ -18277,15 +18285,20 @@ function computeExprInterno(expr) {
     }
     if ((inner = matchFn('CONTAR\\.SI|COUNTIF')) !== null) {
       args = splitArgs(inner); var cnt3 = 0;
-      if (isRange(args[0])) rangeVals(args[0]).forEach(function (v) { if (matchCrit(v, resolveArg(args[1]))) cnt3++; });
+      if (isRange(args[0])) {
+        var vC3 = x30Vals(args[0]);
+        // El criterio se calcula una vez (da lo mismo en cada fila) y, si el rango tiene índice, se cuentan solo las que cumplen
+        if (vC3.length) { var crC3 = resolveArg(args[1]), fC3 = x30Filas(vC3, crC3); if (fC3) cnt3 = fC3.length; else vC3.forEach(function (v) { if (matchCrit(v, crC3)) cnt3++; }); }
+      }
       return String(cnt3);
     }
     if ((inner = matchFn('SUMAR\\.SI|SUMIF')) !== null) {
       args = splitArgs(inner);
-      var critRng = isRange(args[0]) ? rangeVals(args[0]) : [];
+      var critRng = isRange(args[0]) ? x30Vals(args[0]) : [];
       var crit = String(resolveArg(args[1] || ''));
-      var sumRng = args[2] ? (isRange(args[2]) ? rangeNums(args[2]) : []) : critRng.map(toNum);
-      var s2 = 0;
+      var sumRng = args[2] ? (isRange(args[2]) ? x30Nums(args[2]) : []) : critRng.map(toNum);
+      var s2 = 0, fS2 = x30Filas(critRng, crit);
+      if (fS2) { for (var kS2 = 0; kS2 < fS2.length; kS2++) s2 += sumRng[fS2[kS2]] || 0; return fmtNum(s2); }
       critRng.forEach(function (v, i) { if (matchCrit(v, crit)) s2 += sumRng[i] || 0; });
       return fmtNum(s2);
     }
@@ -18425,10 +18438,17 @@ function computeExprInterno(expr) {
     if ((inner = matchFn('PROMEDIO\\.SI\\.CONJUNTO|AVERAGEIFS')) !== null) {
       // Promedio con varios criterios: promedio_rango, rango1, criterio1, rango2, criterio2, ...
       var pcArgs = splitArgs(inner);
-      var pcAvg = rangeVals(pcArgs[0]);
+      var pcAvg = x30Vals(pcArgs[0]);
       var pcCrits = [];
-      for (var pcK = 1; pcK + 1 < pcArgs.length; pcK += 2) pcCrits.push({ vals: rangeVals(pcArgs[pcK]), crit: String(resolveArg(pcArgs[pcK + 1])) });
-      var pcSum = 0, pcCnt = 0;
+      for (var pcK = 1; pcK + 1 < pcArgs.length; pcK += 2) pcCrits.push({ vals: x30Vals(pcArgs[pcK]), crit: String(resolveArg(pcArgs[pcK + 1])) });
+      var pcSum = 0, pcCnt = 0, pcFilas = pcCrits.length ? x30FilasConjunto(pcCrits, pcAvg.length) : null;
+      if (pcFilas) {
+        for (var pcF = 0; pcF < pcFilas.length; pcF++) {
+          var pcI = pcFilas[pcF], pcOkI = pcCrits.every(function (cr) { return matchCrit(cr.vals[pcI], cr.crit); }), pcVI = Number(pcAvg[pcI]);
+          if (pcOkI && pcAvg[pcI] !== '' && !isNaN(pcVI)) { pcSum += pcVI; pcCnt++; }
+        }
+        return pcCnt ? fmtNum(pcSum / pcCnt) : '#DIV/0!';
+      }
       for (var pcR = 0; pcR < pcAvg.length; pcR++) {
         var pcOk = pcCrits.every(function (cr) { return matchCrit(cr.vals[pcR], cr.crit); });
         var pcV = Number(pcAvg[pcR]);
@@ -18496,14 +18516,16 @@ function computeExprInterno(expr) {
     if ((inner = matchFn('BUSCARX|XLOOKUP')) !== null) {
       args = splitArgs(inner);
       var sv2 = String(resolveArg(args[0])).toLowerCase();
-      var lookVals = isRange(args[1]) ? rangeVals(args[1]) : [];
-      var retVals = isRange(args[2]) ? rangeVals(args[2]) : [];
-      for (var i = 0; i < lookVals.length; i++) if (String(lookVals[i]).toLowerCase() === sv2) return String(retVals[i]);
+      var lookVals = isRange(args[1]) ? x30Vals(args[1]) : [];
+      var retVals = isRange(args[2]) ? x30Vals(args[2]) : [];
+      var pX = x30PrimeraIgual(lookVals, sv2);
+      if (pX !== null) { if (pX >= 0) return String(retVals[pX]); }
+      else for (var i = 0; i < lookVals.length; i++) if (String(lookVals[i]).toLowerCase() === sv2) return String(retVals[i]);
       return args[3] ? String(resolveArg(args[3])) : '#N/A';
     }
     if ((inner = matchFn('COINCIDIR|MATCH')) !== null) {
       args = splitArgs(inner);
-      return isRange(args[1]) ? posicionCoincidir(resolveArg(args[0]), rangeVals(args[1]), args[2] !== undefined && String(args[2]).trim() !== '' ? resolveNum(args[2]) : 1) : '#N/A';
+      return isRange(args[1]) ? posicionCoincidir(resolveArg(args[0]), x30Vals(args[1]), args[2] !== undefined && String(args[2]).trim() !== '' ? resolveNum(args[2]) : 1) : '#N/A';
     }
     if ((inner = matchFn('INDICE|INDEX')) !== null) {
       args = splitArgs(inner);
@@ -18767,10 +18789,19 @@ if ((inner = matchFn('SUBTOTALES|SUBTOTAL')) !== null) {
 if ((inner = matchFn('CONTAR\.SI\.CONJUNTO|COUNTIFS')) !== null) {
       // Cuenta las filas que cumplen TODOS los pares rango/criterio (como Excel)
       args = splitArgs(inner); var count3 = 0, paresC = [];
-      for (var pc = 0; pc + 1 < args.length; pc += 2) paresC.push({ vals: isRange(args[pc]) ? rangeVals(args[pc]) : [], crit: String(resolveArg(args[pc + 1] || '')) });
+      for (var pc = 0; pc + 1 < args.length; pc += 2) paresC.push({ vals: isRange(args[pc]) ? x30Vals(args[pc]) : [], crit: String(resolveArg(args[pc + 1] || '')) });
       if (!paresC.length) return '#VALOR!';
       var largoC = paresC[0].vals.length;
       if (paresC.some(function (pq) { return pq.vals.length !== largoC; })) return '#VALOR!';
+      var filasC = x30FilasConjunto(paresC, largoC);
+      if (filasC) {
+        for (var fC = 0; fC < filasC.length; fC++) {
+          var okF = true;
+          for (var qF = 0; qF < paresC.length && okF; qF++) if (!matchCrit(paresC[qF].vals[filasC[fC]], paresC[qF].crit)) okF = false;
+          if (okF) count3++;
+        }
+        return String(count3);
+      }
       for (var iC = 0; iC < largoC; iC++) {
         var okC = true;
         for (var qC = 0; qC < paresC.length && okC; qC++) if (!matchCrit(paresC[qC].vals[iC], paresC[qC].crit)) okC = false;
@@ -18781,24 +18812,33 @@ if ((inner = matchFn('CONTAR\.SI\.CONJUNTO|COUNTIFS')) !== null) {
 if ((inner = matchFn('CONTAR\.SI|COUNTIF')) !== null) {
       args = splitArgs(inner); var count4 = 0;
       var rng2 = args[0], crit2 = String(resolveArg(args[1] || ''));
-      if (isRange(rng2)) rangeVals(rng2).forEach(function(v) { if (matchCrit(v, crit2)) count4++; });
+      if (isRange(rng2)) { var vC4 = x30Vals(rng2), fC4 = x30Filas(vC4, crit2); if (fC4) count4 = fC4.length; else vC4.forEach(function(v) { if (matchCrit(v, crit2)) count4++; }); }
       return String(count4);
     }
 if ((inner = matchFn('SUMAR\.SI\.CONJUNTO|SUMIFS')) !== null) {
-      args = splitArgs(inner); var sumR = isRange(args[0]) ? rangeNums(args[0]) : [];
+      args = splitArgs(inner); var sumR = isRange(args[0]) ? x30Nums(args[0]) : [];
       var pares = [];
-      for (var pi = 1; pi + 1 < args.length; pi += 2) pares.push({ rango: isRange(args[pi]) ? rangeVals(args[pi]) : [], crit: String(resolveArg(args[pi + 1] || '')) });
-      var s3 = 0;
+      for (var pi = 1; pi + 1 < args.length; pi += 2) pares.push({ rango: isRange(args[pi]) ? x30Vals(args[pi]) : [], crit: String(resolveArg(args[pi + 1] || '')) });
+      var s3 = 0, filasS = pares.length ? x30FilasConjunto(pares, sumR.length) : null;
+      if (filasS) {
+        for (var fS = 0; fS < filasS.length; fS++) {
+          var iS = filasS[fS], okS = true;
+          for (var qS = 0; qS < pares.length && okS; qS++) if (!matchCrit(pares[qS].rango[iS], pares[qS].crit)) okS = false;
+          if (okS) s3 += sumR[iS] || 0;
+        }
+        return fmtNum(s3);
+      }
       sumR.forEach(function(nv, i7) { var ok = pares.length > 0; for (var q7 = 0; q7 < pares.length && ok; q7++) { if (!matchCrit(pares[q7].rango[i7], pares[q7].crit)) ok = false; } if (ok) s3 += nv || 0; });
       return fmtNum(s3);
     }
 if ((inner = matchFn('SUMAR\.SI|SUMIF')) !== null) {
       args = splitArgs(inner);
-      var critRng = isRange(args[0]) ? rangeVals(args[0]) : [];
+      var critRng = isRange(args[0]) ? x30Vals(args[0]) : [];
       var crit3 = String(resolveArg(args[1] || ''));
-      var sumRng = args[2] ? (isRange(args[2]) ? rangeNums(args[2]) : []) : critRng.map(function(v){return toNum(v);});
-      var s4 = 0;
-      critRng.forEach(function(v, i8) { if (matchCrit(v, crit3)) s4 += sumRng[i8] || 0; });
+      var sumRng = args[2] ? (isRange(args[2]) ? x30Nums(args[2]) : []) : critRng.map(function(v){return toNum(v);});
+      var s4 = 0, fS4 = x30Filas(critRng, crit3);
+      if (fS4) { for (var kS4 = 0; kS4 < fS4.length; kS4++) s4 += sumRng[fS4[kS4]] || 0; }
+      else critRng.forEach(function(v, i8) { if (matchCrit(v, crit3)) s4 += sumRng[i8] || 0; });
       return fmtNum(s4);
     }
 if ((inner = matchFn('PROMEDIO\.SI|AVERAGEIF')) !== null) {
@@ -19043,7 +19083,8 @@ if ((inner = matchFn('BUSCARX|XLOOKUP')) !== null) {
       args = splitArgs(inner); var sv3 = String(resolveArg(args[0])).toLowerCase();
       var lookRng = args[1], retRng = args[2], notFound = args[3] ? String(resolveArg(args[3])) : '#N/A';
       if (isRange(lookRng) && isRange(retRng)) {
-        var lookVals = rangeVals(lookRng), retVals = rangeVals(retRng);
+        var lookVals = x30Vals(lookRng), retVals = x30Vals(retRng), pX2 = x30PrimeraIgual(lookVals, sv3);
+        if (pX2 !== null) return pX2 >= 0 ? String(retVals[pX2]) : notFound;
         for (var i14 = 0; i14 < lookVals.length; i14++) {
           if (String(lookVals[i14]).toLowerCase() === sv3) return String(retVals[i14]);
         }
@@ -19052,7 +19093,7 @@ if ((inner = matchFn('BUSCARX|XLOOKUP')) !== null) {
     }
 if ((inner = matchFn('COINCIDIR|MATCH')) !== null) {
       args = splitArgs(inner);
-      return isRange(args[1]) ? posicionCoincidir(resolveArg(args[0]), rangeVals(args[1]), args[2] !== undefined && String(args[2]).trim() !== '' ? resolveNum(args[2]) : 1) : '#N/A';
+      return isRange(args[1]) ? posicionCoincidir(resolveArg(args[0]), x30Vals(args[1]), args[2] !== undefined && String(args[2]).trim() !== '' ? resolveNum(args[2]) : 1) : '#N/A';
     }
 if ((inner = matchFn('INDICE|INDEX')) !== null) {
       args = splitArgs(inner);
@@ -21849,7 +21890,9 @@ function numeroDeCoincidir(v) {
 }
 function posicionCoincidir(buscado, vals, tipo) {
   var nb = numeroDeCoincidir(buscado), sb = String(buscado === null || buscado === undefined ? '' : buscado).toLowerCase();
-  for (var i = 0; i < vals.length; i++) {
+  var eI = typeof x30DeArreglo === 'function' ? x30DeArreglo(vals) : null;
+  if (eI) { var pI = x30PosCoincidir(eI, nb, sb); if (pI >= 0) return String(pI + 1); }
+  else for (var i = 0; i < vals.length; i++) {
     var nv = numeroDeCoincidir(vals[i]);
     if (!isNaN(nb) && !isNaN(nv) ? Math.abs(nb - nv) < 1e-9 : String(vals[i]).toLowerCase() === sb) return String(i + 1);
   }
@@ -80551,6 +80594,162 @@ function x23CompilarCrit(critOriginal) {
   var oRei = calcIncReiniciar;
   calcIncReiniciar = function () { var r = oRei.apply(this, arguments); calcInc.x23 = {}; return r; };
 })();
+
+// ════════════════════════════════════════════════════════════════
+// EXCEL (30) · Índices para buscar y para sumar o contar con criterio
+// Excel no recorre otra vez una tabla de 50 000 filas por cada BUSCARV: la lee una vez y busca en
+// un índice. Aquí igual: en cada pasada de cálculo, el rango que piden varias fórmulas se lee una
+// sola vez (la segunda vez que alguien lo pide) y se guarda con un índice por valor. BUSCARV,
+// BUSCARX y COINCIDIR encuentran la fila exacta al instante, y CONTAR.SI, SUMAR.SI,
+// CONTAR.SI.CONJUNTO y SUMAR.SI.CONJUNTO visitan solo las filas que cumplen. El resultado es el
+// mismo que recorriendo todo: las mismas filas, en el mismo orden (las sumas dan igual al centavo).
+// Para el cálculo incremental, el rango guardado es una "celda" más: depende de todas las celdas
+// del rango, y las fórmulas que lo usan dependen de él (si cambia una celda del rango, se
+// recalculan).
+// ════════════════════════════════════════════════════════════════
+var X30_MAX_CELDAS = 8000000, X30_MIN_CELDAS = 32;
+var x30 = { paso: null, m: null, celdas: 0, apagado: false };
+try { x30.apagado = /[?&]indices=no/.test(location.search) || localStorage.getItem('kcn_indices') === '0'; } catch (e) {}
+var X30_RX_CELDA = /^\$?([A-Za-z]{1,3})\$?(\d+)$/, X30_OPS = ['>=', '<=', '<>', '!=', '>', '<'];
+function x30Tabla() {
+  if (cacheCalculo === null || x30.apagado || iterActiva()) return null;
+  if (x30.paso !== cacheCalculo) { x30.paso = cacheCalculo; x30.m = new Map(); x30.celdas = 0; }
+  return x30.m;
+}
+function x30Clave(a, tipo) {
+  if (typeof a !== 'string' || a.indexOf(':') < 0 || parseRef3D(a)) return null;
+  var info = partirRango(a);
+  if (!info.to || !sheetData[info.hoja]) return null;
+  var mf = X30_RX_CELDA.exec(info.from.trim()), mt = X30_RX_CELDA.exec(info.to.trim());
+  if (!mf || !mt) return null;
+  var c1 = colIndex(mf[1].toUpperCase()), r1 = +mf[2], c2 = colIndex(mt[1].toUpperCase()), r2 = +mt[2];
+  var ra = Math.min(r1, r2), rb = Math.max(r1, r2), ca = Math.min(c1, c2), cb = Math.max(c1, c2);
+  var tam = (rb - ra + 1) * (cb - ca + 1);
+  if (tam < X30_MIN_CELDAS) return null;
+  // Lo que cambia el valor leído: crudo o formateado, y si un error en el rango corta la cuenta
+  var modo = (modoNumeroCrudo ? 'c' : 'f') + (tipo === 'n' && x27ProfComputeExpr > 0 && !x27IgnorarErrRango ? 'e' : '');
+  return { k: tipo + modo + '|' + info.hoja + '|' + ra + ':' + ca + ':' + rb + ':' + cb, tam: tam };
+}
+// La fórmula que usa el rango guardado queda dependiendo de él
+function x30Usar(e) {
+  if (!calcInc.activo || !pilaEvaluacionFormulas.length) return;
+  var padre = pilaEvaluacionFormulas[pilaEvaluacionFormulas.length - 1];
+  if (padre === e.virt) return;
+  (calcInc.dep[e.virt] || (calcInc.dep[e.virt] = {}))[padre] = 1;
+  if (calcInc.manchadas[e.virt]) calcInc.manchadas[padre] = 1;
+}
+var x30Leer;
+(function () {
+  var oVals = rangeVals, oNums = rangeNums;
+  // Devuelve { v: valores, e: rango guardado o null }. Los valores guardados se comparten: no se cambian.
+  // soloGuardado: si no hay (o no se puede) guardar, devuelve null sin leer nada.
+  x30Leer = function (a, tipo, soloGuardado) {
+    var orig = tipo === 'n' ? oNums : oVals;
+    var T = x30Tabla(), k = T && x30Clave(a, tipo);
+    if (!k) return soloGuardado ? null : { v: orig(a), e: null };
+    var e = T.get(k.k), inc = calcInc.activo && calcInc.libro === sheetData;
+    if (!e) { T.set(k.k, { vals: null, no: false }); return soloGuardado ? null : { v: orig(a), e: null }; }
+    if (!e.vals) {
+      if (e.no || x30.celdas + k.tam > X30_MAX_CELDAS) return soloGuardado ? null : { v: orig(a), e: null };
+      var virt = '\u0002x30|' + k.k;
+      var antes = [claveCircularPendiente, cicloEnCalculo, errorTablaPendiente, x16Pendiente];
+      var vals;
+      pilaEvaluacionFormulas.push(virt);
+      try { vals = orig(a); } catch (err) { e.no = true; throw err; } finally { pilaEvaluacionFormulas.pop(); }
+      if (claveCircularPendiente !== antes[0] || cicloEnCalculo !== antes[1] || errorTablaPendiente !== antes[2] || x16Pendiente !== antes[3]) {
+        // Algo en el rango apunta (en círculo) a quien lo lee: se lee como siempre, sin índice
+        e.no = true;
+        if (soloGuardado) { claveCircularPendiente = antes[0]; cicloEnCalculo = antes[1]; return null; }
+        return { v: vals, e: null };
+      }
+      e.vals = vals; e.virt = virt; e.inc = inc; vals.__x30 = e; x30.celdas += vals.length;
+    }
+    if (inc && !e.inc) return soloGuardado ? null : { v: orig(a), e: null };
+    x30Usar(e);
+    return { v: e.vals, e: e };
+  };
+  rangeVals = function (a) { var r = x30Leer(a, 'v'); return r.e ? r.v.slice() : r.v; };
+  rangeNums = function (a) { var r = x30Leer(a, 'n'); return r.e ? r.v.slice() : r.v; };
+})();
+// Valores de un rango para leerlos sin cambiarlos (con su índice si ya está guardado)
+function x30Vals(a) { return x30Leer(a, 'v').v; }
+function x30Nums(a) { return x30Leer(a, 'n').v; }
+function x30ValsGuardados(a) { var r = x30Leer(a, 'v', true); return r ? r.v : null; }
+function x30DeArreglo(vals) { var e = vals && vals.__x30; return e && e.vals === vals ? e : null; }
+// Índice por valor en minúsculas (como compara BUSCARV): la primera fila de cada valor y, para cada
+// fila, la siguiente con el mismo valor
+function x30Indice(e) {
+  if (e.mapa) return e;
+  var v = e.vals, n = v.length, mapa = new Map(), sig = new Int32Array(n);
+  for (var i = n - 1; i >= 0; i--) {
+    var x = v[i], s = (typeof x === 'string' ? x : String(x)).toLowerCase(), p = mapa.get(s);
+    sig[i] = p === undefined ? -1 : p;
+    mapa.set(s, i);
+  }
+  e.mapa = mapa; e.sig = sig;
+  return e;
+}
+// Primera posición cuyo texto en minúsculas es "s" (-1 si no hay); null si el arreglo no tiene índice
+function x30PrimeraIgual(vals, s) {
+  var e = x30DeArreglo(vals); if (!e) return null;
+  var p = x30Indice(e).mapa.get(s);
+  return p === undefined ? -1 : p;
+}
+// COINCIDIR exacto (mismo criterio que posicionCoincidir): número contra número con tolerancia,
+// lo demás como texto en minúsculas
+function x30PosCoincidir(e, nb, sb) {
+  x30Indice(e);
+  var v = e.vals, n = v.length, mejor = -1, i;
+  if (!e.nums) {
+    var nums = new Float64Array(n), orden = [];
+    for (i = 0; i < n; i++) { nums[i] = numeroDeCoincidir(v[i]); if (!isNaN(nums[i])) orden.push(i); }
+    orden.sort(function (x, y) { return nums[x] - nums[y] || x - y; });
+    e.nums = nums; e.orden = orden;
+  }
+  if (!isNaN(nb)) {
+    var o = e.orden, lo = 0, hi = o.length, bajo = nb - 2e-9;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (e.nums[o[mid]] < bajo) lo = mid + 1; else hi = mid; }
+    for (var j = lo; j < o.length && e.nums[o[j]] <= nb + 2e-9; j++) {
+      var q = o[j];
+      if (Math.abs(nb - e.nums[q]) < 1e-9 && (mejor < 0 || q < mejor)) mejor = q;
+    }
+  }
+  // Como texto: solo cuentan las filas que no son número (o todas, si lo buscado no es número)
+  for (i = e.mapa.get(sb); i !== undefined && i >= 0 && (mejor < 0 || i < mejor); i = e.sig[i]) {
+    if (isNaN(nb) || isNaN(e.nums[i])) { mejor = i; break; }
+  }
+  return mejor;
+}
+// Filas (en orden) que cumplen el criterio, igual que matchCrit; null si el arreglo no tiene índice
+function x30Filas(vals, crit) {
+  var e = x30DeArreglo(vals); if (!e) return null;
+  var c = String(crit), pc = e.porCrit || (e.porCrit = new Map()), hecho = pc.get(c);
+  if (hecho) return hecho;
+  var t = c.trim(), simple = t.charAt(0) !== '=' && t.indexOf('*') < 0 && t.indexOf('?') < 0, out = [], i;
+  for (i = 0; simple && i < X30_OPS.length; i++) if (t.indexOf(X30_OPS[i]) === 0) simple = false;
+  if (simple) {
+    x30Indice(e);
+    for (i = e.mapa.get(t.toLowerCase()); i !== undefined && i >= 0; i = e.sig[i]) out.push(i);
+  } else {
+    var v = e.vals;
+    for (i = 0; i < v.length; i++) if (matchCrit(v[i], c)) out.push(i);
+  }
+  if (pc.size < 512) pc.set(c, out);
+  return out;
+}
+// CONTAR.SI.CONJUNTO / SUMAR.SI.CONJUNTO: se parte de las filas del criterio que menos cumple y se
+// revisan los demás criterios solo en esas. null si algún rango no tiene índice o los largos difieren.
+function x30FilasConjunto(pares, largo) {
+  var mejor = null;
+  for (var q = 0; q < pares.length; q++) {
+    var vals = pares[q].vals || pares[q].rango;
+    if (!vals || vals.length !== largo) return null;
+    var f = x30Filas(vals, pares[q].crit);
+    if (!f) return null;
+    if (!mejor || f.length < mejor.length) mejor = f;
+  }
+  return mejor;
+}
 
 // ════════════════════════════════════════════════════════════════
 // EXCEL (24) · Medidas tipo DAX: CALCULAR, filtros de contexto y tiempo
