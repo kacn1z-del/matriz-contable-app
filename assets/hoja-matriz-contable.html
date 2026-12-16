@@ -2838,6 +2838,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnAltoFila" title="Alto de la fila (también se puede arrastrar el borde del número de fila)">📏 Alto fila</button>
         <button id="btnCondFormat">🎨 Cond.</button>
         <button id="btnCondAvanzado">🌈 Cond. Avanzado</button>
+        <button id="btnColoresAlternos" title="Pintar las filas de un rango con dos colores que se alternan, con encabezado y pie (como en Google Sheets); se mantienen al ordenar o insertar filas">🦓 Colores alternos</button>
         <button id="btnRodearInvalidos" title="Marcar con un círculo rojo las celdas que no cumplen su validación de datos">⭕ Rodear datos no válidos</button>
         <button id="btnValidacion">✅ Validación</button>
         <button id="btnFreeze">❄ Congelar</button>
@@ -23795,7 +23796,7 @@ function idDeFuenteImportar(fuente) {
     var col = firestoreDB.collection('matrices');
     cargandoListaImportar = Promise.all([col.where('ownerId', '==', currentUser.uid).get(), col.where('sharedWith', 'array-contains', currentUser.email).get()]).then(function (r) {
       var lista = [];
-      r.forEach(function (snap) { snap.forEach(function (d) { var x = d.data() || {}; if (x.enPapelera) return; lista.push({ id: d.id, nombre: x.name || x.nombre || d.id }); }); });
+      r.forEach(function (snap) { snap.forEach(function (d) { var x = d.data() || {}; if (x.enPapelera || accesoVencido(x)) return; lista.push({ id: d.id, nombre: x.name || x.nombre || d.id }); }); });
       listaMatricesImportar = lista; cargandoListaImportar = null; return lista;
     }, function (e) { cargandoListaImportar = null; throw e; });
   }
@@ -33867,6 +33868,9 @@ document.addEventListener('paste', function (e) {
     lineasP.forEach(function (ln, rr) { ln.split('\t').forEach(function (_, cc) { idsP2.push(cellId(bP2.minR + rr, bP2.minC + cc)); }); });
     if (hojaBloqueadaParaIds(idsP2)) { avisoHojaProtegida(); return; }
   }
+  // La celda enfocada guardaría su texto viejo al perder el foco (cuando se redibuja la hoja) y borraría
+  // la primera línea pegada: se confirma antes y se vuelve a enfocar al final.
+  try { activo.blur(); } catch (eB) {}
   snapshot();
   var filas = texto.replace(/\r/g, '').split('\n');
   if (filas.length > 1 && filas[filas.length - 1] === '') filas.pop(); // última línea vacía por el salto final
@@ -33886,6 +33890,7 @@ document.addEventListener('paste', function (e) {
   // las tablas con nombre crecen si se pegó justo debajo (fila por fila, de arriba hacia abajo)
   for (var rp = 0; rp < filas.length; rp++) { for (var cp = 0; cp < filas[rp].split('\t').length; cp++) { var rr = destR + rp, cc = destC + cp; if (rr < ROWS && cc < COLS && filas[rp].split('\t')[cp] !== '') expandirTablasConCelda(activeSheet, cellId(rr, cc)); } }
   buildTable(); autoSave();
+  var elP = document.getElementById('cell_' + destinoId); if (elP) { try { elP.focus({ preventScroll: true }); } catch (eF) { elP.focus(); } }
   document.getElementById('saveStatus').textContent = '✓ Pegado desde el portapapeles del celular';
 });
 // ══════════════════════════════════════════════
@@ -39347,6 +39352,7 @@ function ehCargarNube() {
         vistos[doc.id] = true;
         var data = doc.data() || {};
         if (data.enPapelera) { if (idx === 0) tirados.push({ id: doc.id, name: data.name || '(sin nombre)', enPapelera: data.enPapelera }); return; }
+        if (x38Ocultar(doc.id, data)) return;
         items.push({ id: doc.id, name: data.name || '(sin nombre)', mine: idx === 0, updatedAt: data.updatedAt || 0 });
       });
     });
@@ -43814,6 +43820,7 @@ function cumpleFormulaCond(rule, id) {
   var n = parseFloat(limpiaNum(t)); return !isNaN(n) && n !== 0;
 }
 function evalCondRule(rule, id) {
+  if (rule.type === 'alterno') return x34ParteAlterna(rule, id);
   if (rule.type === 'formula') { try { return cumpleFormulaCond(rule, id); } catch (e) { return false; } }
   var raw = computeValue(id);
   var rawStr = String(raw === undefined || raw === null ? '' : raw);
@@ -52263,7 +52270,9 @@ function condicionalesDeHojaXlsx(xml, dxfs) {
       } else if (tipo === 'containsBlanks' || tipo === 'notContainsBlanks') {
         basicas.push(Object.assign({ range: rango, type: tipo === 'containsBlanks' ? 'empty' : 'notempty', value: '' }, colores));
       } else if (tipo === 'expression' && formulas[0]) {
-        basicas.push(Object.assign({ range: rango, type: 'formula', value: '=' + formulaDesdeExcel(formulas[0]) }, colores));
+        var alt34 = x34DesdeExcel(formulas[0], rango);
+        if (alt34) { if (dxf.negrita) alt34.bold = true; basicas.push(Object.assign(alt34, colores)); }
+        else basicas.push(Object.assign({ range: rango, type: 'formula', value: '=' + formulaDesdeExcel(formulas[0]) }, colores));
       } else if (tipo === 'colorScale') {
         var cols = (regla.match(/<color [^>]*rgb="([0-9A-Fa-f]{6,8})"/g) || []).map(function (c) { return '#' + c.match(/rgb="([0-9A-Fa-f]{6,8})"/)[1].slice(-6).toLowerCase(); });
         if (cols.length >= 2) {
@@ -52833,6 +52842,7 @@ function reglasCondBasicasExcel(nombre) {
     else if (rg.type === 'empty') cuerpo = '<cfRule type="containsBlanks" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml('LEN(TRIM(' + primera + '))=0') + '</formula></cfRule>';
     else if (rg.type === 'notempty') cuerpo = '<cfRule type="notContainsBlanks" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml('LEN(TRIM(' + primera + '))>0') + '</formula></cfRule>';
     else if (rg.type === 'formula' && v.trim()) cuerpo = '<cfRule type="expression" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml(formulaParaExcel(v.trim().replace(/^=/, ''))) + '</formula></cfRule>';
+    else if (rg.type === 'alterno') { var fx34 = x34FormulaExcel(rg); if (fx34) cuerpo = '<cfRule type="expression" dxfId="' + k + '" priority="' + (prio++) + '"><formula>' + escXml(fx34) + '</formula></cfRule>'; }
     var stop = rg.detener ? ' stopIfTrue="1"' : '', num = function (x) { return /^-?\d+([.,]\d+)?$/.test(String(x || '').trim()) ? String(x).trim().replace(',', '.') : '0'; };
     var txtL = '"' + v.replace(/"/g, '""') + '"';
     if (rg.type === 'between' || rg.type === 'notbetween') cuerpo = '<cfRule type="cellIs" dxfId="' + k + '" priority="' + (prio++) + '" operator="' + rg.type.replace('notbetween', 'notBetween') + '"><formula>' + num(v) + '</formula><formula>' + num(rg.value2) + '</formula></cfRule>';
@@ -56430,7 +56440,7 @@ function cargarListaMatrices() {
         if (vistos[doc.id]) return;
         vistos[doc.id] = true;
         var data = doc.data();
-        if (data.enPapelera) return;
+        if (data.enPapelera || x38Ocultar(doc.id, data)) return;
         items.push({ id: doc.id, name: data.name || '(sin nombre)', mine: idx === 0, updatedAt: data.updatedAt || 0 });
       });
     });
@@ -56515,6 +56525,12 @@ function abrirMatrizDirecto(id, name) {
       if (libroAbierto.tipo === 'nube' && libroAbierto.id === id) { currentMatrizId = id; lbDejarEnBlanco(); }
       return;
     }
+    if (typeof accesoVencido === 'function' && accesoVencido(doc.data())) {
+      if (libroAbierto.tipo === 'nube' && libroAbierto.id === id) { currentMatrizId = id; lbDejarEnBlanco(); }
+      document.getElementById('matricesOverlay').classList.remove('show');
+      x38AvisarVencido(doc.data(), false);
+      return;
+    }
     if (typeof nubeFirmaPrincipal === 'function') nubeSync.firmaPrincipal = nubeFirmaPrincipal(doc.data());
     if (typeof nubeEstReiniciar === 'function') nubeEstReiniciar(doc.data());
     return resolverAdjuntos(doc.data(), id).then(function (datos) { return { doc: doc, datos: datos }; });
@@ -56532,6 +56548,9 @@ function abrirMatrizDirecto(id, name) {
       if (papeleraVigilarAbierto(docSnap.data(), id)) return;
       nubeAplicarPrincipal(docSnap.data(), id, name);
     });
+  }).catch(function (e) {
+    if (e && e.code === 'permission-denied') aviso('🔒 No tenés acceso a «' + name + '» (puede que haya vencido o que te lo quitaran).');
+    else aviso('No se pudo abrir: ' + ((e && e.message) || e));
   });
 }
 function borrarMatrizNube(id) {
@@ -59089,6 +59108,7 @@ var RB_MAPA = {};
   m('inicio', 'btnTemas btnRellenarAbajo btnRellenarDerecha btnRellenarArriba btnRellenarIzquierda btnUndo btnHistorialDeshacer btnRedo btnCut btnCopy btnPaste btnPasteEspecial btnClear btnBuscarReemplazar btnBuscarGlobal btnMultiSel btnBold btnItalic btnUnderline btnStrike btnCurrency btnPercent btnFormat btnFillColor btnFontColor btnMerge btnEstilosCelda btnPincel btnTextoAvanzado btnAltoFila btnCondFormat btnCondAvanzado btnIrA btnIrAEspecial');
   m('insertar', 'btnFilasColumnas btnAddRow btnDelRow btnAddCol btnInsertarTabla btnChart btnEditarGrafico btnFormas btnImagen btnDashboard btnComparativoMensual btnTablaDinamica btnSegmentadores');
   m('insertar', 'btnTablaFormato btnTablaFila btnSmartArt');
+  m('inicio', 'btnColoresAlternos');
   m('revisar', 'btnAccesibilidad btnInspDoc btnPanelComentarios btnCompararLibros btnRangosPermitidos');
   m('vista', 'btnDisenoPagina btnSaltoPagina btnFondoHoja btnZoomSel btnZoom100 btnCuadricula btnEncabezados btnEnfoque btnDividir');
   m('archivo', 'btnSello btnVersiones');
@@ -63295,6 +63315,620 @@ function aplicarLimpieza(z, S, claves) {
   var c2 = document.getElementById('cmLimpieza'); if (c2) c2.addEventListener('click', function () { if (typeof ocultarMenuContextual === 'function') ocultarMenuContextual(); abrirLimpiezaDatos(); });
 })();
 
+// ══════════════════════════════════════════════
+// GOOGLE SHEETS (sexta tanda) · 1) Colores alternos
+// Formato ▸ Colores alternos: las filas de un rango se pintan con dos colores
+// que se alternan, con un color para el encabezado y otro para el pie. Se
+// guarda como reglas de formato condicional (tipo "alterno", sin fórmula que
+// calcular): se mueven solas al insertar o borrar filas, siguen alternando al
+// ordenar y viajan a Excel como reglas con FILA() (al volver se reconocen).
+// ══════════════════════════════════════════════
+var X34_ESTILOS = [
+  ['Gris', '#bdbdbd', '#000000', '#ffffff', '#f3f3f3', '#dedede'],
+  ['Verde', '#217346', '#ffffff', '#ffffff', '#e8f5e0', '#cce9ae'],
+  ['Azul', '#4285f4', '#ffffff', '#ffffff', '#e8f0fe', '#c6dafc'],
+  ['Turquesa', '#46bdc6', '#ffffff', '#ffffff', '#ddf2f4', '#b2e2e6'],
+  ['Amarillo', '#ffd966', '#000000', '#ffffff', '#fff2cc', '#ffe599'],
+  ['Naranja', '#f6b26b', '#000000', '#ffffff', '#fce8d5', '#f9cb9c'],
+  ['Rojo', '#e06666', '#ffffff', '#ffffff', '#fce4e4', '#f4cccc'],
+  ['Morado', '#8e7cc3', '#ffffff', '#ffffff', '#ece8f6', '#d9d2e9']
+];
+function x34Limites(rule) {
+  var p = String(rule.range || '').toUpperCase().split(':'), a = x7PosDeId(p[0]), b = x7PosDeId(p[1] || p[0]);
+  if (!a || !b) return null;
+  return { r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r), c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c) };
+}
+// ¿Esta celda es de la parte (encabezado, filas 1/2, pie) que pinta la regla?
+function x34ParteAlterna(rule, id) {
+  var L = x34Limites(rule), q = x7PosDeId(id);
+  if (!L || !q || q.r < L.r1 || q.r > L.r2 || q.c < L.c1 || q.c > L.c2) return false;
+  if (rule.parte === 'enc') return q.r === L.r1;
+  if (rule.parte === 'pie') return q.r === L.r2 && L.r2 > L.r1;
+  var ini = L.r1 + (rule.conEnc ? 1 : 0), fin = L.r2 - (rule.conPie ? 1 : 0);
+  if (q.r < ini || q.r > fin) return false;
+  return ((q.r - ini) % 2 === 0) === (rule.parte === 'a');
+}
+// En Excel: una regla con fórmula (FILA() contra la primera y la última fila, con $ para que Excel las corra al insertar)
+function x34FormulaExcel(rule) {
+  var L = x34Limites(rule); if (!L) return '';
+  var col = '$' + colLetter(L.c1) + '$', fila = function (r) { return 'ROW(' + col + (r + 1) + ')'; };
+  if (rule.parte === 'enc') return 'ROW()=' + fila(L.r1);
+  if (rule.parte === 'pie') return 'ROW()=' + fila(L.r2);
+  var ini = L.r1 + (rule.conEnc ? 1 : 0), fin = L.r2 - (rule.conPie ? 1 : 0);
+  return 'AND(ROW()>=' + fila(ini) + ',ROW()<=' + fila(fin) + ',MOD(ROW()-' + fila(ini) + ',2)=' + (rule.parte === 'a' ? 0 : 1) + ')';
+}
+// Al abrir un Excel: las reglas que escribimos nosotros vuelven a ser colores alternos
+function x34DesdeExcel(f, rango) {
+  var t = String(f || '').replace(/\s+/g, '').toUpperCase(), L = x34Limites({ range: rango }), m;
+  if (!L) return null;
+  var R = 'ROW\\(\\$?[A-Z]{1,3}\\$?(\\d+)\\)';
+  if ((m = new RegExp('^ROW\\(\\)=' + R + '$').exec(t))) {
+    var r = +m[1] - 1;
+    if (r === L.r1) return { range: rango, type: 'alterno', parte: 'enc', conEnc: true, value: '' };
+    if (r === L.r2) return { range: rango, type: 'alterno', parte: 'pie', conPie: true, value: '' };
+    return null;
+  }
+  if ((m = new RegExp('^AND\\(ROW\\(\\)>=' + R + ',ROW\\(\\)<=' + R + ',MOD\\(ROW\\(\\)-' + R + ',2\\)=([01])\\)$').exec(t))) {
+    var ini = +m[1] - 1, fin = +m[2] - 1;
+    if (+m[3] - 1 !== ini || ini < L.r1 || ini > L.r1 + 1 || fin > L.r2 || fin < L.r2 - 1) return null;
+    return { range: rango, type: 'alterno', parte: m[4] === '0' ? 'a' : 'b', conEnc: ini > L.r1, conPie: fin < L.r2, value: '' };
+  }
+  return null;
+}
+function x34Rango(L) { return cellId(L.r1, L.c1) + ':' + cellId(L.r2, L.c2); }
+function x34SeCruzan(A, B) { return A && B && !(A.r2 < B.r1 || A.r1 > B.r2 || A.c2 < B.c1 || A.c1 > B.c2); }
+// Pone (o cambia) los colores alternos de un rango. colores: { enc, encTexto, a, b, pie }
+function x34Aplicar(hoja, rango, opc) {
+  var L = x34Limites({ range: rango }); if (!L) return false;
+  var lista = sheetCondFormats[hoja] || (sheetCondFormats[hoja] = []);
+  x34QuitarDe(lista, L);
+  var r = x34Rango(L), base = { range: r, type: 'alterno', value: '', conEnc: !!opc.enc, conPie: !!opc.pie };
+  // Se agregan al principio: así cualquier otra regla condicional de la hoja tiene más prioridad
+  var nuevas = [Object.assign({}, base, { parte: 'a', bgColor: opc.a }), Object.assign({}, base, { parte: 'b', bgColor: opc.b })];
+  if (opc.pie) nuevas.push(Object.assign({}, base, { parte: 'pie', bgColor: opc.colPie }));
+  if (opc.enc) nuevas.push(Object.assign({}, base, { parte: 'enc', bgColor: opc.colEnc, textColor: opc.encTexto, bold: true }));
+  Array.prototype.unshift.apply(lista, nuevas);
+  return true;
+}
+function x34QuitarDe(lista, L) {
+  var n = 0;
+  for (var i = lista.length - 1; i >= 0; i--) if (lista[i].type === 'alterno' && x34SeCruzan(x34Limites(lista[i]), L)) { lista.splice(i, 1); n++; }
+  return n;
+}
+function x34Actuales(hoja, L) {
+  var lista = sheetCondFormats[hoja] || [], o = null;
+  lista.forEach(function (rg) {
+    if (rg.type !== 'alterno' || !x34SeCruzan(x34Limites(rg), L)) return;
+    o = o || { range: rg.range, enc: !!rg.conEnc, pie: !!rg.conPie };
+    if (rg.parte === 'enc') { o.colEnc = rg.bgColor; o.encTexto = rg.textColor; }
+    if (rg.parte === 'pie') o.colPie = rg.bgColor;
+    if (rg.parte === 'a') o.a = rg.bgColor;
+    if (rg.parte === 'b') o.b = rg.bgColor;
+  });
+  return o;
+}
+function abrirColoresAlternos() {
+  var b = currentRangeBounds(), L;
+  if (b && b.isMulti) L = { r1: b.minR, r2: b.maxR, c1: b.minC, c2: b.maxC };
+  else { var pos = celdaActualRC(); L = regionRC(pos.r, pos.c) || { r1: pos.r, r2: pos.r, c1: pos.c, c2: pos.c }; }
+  var ya = x34Actuales(activeSheet, L);
+  if (ya) L = x34Limites(ya);
+  var E = X34_ESTILOS[0];
+  var o = ya ? Object.assign({ colEnc: E[1], encTexto: E[2], a: E[3], b: E[4], colPie: E[5] }, ya) : { enc: true, pie: false, colEnc: E[1], encTexto: E[2], a: E[3], b: E[4], colPie: E[5] };
+  var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+  var html = '<div class="x34Fila"><label>Rango <input id="x34Rango" value="' + esc(x34Rango(L)) + '" style="width:120px"></label></div>' +
+    '<div class="x34Fila"><label><input type="checkbox" id="x34Enc"' + (o.enc ? ' checked' : '') + '> Encabezado</label> <label><input type="checkbox" id="x34Pie"' + (o.pie ? ' checked' : '') + '> Pie</label></div>' +
+    '<div class="x34Sub">Estilos</div><div class="x34Estilos">' + X34_ESTILOS.map(function (e, i) {
+      return '<button type="button" class="x34Estilo" data-i="' + i + '" title="' + e[0] + '"><i style="background:' + e[1] + '"></i><i style="background:' + e[3] + '"></i><i style="background:' + e[4] + '"></i></button>';
+    }).join('') + '</div>' +
+    '<div class="x34Sub">Personalizado</div><div class="x34Colores">' +
+    [['x34CEnc', 'Encabezado', o.colEnc], ['x34CA', 'Color 1', o.a], ['x34CB', 'Color 2', o.b], ['x34CPie', 'Pie', o.colPie]].map(function (c) {
+      return '<label>' + c[1] + '<input type="color" id="' + c[0] + '" value="' + esc(c[2] || '#ffffff') + '"></label>';
+    }).join('') + '</div><div class="x34Vista" id="x34Vista"></div>';
+  abrirPanel('🦓 Colores alternos', html, [
+    { texto: 'Quitar colores alternos', accion: function () {
+      var L2 = x34Limites({ range: document.getElementById('x34Rango').value });
+      if (!L2) { alert('Rango inválido. Ej: A1:D20'); return false; }
+      snapshot(); var n = x34QuitarDe(sheetCondFormats[activeSheet] || [], L2);
+      renderAllCells(); autoSave(); aviso(n ? '🦓 Colores alternos quitados' : 'Ese rango no tenía colores alternos');
+    } },
+    { texto: 'Cancelar' },
+    { texto: 'Listo', ok: true, accion: function () {
+      var r = document.getElementById('x34Rango').value.trim();
+      if (!x34Limites({ range: r })) { alert('Rango inválido. Ej: A1:D20'); return false; }
+      snapshot();
+      x34Aplicar(activeSheet, r, x34LeerOpciones());
+      renderAllCells(); autoSave(); aviso('🦓 Colores alternos listos');
+    } }
+  ]);
+  var textoEnc = o.encTexto || '#000000';
+  window.x34LeerOpciones = function () {
+    var g = function (id) { return document.getElementById(id); };
+    return { enc: g('x34Enc').checked, pie: g('x34Pie').checked, colEnc: g('x34CEnc').value, encTexto: textoEnc, a: g('x34CA').value, b: g('x34CB').value, colPie: g('x34CPie').value };
+  };
+  var vista = function () {
+    var op = x34LeerOpciones(), filas = [];
+    if (op.enc) filas.push('<div style="background:' + op.colEnc + ';color:' + op.encTexto + ';font-weight:700">Encabezado</div>');
+    for (var i = 0; i < 4; i++) filas.push('<div style="background:' + (i % 2 ? op.b : op.a) + '">Fila ' + (i + 1) + '</div>');
+    if (op.pie) filas.push('<div style="background:' + op.colPie + '">Pie</div>');
+    document.getElementById('x34Vista').innerHTML = filas.join('');
+  };
+  document.querySelectorAll('.x34Estilo').forEach(function (bt) {
+    bt.addEventListener('click', function () {
+      var e = X34_ESTILOS[+bt.getAttribute('data-i')];
+      document.getElementById('x34CEnc').value = e[1]; textoEnc = e[2];
+      document.getElementById('x34CA').value = e[3]; document.getElementById('x34CB').value = e[4]; document.getElementById('x34CPie').value = e[5];
+      vista();
+    });
+  });
+  ['x34Enc', 'x34Pie', 'x34CEnc', 'x34CA', 'x34CB', 'x34CPie'].forEach(function (id) { document.getElementById(id).addEventListener('input', vista); document.getElementById(id).addEventListener('change', vista); });
+  vista();
+}
+(function () {
+  var b = document.getElementById('btnColoresAlternos'); if (b) b.addEventListener('click', abrirColoresAlternos);
+  var st = document.createElement('style');
+  st.textContent = '.x34Fila{margin:6px 0;font-size:13px}.x34Fila label{margin-right:12px}.x34Sub{font-weight:700;font-size:12px;margin:10px 0 4px;color:#3d5f22}' +
+    '.x34Estilos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.x34Estilo{display:flex;flex-direction:column;padding:3px;border:1.5px solid #cce9ae;border-radius:6px;background:#fff;cursor:pointer}' +
+    '.x34Estilo i{display:block;height:8px}.x34Colores{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;font-size:12px}.x34Colores label{display:flex;justify-content:space-between;align-items:center}' +
+    '.x34Vista{margin-top:10px;border:1px solid #ddd;border-radius:6px;overflow:hidden;font-size:12px}.x34Vista div{padding:3px 8px}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '🦓 Colores alternos': '🦓 Alternating colors', 'Colores alternos': 'Alternating colors', 'Quitar colores alternos': 'Remove alternating colors', '🦓 Colores alternos listos': '🦓 Alternating colors applied', '🦓 Colores alternos quitados': '🦓 Alternating colors removed' });
+
+// ══════════════════════════════════════════════
+// GOOGLE SHEETS (sexta tanda) · 2) Relleno inteligente
+// Como el Smart Fill de Google Sheets: al escribir a mano dos ejemplos seguidos en
+// una columna (el nombre sacado de "Juan Pérez", el correo armado con nombre y
+// dominio…), si el patrón sirve, aparece una tarjeta que ofrece completar las
+// filas de abajo. Aceptar (o Ctrl+Enter) las llena; Esc o ✕ la cierra. Usa el
+// mismo reconocedor de patrones que "⚡ Relleno rápido". Se apaga con
+// localStorage kcn_relleno_inteligente = '0' (o "No sugerir más" en la tarjeta).
+// ══════════════════════════════════════════════
+var x35 = { apagado: false, sug: null, ignorar: {} };
+try { x35.apagado = localStorage.getItem('kcn_relleno_inteligente') === '0'; } catch (e) {}
+function x35Vacio(v) { return v === undefined || v === null || String(v).trim() === ''; }
+function x35Revisar(hoja, id) {
+  x35Ocultar();
+  if (x35.apagado || hoja !== activeSheet || (sheetProtegida && sheetProtegida[hoja])) return null;
+  var d = sheetData[hoja] || {}, p = x7PosDeId(id); if (!p) return null;
+  var v = d[id];
+  if (typeof v !== 'string' || x35Vacio(v) || v.charAt(0) === '=') return null;
+  // Los ejemplos: la celda escrita y las de arriba, seguidas y escritas a mano
+  var ej = [];
+  for (var r = p.r; r >= 0 && ej.length < 20; r--) { var x = d[cellId(r, p.c)]; if (typeof x !== 'string' || x35Vacio(x) || x.charAt(0) === '=') break; ej.unshift(r); }
+  // La primera fila de la tabla es el título de la columna: no es un ejemplo ("Nombre completo" → "Nombre" no cuenta)
+  var reg = regionRC(p.r, p.c);
+  if (reg && ej.length && ej[0] === reg.r1 && reg.r2 > reg.r1) ej.shift();
+  if (ej.length < 2) return null;
+  var patron = inferirPatronRelleno(ej, p.c);
+  while (!patron && ej.length > 2) { ej.shift(); patron = inferirPatronRelleno(ej, p.c); }
+  if (!patron) return null;
+  var clave = hoja + '|' + p.c + '|' + JSON.stringify(patron);
+  if (x35.ignorar[clave]) return null;
+  var cols = [patron.colA].concat(patron.colB !== undefined ? [patron.colB] : []), filas = [], vals = [];
+  for (var r2 = p.r + 1; filas.length < 20000; r2++) {
+    if (cols.some(function (c) { return x35Vacio(d[cellId(r2, c)]); })) break;
+    if (!x35Vacio(d[cellId(r2, p.c)])) break;
+    var nv = aplicarPatronRelleno(patron, r2);
+    if (nv === '') break;
+    filas.push(r2); vals.push(nv);
+  }
+  if (!filas.length) return null;
+  x35.sug = { hoja: hoja, c: p.c, filas: filas, vals: vals, clave: clave, id: id };
+  x35Mostrar();
+  return x35.sug;
+}
+function x35Mostrar() {
+  var S = x35.sug; if (!S) return;
+  var t = document.getElementById('x35Tarjeta');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'x35Tarjeta'; t.setAttribute('role', 'dialog');
+    document.body.appendChild(t);
+    t.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    t.addEventListener('click', function (e) {
+      var bt0 = e.target && e.target.closest ? e.target.closest('[data-a]') : null, a = bt0 ? bt0.getAttribute('data-a') : null;
+      if (a === 'si') x35Aceptar();
+      else if (a === 'no') x35Ocultar();
+      else if (a === 'nunca') { x35.apagado = true; try { localStorage.setItem('kcn_relleno_inteligente', '0'); } catch (e2) {} x35Ocultar(); aviso('Relleno inteligente apagado'); }
+    });
+  }
+  var esc = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  t.innerHTML = '<div class="x35Tit">✨ Relleno inteligente</div><div class="x35Txt">¿Completar ' + S.filas.length + ' fila' + (S.filas.length === 1 ? '' : 's') + ' de la columna ' + colLetter(S.c) + '?</div>' +
+    '<div class="x35Vista">' + S.vals.slice(0, 3).map(function (v) { return '<div>' + esc(v) + '</div>'; }).join('') + (S.vals.length > 3 ? '<div>…</div>' : '') + '</div>' +
+    '<div class="x35Bot"><button type="button" data-a="si" class="ok" title="Ctrl+Enter">Aceptar</button><button type="button" data-a="no" title="Esc">✕</button></div>' +
+    '<div class="x35Nunca"><a href="#" data-a="nunca" onclick="return false">No sugerir más</a></div>';
+  var el = document.getElementById('cell_' + S.id), R = el ? el.getBoundingClientRect() : { left: 20, bottom: 120 };
+  t.style.left = Math.max(6, Math.min(window.innerWidth - 250, R.left)) + 'px';
+  t.style.top = Math.max(6, Math.min(window.innerHeight - 170, R.bottom + 4)) + 'px';
+  t.classList.add('show');
+}
+function x35Ocultar() { x35.sug = null; var t = document.getElementById('x35Tarjeta'); if (t) t.classList.remove('show'); }
+function x35Aceptar() {
+  var S = x35.sug; if (!S) return 0;
+  x35Ocultar();
+  if (S.hoja !== activeSheet) return 0;
+  // La celda que quedó en edición (la de abajo del último ejemplo) se suelta antes: si no, al perder el foco se guardaría vacía
+  var ae = document.activeElement; if (ae && ae.classList && ae.classList.contains('cell')) ae.blur();
+  snapshot();
+  var d = sheetData[S.hoja] || (sheetData[S.hoja] = {});
+  S.filas.forEach(function (r, i) { var k = cellId(r, S.c); d[k] = S.vals[i]; try { marcarCeldaSucia(S.hoja, k); } catch (e) {} });
+  if (typeof cacheCalculo !== 'undefined') cacheCalculo = null;
+  buildTable(); autoSave();
+  aviso('✨ ' + S.filas.length + ' fila' + (S.filas.length === 1 ? '' : 's') + ' completada' + (S.filas.length === 1 ? '' : 's'));
+  return S.filas.length;
+}
+(function () {
+  var oC = commitCell;
+  commitCell = function (el) {
+    var id = el && el.dataset && el.dataset.id, h = activeSheet, antes = id && sheetData[h] ? sheetData[h][id] : undefined;
+    var r = oC.apply(this, arguments);
+    if (id && !x35.apagado) { var ahora = sheetData[h] ? sheetData[h][id] : undefined; if (ahora !== antes) setTimeout(function () { try { x35Revisar(h, id); } catch (e) {} }, 0); }
+    return r;
+  };
+  document.addEventListener('keydown', function (e) {
+    if (!x35.sug) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopImmediatePropagation(); x35Aceptar(); }
+    else if (e.key === 'Escape') { x35Ocultar(); }
+  }, true);
+  document.addEventListener('mousedown', function (e) { var t = document.getElementById('x35Tarjeta'); if (x35.sug && !(t && t.contains(e.target))) x35Ocultar(); }, true);
+  var st = document.createElement('style');
+  st.textContent = '#x35Tarjeta{position:fixed;z-index:9000;display:none;width:240px;background:#fff;border:1.5px solid #cce9ae;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:10px 12px;font-size:12.5px}' +
+    '#x35Tarjeta.show{display:block}.x35Tit{font-weight:700;color:#217346;margin-bottom:3px}.x35Vista{margin:6px 0;padding:4px 6px;background:#f4fbec;border-radius:6px;color:#555;max-height:70px;overflow:hidden}' +
+    '.x35Bot{display:flex;gap:6px;justify-content:flex-end}.x35Bot button{padding:5px 10px;border-radius:6px;border:1px solid #cce9ae;background:#fff;cursor:pointer}.x35Bot button.ok{background:#217346;color:#fff;border-color:#217346}' +
+    '.x35Nunca{text-align:right;margin-top:4px;font-size:11px}.x35Nunca a{color:#888}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '✨ Relleno inteligente': '✨ Smart fill', 'No sugerir más': "Don't suggest again", 'Relleno inteligente apagado': 'Smart fill turned off' });
+
+// ══════════════════════════════════════════════
+// GOOGLE SHEETS (sexta tanda) · 3) Sugerencia "Convertir en tabla"
+// Al seleccionar unos datos con títulos arriba (al menos 2 columnas y 2 filas de
+// datos) que todavía no son una tabla, aparece una tarjeta que ofrece convertirlos
+// (abre "📋 Dar formato como tabla" con ese rango). ✕ no la vuelve a mostrar para
+// ese rango; "No sugerir más" la apaga (kcn_sugerir_tabla = '0').
+// ══════════════════════════════════════════════
+var x36 = { apagado: false, timer: null, ignorar: {}, clave: '' };
+try { x36.apagado = localStorage.getItem('kcn_sugerir_tabla') === '0'; } catch (e) {}
+function x36Candidata() {
+  if (x36.apagado || typeof currentRangeBounds !== 'function') return null;
+  var b = currentRangeBounds();
+  if (!b || !b.isMulti || (typeof multiSelRanges !== 'undefined' && multiSelRanges.length)) return null;
+  if (b.maxR - b.minR < 2 || b.maxC - b.minC < 1) return null;
+  var g = regionActualDeDatos(b.minR, b.minC);
+  if (!g || g.minR !== b.minR || g.maxR !== b.maxR || g.minC !== b.minC || g.maxC !== b.maxC) return null;
+  for (var c = b.minC; c <= b.maxC; c++) if (tablaEnCelda(b.minR, c) || tablaEnCelda(b.maxR, c)) return null;
+  var vistos = {};
+  for (var c2 = b.minC; c2 <= b.maxC; c2++) {
+    var t = String(computeValueEnHoja(activeSheet, cellId(b.minR, c2)) || '').trim(), k = t.toLowerCase();
+    if (!t || !isNaN(parseFloat(limpiaNum(t))) || vistos[k]) return null;
+    vistos[k] = 1;
+  }
+  var rango = cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC), clave = activeSheet + '!' + rango;
+  if (x36.ignorar[clave]) return null;
+  return { rango: rango, clave: clave, b: b };
+}
+function x36Revisar() {
+  var C = null; try { C = x36Candidata(); } catch (e) {}
+  if (!C) { x36Ocultar(); return null; }
+  var t = document.getElementById('x36Tarjeta');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'x36Tarjeta'; t.setAttribute('role', 'dialog');
+    document.body.appendChild(t);
+    t.addEventListener('click', function (e) {
+      var bt0 = e.target && e.target.closest ? e.target.closest('[data-a]') : null, a = bt0 ? bt0.getAttribute('data-a') : null;
+      if (a === 'si') { x36Ocultar(); var bt = document.getElementById('btnTablaFormato'); if (bt) bt.click(); }
+      else if (a === 'no') { x36.ignorar[x36.clave] = 1; x36Ocultar(); }
+      else if (a === 'nunca') { x36.apagado = true; try { localStorage.setItem('kcn_sugerir_tabla', '0'); } catch (e2) {} x36Ocultar(); aviso('Ya no se sugiere convertir en tabla'); }
+    });
+  }
+  x36.clave = C.clave;
+  t.innerHTML = '<div class="x36Txt"><b>▦ ¿Convertir en tabla?</b><br><small>' + C.rango + ': filtros, estilo y fórmulas como =SUMA(Tabla1[Monto])</small></div>' +
+    '<div class="x36Bot"><button type="button" data-a="si" class="ok">Convertir</button><button type="button" data-a="no" title="No para este rango">✕</button></div>' +
+    '<div class="x36Nunca"><a href="#" data-a="nunca" onclick="return false">No sugerir más</a></div>';
+  var el = document.getElementById('cell_' + cellId(C.b.maxR, C.b.maxC)), R = el ? el.getBoundingClientRect() : null;
+  var x = R ? R.right - 230 : window.innerWidth - 250, y = R ? R.bottom + 6 : window.innerHeight - 120;
+  t.style.left = Math.max(6, Math.min(window.innerWidth - 240, x)) + 'px';
+  t.style.top = Math.max(6, Math.min(window.innerHeight - 110, y)) + 'px';
+  t.classList.add('show');
+  return C;
+}
+function x36Ocultar() { var t = document.getElementById('x36Tarjeta'); if (t) t.classList.remove('show'); }
+(function () {
+  var oH = highlightRange;
+  highlightRange = function () {
+    var r = oH.apply(this, arguments);
+    if (!x36.apagado) { clearTimeout(x36.timer); x36.timer = setTimeout(x36Revisar, 500); }
+    return r;
+  };
+  document.addEventListener('mousedown', function (e) { var t = document.getElementById('x36Tarjeta'); if (t && t.classList.contains('show') && !t.contains(e.target)) x36Ocultar(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') x36Ocultar(); }, true);
+  var st = document.createElement('style');
+  st.textContent = '#x36Tarjeta{position:fixed;z-index:8999;display:none;width:230px;background:#fff;border:1.5px solid #cce9ae;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:9px 11px;font-size:12.5px}' +
+    '#x36Tarjeta.show{display:block}.x36Txt small{color:#666}.x36Bot{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.x36Bot button{padding:5px 10px;border-radius:6px;border:1px solid #cce9ae;background:#fff;cursor:pointer}' +
+    '.x36Bot button.ok{background:#217346;color:#fff;border-color:#217346}.x36Nunca{text-align:right;margin-top:3px;font-size:11px}.x36Nunca a{color:#888}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '▦ ¿Convertir en tabla?': '▦ Convert to table?', 'Convertir': 'Convert', 'Ya no se sugiere convertir en tabla': 'Table suggestions turned off' });
+
+// ── Sheets 6.4: al pegar texto con comas o punto y coma en una sola columna, ofrecer dividirlo (como «Dividir texto en columnas» de Google Sheets) ──
+var x37 = { apagado: false, ult: null };
+try { x37.apagado = localStorage.getItem('kcn_dividir_pegar') === '0'; } catch (e) {}
+var X37_SEPS = [[',', 'Coma ( , )'], [';', 'Punto y coma ( ; )'], ['|', 'Barra ( | )'], [' ', 'Espacio']];
+function x37Detectar(lineas) {
+  var llenas = lineas.filter(function (l) { return String(l).trim() !== ''; });
+  if (!llenas.length) return null;
+  var mejor = null;
+  X37_SEPS.forEach(function (s) {
+    if (mejor) return;
+    var cuentas = {}, ok = llenas.every(function (l) { var p = dividirTexto(l.trim(), s[0], s[0] === ' ', '"'); cuentas[p.length] = (cuentas[p.length] || 0) + 1; return p.length >= (llenas.length === 1 ? 3 : 2); });
+    if (!ok) return;
+    // "1,50" o "2.500,75" son números con coma decimal, no listas
+    if (s[0] === ',' && llenas.every(function (l) { return /^[\s\d.,₡$+\-]+$/.test(l); })) return;
+    // con espacios solo si todas las líneas dan la misma cantidad de partes
+    if (s[0] === ' ' && Object.keys(cuentas).length > 1) return;
+    mejor = s[0];
+  });
+  return mejor;
+}
+function x37Partes(v, sep) { return dividirTexto(String(v), sep, sep === ' ', '"').map(function (x) { return String(x).trim(); }); }
+function x37Revisar(hoja, id, texto) {
+  if (x37.apagado || hoja !== activeSheet || texto.indexOf('\t') >= 0) return null;
+  var lineas = texto.replace(/\r/g, '').split('\n'); if (lineas.length > 1 && lineas[lineas.length - 1] === '') lineas.pop();
+  if (lineas.length > 5000) return null;
+  var p0 = x7PosDeId(id), d = sheetData[hoja] || {};
+  // solo si el pegado de verdad quedó en la hoja (no estaba protegida, etc.)
+  for (var i = 0; i < lineas.length; i++) { var v = d[cellId(p0.r + i, p0.c)]; if (lineas[i] !== '' && String(v === undefined ? '' : v) !== lineas[i]) return null; }
+  var sep = x37Detectar(lineas);
+  if (!sep) return null;
+  x37.ult = { hoja: hoja, r1: p0.r, r2: p0.r + lineas.length - 1, c: p0.c, sep: sep };
+  x37Mostrar();
+  return x37.ult;
+}
+function x37Mostrar() {
+  var U = x37.ult, t = document.getElementById('x37Tarjeta');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'x37Tarjeta'; t.setAttribute('role', 'dialog');
+    document.body.appendChild(t);
+    t.addEventListener('click', function (e) {
+      var bt0 = e.target && e.target.closest ? e.target.closest('[data-a]') : null, a = bt0 ? bt0.getAttribute('data-a') : null;
+      if (a === 'si') x37Dividir();
+      else if (a === 'no') x37Ocultar();
+      else if (a === 'mas') { var u = x37.ult; x37Ocultar(); if (u) { seleccionarRangoPorCodigo(u.r1, u.c, u.r2, u.c); abrirTextoEnColumnas(); var sel = document.getElementById('tcDelim'); if (sel && [',', ';', ' '].indexOf(u.sep) >= 0) { sel.value = u.sep; sel.dispatchEvent(new Event('change')); } } }
+      else if (a === 'nunca') { x37.apagado = true; try { localStorage.setItem('kcn_dividir_pegar', '0'); } catch (e2) {} x37Ocultar(); aviso('Ya no se sugiere dividir al pegar'); }
+    });
+    t.addEventListener('change', function (e) { if (e.target && e.target.id === 'x37Sep' && x37.ult) { x37.ult.sep = e.target.value; x37Previa(); } });
+  }
+  var rango = cellId(U.r1, U.c) + (U.r2 > U.r1 ? ':' + cellId(U.r2, U.c) : '');
+  t.innerHTML = '<div class="x37Txt"><b>✂ ¿Dividir en columnas?</b><br><small>' + rango + ' tiene datos separados. Separador: </small>' +
+    '<select id="x37Sep">' + X37_SEPS.map(function (s) { return '<option value="' + escHtml(s[0]) + '"' + (s[0] === U.sep ? ' selected' : '') + '>' + escHtml(s[1]) + '</option>'; }).join('') + '</select></div>' +
+    '<div id="x37Previa"></div>' +
+    '<div class="x37Bot"><a href="#" data-a="mas" onclick="return false">Más opciones…</a><button type="button" data-a="si" class="ok">Dividir</button><button type="button" data-a="no" title="Dejar como está">✕</button></div>' +
+    '<div class="x37Nunca"><a href="#" data-a="nunca" onclick="return false">No sugerir más</a></div>';
+  x37Previa();
+  var el = document.getElementById('cell_' + cellId(Math.min(U.r2, U.r1 + 30), U.c)), R = el ? el.getBoundingClientRect() : null;
+  var x = R ? R.left : window.innerWidth - 270, y = R ? R.bottom + 6 : window.innerHeight - 150;
+  t.style.left = Math.max(6, Math.min(window.innerWidth - 270, x)) + 'px';
+  t.style.top = Math.max(6, Math.min(window.innerHeight - 150, y)) + 'px';
+  t.classList.add('show');
+}
+function x37Previa() {
+  var U = x37.ult, box = document.getElementById('x37Previa'); if (!U || !box) return;
+  var d = sheetData[U.hoja] || {}, out = [];
+  for (var r = U.r1; r <= Math.min(U.r2, U.r1 + 2); r++) { var v = d[cellId(r, U.c)]; if (v !== undefined && v !== '') out.push(x37Partes(v, U.sep).join('  │  ')); }
+  box.textContent = out.join('\n');
+}
+function x37Ocultar() { var t = document.getElementById('x37Tarjeta'); if (t) t.classList.remove('show'); }
+function x37Dividir() {
+  var U = x37.ult; if (!U) return false;
+  x37Ocultar();
+  if (U.hoja !== activeSheet) return false;
+  var d = sheetData[U.hoja] || (sheetData[U.hoja] = {}), filas = [], maxP = 0, pisa = 0;
+  for (var r = U.r1; r <= U.r2; r++) { var v = d[cellId(r, U.c)], p = (v === undefined || v === '' || String(v).charAt(0) === '=') ? null : x37Partes(v, U.sep); filas.push(p); if (p && p.length > maxP) maxP = p.length; }
+  if (maxP < 2) { aviso('Con ese separador el texto no se divide'); return false; }
+  if (U.c + maxP > MAX_COLUMNAS) { aviso('No caben tantas columnas'); return false; }
+  filas.forEach(function (p, i) { if (p) for (var k = 1; k < p.length; k++) if (String(d[cellId(U.r1 + i, U.c + k)] || '') !== '') pisa++; });
+  if (pisa && !confirm('Se van a reemplazar ' + pisa + ' celdas que ya tienen datos a la derecha. ¿Seguir?')) return false;
+  if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('cell')) document.activeElement.blur();
+  snapshot();
+  filas.forEach(function (p, i) {
+    if (!p) return;
+    p.forEach(function (txt, k) { var id = cellId(U.r1 + i, U.c + k); if (txt === '') delete d[id]; else d[id] = txt; if (typeof marcarCeldaSucia === 'function') marcarCeldaSucia(U.hoja, id); });
+  });
+  if (U.c + maxP > COLS) COLS = Math.min(MAX_COLUMNAS, U.c + maxP);
+  buildTable(); autoSave();
+  document.getElementById('saveStatus').textContent = '✂ Texto dividido en ' + maxP + ' columnas';
+  x37.ult = null;
+  return true;
+}
+(function () {
+  document.addEventListener('paste', function (e) {
+    var a = document.activeElement;
+    if (!a || !a.classList || !a.classList.contains('cell') || x37.apagado) return;
+    var cb = e.clipboardData || window.clipboardData, texto = cb ? cb.getData('text') : '';
+    if (!texto) return;
+    var hoja = activeSheet, id = a.dataset.id;
+    setTimeout(function () { try { x37Revisar(hoja, id, texto); } catch (e2) {} }, 0);
+  });
+  document.addEventListener('mousedown', function (e) { var t = document.getElementById('x37Tarjeta'); if (t && t.classList.contains('show') && !t.contains(e.target)) x37Ocultar(); }, true);
+  document.addEventListener('keydown', function (e) { var t = document.getElementById('x37Tarjeta'); if (!t || !t.classList.contains('show') || t.contains(e.target)) return; if (e.key === 'Escape' || e.key.length === 1 && !e.ctrlKey && !e.metaKey || e.key === 'Delete' || e.key === 'Backspace') x37Ocultar(); }, true);
+  var st = document.createElement('style');
+  st.textContent = '#x37Tarjeta{position:fixed;z-index:8999;display:none;width:260px;background:#fff;border:1.5px solid #cce9ae;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:9px 11px;font-size:12.5px}' +
+    '#x37Tarjeta.show{display:block}.x37Txt small{color:#666}#x37Sep{font-size:12px;margin-top:3px}#x37Previa{font-size:11.5px;background:#f6f6f6;border-radius:6px;padding:4px 6px;margin-top:5px;white-space:pre;overflow:hidden;max-height:54px}#x37Previa:empty{display:none}' +
+    '.x37Bot{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}.x37Bot a{margin-right:auto;font-size:11.5px;color:#217346}.x37Bot button{padding:5px 10px;border-radius:6px;border:1px solid #cce9ae;background:#fff;cursor:pointer}' +
+    '.x37Bot button.ok{background:#217346;color:#fff;border-color:#217346}.x37Nunca{text-align:right;margin-top:3px;font-size:11px}.x37Nunca a{color:#888}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '✂ ¿Dividir en columnas?': '✂ Split into columns?', 'Dividir': 'Split', 'Más opciones…': 'More options…', 'No sugerir más': "Don't suggest again", 'Ya no se sugiere dividir al pegar': 'Split suggestions turned off', 'Coma ( , )': 'Comma ( , )', 'Punto y coma ( ; )': 'Semicolon ( ; )', 'Barra ( | )': 'Bar ( | )', 'Espacio': 'Space' });
+// ── Sheets 6.5: acceso que vence al compartir ──
+// El dueño pone "acceso hasta" a cada persona (vence = { correo: milisegundos }, venceMin = el más cercano).
+// Pasada esa fecha la persona ya no abre la matriz (las reglas de Firestore lo frenan; la app además la
+// cierra si la tenía abierta y no la muestra en las listas) y la app del dueño la saca de "compartida con".
+function x38MiCorreo() { return String((currentUser && currentUser.email) || '').toLowerCase(); }
+function x38VenceDe(d, em) { var v = d && d.vence ? (d.vence[String(em || '').toLowerCase()] || d.vence[em]) : 0; return typeof v === 'number' && v > 0 ? v : 0; }
+function accesoVencido(d) {
+  if (!d || !currentUser || !d.ownerId || d.ownerId === currentUser.uid) return false;
+  var v = x38VenceDe(d, x38MiCorreo()) || x38VenceDe(d, currentUser.email);
+  return v > 0 && Date.now() >= v;
+}
+function x38VenceMin(vence) { var m = 0; Object.keys(vence || {}).forEach(function (k) { var v = vence[k]; if (typeof v === 'number' && v > 0 && (!m || v < m)) m = v; }); return m; }
+// "2026-12-31" → fin de ese día en la hora del dispositivo
+function x38FinDelDia(txt) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(txt || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59, 999).getTime() : 0; }
+function x38AFecha(ms) { if (!ms) return ''; var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function x38Texto(ms) { return new Date(ms).toLocaleDateString('es-CR', { day: 'numeric', month: 'long', year: 'numeric' }); }
+// El dueño saca a quienes ya vencieron (sharedWith, roles y vence)
+var x38Limpiando = {};
+function x38Limpiar(id, d) {
+  if (!d || !currentUser || d.ownerId !== currentUser.uid || !d.vence || x38Limpiando[id]) return Promise.resolve(0);
+  var ahora = Date.now(), fuera = Object.keys(d.vence).filter(function (em) { var v = d.vence[em]; return typeof v === 'number' && v > 0 && ahora >= v; });
+  if (!fuera.length) return Promise.resolve(0);
+  x38Limpiando[id] = 1;
+  var resto = {}; Object.keys(d.vence).forEach(function (em) { if (fuera.indexOf(em) === -1) resto[em] = d.vence[em]; });
+  var quitar = [];
+  fuera.forEach(function (em) { (d.sharedWith || []).forEach(function (s) { if (String(s).toLowerCase() === String(em).toLowerCase() && quitar.indexOf(s) === -1) quitar.push(s); }); });
+  var FV = firebase.firestore.FieldValue, FP = firebase.firestore.FieldPath, args = [];
+  if (quitar.length) args.push('sharedWith', FV.arrayRemove.apply(FV, quitar));
+  fuera.forEach(function (em) { args.push(new FP('vence', em), FV.delete()); if (d.roles && d.roles[em] !== undefined) args.push(new FP('roles', em), FV.delete()); });
+  var vm = x38VenceMin(resto); args.push('venceMin', vm ? vm : FV.delete());
+  var ref = firestoreDB.collection('matrices').doc(id);
+  return ref.update.apply(ref, args).then(function () { delete x38Limpiando[id]; return fuera.length; }, function () { delete x38Limpiando[id]; return 0; });
+}
+// En las listas: se esconde lo vencido (invitado) y el dueño limpia de paso
+function x38Ocultar(id, d) {
+  if (!d) return false;
+  if (currentUser && d.ownerId === currentUser.uid) { if (d.venceMin && Date.now() >= d.venceMin) x38Limpiar(id, d); return false; }
+  return accesoVencido(d);
+}
+function x38AvisarVencido(d, cerrado) {
+  var v = x38VenceDe(d, x38MiCorreo());
+  abrirPanel('⏳ Tu acceso venció',
+    '<div class="mcrNota" style="font-size:14px;">' + (cerrado ? 'Se cerró «<b data-no-i18n>' + escHtml((d && d.name) || currentMatrizName || '') + '</b>». ' : '') +
+    'Tu acceso a esta matriz era hasta el <b>' + escHtml(v ? x38Texto(v) : '—') + '</b>. Si todavía la necesitás, pedile a ' + (d && d.ownerEmail ? '<b data-no-i18n>' + escHtml(d.ownerEmail) + '</b>' : 'la persona dueña') + ' que te dé más tiempo.</div>',
+    [{ texto: 'Entendido', ok: true }]);
+}
+var x38Timer = null;
+function x38Programar(d) {
+  clearTimeout(x38Timer); x38Timer = null;
+  if (!d || !currentUser || d.ownerId === currentUser.uid) return;
+  var v = x38VenceDe(d, x38MiCorreo()); if (!v) return;
+  var falta = v - Date.now();
+  if (falta > 2000000000) return; // más de 23 días: se revisa al volver a abrir
+  var id = currentMatrizId;
+  x38Timer = setTimeout(function () {
+    if (currentMatrizId && currentMatrizId === id && libroAbierto && libroAbierto.tipo === 'nube') { lbDejarEnBlanco(); x38AvisarVencido(d, true); }
+  }, Math.max(0, falta) + 500);
+}
+(function () {
+  var oCargar = cargarEstadoDesdeObjeto;
+  cargarEstadoDesdeObjeto = function (obj) {
+    var r = oCargar.apply(this, arguments);
+    try {
+      if (obj && obj.ownerId) {
+        x38Programar(obj);
+        if (currentUser && obj.ownerId === currentUser.uid && obj.venceMin && Date.now() >= obj.venceMin) setTimeout(function () { if (currentMatrizId) x38Limpiar(currentMatrizId, obj); }, 1500);
+      } else { clearTimeout(x38Timer); x38Timer = null; }
+    } catch (e) {}
+    return r;
+  };
+  // Con la matriz abierta: si el dueño pone una fecha que ya pasó, se cierra
+  var oVigilar = papeleraVigilarAbierto;
+  papeleraVigilarAbierto = function (data, id) {
+    if (oVigilar.apply(this, arguments)) return true;
+    if (data && currentMatrizId === id && accesoVencido(data)) { lbDejarEnBlanco(); x38AvisarVencido(data, true); return true; }
+    try { if (data && currentMatrizId === id) x38Programar(data); } catch (e) {}
+    return false;
+  };
+  // Compartir: "Acceso hasta" (opcional)
+  var modal = document.getElementById('shareModal'), st = document.getElementById('shareStatus');
+  if (modal && st) {
+    var cj = document.createElement('div');
+    cj.innerHTML = '<span class="field-label">Acceso hasta <small style="color:#888;">(opcional; vacío = sin fecha)</small></span><input id="shareVence" type="date" style="width:100%;padding:8px;border-radius:9px;border:1px solid #cfe3c4;margin-bottom:8px;font-size:14px;box-sizing:border-box;">';
+    modal.insertBefore(cj, st);
+  }
+  var oAbrirC = abrirCompartir;
+  abrirCompartir = function () { var r = oAbrirC.apply(this, arguments); var v = document.getElementById('shareVence'); if (v) { v.value = ''; v.min = x38AFecha(Date.now()); } return r; };
+  document.getElementById('shareConfirmBtn').addEventListener('click', function () {
+    var email = document.getElementById('shareEmailInput').value.trim().toLowerCase(), id = shareTargetId, ms = x38FinDelDia((document.getElementById('shareVence') || {}).value);
+    if (!email || !id || !currentUser || !ms) return;
+    setTimeout(function () {
+      var ref = firestoreDB.collection('matrices').doc(id);
+      ref.get().then(function (doc) {
+        var d = doc.exists ? doc.data() : null;
+        if (!d || d.ownerId !== currentUser.uid || (d.sharedWith || []).indexOf(email) === -1) return;
+        var vence = Object.assign({}, d.vence || {}); vence[email] = ms;
+        return ref.update(new firebase.firestore.FieldPath('vence', email), ms, 'venceMin', x38VenceMin(vence)).then(function () {
+          var s = document.getElementById('shareStatus'); if (s && /Compartido/.test(s.textContent)) s.textContent += ' hasta el ' + x38Texto(ms);
+        });
+      }).catch(function () {});
+    }, 1800);
+  });
+})();
+Object.assign(I18N_EN, { '⏳ Tu acceso venció': '⏳ Your access expired', 'Entendido': 'OK', 'Acceso hasta': 'Access until', 'Sin fecha': 'No end date' });
+// ── Sheets 6.6: lectores y comentaristas sin descargar, imprimir ni copiar (si el dueño lo elige) ──
+// Se guarda en la matriz (sinDescargar: true); solo el dueño lo cambia. Como en Google Sheets, frena las
+// descargas, el PDF para imprimir, compartir el archivo, guardar una copia y copiar celdas dentro de la
+// app; no puede impedir una foto de la pantalla.
+var x39 = { sinDescargar: false };
+function x39Restringido() { return !!x39.sinDescargar && (rolActual === 'lector' || rolActual === 'comentarista'); }
+function x39Avisar() { aviso('🔒 Quien te compartió esta matriz no permite descargarla, imprimirla ni copiarla'); }
+function x39Pintar() {
+  var on = x39Restringido();
+  document.body.classList.toggle('x39Sin', on);
+  var banda = document.getElementById('bandaRol');
+  if (banda && banda.classList.contains('ver')) {
+    var n = banda.querySelector('.x39Nota');
+    if (on && !n) { n = document.createElement('span'); n.className = 'x39Nota'; n.textContent = ' · 🔒 sin descargar, imprimir ni copiar'; banda.insertBefore(n, banda.querySelector('button')); }
+    else if (!on && n) n.remove();
+  }
+}
+(function () {
+  var oCargar = cargarEstadoDesdeObjeto;
+  cargarEstadoDesdeObjeto = function (obj) {
+    var r = oCargar.apply(this, arguments);
+    try { x39.sinDescargar = !!(obj && obj.ownerId && obj.sinDescargar); setTimeout(x39Pintar, 60); } catch (e) {}
+    return r;
+  };
+  var oVig = papeleraVigilarAbierto;
+  papeleraVigilarAbierto = function (data, id) {
+    var r = oVig.apply(this, arguments);
+    if (!r && data && currentMatrizId === id && !!data.sinDescargar !== x39.sinDescargar) { x39.sinDescargar = !!data.sinDescargar; x39Pintar(); }
+    return r;
+  };
+  var oRol = aplicarRolActual;
+  aplicarRolActual = function () { var r = oRol.apply(this, arguments); try { x39Pintar(); } catch (e) {} return r; };
+  // Descargas: archivos de la app, enlaces de descarga, compartir archivos y abrir datos en otra pestaña
+  var oGuardar = guardarArchivoNativo;
+  guardarArchivoNativo = function () { if (x39Restringido()) { x39Avisar(); return; } return oGuardar.apply(this, arguments); };
+  var oClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (x39Restringido() && this.hasAttribute('download')) { x39Avisar(); return; } return oClick.apply(this, arguments); };
+  var oDisp = EventTarget.prototype.dispatchEvent;
+  EventTarget.prototype.dispatchEvent = function (ev) { if (ev && ev.type === 'click' && this instanceof HTMLAnchorElement && this.hasAttribute('download') && x39Restringido()) { x39Avisar(); return false; } return oDisp.apply(this, arguments); };
+  if (navigator.share) { var oShare = navigator.share.bind(navigator); navigator.share = function (d) { if (x39Restringido() && d && d.files && d.files.length) { x39Avisar(); return Promise.reject(new Error('no permitido')); } return oShare(d); }; }
+  var oOpen = window.open;
+  window.open = function (u) { if (x39Restringido() && /^(data|blob):/i.test(String(u || ''))) { x39Avisar(); return null; } return oOpen.apply(window, arguments); };
+  // Guardar una copia (en el dispositivo o en la nube)
+  ['lbGuardarComo', 'lbGuardarComoDispositivo'].forEach(function (n) {
+    var o = window[n]; if (typeof o !== 'function') return;
+    window[n] = function () { if (x39Restringido()) { x39Avisar(); return Promise.resolve(false); } return o.apply(this, arguments); };
+  });
+  // Copiar
+  var oCopiar = copiarAClipboard;
+  copiarAClipboard = function () { if (x39Restringido()) { x39Avisar(); return; } return oCopiar.apply(this, arguments); };
+  function campoLibre(el) { return el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && el.id !== 'formulaInput'; }
+  ['copy', 'cut'].forEach(function (t) {
+    document.addEventListener(t, function (e) { if (x39Restringido() && !campoLibre(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); x39Avisar(); } }, true);
+  });
+  if (navigator.clipboard) ['writeText', 'write'].forEach(function (n) {
+    var o = navigator.clipboard[n]; if (typeof o !== 'function') return;
+    navigator.clipboard[n] = function () { if (x39Restringido()) { x39Avisar(); return Promise.reject(new Error('no permitido')); } return o.apply(navigator.clipboard, arguments); };
+  });
+  // Imprimir desde el navegador (Ctrl+P)
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && x39Restringido()) { e.preventDefault(); e.stopImmediatePropagation(); x39Avisar(); } }, true);
+  var st = document.createElement('style');
+  st.textContent = 'body.x39Sin .cell,body.x39Sin #formulaInput{-webkit-user-select:none;user-select:none}' +
+    '@media print{body.x39Sin>*{display:none!important}body.x39Sin::after{content:"Esta matriz no se puede imprimir.";display:block;padding:40px;font:16px sans-serif}}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '🔒 Quien te compartió esta matriz no permite descargarla, imprimirla ni copiarla': '🔒 The owner of this workbook does not allow downloading, printing or copying', 'Lectores y comentaristas pueden descargar, imprimir y copiar': 'Viewers and commenters can download, print and copy' });
 Object.assign(I18N_EN, {"🗓 Vista de cronograma":"🗓 Timeline view","📝 Formulario público":"📝 Public form","🔔 Avisos de cambios":"🔔 Change alerts","📌 Asignadas a mí":"📌 Assigned to me","Solo versiones con nombre":"Named versions only","Insertar":"Insert","Lista desplegable":"Dropdown","Casilla":"Checkbox","Enlace":"Link","Hoy":"Today","Ver cronograma":"Show timeline","⬇ Traer respuestas":"⬇ Get responses","Crear y compartir":"Create and share"});
 // ══════════════════════════════════════════════
 // GOOGLE SHEETS (segunda tanda) · nombres para el motor y la biblioteca fx
@@ -65585,15 +66219,29 @@ function abrirPermisos() {
     var d = doc.data() || {}, esDueno = d.ownerId === currentUser.uid, roles = d.roles || {};
     var gente = (d.sharedWith || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
     var html = '<div class="mcrNota">Dueño: <b>' + escHtml(d.ownerEmail || '—') + '</b>' + (esDueno ? ' (vos)' : '') + '. Tu permiso: <b>' + (esDueno ? '👑 Dueño' : NOMBRES_ROL[calcularMiRol(d)]) + '</b>.</div>' +
+      (esDueno ? '<label class="mcrNota" style="display:flex;gap:8px;align-items:center;margin:8px 0;"><input type="checkbox" id="permPuedenDescargar"' + (d.sinDescargar ? '' : ' checked') + '> Lectores y comentaristas pueden descargar, imprimir y copiar</label>' : (d.sinDescargar && calcularMiRol(d) !== 'editor' ? '<div class="mcrNota">🔒 No se puede descargar, imprimir ni copiar.</div>' : '')) +
       (gente.length ? gente.map(function (em) {
         var r = roles[em] || 'editor';
-        return '<div class="permFila"><div><b>' + escHtml(em) + '</b></div>' + (esDueno ? '<select class="mcrI permRol" data-em="' + escHtml(em) + '">' + Object.keys(NOMBRES_ROL).map(function (k) { return '<option value="' + k + '"' + (k === r ? ' selected' : '') + '>' + NOMBRES_ROL[k] + '</option>'; }).join('') + '<option value="quitar">🚫 Quitar acceso</option></select>' : '<span>' + NOMBRES_ROL[r] + '</span>') + '</div>';
+        var vEm = x38VenceDe(d, em), yaV = vEm && Date.now() >= vEm;
+        var notaV = vEm ? '<div class="permVenceNota" style="font-size:11.5px;color:' + (yaV ? '#b91c1c' : '#8a6d00') + ';">' + (yaV ? '⌛ Venció el ' : '⏳ Hasta el ') + escHtml(x38Texto(vEm)) + '</div>' : '';
+        return '<div class="permFila"><div><b>' + escHtml(em) + '</b>' + notaV + '</div>' + (esDueno ? '<select class="mcrI permRol" data-em="' + escHtml(em) + '">' + Object.keys(NOMBRES_ROL).map(function (k) { return '<option value="' + k + '"' + (k === r ? ' selected' : '') + '>' + NOMBRES_ROL[k] + '</option>'; }).join('') + '<option value="quitar">🚫 Quitar acceso</option></select>' +
+          '<input type="date" class="mcrI permVence" data-em="' + escHtml(em) + '" value="' + x38AFecha(vEm) + '" title="Acceso hasta (vacío = sin fecha)" style="width:auto;flex:0 0 auto;">' : '<span>' + NOMBRES_ROL[r] + '</span>') + '</div>';
       }).join('') : '<div class="mcrNota">Todavía no la compartiste con nadie (📁 Mis Matrices → 🔗 Compartir).</div>');
     abrirPanel('👥 Personas y permisos', html, esDueno && gente.length ? [{ texto: 'Cerrar' }, { texto: 'Guardar', ok: true, accion: function () {
       var cambios = [], quitar = [];
       document.querySelectorAll('.permRol').forEach(function (s) { var em = s.dataset.em; if (s.value === 'quitar') quitar.push(em); else if ((roles[em] || 'editor') !== s.value) cambios.push([em, s.value]); });
       var ref = firestoreDB.collection('matrices').doc(currentMatrizId), ps = [];
       cambios.forEach(function (c) { ps.push(ref.update(new firebase.firestore.FieldPath('roles', c[0]), c[1])); });
+      // Acceso hasta: se cambia lo que se tocó y se borra la fecha de quien se quita
+      var vence = Object.assign({}, d.vence || {}), argsV = [], FPv = firebase.firestore.FieldPath, FVv = firebase.firestore.FieldValue;
+      document.querySelectorAll('.permVence').forEach(function (inp) {
+        var em = inp.dataset.em, nuevo = quitar.indexOf(em) !== -1 ? 0 : x38FinDelDia(inp.value), antes = x38VenceDe(d, em);
+        if (nuevo === antes) return;
+        if (nuevo) { vence[em] = nuevo; argsV.push(new FPv('vence', em), nuevo); } else { delete vence[em]; argsV.push(new FPv('vence', em), FVv.delete()); }
+      });
+      if (argsV.length) { var vmP = x38VenceMin(vence); argsV.push('venceMin', vmP ? vmP : FVv.delete()); ps.push(ref.update.apply(ref, argsV)); }
+      var pdP = document.getElementById('permPuedenDescargar');
+      if (pdP && pdP.checked === !!d.sinDescargar) ps.push(ref.update({ sinDescargar: pdP.checked ? FVv.delete() : true }));
       if (quitar.length) ps.push(ref.update({ sharedWith: firebase.firestore.FieldValue.arrayRemove.apply(null, quitar) }));
       Promise.all(ps).then(function () { aviso('👥 Permisos guardados'); }, function (e) { aviso('No se pudo guardar: ' + ((e && e.message) || e)); });
     } }] : [{ texto: 'Cerrar', ok: true }]);
@@ -66698,7 +67346,7 @@ var XL_CINTA = [
       { fila: ['#btnCurrency', '#btnPercent', { t: '000', tip: 'Separador de miles', f: function () { xlFmt(function (f) { f.currency = false; f.percent = false; var nf = f.numFormat; if (!nf || nf.type === 'custom' || /^duracion/.test(nf.type)) f.numFormat = { type: 'number', decimals: 2, thousands: true }; else nf.thousands = nf.thousands === false; }); } }, { t: '+.0', tip: 'Aumentar decimales', f: function () { xlAcc('dec:1'); } }, { t: '−.0', tip: 'Disminuir decimales', f: function () { xlAcc('dec:-1'); } }] },
       { fila: ['#btnFormat|Formato de número…'] }
     ]],
-    ['Estilos', ['#btnCondFormat!|Formato condicional', '#btnTablaFormato!', '#btnEstilosCelda!|Estilos de celda', '#btnCondAvanzado']],
+    ['Estilos', ['#btnCondFormat!|Formato condicional', '#btnTablaFormato!', '#btnEstilosCelda!|Estilos de celda', '#btnCondAvanzado', '#btnColoresAlternos|Colores alternos']],
     ['Celdas', [
       { t: 'Insertar', i: '➕', g: 1, m: function () { return [['Insertar filas de hoja', function () { xlClic('cmInsertarFila'); }], ['Insertar columnas de hoja', function () { xlClic('cmInsertarCol'); }], ['Insertar hoja', function () { xlClic('addTabBtn'); }], ['Insertar celdas copiadas (abajo)', function () { insertarCeldasCopiadasX11(false); }], ['Insertar celdas copiadas (a la derecha)', function () { insertarCeldasCopiadasX11(true); }], '-', ['Agregar 10 filas al final', function () { xlClic('btnAddRow'); }], ['Agregar 4 columnas al final', function () { xlClic('btnAddCol'); }]]; } },
       { t: 'Eliminar', i: '➖', g: 1, m: function () { return [['Eliminar filas de hoja', function () { xlClic('btnDelRow'); }], ['Eliminar columnas de hoja', function () { eliminarColumnaActual(); }]]; } },
@@ -68257,7 +68905,7 @@ function agregarEmpresaContador() {
   abrirPanel('➕ Agregar empresa', '<div id="ctLibros"><div class="ctsCargando">Buscando tus libros en la nube…</div></div>', [{ texto: 'Volver', accion: function () { setTimeout(abrirModoContador, 0); } }]);
   Promise.all([firestoreDB.collection('matrices').where('ownerId', '==', uid).get(), firestoreDB.collection('matrices').where('sharedWith', 'array-contains', currentUser.email).get()]).then(function (r) {
     var libros = [];
-    r.forEach(function (snap) { snap.forEach(function (doc) { if (!ya[doc.id] && !libros.some(function (x) { return x.id === doc.id; })) libros.push({ id: doc.id, name: (doc.data() || {}).name || '(sin nombre)' }); }); });
+    r.forEach(function (snap) { snap.forEach(function (doc) { if (accesoVencido(doc.data())) return; if (!ya[doc.id] && !libros.some(function (x) { return x.id === doc.id; })) libros.push({ id: doc.id, name: (doc.data() || {}).name || '(sin nombre)' }); }); });
     var c = document.getElementById('ctLibros'); if (!c) return;
     c.innerHTML = libros.length ? '<p class="mcrNota">Elegí el libro de la empresa:</p>' + libros.map(function (l, i) { return '<button type="button" class="xlNavItem ctLibro" data-i="' + i + '">📒 ' + escHtml(l.name) + '</button>'; }).join('') : '<p class="mcrNota">No hay libros en la nube sin agregar. Guardá primero el libro de la empresa en ☁️ Mis libros.</p>';
     c.querySelectorAll('.ctLibro').forEach(function (b) {
@@ -71769,6 +72417,7 @@ function x10AplicarReglasCond(condRules, formats) {
       if (r.type === 'between' || r.type === 'notbetween') return t + ' ' + escHtml(r.value) + ' y ' + escHtml(r.value2);
       if (r.type === 'date') return 'fecha: ' + ((X10_CF_FECHAS.filter(function (f) { return f[0] === r.value; })[0] || [0, r.value])[1]).toLowerCase();
       if (/^(top|bottom)/.test(r.type)) return (/^top/.test(r.type) ? escHtml(r.value || 10) + (/Pct$/.test(r.type) ? ' %' : '') + ' superiores' : escHtml(r.value || 10) + (/Pct$/.test(r.type) ? ' %' : '') + ' inferiores');
+      if (r.type === 'alterno') return 'colores alternos (' + ({ enc: 'encabezado', a: 'filas 1, 3, 5…', b: 'filas 2, 4, 6…', pie: 'pie' }[r.parte] || '') + ')';
       if (['empty', 'notempty', 'duplicate', 'unique', 'aboveAvg', 'belowAvg'].indexOf(r.type) !== -1) return t;
       return t + ' "' + escHtml(r.value) + '"';
     };
@@ -73844,7 +74493,7 @@ function x12LibrosNube() {
     firestoreDB.collection('matrices').where('sharedWith', 'array-contains', currentUser.email).get()
   ]).then(function (res) {
     var vistos = {}, items = [];
-    res.forEach(function (snap) { snap.forEach(function (doc) { var d = doc.data() || {}; if (vistos[doc.id] || d.enPapelera) return; vistos[doc.id] = 1; items.push({ id: doc.id, name: d.name || '(sin nombre)', updatedAt: d.updatedAt || 0 }); }); });
+    res.forEach(function (snap) { snap.forEach(function (doc) { var d = doc.data() || {}; if (vistos[doc.id] || d.enPapelera || accesoVencido(d)) return; vistos[doc.id] = 1; items.push({ id: doc.id, name: d.name || '(sin nombre)', updatedAt: d.updatedAt || 0 }); }); });
     return items.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
   });
 }
