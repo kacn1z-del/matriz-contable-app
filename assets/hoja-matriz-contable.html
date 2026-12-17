@@ -91640,9 +91640,93 @@ function buscarEnGuia(d, consulta, max) {
     return { p: x.p, titulo: x.sec ? x.sec.t : 'Guía', trozo: (x.ini > 0 ? '…' : '') + html + (x.fin < orig.length ? '…' : '') };
   });
 }
+// La guía en PDF se ve dentro de la app, con ✕ Cerrar. Antes se abría como enlace: con la app
+// instalada en el iPhone (pantalla de inicio), el PDF quedaba en la misma ventana sin forma de volver.
+var x40 = { pdf: null, url: '', zoom: 1, obs: null, hechas: {}, ancho: 0, alto: 0 };
 function abrirPdfGuia(pagina) {
-  abrirEnlaceExterno(guiaBase() + GUIA_PDF + (pagina ? '#page=' + pagina : ''));
+  var url = guiaBase() + GUIA_PDF;
+  var ov = document.getElementById('x40Visor');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'x40Visor'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = '<div class="x40Barra"><button type="button" class="x40Cerrar" data-a="cerrar" aria-label="Cerrar la guía">✕ Cerrar</button>' +
+      '<span class="x40Tit">📘 Guía <span id="x40Pag"></span></span>' +
+      '<button type="button" data-a="menos" aria-label="Alejar">−</button><button type="button" data-a="mas" aria-label="Acercar">+</button>' +
+      '<button type="button" data-a="afuera" id="x40Afuera" title="Abrir el PDF en otra app">↗</button></div>' +
+      '<div id="x40Hojas" class="x40Hojas"><div class="mcrNota x40Msg">Cargando la guía…</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-a]') : null, a = b ? b.getAttribute('data-a') : null;
+      if (a === 'cerrar') cerrarPdfGuia();
+      else if (a === 'mas' || a === 'menos') x40Zoom(a === 'mas' ? 1.25 : 0.8);
+      else if (a === 'afuera') abrirEnlaceExterno(x40.url + '#page=' + x40PaginaActual());
+    });
+    document.getElementById('x40Hojas').addEventListener('scroll', function () { var s = document.getElementById('x40Pag'); if (s && x40.pdf) s.textContent = '· pág. ' + x40PaginaActual() + ' de ' + x40.pdf.numPages; }, { passive: true });
+    document.addEventListener('keydown', function (e) { var v = document.getElementById('x40Visor'); if (e.key === 'Escape' && v && v.classList.contains('show')) { e.preventDefault(); e.stopImmediatePropagation(); cerrarPdfGuia(); } }, true);
+  }
+  // En la app instalada del iPhone "abrir afuera" vuelve a dejar el PDF sin salida: ahí no se ofrece
+  var inst = typeof pwaInstalada === 'function' && pwaInstalada() && !window.ReactNativeWebView;
+  document.getElementById('x40Afuera').style.display = inst ? 'none' : '';
+  ov.classList.add('show'); document.body.classList.add('x40Abierto');
+  var ir = function () { x40IrA(pagina || 1); };
+  if (x40.pdf && x40.url === url) { ir(); return; }
+  x40.url = url;
+  cargarPdfJs().then(function (lib) { return lib.getDocument({ url: url }).promise; }).then(function (pdf) {
+    x40.pdf = pdf; x40.hechas = {};
+    return pdf.getPage(1).then(function (p1) { var vp = p1.getViewport({ scale: 1 }); x40.ancho = vp.width; x40.alto = vp.height; x40Armar(); ir(); });
+  }).catch(function () {
+    x40.url = '';
+    var h = document.getElementById('x40Hojas');
+    if (h) h.innerHTML = '<div class="mcrNota x40Msg">No se pudo cargar la guía (¿sin internet?).' + (inst ? '' : ' <a href="#" data-a="afuera" onclick="return false">Abrirla afuera</a>') + '</div>';
+  });
 }
+function cerrarPdfGuia() { var v = document.getElementById('x40Visor'); if (v) v.classList.remove('show'); document.body.classList.remove('x40Abierto'); }
+function x40AnchoHoja() { var h = document.getElementById('x40Hojas'); return Math.max(200, Math.min(1100, ((h && h.clientWidth) || window.innerWidth) - 16)) * x40.zoom; }
+function x40Armar() {
+  var h = document.getElementById('x40Hojas'), w = x40AnchoHoja(), alto = Math.round(w * x40.alto / x40.ancho), html = '';
+  for (var i = 1; i <= x40.pdf.numPages; i++) html += '<div class="x40Hoja" data-p="' + i + '" style="width:' + Math.round(w) + 'px;height:' + alto + 'px"></div>';
+  h.innerHTML = html; x40.hechas = {};
+  if (x40.obs) x40.obs.disconnect();
+  if ('IntersectionObserver' in window) {
+    x40.obs = new IntersectionObserver(function (ents) { ents.forEach(function (en) { if (en.isIntersecting) x40Pintar(+en.target.getAttribute('data-p')); }); }, { root: h, rootMargin: '600px 0px' });
+    h.querySelectorAll('.x40Hoja').forEach(function (d) { x40.obs.observe(d); });
+  }
+}
+function x40Pintar(n) {
+  if (!x40.pdf || x40.hechas[n]) return; x40.hechas[n] = 1;
+  var caja = document.querySelector('#x40Hojas .x40Hoja[data-p="' + n + '"]'); if (!caja) return;
+  x40.pdf.getPage(n).then(function (pg) {
+    var w = caja.clientWidth || x40AnchoHoja(), esc = w / x40.ancho, dpr = Math.min(2, window.devicePixelRatio || 1), vp = pg.getViewport({ scale: esc * dpr });
+    var cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = '100%'; cv.style.height = '100%';
+    return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () { caja.innerHTML = ''; caja.appendChild(cv); caja.classList.add('lista'); });
+  }).catch(function () { x40.hechas[n] = 0; });
+}
+function x40PaginaActual() {
+  var h = document.getElementById('x40Hojas'), hojas = h ? h.querySelectorAll('.x40Hoja') : [], top = h ? h.scrollTop + h.clientHeight / 3 : 0;
+  for (var i = 0; i < hojas.length; i++) if (hojas[i].offsetTop + hojas[i].offsetHeight > top) return i + 1;
+  return hojas.length || 1;
+}
+function x40IrA(n) {
+  var h = document.getElementById('x40Hojas'), d = h && h.querySelector('.x40Hoja[data-p="' + n + '"]'); if (!d) return;
+  h.scrollTop = d.offsetTop - 8;
+  x40Pintar(n); if (n > 1) x40Pintar(n - 1); x40Pintar(n + 1);
+  var s = document.getElementById('x40Pag'); if (s) s.textContent = '· pág. ' + n + ' de ' + x40.pdf.numPages;
+}
+function x40Zoom(f) {
+  if (!x40.pdf) return;
+  var p = x40PaginaActual(); x40.zoom = Math.max(0.6, Math.min(3, x40.zoom * f)); x40Armar(); x40IrA(p);
+}
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#x40Visor{position:fixed;inset:0;z-index:100000;display:none;flex-direction:column;background:#525659}#x40Visor.show{display:flex}' +
+    '.x40Barra{display:flex;align-items:center;gap:6px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#1f7a44;color:#fff}' +
+    '.x40Barra button{border:0;border-radius:8px;padding:8px 12px;font-size:15px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}' +
+    '.x40Barra .x40Cerrar{background:#fff;color:#1f7a44;font-weight:700}.x40Tit{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.x40Hojas{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}' +
+    '.x40Hoja{margin:0 auto 8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}.x40Msg{background:#fff;border-radius:10px;padding:14px;max-width:420px;margin:30px auto}' +
+    'body.x40Abierto{overflow:hidden}';
+  document.head.appendChild(st);
+})();
+Object.assign(I18N_EN, { '✕ Cerrar': '✕ Close', 'Cargando la guía…': 'Loading the guide…' });
 function abrirGuia(consulta) {
   consulta = typeof consulta === 'string' ? consulta : '';
   var html = '<div class="guiaBusca"><input id="guiaBuscar" class="mcrI" type="search" placeholder="Buscá en la guía: Solver, factura, planilla…" autocomplete="off"></div>' +

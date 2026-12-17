@@ -1,9 +1,12 @@
-// Guía dentro de la app: índice, buscador, PDF en la página justa y botón 📘 en cada panel.
+// Guía dentro de la app: índice, buscador, PDF en la página justa (visor dentro de la app, con ✕ Cerrar)
+// y botón 📘 en cada panel.
 //   node p25-guia.js        HTML=/ruta/app.html node p25-guia.js
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const HTML = process.env.HTML || path.resolve(__dirname, '../../assets/hoja-matriz-contable.html');
 const INDICE = path.resolve(__dirname, '../../assets/guia/indice.json');
+const PDF = path.resolve(__dirname, '../../assets/guia/Guia_Matriz_Contable_CR.pdf');
+const PDFJS = path.dirname(require.resolve('pdfjs-dist/package.json')) + '/build/';
 let fallos = 0;
 function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' : 'FALLA ') + nombre + (ok ? '' : '  → ' + JSON.stringify(info).slice(0, 500))); }
 (async () => {
@@ -13,6 +16,8 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   let servir = true;
   await page.route(/^https?:/, r => r.abort());
   await page.route(/\/assets\/guia\/indice\.json$/, r => servir ? r.fulfill({ body: fs.readFileSync(INDICE, 'utf8'), contentType: 'application/json' }) : r.fulfill({ status: 404, body: 'no' }));
+  await page.route(/\/assets\/guia\/Guia_Matriz_Contable_CR\.pdf/, r => r.fulfill({ body: fs.readFileSync(PDF), contentType: 'application/pdf' }));
+  await page.route(/pdf\.js\/3\.11\.174\/pdf\.(worker\.)?min\.js$/, r => r.fulfill({ body: fs.readFileSync(PDFJS + (/worker/.test(r.request().url()) ? 'pdf.worker.min.js' : 'pdf.min.js'), 'utf8'), contentType: 'application/javascript' }));
   await page.addInitScript(() => { try { localStorage.setItem('kcn_onboarding_visto', '1'); } catch (e) {} window.__abiertos = []; window.open = function (u) { window.__abiertos.push(String(u)); return null; }; });
   await page.goto('file://' + HTML);
   await page.waitForFunction(() => typeof abrirGuia === 'function' && typeof buildTable === 'function', null, { timeout: 60000 });
@@ -26,6 +31,9 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
     tit: (document.querySelector('#guiaRes .guiaTit') || {}).textContent || '',
     guiaBtn: (function () { var g = document.getElementById('mcrPanelGuia'); return g ? { ver: g.style.display !== 'none', tema: g.dataset.tema } : null; })()
   }));
+  // El visor de la guía (dentro de la app)
+  const visor = async (esperar) => { if (esperar) await page.waitForFunction(() => document.querySelector('#x40Hojas .x40Hoja.lista'), null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(300);
+    return page.evaluate(() => { const v = document.getElementById('x40Visor'); return { abierto: !!v && v.classList.contains('show'), pag: v && x40.pdf ? x40PaginaActual() : 0, total: x40.pdf ? x40.pdf.numPages : 0, texto: (document.getElementById('x40Pag') || {}).textContent || '', pintadas: document.querySelectorAll('#x40Hojas .x40Hoja.lista').length, afuera: v ? getComputedStyle(document.getElementById('x40Afuera')).display !== 'none' : null }; }); };
   const buscar = async (q) => { await page.fill('#guiaBuscar', q); await page.waitForTimeout(250); return estado(); };
 
   await page.evaluate(() => document.getElementById('btnGuia').click());
@@ -34,8 +42,28 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   ver('📘 Guía abre el panel con el índice de capítulos', /Guía de la matriz/.test(e.titulo) && e.tit === 'Índice' && e.items.length >= 80 && e.items.some(x => /^14\. Novedades/.test(x.t)), { n: e.items.length, t: e.tit });
   ver('En el panel de la guía no sale su propio botón 📘', e.guiaBtn && !e.guiaBtn.ver, e.guiaBtn);
   await page.click('#guiaRes .guiaItem[data-p="79"]');
+  let v = await visor(true);
+  ver('Tocar un capítulo abre la guía dentro de la app en esa página', v.abierto && v.pag === 79 && v.total >= 150 && /pág\. 79 de/.test(v.texto) && v.pintadas >= 1, v);
+  ver('…sin abrir otra ventana', (await page.evaluate(() => window.__abiertos.length)) === 0, null);
+  await page.click('#x40Visor [data-a="mas"]'); v = await visor(true);
+  ver('+ acerca y se queda en la misma página', v.abierto && v.pag === 79 && await page.evaluate(() => x40.zoom > 1), v);
+  await page.click('#x40Visor [data-a="menos"]');
+  await page.click('#x40Visor .x40Cerrar'); v = await visor();
+  ver('✕ Cerrar cierra la guía y vuelve al panel', !v.abierto && await page.evaluate(() => document.getElementById('mcrPanelOv').classList.contains('show')), v);
+  ver('↗ (abrir afuera) se ofrece en el navegador', v.afuera === true, v);
+  await page.click('#guiaRes .guiaItem[data-p="79"]'); await visor(true);
+  await page.click('#x40Visor [data-a="afuera"]');
   let ab = await page.evaluate(() => window.__abiertos.slice(-1)[0]);
-  ver('Tocar un capítulo abre el PDF en esa página', /\/assets\/guia\/Guia_Matriz_Contable_CR\.pdf#page=79$/.test(ab || ''), ab);
+  ver('↗ abre el PDF afuera en la misma página', /\/assets\/guia\/Guia_Matriz_Contable_CR\.pdf#page=79$/.test(ab || ''), ab);
+  await page.keyboard.press('Escape'); v = await visor();
+  ver('Esc también la cierra', !v.abierto, v);
+  // Con la app instalada en el iPhone (pantalla de inicio) no se ofrece abrir afuera: ahí quedaba sin salida
+  await page.evaluate(() => { window.__pwaReal = pwaInstalada; pwaInstalada = function () { return true; }; abrirPdfGuia(3); });
+  v = await visor(true);
+  ver('App instalada: abre dentro, sin "abrir afuera"', v.abierto && v.pag === 3 && v.afuera === false, v);
+  await page.click('#x40Visor .x40Cerrar'); v = await visor();
+  ver('…y ✕ Cerrar la cierra', !v.abierto, v);
+  await page.evaluate(() => { pwaInstalada = window.__pwaReal; });
 
   e = await buscar('power query');
   ver('Buscar "power query" encuentra páginas y la primera es de Power Query', e.items.length > 0 && /Power Query/i.test(e.items[0].t) && e.marcas > 0, e.items.slice(0, 3));
@@ -51,13 +79,17 @@ function ver(nombre, ok, info) { if (!ok) fallos++; console.log((ok ? 'OK    ' :
   const todas = await page.evaluate((ps) => ps.every(p => ['factura', 'electronica', 'cabys'].every(w => guiaIndice._n[p - 1].indexOf(w) !== -1)), e.items.map(x => +x.p));
   ver('Varias palabras: páginas que tienen todas', e.items.length > 0 && todas, e.items.map(x => x.p));
   await page.click('#guiaRes .guiaItem');
-  ab = await page.evaluate(() => window.__abiertos.slice(-1)[0]);
-  ver('Tocar un resultado abre el PDF en su página', new RegExp('#page=' + e.items[0].p + '$').test(ab || ''), [ab, e.items[0].p]);
+  v = await visor(true);
+  ver('Tocar un resultado abre la guía en su página', v.abierto && v.pag === +e.items[0].p, [v, e.items[0].p]);
+  await page.click('#x40Visor .x40Cerrar');
   e = await buscar('zzxxqq');
   ver('Sin resultados lo dice', e.items.length === 0 && /No encontré/.test(e.nota), e.nota);
   await page.click('#mcrPanelFoot button.ok');
-  ab = await page.evaluate(() => ({ u: window.__abiertos.slice(-1)[0], abierto: document.getElementById('mcrPanelOv').classList.contains('show') }));
-  ver('📄 Abrir el PDF lo abre desde la portada y el panel sigue abierto', /\.pdf#page=1$/.test(ab.u) && ab.abierto, ab);
+  v = await visor(true);
+  ab = await page.evaluate(() => document.getElementById('mcrPanelOv').classList.contains('show'));
+  ver('📄 Abrir el PDF lo abre desde la portada y el panel sigue abierto', v.abierto && v.pag === 1 && ab, [v, ab]);
+  await page.click('#x40Visor .x40Cerrar');
+  ver('Después de cerrar, la hoja se puede usar', await page.evaluate(() => { cerrarPanel(); return !document.body.classList.contains('x40Abierto') && !document.getElementById('x40Visor').classList.contains('show') && !!document.elementFromPoint(300, 400).closest('.cell, #grid, table'); }), null);
 
   // Ayuda según dónde estás: cada panel trae 📘 con su tema
   await page.evaluate(() => abrirPanelVistasFiltro());
