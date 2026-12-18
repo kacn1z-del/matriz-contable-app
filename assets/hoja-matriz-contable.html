@@ -54469,6 +54469,7 @@ function xlEfectosImagen(pic, blip, tema) {
   var sr = xlDesc(pic, 'srcRect');
   if (sr) { var c = { l: pct(sr.getAttribute('l')), t: pct(sr.getAttribute('t')), r: pct(sr.getAttribute('r')), b: pct(sr.getAttribute('b')) }; if (c.l || c.t || c.r || c.b) ef.recorte = c; }
   var rel = xlRelleno(xlHijo(pic, 'spPr'), tema); if (rel && rel !== 'none') ef.fondo = rel;
+  var xfI = xlXfrm(xlHijo(pic, 'spPr')); if (xfI && (xfI.flipH || xfI.flipV)) { ef.flipH = xfI.flipH; ef.flipV = xfI.flipV; }
   if (blip) {
     if (xlHijo(blip, 'grayscl')) ef.gris = true;
     var lum = xlHijo(blip, 'lum'); if (lum) ef.lum = { b: pct(lum.getAttribute('bright')), c: pct(lum.getAttribute('contrast')) };
@@ -54492,7 +54493,8 @@ function xlAplicarEfectosImagen(g, ef) {
       var rgbDe = function (css) { var t = document.createElement('canvas'); t.width = t.height = 1; var c2 = t.getContext('2d'); c2.fillStyle = css; c2.fillRect(0, 0, 1, 1); var d = c2.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
       var filtros = []; if (ef.gris) filtros.push('grayscale(1)'); if (ef.lum) filtros.push('brightness(' + (1 + ef.lum.b) + ') contrast(' + (1 + ef.lum.c) + ')');
       if (filtros.length) cx.filter = filtros.join(' ');
-      cx.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); cx.filter = 'none';
+      if (ef.flipH || ef.flipV) { cx.translate(ef.flipH ? W : 0, ef.flipV ? H : 0); cx.scale(ef.flipH ? -1 : 1, ef.flipV ? -1 : 1); }
+      cx.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); cx.filter = 'none'; cx.setTransform(1, 0, 0, 1, 0, 0);
       if (ef.duo || ef.biNivel !== undefined || ef.quitar) {
         var dat = cx.getImageData(0, 0, W, H), d = dat.data, a1 = ef.duo && rgbDe(ef.duo[0]), a2 = ef.duo && rgbDe(ef.duo[1]), q = ef.quitar && rgbDe(ef.quitar);
         for (var i = 0; i < d.length; i += 4) {
