@@ -26166,6 +26166,11 @@ function renderAllCellsInterno() {
       el.style.borderTop = ''; el.style.borderBottom = ''; el.style.borderLeft = ''; el.style.borderRight = '';
       el.classList.remove('bd-t'); el.classList.remove('bd-b'); el.classList.remove('bd-l'); el.classList.remove('bd-r');
     }
+    // Como en Excel: bajo un relleno de color no se ve la cuadrícula (si no, salen rayas blancas entre celdas rellenas)
+    ['Top', 'Bottom', 'Left', 'Right'].forEach(function (L) {
+      var explicito = bordes && bordes[L.toLowerCase()];
+      el.style['border' + L + 'Color'] = (!explicito && fmt.bgColor && !/^(transparent|none)$/i.test(fmt.bgColor)) ? fmt.bgColor : (explicito ? el.style['border' + L + 'Color'] : '');
+    });
     // ── Triangulito rojo de error: la celda quedó limpia al principio de
     // esta función, así que si el valor calculado es un código de error
     // (#REF!, #DIV/0!, etc.) se le agrega de nuevo la marca, tocable para
@@ -54458,6 +54463,61 @@ function xlBase64(bytes) {
   for (var i = 0; i < bytes.length; i += paso) s += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + paso)));
   return btoa(s);
 }
+// Efectos de una imagen de Excel: recorte, fondo, escala de grises, brillo/contraste, dos tonos, transparencia, color transparente
+function xlEfectosImagen(pic, blip, tema) {
+  var ef = {}, pct = function (v) { return xlNum(v, 0) / 100000; };
+  var sr = xlDesc(pic, 'srcRect');
+  if (sr) { var c = { l: pct(sr.getAttribute('l')), t: pct(sr.getAttribute('t')), r: pct(sr.getAttribute('r')), b: pct(sr.getAttribute('b')) }; if (c.l || c.t || c.r || c.b) ef.recorte = c; }
+  var rel = xlRelleno(xlHijo(pic, 'spPr'), tema); if (rel && rel !== 'none') ef.fondo = rel;
+  if (blip) {
+    if (xlHijo(blip, 'grayscl')) ef.gris = true;
+    var lum = xlHijo(blip, 'lum'); if (lum) ef.lum = { b: pct(lum.getAttribute('bright')), c: pct(lum.getAttribute('contrast')) };
+    var bl = xlHijo(blip, 'biLevel'); if (bl) ef.biNivel = xlNum(bl.getAttribute('thresh'), 50000) / 100000;
+    var du = xlHijo(blip, 'duotone'); if (du) { var cs = xlHijos(du).map(function (x) { return xlColorDe(x, tema); }); if (cs.length >= 2 && cs[0] && cs[1]) ef.duo = [cs[0], cs[1]]; }
+    var am = xlHijo(blip, 'alphaModFix'); if (am) ef.alfa = xlNum(am.getAttribute('amt'), 100000) / 100000;
+    var cc = xlHijo(blip, 'clrChange'); if (cc) { var cf = xlHijo(cc, 'clrFrom'), ct = xlHijo(cc, 'clrTo'); var col = cf && xlColorDe(xlHijos(cf)[0], tema); if (col) ef.quitar = col; }
+  }
+  return Object.keys(ef).length ? ef : null;
+}
+// Aplica esos efectos a los píxeles y deja el resultado como PNG (así se ve igual en la hoja y al exportar)
+function xlAplicarEfectosImagen(g, ef) {
+  if (!ef || !g.src || /^data:image\/svg/.test(g.src)) return;
+  var im = new Image();
+  im.onload = function () {
+    try {
+      var W0 = im.naturalWidth, H0 = im.naturalHeight, r = ef.recorte || { l: 0, t: 0, r: 0, b: 0 };
+      var sx = Math.round(W0 * r.l), sy = Math.round(H0 * r.t), sw = Math.max(1, Math.round(W0 * (1 - r.l - r.r))), sh = Math.max(1, Math.round(H0 * (1 - r.t - r.b)));
+      var esc = Math.min(1, 1600 / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * esc)), H = Math.max(1, Math.round(sh * esc));
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var cx = cv.getContext('2d');
+      var rgbDe = function (css) { var t = document.createElement('canvas'); t.width = t.height = 1; var c2 = t.getContext('2d'); c2.fillStyle = css; c2.fillRect(0, 0, 1, 1); var d = c2.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+      var filtros = []; if (ef.gris) filtros.push('grayscale(1)'); if (ef.lum) filtros.push('brightness(' + (1 + ef.lum.b) + ') contrast(' + (1 + ef.lum.c) + ')');
+      if (filtros.length) cx.filter = filtros.join(' ');
+      cx.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); cx.filter = 'none';
+      if (ef.duo || ef.biNivel !== undefined || ef.quitar) {
+        var dat = cx.getImageData(0, 0, W, H), d = dat.data, a1 = ef.duo && rgbDe(ef.duo[0]), a2 = ef.duo && rgbDe(ef.duo[1]), q = ef.quitar && rgbDe(ef.quitar);
+        for (var i = 0; i < d.length; i += 4) {
+          if (q && Math.abs(d[i] - q[0]) < 12 && Math.abs(d[i + 1] - q[1]) < 12 && Math.abs(d[i + 2] - q[2]) < 12) { d[i + 3] = 0; continue; }
+          var lu = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+          if (ef.duo) { d[i] = a1[0] + (a2[0] - a1[0]) * lu; d[i + 1] = a1[1] + (a2[1] - a1[1]) * lu; d[i + 2] = a1[2] + (a2[2] - a1[2]) * lu; }
+          else if (ef.biNivel !== undefined) { var v = lu >= ef.biNivel ? 255 : 0; d[i] = d[i + 1] = d[i + 2] = v; }
+        }
+        cx.putImageData(dat, 0, 0);
+      }
+      if (ef.fondo || (ef.alfa !== undefined && ef.alfa < 1)) {
+        var cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; var c3 = cv2.getContext('2d');
+        if (ef.fondo) { c3.fillStyle = ef.fondo; c3.fillRect(0, 0, W, H); }
+        if (ef.alfa !== undefined) c3.globalAlpha = ef.alfa;
+        c3.drawImage(cv, 0, 0); cv = cv2;
+      }
+      var url = cv.toDataURL('image/png');
+      g.src = url; delete imagenesCache[g.id];
+      if (ef.recorte) { g.ratio = W / Math.max(1, H); }
+      var el = document.querySelector('.forma-float[data-id="' + g.id + '"] img'); if (el) el.src = url;
+      autoSave();
+    } catch (e) { console.warn('Efectos de imagen:', e); }
+  };
+  im.src = g.src;
+}
 function leerDibujoXlsx(xmlDib, rutaDib, relsDib, L) {
   var raiz = xlXml(xmlDib), res = [];
   if (!raiz) return res;
@@ -54509,7 +54569,8 @@ function leerDibujoXlsx(xmlDib, rutaDib, relsDib, L) {
       var blip = xlDesc(el, 'blip'), rid = xlRid(blip, 'embed'), nvP = xlDesc(el, 'cNvPr');
       var ruta2 = rid && relsDib[rid] ? L.resolver(rutaDib, relsDib[rid]) : '', ext = (ruta2.match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
       var bytes = ruta2 ? L.archivoBytes(ruta2) : null;
-      if (bytes && XL_MIME_IMAGEN[ext]) res.push({ clase: 'imagen', ancla: ancla, sub: sub, src: 'data:' + XL_MIME_IMAGEN[ext] + ';base64,' + xlBase64(bytes), alt: nvP ? (nvP.getAttribute('descr') || nvP.getAttribute('name') || '') : '', macro: el.getAttribute('macro') || '', oculto: nvP && nvP.getAttribute('hidden') === '1' });
+      var efImg = xlEfectosImagen(el, blip, L.tema);
+      if (bytes && XL_MIME_IMAGEN[ext]) res.push({ efectos: efImg, clase: 'imagen', ancla: ancla, sub: sub, src: 'data:' + XL_MIME_IMAGEN[ext] + ';base64,' + xlBase64(bytes), alt: nvP ? (nvP.getAttribute('descr') || nvP.getAttribute('name') || '') : '', macro: el.getAttribute('macro') || '', oculto: nvP && nvP.getAttribute('hidden') === '1' });
       else res.push({ clase: 'omitido', motivo: 'imagen ' + (ext || '').toUpperCase() });
       return;
     }
@@ -54904,7 +54965,7 @@ function crearObjetosImportados(hoja, ex, renombradas, opciones) {
       if (o.oculto) im.oculto = true;
       if (R.celdas) im.anclaExcel = R.celdas;
       lista.push(im); cuenta.imagenes++;
-      xlAchicarImagen(im);
+      if (o.efectos) xlAplicarEfectosImagen(im, o.efectos); else xlAchicarImagen(im);
       return;
     }
     if (o.clase === 'forma') {
