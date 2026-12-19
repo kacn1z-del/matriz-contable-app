@@ -387,6 +387,14 @@
     border-right: 1px solid #d8d8d8;
   }
   th.outlineGutterCol { position: static; top: auto; min-width: 0; }
+  /* La franja de agrupar queda siempre opaca y fija: si no, la hoja se ve pasar por debajo al desplazarla (libros con fondo o sin cuadrícula) */
+  /* Imágenes, formas y gráficos (z-index 40-41) pasan POR DEBAJO de los números de fila y las letras de columna, como en Excel */
+  #sheetTable thead th { z-index: 60 !important; }
+  #sheetTable thead th.corner, #sheetTable thead th.frozen-col { z-index: 63 !important; }
+  #sheetTable td.rowhead { z-index: 62 !important; }
+  #sheetTable td.frozen-col, #sheetTable td.frozen-row-td { z-index: 55 !important; }
+  #sheetTable td.frozen-col.frozen-row-td { z-index: 58 !important; }
+  #sheetTable td.outlineGutterRow { background: #f6f6f6 !important; position: sticky !important; left: 0 !important; z-index: 62 !important; border-color: #d8d8d8 !important; }
   .outlineToggle {
     width: 15px; height: 15px; line-height: 13px; padding: 0; margin: 0 auto; display: block;
     background: #fff; border: 1.3px solid #7a7a7a; border-radius: 3px; color: #333;
@@ -25907,7 +25915,8 @@ document.getElementById('raFontColor').addEventListener('click', function () { a
 
 function applyZoom() {
   var table = document.getElementById('sheetTable');
-  table.style.transform = 'scale(' + (zoomLevel / 100) + ')';
+  // A 100 % no se aplica ninguna transformación: así los números de fila/letras de columna pueden quedar por encima de imágenes y formas
+  table.style.transform = zoomLevel === 100 ? '' : 'scale(' + (zoomLevel / 100) + ')';
   document.getElementById('zoomRange').value = zoomLevel;
   document.getElementById('zoomLabel').textContent = zoomLevel + '%';
 }
