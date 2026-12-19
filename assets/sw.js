@@ -5,7 +5,7 @@
 // - Librerías de CDN, íconos y fuentes: se sirven de la copia y se renuevan
 //   por detrás.
 // - Firebase, Hacienda, Sibö y demás servicios: nunca se guardan (van directo).
-const VERSION = 'matriz-v5';
+const VERSION = 'matriz-v6';
 const COMPARTIDO = 'mcr-compartido';   // archivo que llega de otra app (Compartir → Matriz Contable)
 const PYTHON = 'mcr-python';          // Python y sus bibliotecas: los guarda la propia hoja y no se borran al actualizar
 const BASICOS = ['./hoja-matriz-contable.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './favicon.png', './apple-touch-icon.png'];
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (e) => {
   // La hoja: primero internet, si no hay, la copia
   if (req.mode === 'navigate' || /hoja-matriz-contable\.html/.test(url)) {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((r) => {
           if (r && r.ok) { const copia = r.clone(); caches.open(VERSION).then((c) => c.put('./hoja-matriz-contable.html', copia)); }
           return r;
