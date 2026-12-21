@@ -44733,6 +44733,11 @@ function abrirEditarGrafico(g, el, pestanaInicial) {
     chk('egPorFilas', '⇄ Cambiar fila/columna (cada fila es una serie)', !!g.porFilas) +
     htmlSeries +
     (g.tipo === 'mapa_cr' ? '<label class="mcrF">Regiones del mapa</label>' + sel('egMapaNivel', [['auto', 'Automático (según los nombres)'], ['provincias', 'Provincias'], ['cantones', 'Cantones']], cfg.mapaNivel) : '') +
+    (g.tipo === 'boxplot' ? (function (o) {
+      return '<label class="mcrF">Caja y bigotes</label>' + sel('egCajaMetodo', [['exclusive', 'Cuartil exclusivo (como Excel)'], ['inclusive', 'Cuartil inclusivo']], o.metodo === 'inclusive' ? 'inclusive' : 'exclusive') +
+        chk('egCajaCat', 'Una caja por categoría (usa el rango de etiquetas)', !!o.porCategoria) + chk('egCajaMedia', 'Marca de la media (×)', o.media !== false) +
+        chk('egCajaLinea', 'Línea de la media', !!o.lineaMedia) + chk('egCajaAtip', 'Valores atípicos', o.atipicos !== false) + chk('egCajaInt', 'Puntos interiores', !!o.interiores);
+    })(g.cajaOpc || {}) : '') +
     (g.tipo === 'waterfall' ? '<label class="mcrF">Barras de total (cascada) <small>(si no marcás ninguna, se usan las que se llaman Total, Saldo, Neto…)</small></label><div class="egSeries" style="max-height:180px;overflow-y:auto;">' +
       (d.labels || []).map(function (l, i) { return '<label class="egChk"><input type="checkbox" class="egTot" data-v="' + esc(l) + '"' + ((g.totalesCascada || []).indexOf(String(l)) !== -1 || (g.totalesCascada || []).indexOf(i) !== -1 ? ' checked' : '') + '> ' + esc(l) + '</label>'; }).join('') + '</div>' : '') +
     '<label class="mcrF">Intervalos del histograma (vacío = automático)</label><input id="egBins" class="mcrI" type="number" min="1" max="40" step="1" value="' + (g.bins || '') + '">' +
@@ -44815,6 +44820,10 @@ function abrirEditarGrafico(g, el, pestanaInicial) {
     if (altTxt) g.alt = altTxt; else delete g.alt;
     g.tipo = document.getElementById('egTipo').value;
     var nb = parseInt(document.getElementById('egBins').value, 10); if (nb > 0) g.bins = Math.min(40, nb); else delete g.bins;
+    if (document.getElementById('egCajaMetodo')) {
+      var ck = function (id) { return !!document.getElementById(id).checked; };
+      g.cajaOpc = { metodo: document.getElementById('egCajaMetodo').value, porCategoria: ck('egCajaCat'), media: ck('egCajaMedia'), lineaMedia: ck('egCajaLinea'), atipicos: ck('egCajaAtip'), interiores: ck('egCajaInt') };
+    }
     if (rango) {
       var fAnt = g.fuente || {};
       g.fuente = Object.assign({}, fAnt, { rango: rango, rango2: r2, rangoEtiquetas: et }); delete g.estatico;
@@ -45404,7 +45413,15 @@ function datosDeGrafico(g) {
     var gT = g.fuente.rango2 && isRange(g.fuente.rango2) ? rangeVals(g.fuente.rango2) : null;
     return { labels: lT, values: vT, values2: null, grupos: gT };
   }
-  if (g.fuente && g.fuente.series && g.fuente.series.length) return datosSeriesExplicitas(g);
+  if (g.fuente && g.fuente.series && g.fuente.series.length) {
+    var dEx = datosSeriesExplicitas(g);
+    // Caja y bigotes: las celdas vacías quedan fuera (no son ceros)
+    if (g.tipo === 'boxplot') g.fuente.series.forEach(function (s, i) {
+      if (!s.rango || !isRange(s.rango) || !dEx.series[i]) return;
+      try { rangeVals(s.rango).forEach(function (v, k) { if (v === '' || v === null || v === undefined) dEx.series[i].valores[k] = null; }); } catch (eV) {}
+    });
+    return dEx;
+  }
   if (g.fuente) {
     // Rango de varias columnas (o "cambiar fila/columna"): cada columna/fila es una serie
     if (esRangoMultiColumna(g.fuente.rango) || g.porFilas) {
@@ -46854,7 +46871,8 @@ function drawChart(canvasId, type, title, labels, values, values2, opts) {
     var nom = opts.nombres || [];
     var ser = opts.series && opts.series.length ? opts.series : [{ nombre: nom[0] || '', valores: values || [] }].concat(values2 && values2.length ? [{ nombre: nom[1] || '', valores: values2 }] : []);
     ser = ser.map(function (s2) {
-      var o2 = { nombre: s2.nombre, valores: (s2.valores || []).map(function (v) { v = Number(v); return isFinite(v) ? v : 0; }) };
+      // En caja y bigotes una celda vacía no es un 0: no cuenta para los cuartiles
+      var o2 = { nombre: s2.nombre, valores: (s2.valores || []).map(function (v) { if (type === 'boxplot' && (v === null || v === undefined || v === '')) return NaN; v = Number(v); return isFinite(v) ? v : (type === 'boxplot' ? NaN : 0); }) };
       // Serie de dispersión ubicada sobre las categorías: fuera de su rango de X no hay punto (hueco, como en Excel)
       if (s2.catAPunto) { o2.catAPunto = s2.catAPunto; o2.huecos = (s2.valores || []).map(function (v) { return v === null || v === undefined || !isFinite(Number(v)); }); }
       if (s2.puntosXY) { o2.puntosXY = s2.puntosXY; o2.huecos = o2.valores.map(function () { return true; }); }
@@ -47496,7 +47514,8 @@ function cfgGrafico(g) {
     totalesCascada: g.totalesCascada || [],
     rotar: Number(g.rotarEtiquetas) || 0,      // 0 = automático, 45 o 90 grados
     ejeFechas: v('ejeFechas', 'auto'),           // auto | texto
-    sobreMarcas: !!g.sobreMarcas,                // categorías en las marcas del eje (áreas de borde a borde, como Excel)
+    sobreMarcas: !!g.sobreMarcas,
+    caja: g.cajaOpc || null,                     // caja y bigotes: { metodo, media, lineaMedia, atipicos, interiores, porCategoria }                // categorías en las marcas del eje (áreas de borde a borde, como Excel)
     mapaNivel: v('mapaNivel', 'auto')            // auto | provincias | cantones
   };
 }
@@ -48509,40 +48528,70 @@ function dibujarEmbudoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
 }
 
 // ── Caja y bigotes (una caja por serie) ──
-function cuartilGrafico(ord, p) { var pos = (ord.length - 1) * p, b = Math.floor(pos), r = pos - b; return ord[b + 1] !== undefined ? ord[b] + r * (ord[b + 1] - ord[b]) : ord[b]; }
+// Cuartil como Excel: inclusivo (CUARTIL.INC, el de la app) o exclusivo (CUARTIL.EXC, el que usa por omisión
+// el gráfico de cajas de Excel). Con pocos datos el exclusivo se queda dentro de los extremos.
+function cuartilGrafico(ord, p, exclusivo) {
+  var pos = exclusivo && ord.length > 1 ? Math.max(0, Math.min(ord.length - 1, (ord.length + 1) * p - 1)) : (ord.length - 1) * p;
+  var b = Math.floor(pos), r = pos - b; return ord[b + 1] !== undefined ? ord[b] + r * (ord[b + 1] - ord[b]) : ord[b];
+}
+function estadisticasCaja(valores, nombre, exclusivo) {
+  var ord = valores.filter(function (v) { return v !== null && v !== '' && isFinite(v); }).map(Number).sort(function (a, b) { return a - b; });
+  if (!ord.length) return null;
+  var q1 = cuartilGrafico(ord, 0.25, exclusivo), med = cuartilGrafico(ord, 0.5, exclusivo), q3 = cuartilGrafico(ord, 0.75, exclusivo), iqr = q3 - q1;
+  var limInf = q1 - 1.5 * iqr, limSup = q3 + 1.5 * iqr;
+  var dentro = ord.filter(function (v) { return v >= limInf && v <= limSup; });
+  var media = ord.reduce(function (a, b) { return a + b; }, 0) / ord.length;
+  return { nombre: nombre, q1: q1, med: med, q3: q3, min: dentro[0], max: dentro[dentro.length - 1], media: media, dentro: dentro, atipicos: ord.filter(function (v) { return v < limInf || v > limSup; }), n: ord.length };
+}
+// Caja y bigotes como Excel: una caja por categoría (y las series lado a lado) o, sin categorías, una por serie.
+// Opciones de Excel (cfg.caja): cuartil exclusivo/inclusivo, marca y línea de la media, valores atípicos y puntos interiores.
 function dibujarCajaSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) {
   var m = marcoGrafico(cvs, ctx, W, H, title, cfg), fs = m.fs, C = m.C, hits = m.hits;
-  var cajas = series.map(function (s, si) {
-    var ord = s.valores.filter(function (v) { return isFinite(v); }).slice().sort(function (a, b) { return a - b; });
-    if (!ord.length) return null;
-    var q1 = cuartilGrafico(ord, 0.25), med = cuartilGrafico(ord, 0.5), q3 = cuartilGrafico(ord, 0.75), iqr = q3 - q1;
-    var limInf = q1 - 1.5 * iqr, limSup = q3 + 1.5 * iqr;
-    var dentro = ord.filter(function (v) { return v >= limInf && v <= limSup; });
-    var media = ord.reduce(function (a, b) { return a + b; }, 0) / ord.length;
-    return { nombre: s.nombre || ('Serie ' + (si + 1)), q1: q1, med: med, q3: q3, min: dentro[0], max: dentro[dentro.length - 1], media: media, atipicos: ord.filter(function (v) { return v < limInf || v > limSup; }), n: ord.length };
-  }).filter(Boolean);
-  if (!cajas.length) return;
+  var opc = cfg.caja || {}, exc = opc.metodo === 'exclusive';
+  var nomSerie = function (s, si) { return s.nombre || ('Serie ' + (si + 1)); };
+  var grupos;
+  if (opc.porCategoria && labels && labels.length) {
+    var orden = [], ya = {};
+    labels.forEach(function (l) { l = String(l == null ? '' : l); if (!ya[l]) { ya[l] = 1; orden.push(l); } });
+    grupos = orden.map(function (l) {
+      return { nombre: l, cajas: series.map(function (s, si) { return estadisticasCaja(s.valores.filter(function (v, k) { return String(labels[k] == null ? '' : labels[k]) === l; }), nomSerie(s, si), exc); }) };
+    });
+  } else grupos = series.map(function (s, si) { return { nombre: nomSerie(s, si), cajas: [estadisticasCaja(s.valores, nomSerie(s, si), exc)], si: si }; });
+  grupos = grupos.filter(function (gr) { return gr.cajas.some(Boolean); });
+  if (!grupos.length) return;
   var lo = Infinity, hi = -Infinity;
-  cajas.forEach(function (c) { lo = Math.min(lo, c.min, x23Min(c.atipicos.concat([c.min]))); hi = Math.max(hi, c.max, x23Max(c.atipicos.concat([c.max]))); });
+  grupos.forEach(function (gr) { gr.cajas.forEach(function (c) { if (!c) return; lo = Math.min(lo, c.min, x23Min(c.atipicos.concat([c.min, c.media]))); hi = Math.max(hi, c.max, x23Max(c.atipicos.concat([c.max, c.media]))); }); });
+  var conLey = opc.porCategoria && series.length > 1 && cfg.leyenda !== 'no';
   var E = escalaConTicks(lo, hi, cfg, H < 150 ? 3 : 4);
-  var x0 = 6 + (cfg.tituloY ? fs + 6 : 0) + anchoTicksGrafico(ctx, E, cfg.ejeFormato, fs), x1 = W - 8, y0 = m.padT, y1 = H - fs - 10 - (cfg.tituloX ? fs + 6 : 0);
+  var x0 = 6 + (cfg.tituloY ? fs + 6 : 0) + anchoTicksGrafico(ctx, E, cfg.ejeFormato, fs), x1 = W - 8, y0 = m.padT, y1 = H - fs - 10 - (cfg.tituloX ? fs + 6 : 0) - (conLey ? fs + 8 : 0);
   var py = ejeValoresGrafico(ctx, E, x0, x1, y0, y1, fs, C, cfg);
-  var slot = (x1 - x0) / cajas.length, bw = Math.min(slot * 0.5, 60);
-  cajas.forEach(function (c, i) {
-    var cx = x0 + slot * (i + 0.5), col = colorPuntoGrafico(cfg, i, i, c.nombre, colorSerieGrafico(cfg, i));
-    ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(cx, py(c.max)); ctx.lineTo(cx, py(c.q3)); ctx.moveTo(cx, py(c.q1)); ctx.lineTo(cx, py(c.min));
-    ctx.moveTo(cx - bw / 4, py(c.max)); ctx.lineTo(cx + bw / 4, py(c.max)); ctx.moveTo(cx - bw / 4, py(c.min)); ctx.lineTo(cx + bw / 4, py(c.min)); ctx.stroke();
-    ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.fillRect(cx - bw / 2, py(c.q3), bw, py(c.q1) - py(c.q3)); ctx.globalAlpha = 1;
-    ctx.strokeRect(cx - bw / 2, py(c.q3), bw, py(c.q1) - py(c.q3));
-    ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx - bw / 2, py(c.med)); ctx.lineTo(cx + bw / 2, py(c.med)); ctx.stroke();
-    // Media (×) y valores atípicos (o)
-    ctx.lineWidth = 1.5; var ym = py(c.media); ctx.beginPath(); ctx.moveTo(cx - 4, ym - 4); ctx.lineTo(cx + 4, ym + 4); ctx.moveTo(cx + 4, ym - 4); ctx.lineTo(cx - 4, ym + 4); ctx.stroke();
-    c.atipicos.forEach(function (v) { ctx.beginPath(); ctx.arc(cx, py(v), 3, 0, Math.PI * 2); ctx.stroke(); hits.push({ x: cx - 8, y: py(v) - 8, w: 16, h: 16, texto: c.nombre + ' · valor atípico: ' + fmtTipGrafico(v, cfg) }); });
-    if (cfg.etiquetas === 'valor') { ctx.fillStyle = C.texto; ctx.font = (fs - 1) + 'px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(formatoValorGrafico(c.med, cfg.ejeFormato, true), cx + bw / 2 + 3, py(c.med) + 3); }
-    hits.push({ x: cx - bw / 2, y: py(c.max), w: bw, h: Math.max(10, py(c.min) - py(c.max)), texto: c.nombre + ' · mín ' + fmtTipGrafico(c.min, cfg) + ' · Q1 ' + fmtTipGrafico(c.q1, cfg) + ' · mediana ' + fmtTipGrafico(c.med, cfg) + ' · Q3 ' + fmtTipGrafico(c.q3, cfg) + ' · máx ' + fmtTipGrafico(c.max, cfg) + ' · media ' + fmtTipGrafico(c.media, cfg) + ' (' + c.n + ' datos)' });
-    ctx.fillStyle = C.texto; ctx.font = fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(textoQueCabe(ctx, c.nombre, slot - 4), cx, y1 + fs + 3);
+  var slot = (x1 - x0) / grupos.length, nCaj = opc.porCategoria ? series.length : 1, sub = slot * 0.8 / nCaj, bw = Math.min(sub * 0.7, 60);
+  var mediasSerie = series.map(function () { return []; });
+  grupos.forEach(function (gr, gi) {
+    gr.cajas.forEach(function (c, k) {
+      if (!c) return;
+      var si = gr.si !== undefined ? gr.si : k;
+      var cx = nCaj > 1 ? x0 + slot * gi + slot * 0.1 + sub * (k + 0.5) : x0 + slot * (gi + 0.5);
+      var col = opc.porCategoria ? colorSerieGrafico(cfg, si) : colorPuntoGrafico(cfg, gi, gi, c.nombre, colorSerieGrafico(cfg, si));
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx, py(c.max)); ctx.lineTo(cx, py(c.q3)); ctx.moveTo(cx, py(c.q1)); ctx.lineTo(cx, py(c.min));
+      ctx.moveTo(cx - bw / 4, py(c.max)); ctx.lineTo(cx + bw / 4, py(c.max)); ctx.moveTo(cx - bw / 4, py(c.min)); ctx.lineTo(cx + bw / 4, py(c.min)); ctx.stroke();
+      ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.fillRect(cx - bw / 2, py(c.q3), bw, py(c.q1) - py(c.q3)); ctx.globalAlpha = 1;
+      ctx.strokeRect(cx - bw / 2, py(c.q3), bw, py(c.q1) - py(c.q3));
+      ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx - bw / 2, py(c.med)); ctx.lineTo(cx + bw / 2, py(c.med)); ctx.stroke();
+      ctx.lineWidth = 1.5; var ym = py(c.media);
+      if (opc.media !== false) { ctx.beginPath(); ctx.moveTo(cx - 4, ym - 4); ctx.lineTo(cx + 4, ym + 4); ctx.moveTo(cx + 4, ym - 4); ctx.lineTo(cx - 4, ym + 4); ctx.stroke(); }
+      mediasSerie[si].push([cx, ym]);
+      if (opc.interiores) c.dentro.forEach(function (v) { ctx.beginPath(); ctx.arc(cx, py(v), 2, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); });
+      if (opc.atipicos !== false) c.atipicos.forEach(function (v) { ctx.beginPath(); ctx.arc(cx, py(v), 3, 0, Math.PI * 2); ctx.stroke(); hits.push({ x: cx - 8, y: py(v) - 8, w: 16, h: 16, texto: c.nombre + ' · valor atípico: ' + fmtTipGrafico(v, cfg) }); });
+      if (cfg.etiquetas === 'valor') { ctx.fillStyle = C.texto; ctx.font = (fs - 1) + 'px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(formatoValorGrafico(c.med, cfg.ejeFormato, true), cx + bw / 2 + 3, py(c.med) + 3); }
+      hits.push({ x: cx - bw / 2, y: py(c.max), w: bw, h: Math.max(10, py(c.min) - py(c.max)), texto: (opc.porCategoria ? gr.nombre + ' · ' : '') + c.nombre + ' · mín ' + fmtTipGrafico(c.min, cfg) + ' · Q1 ' + fmtTipGrafico(c.q1, cfg) + ' · mediana ' + fmtTipGrafico(c.med, cfg) + ' · Q3 ' + fmtTipGrafico(c.q3, cfg) + ' · máx ' + fmtTipGrafico(c.max, cfg) + ' · media ' + fmtTipGrafico(c.media, cfg) + ' · n ' + c.n });
+    });
+    ctx.fillStyle = C.texto; ctx.font = fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(textoQueCabe(ctx, gr.nombre, slot - 4), x0 + slot * (gi + 0.5), y1 + fs + 3);
   });
+  // Línea de la media: une las medias de cada serie de una categoría a la otra
+  if (opc.lineaMedia) mediasSerie.forEach(function (pts, si) { if (pts.length < 2) return; ctx.strokeStyle = colorSerieGrafico(cfg, si); ctx.lineWidth = 1.5; ctx.beginPath(); pts.forEach(function (p, k) { if (k === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.stroke(); });
+  if (conLey) leyendaSimpleGrafico(ctx, series.map(function (s, si) { return [colorSerieGrafico(cfg, si), nomSerie(s, si)]; }), W, H - 5, fs, C);
   titulosEjesGrafico(ctx, cfg, fs, C, x0, x1, y0, y1, y1 + fs * 2 + 8);
 }
 
@@ -50343,6 +50392,43 @@ function xmlMapaExcel(g, d, nombreExport) {
     '<cx:dataId val="0"/><cx:layoutPr><cx:regionLabelLayout val="bestFitOnly"/><cx:geography cultureLanguage="es-ES" cultureRegion="CR" attribution="Con tecnología de Bing"/></cx:layoutPr>' +
     '</cx:series></cx:plotAreaRegion></cx:plotArea>' + ley + '</cx:chart></cx:chartSpace>';
 }
+// Caja y bigotes como gráfico nativo de Excel 2016 (chartEx boxWhisker), con sus opciones; la imagen va de respaldo
+function xmlCajaExcel(g, d, nombreExport) {
+  if (g.tipo !== 'boxplot' || !d || graficoFiltrado(g)) return null;
+  var series = (d.series && d.series.length ? d.series : [{ nombre: '', valores: d.values || [] }]);
+  var num = function (v) { if (v === null || v === undefined || v === '') return null; v = Number(v); return isFinite(v) ? v : null; };
+  series = series.map(function (s) { return { nombre: s.nombre || '', valores: (s.valores || []).map(num) }; }).filter(function (s) { return s.valores.some(function (v) { return v !== null; }); });
+  if (!series.length) return null;
+  var cfg = cfgGrafico(g), opc = cfg.caja || {}, refs = refsSeriesNativo(g, nombreExport, series.length);
+  var labels = (d.labels || []).map(function (l) { return String(l == null ? '' : l); });
+  var conCat = !!opc.porCategoria && labels.length > 0;
+  var pts = function (arr) { return arr.map(function (v, i) { return v === null || v === '' ? '' : '<cx:pt idx="' + i + '">' + escXml(String(v)) + '</cx:pt>'; }).join(''); };
+  var uid = function () { return '{' + 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16).toUpperCase(); }) + '}'; };
+  var hex = function (c) { c = String(c || '').replace('#', ''); if (c.length === 3) c = c.replace(/(.)/g, '$1$1'); return /^[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : ''; };
+  var bit = function (b) { return b ? '1' : '0'; };
+  var titulo = typeof tituloVisibleGrafico === 'function' ? tituloVisibleGrafico(g) : (g.titulo || '');
+  var datos = '', ser = '';
+  series.forEach(function (s, i) {
+    var r = refs.ser[i] || {}, rVal = r.val, rNom = r.nom;
+    datos += '<cx:data id="' + i + '">' +
+      (conCat ? '<cx:strDim type="cat">' + (refs.cat ? '<cx:f>' + escXml(refs.cat) + '</cx:f>' : '') + '<cx:lvl ptCount="' + labels.length + '">' + pts(labels) + '</cx:lvl></cx:strDim>' : '') +
+      '<cx:numDim type="val">' + (rVal ? '<cx:f>' + escXml(rVal) + '</cx:f>' : '') + '<cx:lvl ptCount="' + s.valores.length + '" formatCode="General">' + pts(s.valores) + '</cx:lvl></cx:numDim></cx:data>';
+    var col = hex(colorSerieGrafico(cfg, i));
+    ser += '<cx:series layoutId="boxWhisker" uniqueId="' + uid() + '">' +
+      (rNom || s.nombre ? '<cx:tx><cx:txData>' + (rNom ? '<cx:f>' + escXml(rNom) + '</cx:f>' : '') + '<cx:v>' + escXml(s.nombre) + '</cx:v></cx:txData></cx:tx>' : '') +
+      (col ? '<cx:spPr><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill></cx:spPr>' : '') +
+      '<cx:dataId val="' + i + '"/><cx:layoutPr><cx:visibility meanLine="' + bit(opc.lineaMedia) + '" meanMarker="' + bit(opc.media !== false) + '" nonoutliers="' + bit(opc.interiores) + '" outliers="' + bit(opc.atipicos !== false) + '"/>' +
+      '<cx:statistics quartileMethod="' + (opc.metodo === 'inclusive' ? 'inclusive' : 'exclusive') + '"/></cx:layoutPr></cx:series>';
+  });
+  var ley = cfg.leyenda === 'no' || cfg.leyenda === false || series.length < 2 ? '' : '<cx:legend pos="' + ({ abajo: 'b', arriba: 't', izquierda: 'l' }[cfg.leyenda] || 'r') + '" align="ctr" overlay="0"/>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cx:chartSpace xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">' +
+    '<cx:chartData>' + datos + '</cx:chartData><cx:chart>' +
+    (titulo ? '<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>' + escXml(titulo) + '</cx:v></cx:txData></cx:tx></cx:title>' : '') +
+    '<cx:plotArea><cx:plotAreaRegion>' + ser + '</cx:plotAreaRegion>' +
+    '<cx:axis id="0"><cx:catScaling gapWidth="1"/>' + (cfg.ejeCatOculto ? '' : '<cx:tickLabels/>') + '</cx:axis>' +
+    '<cx:axis id="1"><cx:valScaling/>' + (cfg.cuadricula === 'no' ? '' : '<cx:majorGridlines/>') + (cfg.ejeOculto ? '' : '<cx:tickLabels/>') + '</cx:axis>' +
+    '</cx:plotArea>' + ley + '</cx:chart></cx:chartSpace>';
+}
 function xmlGraficoNativo(g, d, nombreExport) {
   var clase = TIPOS_GRAFICO_NATIVO[g.tipo];
   if (!clase || !d || !d.values || !d.values.length) return null;
@@ -51281,6 +51367,7 @@ function recolectarImagenesExcel(nombresExport) {
           else { cv.width = W; cv.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#999'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Sin datos en el rango', W / 2, H / 2); }
           var xmlMapa = null;
           if (/^mapa_/.test(g.tipo)) { try { xmlMapa = xmlMapaExcel(g, datosDeGrafico(g), (nombresExport && nombresExport[nombre]) || nombre); } catch (eM) { xmlMapa = null; } }
+          else if (g.tipo === 'boxplot') { try { xmlMapa = xmlCajaExcel(g, datosDeGrafico(g), (nombresExport && nombresExport[nombre]) || nombre); } catch (eC) { xmlMapa = null; } }
           imgs.push({ png: bytesDePngUrl(cv.toDataURL('image/png')), chartExXml: xmlMapa, x: Math.max(0, g.x + 10 - ox), y: Math.max(0, g.y + 32 - oy), w: W, h: H });
           document.body.removeChild(cv);
         }
@@ -52175,10 +52262,10 @@ function* xlsxBase64ConImagenesGen(wb, hojas, antesDeCerrar) {
           '<Relationship Id="rIdF' + (j + 1) + '" Type="' + NS_REL + '/image" Target="../media/image' + nImg + '.png"/>';
         dib += '<xdr:absoluteAnchor><xdr:pos x="' + X + '" y="' + Y + '"/><xdr:ext cx="' + CX + '" cy="' + CY + '"/>' +
           '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex" Requires="cx4">' +
-          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (j + 2) + '" name="' + (/layoutId="regionMap"/.test(im.chartExXml) ? 'Mapa ' : 'Gráfico ') + nChartEx + '"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
           '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/drawing/2014/chartex"><cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" r:id="rId' + (j + 1) + '"/></a:graphicData></a:graphic></xdr:graphicFrame>' +
           '</mc:Choice><mc:Fallback>' +
-          '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (j + 2) + '" name="Mapa ' + nChartEx + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+          '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (j + 2) + '" name="' + (/layoutId="regionMap"/.test(im.chartExXml) ? 'Mapa ' : 'Gráfico ') + nChartEx + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
           '<xdr:blipFill><a:blip r:embed="rIdF' + (j + 1) + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
           '<xdr:spPr><a:xfrm><a:off x="' + X + '" y="' + Y + '"/><a:ext cx="' + CX + '" cy="' + CY + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
           '</mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:absoluteAnchor>';
@@ -54915,6 +55002,17 @@ function analizarGraficoExXlsx(texto, tema, nombresLibro) {
   var rel = xlRelleno(xlHijo(serie, 'spPr'), tema); if (rel && rel !== 'none') spec.color = rel;
   var dl = xlDesc(serie, 'dataLabels'); spec.etiquetas = dl ? (dl.getAttribute('pos') || xlDesc(dl, 'visibility') ? 'valor' : 'valor') : 'no';
   var ley = xlDesc(raiz, 'legend'); spec.leyenda = ley ? ({ b: 'abajo', t: 'arriba', r: 'derecha', l: 'izquierda' }[ley.getAttribute('pos')] || 'derecha') : 'no';
+  // Caja y bigotes: todas las series (cada una con sus datos) y las opciones de Excel
+  if (layout === 'boxWhisker') {
+    var si = function (el, at, def) { var v = el && el.getAttribute(at); return v === null || v === undefined || v === '' ? def : /^(1|true)$/i.test(v); };
+    spec.cajas = xlDescs(raiz, 'series').filter(function (s) { return s.getAttribute('layoutId') === 'boxWhisker' && s.getAttribute('hidden') !== '1'; }).map(function (s) {
+      var id = xlVal(s, 'dataId') || '0', dd = datos[id] || {}, tx = xlHijo(s, 'tx'), fN = tx && xlDesc(tx, 'f'), vN = tx && xlDesc(tx, 'v'), col = xlRelleno(xlHijo(s, 'spPr'), tema);
+      return { val: dd.val || null, cat: dd.cat || null, nombre: vN ? vN.textContent : '', nombreRef: fN ? refDe(fN.textContent) : '', color: col && col !== 'none' ? col : '' };
+    }).filter(function (c) { return c.val; });
+    var vis = xlDesc(serie, 'visibility'), est = xlDesc(serie, 'statistics');
+    spec.cajaOpc = { metodo: est && est.getAttribute('quartileMethod') === 'inclusive' ? 'inclusive' : 'exclusive',
+      media: si(vis, 'meanMarker', true), lineaMedia: si(vis, 'meanLine', false), atipicos: si(vis, 'outliers', true), interiores: si(vis, 'nonoutliers', false) };
+  }
   return spec;
 }
 // Nombres ocultos _xlchart.* del libro (los rangos de los gráficos de Excel 2016), leídos una vez por archivo
@@ -55287,6 +55385,15 @@ function graficoAppDesdeSpec(spec, hoja, renombradas) {
     if (spec.subtotales && c) g.totalesCascada = spec.subtotales.map(function (i) { return String(c.valores[i] === undefined ? '' : c.valores[i]); }).filter(Boolean);
     if (spec.color) g.seriesCfg = [{ color: spec.color }];
     g.leyenda = spec.leyenda; g.etiquetas = spec.etiquetas;
+    if (spec.cajas && spec.cajas.length) {
+      // Caja y bigotes: una serie por columna de datos; con categorías, una caja por categoría
+      var refCatC = spec.cajas[0].cat ? ref(spec.cajas[0].cat.f) : '';
+      var refsC = spec.cajas.map(function (cj) { return ref(cj.val.f); });
+      if (refsC.every(Boolean)) g.fuente = { rango: refsC[0], rangoEtiquetas: refCatC, series: spec.cajas.map(function (cj, i) { var o = { nombre: cj.nombre || ('Serie ' + (i + 1)), rango: refsC[i] }; var nr = cj.nombreRef && ref(cj.nombreRef); if (nr) o.nombreRango = nr; return o; }) };
+      else if (spec.cajas.length > 1) { g.estatico = null; g.fuente = { rango: '', rangoEtiquetas: '', etiquetasFijas: spec.cajas[0].cat ? spec.cajas[0].cat.valores.slice() : [], series: spec.cajas.map(function (cj, i) { return { nombre: cj.nombre || ('Serie ' + (i + 1)), rango: refsC[i] || '', valoresFijos: xlNumeros(cj.val.valores) }; }) }; }
+      g.cajaOpc = Object.assign({ porCategoria: !!(spec.cajas[0].cat && (spec.cajas[0].cat.f || spec.cajas[0].cat.valores.length)) }, spec.cajaOpc || {});
+      if (spec.cajas.some(function (cj) { return cj.color; })) g.seriesCfg = spec.cajas.map(function (cj, i) { return cj.color ? { color: cj.color } : { color: acento(i) }; });
+    }
     return g;
   }
   var G = spec.grupo, t = G.tipo, agr = G.agrupacion, suf = agr === 'stacked' ? '_stacked' : agr === 'percentStacked' ? '_stacked100' : '';
