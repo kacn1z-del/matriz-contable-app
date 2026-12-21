@@ -3053,7 +3053,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnResumenIVA">🧾 Resumen IVA</button>
         <button id="btnTipoCambio">💱 Tipo Cambio</button>
         <button id="btnPadronHacienda">🏛 Padrón Hacienda</button>
-        <button id="btnVencimientos">🗓 Vencimientos</button>
+        <button id="btnVencimientos" title="Vencimientos de este cliente: sus obligaciones, fechas corridas al día hábil y marcas de presentada">🗓 Vencimientos</button>
         <button id="btnD101">🇨🇷 D-101</button>
         <button id="btnConciliacion">🏦 Conciliación</button>
         <button id="btnConcDiario">🏦 Conciliar Bancos vs Diario</button>
@@ -43782,32 +43782,115 @@ document.getElementById('btnProtegerHoja').addEventListener('click', function ()
   }
 });
 
-document.getElementById('btnVencimientos').addEventListener('click', function () {
-  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  function proximaFecha(dia, mesesLista) {
-    var y = hoy.getFullYear(), candidatos = [];
-    mesesLista.forEach(function (mes) { var d = new Date(y, mes, dia); if (d < hoy) d = new Date(y + 1, mes, dia); candidatos.push(d); });
-    candidatos.sort(function (a, b) { return a - b; });
-    return candidatos[0];
-  }
-  var todosMeses = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  var pp = [proximaFecha(30, [5, 8]), proximaFecha(31, [11])].sort(function (a, b) { return a - b; })[0];
-  var items = [
-    { nombre: 'Cierre del mes anterior (revisión contable)', fecha: proximaFecha(3, todosMeses), nota: 'Usá "Cierre mensual" del menú.' },
-    { nombre: 'Planilla CCSS mensual', fecha: proximaFecha(5, todosMeses) },
-    { nombre: 'IVA (D-104) mensual', fecha: proximaFecha(15, todosMeses), nota: 'Declaración y pago, a más tardar el día 15.' },
-    { nombre: 'Pago parcial de renta', fecha: pp, nota: '30 jun, 30 sep y 31 dic (actividad lucrativa).' },
-    { nombre: 'D-151 (Declaración informativa) anual', fecha: proximaFecha(28, [1]) },
-    { nombre: 'Renta / D-101 anual', fecha: proximaFecha(15, [2]) }
-  ];
-  items.forEach(function (it) { it.dias = Math.round((it.fecha - hoy) / 86400000); });
-  items.sort(function (a, b) { return a.dias - b.dias; });
+// ══ Vencimientos por cliente ══
+// Cada libro (cliente) guarda qué obligaciones tiene, su régimen, fechas propias y lo que ya se presentó.
+// Si la fecha cae sábado, domingo o feriado, pasa al siguiente día hábil.
+var OBLIGACIONES_CR = [
+  { id: 'cierre', nombre: 'Cierre del mes anterior (revisión contable)', dia: 3, meses: 'todos', nota: 'Usá "Cierre mensual" del menú.' },
+  { id: 'planilla', nombre: 'Planilla CCSS mensual', dia: 5, meses: 'todos' },
+  { id: 'iva', nombre: 'IVA (D-104) mensual', dia: 15, meses: 'todos', nota: 'Declaración y pago, a más tardar el día 15.', regimen: 'tradicional' },
+  { id: 'd105', nombre: 'Régimen simplificado (D-105) trimestral', dia: 15, meses: [0, 3, 6, 9], nota: 'Del trimestre anterior.', regimen: 'simplificado', apagada: true },
+  { id: 'parcial', nombre: 'Pago parcial de renta', fechas: [[30, 5], [30, 8], [31, 11]], nota: '30 jun, 30 sep y 31 dic (actividad lucrativa).' },
+  { id: 'd151', nombre: 'D-151 (Declaración informativa) anual', dia: 28, meses: [1] },
+  { id: 'renta', nombre: 'Renta / D-101 anual', dia: 15, meses: [2] },
+  { id: 'ipj', nombre: 'Impuesto a las personas jurídicas', dia: 31, meses: [0], nota: 'Sociedades: se paga en enero.', apagada: true }
+];
+var MESES_VENC = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function perfilVencimientos(soloLeer) {
+  var p = opcionesLibro.vencPerfil || {};
+  if (!soloLeer) opcionesLibro.vencPerfil = p;
+  if (!p.regimen) p.regimen = 'tradicional';
+  p.activas = p.activas || {}; p.propias = p.propias || []; p.presentadas = p.presentadas || {};
+  return p;
+}
+function obligacionesActivas(p) {
+  var base = OBLIGACIONES_CR.filter(function (o) {
+    if (p.activas[o.id] !== undefined) return p.activas[o.id];
+    return !o.apagada && (!o.regimen || o.regimen === p.regimen);
+  });
+  return base.concat(p.propias.map(function (x) { return { id: x.id, nombre: x.nombre, dia: x.dia, meses: x.mes < 0 ? 'todos' : [x.mes], nota: 'Agregada para este cliente.', propia: true }; }));
+}
+function esDiaHabilCR(d) { var w = d.getDay(); return w !== 0 && w !== 6 && !(typeof esFeriadoCR === 'function' && esFeriadoCR(d)); }
+function siguienteDiaHabilCR(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (var i = 0; i < 15 && !esDiaHabilCR(x); i++) x.setDate(x.getDate() + 1); return x; }
+function isoDia(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Fechas de una obligación entre dos días (la original y la corrida al día hábil)
+function ocurrenciasObligacion(o, desde, hasta) {
+  var out = [], pares = o.fechas || (o.meses === 'todos' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : o.meses).map(function (m) { return [o.dia, m]; });
+  for (var y = desde.getFullYear() - 1; y <= hasta.getFullYear() + 1; y++) pares.forEach(function (pm) {
+    var ult = new Date(y, pm[1] + 1, 0).getDate(), orig = new Date(y, pm[1], Math.min(pm[0], ult)), f = siguienteDiaHabilCR(orig);
+    if (f >= desde && f <= hasta) out.push({ original: orig, fecha: f });
+  });
+  return out.sort(function (a, b) { return a.fecha - b.fecha; });
+}
+// Lo que viene (y lo vencido sin presentar de las últimas semanas) para este cliente
+function vencimientosCliente(hoy, perfil) {
+  hoy = new Date(hoy || Date.now()); hoy.setHours(0, 0, 0, 0);
+  var p = perfil || perfilVencimientos(), out = [];
+  // Hacia atrás solo la última fecha del último mes (presentada ✅ o VENCIDA); hacia adelante hasta la primera sin presentar
+  var atras = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 31), adelante = new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate() + 7);
+  obligacionesActivas(p).forEach(function (o) {
+    var proxima = false, ultimaPasada = null;
+    ocurrenciasObligacion(o, atras, adelante).forEach(function (oc) {
+      var clave = o.id + '|' + isoDia(oc.original), pres = p.presentadas[clave], dias = Math.round((oc.fecha - hoy) / 86400000);
+      var it = { id: o.id, clave: clave, nombre: o.nombre, nota: o.nota || '', fecha: oc.fecha, original: oc.original, movida: oc.fecha.getTime() !== oc.original.getTime(), dias: dias, presentada: pres || '' };
+      if (dias < 0) { ultimaPasada = it; return; }
+      if (proxima) return;
+      out.push(it);
+      if (!pres) proxima = true;
+    });
+    if (ultimaPasada) out.push(ultimaPasada);
+  });
+  return out.sort(function (a, b) { return a.fecha - b.fecha || a.nombre.localeCompare(b.nombre); });
+}
+function abrirVencimientosCliente() {
+  var p = perfilVencimientos(), items = vencimientosCliente(new Date(), p);
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var pend = items.filter(function (it) { return !it.presentada; }), venc = pend.filter(function (it) { return it.dias < 0; });
   var filas = items.map(function (it) {
-    var color = it.dias <= 3 ? '#b91c1c' : it.dias <= 10 ? '#b45309' : '#15803d';
-    return '<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2ee;"><div style="min-width:62px;text-align:center;border-radius:10px;padding:6px 4px;background:' + color + '1a;color:' + color + ';font-weight:800;"><div style="font-size:18px;line-height:1">' + (it.dias === 0 ? 'HOY' : it.dias) + '</div><div style="font-size:10px;">' + (it.dias === 0 ? '' : (it.dias === 1 ? 'día' : 'días')) + '</div></div><div><div style="font-weight:700;">' + escHtml(it.nombre) + '</div><div class="mcrNota" style="margin:2px 0 0;">' + it.fecha.toLocaleDateString('es-CR') + (it.nota ? ' · ' + escHtml(it.nota) : '') + '</div></div></div>';
+    var color = it.presentada ? '#64748b' : it.dias < 0 ? '#7f1d1d' : it.dias <= 3 ? '#b91c1c' : it.dias <= 10 ? '#b45309' : '#15803d';
+    var num = it.presentada ? '✅' : it.dias < 0 ? 'VENCIDA' : it.dias === 0 ? 'HOY' : it.dias, sub = it.presentada || it.dias <= 0 ? (it.dias < 0 && !it.presentada ? 'hace ' + (-it.dias) + ' d' : '') : (it.dias === 1 ? 'día' : 'días');
+    return '<div class="vnFila" data-clave="' + escHtml(it.clave) + '" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2ee;' + (it.presentada ? 'opacity:.65' : '') + '"><div style="min-width:62px;text-align:center;border-radius:10px;padding:6px 4px;background:' + color + '1a;color:' + color + ';font-weight:800;"><div style="font-size:' + (typeof num === 'number' ? 18 : 12) + 'px;line-height:1.1">' + num + '</div><div style="font-size:10px;">' + sub + '</div></div>' +
+      '<div style="flex:1"><div style="font-weight:700;' + (it.presentada ? 'text-decoration:line-through' : '') + '">' + escHtml(it.nombre) + '</div><div class="mcrNota" style="margin:2px 0 0;">' + DIAS[it.fecha.getDay()] + ' ' + formatearFechaCR(it.fecha) + (it.movida ? ' · se corrió del ' + DIAS[it.original.getDay()] + ' ' + formatearFechaCR(it.original) + (esDiaHabilCR(new Date(it.original.getFullYear(), it.original.getMonth(), it.original.getDate())) ? '' : (it.original.getDay() % 6 === 0 ? ' (fin de semana)' : ' (feriado)')) : '') + (it.presentada ? ' · presentada el ' + escHtml(formatearFechaCR(fechaDe(it.presentada))) : '') + (it.nota ? ' · ' + escHtml(it.nota) : '') + '</div></div>' +
+      '<label style="display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" class="vnPres" data-clave="' + escHtml(it.clave) + '"' + (it.presentada ? ' checked' : '') + '> Presentada</label></div>';
   }).join('');
-  abrirPanel('🗓 Próximos vencimientos', filas + '<div class="mcrNota">En la app del teléfono recibís un aviso 3 días antes y otro el mismo día (si diste permiso de notificaciones). Las fechas son las habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [{ texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } }, { texto: '🔔 Avisarme', accion: function () { setTimeout(abrirAvisosVencimientos, 0); } }, { texto: 'Cerrar', ok: true }]);
-});
+  var resumen = '<div class="mcrNota" id="vnResumen" style="margin:0 0 6px">Régimen ' + (p.regimen === 'simplificado' ? 'simplificado' : 'tradicional') + ' · ' + pend.length + ' pendiente(s)' + (venc.length ? ' · <b style="color:#b91c1c">⚠ ' + venc.length + ' vencida(s) sin presentar</b>' : '') + '</div>';
+  abrirPanel('🗓 Vencimientos de este cliente', resumen + filas + '<div class="mcrNota">Las fechas que caen en fin de semana o feriado pasan al siguiente día hábil. Marcá “Presentada” y aparece la siguiente. Son las fechas habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [
+    { texto: '⚙ Obligaciones', accion: function () { setTimeout(abrirObligacionesCliente, 0); } },
+    { texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } },
+    { texto: '🔔 Avisarme', accion: function () { setTimeout(abrirAvisosVencimientos, 0); } }, { texto: 'Cerrar', ok: true }]);
+  document.querySelectorAll('.vnPres').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      if (cb.checked) p.presentadas[cb.dataset.clave] = isoDia(new Date()); else delete p.presentadas[cb.dataset.clave];
+      autoSave(); setTimeout(abrirVencimientosCliente, 0);
+    });
+  });
+}
+function abrirObligacionesCliente() {
+  var p = perfilVencimientos(), act = obligacionesActivas(p).map(function (o) { return o.id; });
+  var html = '<div class="mcrNota">Escogé qué presenta este cliente. Se guarda con el libro.</div>' +
+    '<label class="mcrF">Régimen de IVA</label><select id="obRegimen" class="mcrI"><option value="tradicional"' + (p.regimen !== 'simplificado' ? ' selected' : '') + '>Tradicional (D-104 mensual)</option><option value="simplificado"' + (p.regimen === 'simplificado' ? ' selected' : '') + '>Simplificado (D-105 trimestral)</option></select>' +
+    OBLIGACIONES_CR.map(function (o) { return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px"><input type="checkbox" class="obSel" value="' + o.id + '"' + (act.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + escHtml(o.nombre) + '</label>'; }).join('') +
+    '<div style="font-weight:700;margin:12px 0 4px">Fechas propias de este cliente</div>' +
+    (p.propias.length ? p.propias.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><span style="flex:1">' + escHtml(x.nombre) + ' · día ' + x.dia + ' de ' + (x.mes < 0 ? 'cada mes' : MESES_VENC[x.mes]) + '</span><button type="button" class="obBorrar mcrBtn" data-id="' + escHtml(x.id) + '">✕</button></div>'; }).join('') : '<div class="mcrNota" style="margin:0">Ninguna todavía (por ejemplo: patente municipal, póliza de riesgos del trabajo, alquiler).</div>') +
+    '<div class="mcrFila" style="margin-top:6px"><div style="flex:2"><input id="obNombre" class="mcrI" placeholder="Nombre (ej. Patente municipal)"></div><div><input id="obDia" type="number" min="1" max="31" class="mcrI" placeholder="Día"></div><div><select id="obMes" class="mcrI"><option value="-1">Cada mes</option>' + MESES_VENC.map(function (m, i) { return '<option value="' + i + '">' + m + '</option>'; }).join('') + '</select></div></div>';
+  function guardarSel() {
+    p.regimen = document.getElementById('obRegimen').value;
+    var marcadas = [].map.call(document.querySelectorAll('.obSel:checked'), function (x) { return x.value; });
+    OBLIGACIONES_CR.forEach(function (o) { p.activas[o.id] = marcadas.indexOf(o.id) >= 0; });
+  }
+  abrirPanel('⚙ Obligaciones del cliente', html, [{ texto: 'Agregar fecha', accion: function () {
+    var n = document.getElementById('obNombre').value.trim(), dia = parseInt(document.getElementById('obDia').value, 10);
+    if (!n || !(dia >= 1 && dia <= 31)) { alert('Escribí el nombre y el día (1 a 31).'); return false; }
+    guardarSel(); p.propias.push({ id: 'p' + Date.now().toString(36), nombre: n, dia: dia, mes: parseInt(document.getElementById('obMes').value, 10) });
+    autoSave(); setTimeout(abrirObligacionesCliente, 0);
+  } }, { texto: 'Guardar', ok: true, accion: function () { guardarSel(); autoSave(); setTimeout(abrirVencimientosCliente, 0); } }]);
+  document.getElementById('obRegimen').addEventListener('change', function () {
+    var s = this.value === 'simplificado';
+    document.querySelectorAll('.obSel').forEach(function (x) { if (x.value === 'iva') x.checked = !s; if (x.value === 'd105') x.checked = s; });
+  });
+  document.querySelectorAll('.obBorrar').forEach(function (b) { b.addEventListener('click', function () { guardarSel(); p.propias = p.propias.filter(function (x) { return x.id !== b.dataset.id; }); autoSave(); setTimeout(abrirObligacionesCliente, 0); }); });
+}
+document.getElementById('btnVencimientos').addEventListener('click', abrirVencimientosCliente);
 
 document.getElementById('btnD101').addEventListener('click', function () {
   snapshot();
@@ -69874,19 +69957,10 @@ function asistenteCierre(clave, paso) {
 // 8) AVISOS DE VENCIMIENTOS: correo (todos los días lo revisa el servidor) y aviso en la app
 // ══════════════════════════════════════════════
 var AVISOS_VENC_URL = 'https://matriz-contable-app.vercel.app/api/avisos-vencimientos';
-function vencimientosCR(hoy) {
-  hoy = new Date(hoy || Date.now()); hoy.setHours(0, 0, 0, 0);
-  var prox = function (dia, meses) { var y = hoy.getFullYear(), c = []; meses.forEach(function (m) { var d = new Date(y, m, dia); if (d < hoy) d = new Date(y + 1, m, dia); c.push(d); }); c.sort(function (a, b) { return a - b; }); return c[0]; };
-  var todos = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  var it = [
-    { id: 'planilla', nombre: 'Planilla CCSS mensual', fecha: prox(5, todos) },
-    { id: 'iva', nombre: 'IVA (D-104) mensual', fecha: prox(15, todos) },
-    { id: 'parcial', nombre: 'Pago parcial de renta', fecha: [prox(30, [5, 8]), prox(31, [11])].sort(function (a, b) { return a - b; })[0] },
-    { id: 'd151', nombre: 'D-151 informativa anual', fecha: prox(28, [1]) },
-    { id: 'renta', nombre: 'Renta D-101 anual', fecha: prox(15, [2]) }
-  ];
-  it.forEach(function (x) { x.dias = Math.round((x.fecha - hoy) / 86400000); });
-  return it.sort(function (a, b) { return a.dias - b.dias; });
+// Próximos vencimientos sin presentar (los avisos usan el perfil del libro abierto; general = las fechas de siempre)
+function vencimientosCR(hoy, general) {
+  var p = general ? { regimen: 'tradicional', activas: {}, propias: [], presentadas: {} } : perfilVencimientos(true);
+  return vencimientosCliente(hoy, p).filter(function (v) { return v.dias >= 0 && !v.presentada && v.id !== 'cierre'; });
 }
 function avisosVencLocal() { try { return JSON.parse(localStorage.getItem('mcr_avisos_venc') || '{}'); } catch (e) { return {}; } }
 function abrirAvisosVencimientos() {
@@ -70284,7 +70358,7 @@ function abrirModoContador() {
   if (!currentUser || !firestoreDB) { aviso('Iniciá sesión para ver tus empresas'); return; }
   var lista = empresasContador(), hoy = new Date(), mes = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
   var tareas = [['iva', 'IVA'], ['planilla', 'Planilla'], ['cierre', 'Cierre']];
-  var venc = vencimientosCR().slice(0, 3);
+  var venc = vencimientosCR(null, true).slice(0, 3);
   var pend = function (k) { return lista.filter(function (e) { return !estadoEmpresaMes(e.id, mes)[k]; }).length; };
   var html = '<button type="button" class="egAccion" id="ctRecepcion">📥 Recepción de facturas de tus clientes</button><button type="button" class="egAccion" id="ctHonorarios">💼 Honorarios de tus clientes</button><div class="ctVenc">' + venc.map(function (v) {
     var k = v.id === 'iva' ? 'iva' : v.id === 'planilla' ? 'planilla' : null;
