@@ -135,9 +135,9 @@ const ARCH2 = libroTablas();
   ver('en pantalla: A7 y E15 grises, B5 oscuro', /242, 242, 242/.test(r.verA7) && /242, 242, 242/.test(r.verE15) && /38, 38, 38/.test(r.verB5), r);
   ver('sin líneas blancas entre celdas pintadas (borde de B3 oscuro, de C8 gris)', /38, 38, 38/.test(r.bordeB3) && /242, 242, 242/.test(r.bordeC8), r);
   ver('celda sin relleno (D9) sigue sin línea visible', /rgba\(0, 0, 0, 0\)/.test(r.bordeD9), r);
-  // Con la cuadrícula prendida vuelven las líneas grises de siempre
-  const conCuad = await page.evaluate(() => { document.getElementById('btnCuadricula').click(); const td = document.getElementById('cell_C8').closest('td'), c = getComputedStyle(td).borderBottomColor; document.getElementById('btnCuadricula').click(); return c; });
-  ver('con cuadrícula, el borde vuelve a ser la línea gris normal', !/242, 242, 242/.test(conCuad) && !/rgba\(0, 0, 0, 0\)/.test(conCuad), conCuad);
+  // Con la cuadrícula prendida: como en Excel, no se dibuja sobre las celdas con relleno, y en las vacías vuelve la línea gris
+  const conCuad = await page.evaluate(() => { document.getElementById('btnCuadricula').click(); const b = id => getComputedStyle(document.getElementById('cell_' + id).closest('td')).borderBottomColor; const r = { C8: b('C8'), D9: b('D9') }; document.getElementById('btnCuadricula').click(); return r; });
+  ver('con cuadrícula, la celda pintada sigue sin línea y la vacía muestra la línea gris normal', /242, 242, 242/.test(conCuad.C8) && !/242, 242, 242/.test(conCuad.D9) && !/rgba\(0, 0, 0, 0\)/.test(conCuad.D9), conCuad);
   ver('sin errores de la página', errores.length === 0, errores);
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO });
 
@@ -177,6 +177,56 @@ const ARCH2 = libroTablas();
     return { v: String(v), ms: Math.round(ms) };
   });
   ver('cadena de 70 filas que termina en NOD() en otra hoja se calcula al toque (< 2 s)', cadena.v === 'fin' && cadena.ms < 2000, cadena);
+
+  // ── Formato condicional con fórmula sobre celdas que dependen de otras: cada celda se calcula una vez por pasada ──
+  const reglas = await page.evaluate(() => {
+    const h = 'Reglas', ant = activeSheet;
+    if (sheets.indexOf(h) === -1) { sheets.push(h); sheetData[h] = {}; sheetFormats[h] = {}; }
+    const d = sheetData[h];
+    for (let r = 1; r <= 40; r++) { d['A' + r] = String(r); d['B' + r] = '=SUMAPRODUCTO(($A$1:$A$40<=A' + r + ')*1)'; d['C' + r] = '=B' + r + '*2'; }
+    sheetCondFormats[h] = [{ range: 'C1:F40', type: 'formula', value: '=$C1>40', bgColor: '#ff0000', textColor: '#000000' }, { range: 'C1:F40', type: 'formula', value: '=$B1=3', bgColor: '#00ff00', textColor: '#000000' }];
+    activeSheet = h; buildTable();
+    const orig = window.computeValueSinCache; let n = 0;
+    window.computeValueSinCache = function () { n++; return orig.apply(this, arguments); };
+    const t0 = performance.now();
+    try { renderAllCells(); } finally { window.computeValueSinCache = orig; }
+    const ms = performance.now() - t0;
+    const fondo = id => getComputedStyle(document.getElementById('cell_' + id)).backgroundColor;
+    const r = { n, ms: Math.round(ms), c25: fondo('C25'), d25: fondo('D25'), c3: fondo('C3'), c10: fondo('C10') };
+    activeSheet = ant; buildTable(); renderAllCells();
+    return r;
+  });
+  ver('formato condicional con fórmula: cada celda se calcula una sola vez en la pasada (< 600 cálculos)', reglas.n < 600, reglas);
+  // ── Combinada de varias filas con letra grande, cuadrícula visible sobre relleno, imágenes si el lienzo falla (iPhone) ──
+  const varios = await page.evaluate(async () => {
+    const h = 'Titulo', ant = activeSheet;
+    if (sheets.indexOf(h) === -1) { sheets.push(h); sheetData[h] = {}; sheetFormats[h] = {}; }
+    activeSheet = h; sheetMerges[h] = [{ r1: 2, c1: 2, r2: 4, c2: 6 }];
+    sheetData[h].C3 = 'FAMILY TREE'; sheetFormats[h].C3 = { fontSize: 60, bgColor: '#fdf5e7' };
+    sheetFormats[h].A1 = { bgColor: '#fdf5e7' };
+    const sinCuad = document.getElementById('sheetTable').classList.contains('sinCuadricula');
+    buildTable(); renderAllCells();
+    const c = document.getElementById('cell_C3'), td = c.parentElement, tdA1 = document.getElementById('cell_A1').parentElement, tdB1 = document.getElementById('cell_B1').parentElement;
+    const r = { altoCelda: c.getBoundingClientRect().height, altoTd: td.getBoundingClientRect().height, bordeA1: getComputedStyle(tdA1).borderRightColor, bordeB1: getComputedStyle(tdB1).borderRightColor, sinCuad };
+    // Lienzo que falla como en Safari cuando se pasa del tope de memoria
+    const orig = HTMLCanvasElement.prototype.toDataURL;
+    const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const cx = cv.getContext('2d'); for (let i = 0; i < 3000; i++) { cx.fillStyle = 'rgb(' + (i * 7 % 255) + ',' + (i * 13 % 255) + ',' + (i % 255) + ')'; cx.fillRect(i % 300, (i * 3) % 200, 3, 3); }
+    const src = orig.call(cv, 'image/png');
+    HTMLCanvasElement.prototype.toDataURL = function () { return 'data:,'; };
+    const g1 = { id: 'pruebaEf', src }, g2 = { id: 'pruebaAch', src: src + 'A'.repeat(310000 - src.length) };
+    try {
+      xlAplicarEfectosImagen(g1, { flipH: true });
+      xlAchicarImagen(g2);
+      await new Promise(res => setTimeout(res, 800));
+    } finally { HTMLCanvasElement.prototype.toDataURL = orig; }
+    r.efectoQueda = g1.src === src; r.achicarQueda = g2.src.length >= 310000;
+    activeSheet = ant; buildTable(); renderAllCells();
+    return r;
+  });
+  ver('combinada de 3 filas: la celda usa el alto de las 3 (el título grande no se corta)', Math.abs(varios.altoCelda - varios.altoTd) <= 3, varios);
+  ver('con cuadrícula visible, la celda con relleno no muestra la cuadrícula (como Excel); la vacía sí', !varios.sinCuad && varios.bordeA1 === 'rgb(253, 245, 231)' && varios.bordeB1 !== 'rgb(253, 245, 231)', varios);
+  ver('si el lienzo falla (iPhone), la imagen volteada o achicada queda como venía y no en blanco', varios.efectoQueda && varios.achicarQueda, varios);
+  ver('formato condicional con fórmula: colores correctos', reglas.c25 === 'rgb(255, 0, 0)' && reglas.d25 === 'rgb(255, 0, 0)' && reglas.c3 === 'rgb(0, 255, 0)' && reglas.c10 !== 'rgb(255, 0, 0)' && reglas.c10 !== 'rgb(0, 255, 0)', reglas);
   await b.close();
   console.log(fallos ? 'FALLOS ' + fallos : 'FALLOS 0');
   process.exit(fallos ? 1 : 0);

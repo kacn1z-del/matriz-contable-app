@@ -301,7 +301,7 @@
   /* Barra de fórmulas en 2 renglones en pantallas angostas: arriba la celda, deshacer/rehacer,
      saltos y estado; abajo la fórmula a todo el ancho (antes quedaba una columna angosta y vertical). */
   /* Barra de fórmulas estilo Excel: una sola línea fija sobre la cuadrícula */
-  #formulaBarRow { flex-wrap: nowrap; gap: 0; padding: 4px 6px; z-index: 20; }
+  #formulaBarRow { flex-wrap: nowrap; gap: 0; padding: 4px 6px; z-index: 70; } /* sobre los encabezados de la hoja (60-63): la lista del cuadro de nombres no queda tapada */
   #formulaWrap { position: relative; flex: 1 1 auto; min-width: 0; }
   #formulaBarRow #cellRef { flex-shrink: 0; min-width: 46px; padding: 0 8px 0 4px; text-align: center; font-weight: 600; color: #222; border-right: 1px solid #d4d4d4; }
   #formulaBarRow #cellRef { display: none; }
@@ -392,6 +392,8 @@
   #sheetTable thead th { z-index: 60 !important; }
   #sheetTable thead th.corner, #sheetTable thead th.frozen-col { z-index: 63 !important; }
   #sheetTable td.rowhead { z-index: 62 !important; }
+  /* Los números de las filas inmovilizadas van encima de los de las filas que pasan por debajo al desplazar */
+  #sheetTable td.rowhead.frozen-row-head { z-index: 64 !important; }
   #sheetTable td.frozen-col, #sheetTable td.frozen-row-td { z-index: 55 !important; }
   #sheetTable td.frozen-col.frozen-row-td { z-index: 58 !important; }
   #sheetTable td.outlineGutterRow { background: #f6f6f6 !important; position: sticky !important; left: 0 !important; z-index: 62 !important; border-color: #d8d8d8 !important; }
@@ -701,6 +703,12 @@
   tr[data-rh] .cell.wrap-text { height: auto; min-height: calc(var(--rh) - 1px); line-height: 1.3; }
   tr[data-rh] .cell.va-top:not(.wrap-text) { line-height: 32px; }
   tr[data-rh] .cell.va-bottom:not(.wrap-text) { line-height: 32px; padding-top: calc(var(--rh) - 33px); }
+  /* Celda combinada de varias filas: usa el alto de todas. Como en Excel, sin alineación propia el texto va abajo
+     (con el alto de la letra, así un título grande no se corta); en el medio o arriba si se eligió */
+  #sheetTable .cell.combV:not(.wrap-text) { height: calc(var(--rhm) - 1px); line-height: 1.2; padding-top: max(0px, calc(var(--rhm) - 5px - 1.2em)); }
+  #sheetTable .cell.combV.va-middle:not(.wrap-text) { line-height: calc(var(--rhm) - 1px); padding-top: 0; }
+  #sheetTable .cell.combV.va-top:not(.wrap-text) { padding-top: 2px; }
+  #sheetTable .cell.combV.wrap-text { min-height: calc(var(--rhm) - 1px); }
   .cell.wrap-text.va-middle, .cell.wrap-text.va-bottom { display: flex; flex-direction: column; }
   .cell.wrap-text.va-middle { justify-content: center; }
   .cell.wrap-text.va-bottom { justify-content: flex-end; }
@@ -764,6 +772,8 @@
      tabla (no en la letra de columna A/B/C), igual que en Excel. ── */
   .filtroArrowBtn { position: absolute; right: 1px; bottom: 1px; width: 15px; height: 15px; line-height: 13px; font-size: 9px; border: 1px solid #a9c98a; background: #fff; color: #245f09; border-radius: 3px; cursor: pointer; padding: 0; z-index: 4; }
   .filtroArrowBtn.activo { background: #245f09; color: #fff; border-color: #245f09; }
+  /* El encabezado con filtro deja libre el lugar del botón: un título alineado a la derecha no queda tapado */
+  #sheetTable td:has(> .filtroArrowBtn) > .cell { padding-right: 18px; }
   /* ── Manija de relleno (estilo Excel/Sheets): arrastrar desde la
      esquina inferior derecha de la celda/rango seleccionado para
      copiar fórmulas (con sus referencias ajustadas) o continuar una
@@ -772,6 +782,9 @@
   /* Los números de fila y los paneles inmovilizados quedan fijos al deslizar (la regla de arriba los soltaba). */
   #sheetTable td.rowhead, #sheetTable td.frozen-col, #sheetTable td.frozen-row-td { position: sticky; }
   #sheetTable.sinCuadricula td:not(.rowhead) { border-color: var(--fondo, transparent); }
+  /* Como Excel: la cuadrícula no se dibuja sobre una celda con relleno (aunque la hoja muestre cuadrícula) */
+  /* (html al principio: le gana también al color de cuadrícula elegido en Vista) */
+  html #sheetTable > tbody > tr > td[style*="--fondo"]:not(.rowhead) { border-color: var(--fondo); }
   #sheetTable.sinEncabezados thead tr:not(.outlineHeaderRow), #sheetTable.sinEncabezados td.rowhead { display: none; }
   .fillHandle {
     position: absolute; width: 9px; height: 9px; right: -5px; bottom: -5px;
@@ -2202,10 +2215,10 @@ body.esAdminPlanes .xlSoloAdmin { display: flex !important; }
 #refColorCapa .refEsquina { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; background: var(--rc); border: 1.5px solid #fff; box-sizing: border-box; pointer-events: auto; cursor: nwse-resize; touch-action: none; }
 #refColorCapa .refEsquina::before { content: ''; position: absolute; inset: -9px; }
 #refColorCapa.arrastrando .refBorde, #refColorCapa.arrastrando .refEsquina { pointer-events: none; }
-.x7OpcBtn { position: fixed; z-index: 60; height: 26px; min-width: 34px; padding: 0 4px; display: flex; align-items: center; gap: 1px; background: #fff; border: 1px solid #9ca3af; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.18); font-size: 13px; cursor: pointer; color: #1f2937; }
+.x7OpcBtn { position: fixed; z-index: 72; height: 26px; min-width: 34px; padding: 0 4px; display: flex; align-items: center; gap: 1px; background: #fff; border: 1px solid #9ca3af; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.18); font-size: 13px; cursor: pointer; color: #1f2937; }
 .x7OpcBtn:hover, .x7OpcBtn:focus-visible { border-color: #217346; outline: none; }
 .x7OpcBtn .x7Fl { font-size: 9px; color: #4b5563; }
-.x7OpcMenu { position: fixed; z-index: 61; min-width: 230px; max-width: 92vw; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,.18); padding: 4px 0; font-size: 13.5px; }
+.x7OpcMenu { position: fixed; z-index: 73; min-width: 230px; max-width: 92vw; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,.18); padding: 4px 0; font-size: 13.5px; }
 .x7OpcMenu .x7OpcTit { padding: 6px 12px 4px; font-size: 11.5px; font-weight: 700; color: #6b7280; }
 .x7OpcMenu button { display: flex; width: 100%; align-items: center; gap: 6px; padding: 8px 12px; border: 0; background: none; text-align: left; font: inherit; color: #1f2937; cursor: pointer; }
 .x7OpcMenu button:hover, .x7OpcMenu button:focus { background: #e8f3ec; outline: none; }
@@ -8769,7 +8782,15 @@ Rango.prototype = {
     switch (n) {
       case '': if (!a.length) return this.leerValor(); return this.item(v_(a[0]), a.length > 1 ? v_(a[1]) : undefined);
       case 'item': return this.item(v_(argReq(a, nm, 0, 'rowindex')), arg(a, nm, 1, 'columnindex') !== undefined ? v_(arg(a, nm, 1, 'columnindex')) : undefined);
-      case 'value': case 'value2': return this.leerValor();
+      case 'value': return this.leerValor();
+      // Value2 es el valor crudo, como en Excel: una fecha vuelve como su número de serie (Double), no como Date.
+      // Si no, IsNumeric(celda.Value2) daba Falso para una fecha bien escrita y la macro la tomaba por mala
+      case 'value2': {
+        var v2 = this.leerValor();
+        if (v2 instanceof Fecha) return v2.s;
+        if (v2 instanceof ArregloVBA) { for (var i2 = 0; i2 < v2.datos.length; i2++) if (v2.datos[i2] instanceof Fecha) v2.datos[i2] = v2.datos[i2].s; }
+        return v2;
+      }
       case 'formula': case 'formulalocal': case 'formula2': case 'formulaarray': return this.leerFormula('a1');
       case 'formular1c1': case 'formular1c1local': case 'formula2r1c1': return this.leerFormula('r1c1');
       case 'text': return H.leerTexto(this.hoja, lim.r1, lim.c1);
@@ -16337,7 +16358,9 @@ function resolveArg(a) {
   a = (a || '').trim();
   // "a""b" es el texto a"b, como en Excel (las comillas dobles dentro de un texto valen una)
   if (a.charAt(0) === '"' && /^"(?:[^"]|"")*"$/.test(a)) return a.slice(1, -1).replace(/""/g, '"');
-  if ((a.startsWith('"') && a.endsWith('"')) || (a.startsWith("'") && a.endsWith("'"))) return a.slice(1, -1);
+  // Entre comillas sin otras comillas adentro. Si adentro hay más comillas es una cuenta que empieza y termina con
+  // texto ("Quedan "&(O2-P2)&" premios"): antes se devolvía como texto sin calcular dentro de SI() y se veía la fórmula
+  if ((a.startsWith('"') && a.endsWith('"') && a.length >= 2 && a.slice(1, -1).indexOf('"') === -1) || (a.startsWith("'") && a.endsWith("'"))) return a.slice(1, -1);
   // Argumento entre paréntesis ((2+3), (B3-C3)): se calcula lo de adentro. Antes volvía como texto, y
   // SI(1;(2+3)) daba "(2+3)", ABS(-(2-5)) daba 2 y SI.ERROR(-(B3-C3);"") daba el texto "-(B3-C3)"
   // (B3) o (BUSCARV(...)) como argumento: se quitan los paréntesis de afuera, salvo que adentro haya una comparación (A1=B1), que se evalúa entera más abajo
@@ -21963,6 +21986,8 @@ function valorMotorDeTexto(s, textoOriginal) {
     // A limpiaNum le llegan los espacios de miles: con ellos sabe que la coma es decimal
     // ("1 517 134,689" es 1517134,689 y no 1517134689)
     var conEsp = tt.replace(/[₡$€%−]/g, '').trim().replace(/^[-+]\s*/, '');
+    // Con espacios entre cifras solo es número si son de miles (1 234 567): "+56 9 5555 0142" es un teléfono (texto), como en Excel
+    if (/\d[\s\u00a0\u202f]+\d/.test(conEsp) && !/^\d{1,3}(?:[\s\u00a0\u202f]\d{3})+(?:[.,]\d*)?$/.test(conEsp)) return MS(t);
     var n = /e[-+]?\d+$/i.test(limpio) ? parseFloat(limpio) : parseFloat(limpiaNum(conEsp));
     if (!isNaN(n)) { if (neg) n = -n; if (pct) n /= 100; return MN(n, false, textoOriginal !== undefined ? textoOriginal : t); }
   }
@@ -25332,6 +25357,13 @@ function buildTable() {
       var id = cellId(r, c2);
       var span = anchorSpan[r + '_' + c2];
       var spanAttr = span ? (' rowspan="' + span.rowSpan + '" colspan="' + span.colSpan + '"') : '';
+      // Combinada de varias filas: la celda ocupa el alto de todas (si no, un título grande se cortaba en la primera fila)
+      var combVAttr = '';
+      if (span && span.rowSpan > 1) {
+        var altoComb = 0;
+        for (var rcb = r; rcb < r + span.rowSpan && rcb < ROWS; rcb++) if (!filasOcultasSet[rcb]) altoComb += (getRowHeightCustom(rcb) || 33); // fila sin alto propio: la celda (32) y su borde
+        if (altoComb > 0) combVAttr = ' style="--rhm:' + altoComb + 'px"';
+      }
       var cFrozen = c2 < freeze.col;
       var tdCls = [];
       var tdStyleParts = [];
@@ -25350,7 +25382,7 @@ function buildTable() {
       }
       var tdClsAttr = tdCls.length ? (' class="' + tdCls.join(' ') + '"') : '';
       var tdStyleAttr = tdStyleParts.length ? (' style="' + tdStyleParts.join('') + '"') : '';
-      return '<td' + spanAttr + tdClsAttr + tdStyleAttr + '><div class="cell" id="cell_' + id + '" data-id="' + id + '" data-c="' + c2 + '" contenteditable="true"></div>' + botonFiltro + '</td>';
+      return '<td' + spanAttr + tdClsAttr + tdStyleAttr + '><div class="cell' + (combVAttr ? ' combV' : '') + '" id="cell_' + id + '" data-id="' + id + '" data-c="' + c2 + '" contenteditable="true"' + combVAttr + '></div>' + botonFiltro + '</td>';
     }, function (w) { return '<td class="colEsp" style="width:' + w + 'px;min-width:' + w + 'px;max-width:' + w + 'px;padding:0;border:0;"></td>'; });
     html += '</tr>';
     return html;
@@ -43883,6 +43915,8 @@ function cumpleFormulaCond(rule, id) {
   if (!m0 || !m1) return false;
   var f = ajustarFormulaRelativa(String(rule.value || ''), parseInt(m1[2], 10) - parseInt(m0[2], 10), colIndex(m1[1]) - colIndex(m0[1]));
   if (/#REF!/.test(f)) return false;
+  // FILA()/COLUMNA() sin argumento hablan de la celda que se está pintando (no de la celda auxiliar donde se evalúa)
+  f = f.replace(/(^|[^A-Za-z0-9_.\u00c0-\u024f])(FILA|ROW|COLUMNA|COLUMN)\(\s*\)/gi, function (t, pre, fn) { return pre + (/^(FILA|ROW)$/i.test(fn) ? m1[2] : String(colIndex(m1[1]) + 1)); });
   var v = evaluarFormulaSuelta(f), t = String(v).trim().toUpperCase();
   if (t === 'VERDADERO' || t === 'TRUE') return true;
   if (t === 'FALSO' || t === 'FALSE' || t === '' || t.charAt(0) === '#') return false;
@@ -44359,9 +44393,12 @@ function evaluarFormulaSuelta(f, idBase, idCelda) {
     var a = /^([A-Z]+)(\d+)$/.exec(idBase), b = /^([A-Z]+)(\d+)$/.exec(idCelda);
     if (a && b) formula = ajustarFormulaRelativa(f, +b[2] - +a[2], colIndex(b[1]) - colIndex(a[1]));
   }
-  var cacheAntes = cacheCalculo; cacheCalculo = null;
-  try { d[aux] = formula; return computeValue(aux); }
-  finally { if (antes === undefined) delete d[aux]; else d[aux] = antes; cacheCalculo = cacheAntes; }
+  // Dentro de una pasada se usa su misma memoria (solo se olvida la celda auxiliar, que cambia de fórmula):
+  // si no, cada regla de formato condicional volvía a calcular toda la cadena de fórmulas que lee
+  var cacheAntes = cacheCalculo, clavesAux = [activeSheet + '!' + aux, (hojaFormulaActual || activeSheet) + '!' + aux];
+  function olvidarAux() { if (cacheCalculo) clavesAux.forEach(function (k) { delete cacheCalculo[k]; delete cacheCalculo[k + '\u0001c']; }); }
+  try { olvidarAux(); d[aux] = formula; return computeValue(aux); }
+  finally { if (antes === undefined) delete d[aux]; else d[aux] = antes; olvidarAux(); cacheCalculo = cacheAntes; }
 }
 // ¿El valor cumple la regla? (para "fórmula", el valor ya tiene que estar escrito en la celda)
 function cumpleReglaValidacion(regla, rango, id, val) {
@@ -45870,7 +45907,11 @@ function renderizarForma(g, cont) {
       var tocado = pulsado && !movido; pulsado = false;
       if (arrastre) { arrastre = null; if (movido) autoSave(); }
       if (tocado && g.forma === 'control') ctlTocar(g);
-      else if (tocado && (g.macro || g.forma === 'boton')) ejecutarMacroDeObjeto(g);
+      else if (tocado && (g.macro || g.forma === 'boton')) {
+        // Como en Excel: tocar un botón con macro la ejecuta y no lo deja seleccionado con la barra de edición (arrastrarlo sí lo selecciona)
+        if (formaSeleccionadaId === g.id) { formaSeleccionadaId = null; marcarFormaSeleccionada(); }
+        ejecutarMacroDeObjeto(g);
+      }
     });
     el.addEventListener('dblclick', function () { if (g.forma === 'objeto') { abrirObjetoIncrustado(g); return; } if (g.forma === 'control') { abrirFormatoControl(g); return; } if (g.macro || g.forma === 'boton') return; if (g.forma === 'smartart') abrirSmartArt(g); else if (g.forma === 'ecuacion') abrirEditorEcuacion(g); else if (g.forma === 'camara') editarCamara(g); else if (g.forma !== 'imagen') editarTextoForma(g); });
     var tirador = el.querySelector('.cresize'), redim = null;
@@ -52322,7 +52363,8 @@ function condicionalesDeHojaXlsx(xml, dxfs) {
     (cf.match(/<cfRule\s[^>]*?(?:\/>|>[\s\S]*?<\/cfRule>)/g) || []).forEach(function (regla) {
       var cab = regla.match(/<cfRule\s[^>]*>/)[0], tipo = attr(cab, 'type'), dxf = dxfs[parseInt(attr(cab, 'dxfId') || '-1', 10)] || {};
       var formulas = (regla.match(/<formula>([\s\S]*?)<\/formula>/g) || []).map(function (f) { return desesc(f.replace(/<\/?formula>/g, '')); });
-      var colores = { bgColor: dxf.fondo || '#ffffff', textColor: dxf.texto || '#000000' };
+      // Solo lo que el formato de la regla trae: una regla que pinta el relleno no cambia la letra (ni al revés), como en Excel
+      var colores = {}; if (dxf.fondo) colores.bgColor = dxf.fondo; if (dxf.texto) colores.textColor = dxf.texto;
       var valorDe = function (f) { f = String(f || '').trim(); return /^".*"$/.test(f) ? f.slice(1, -1).replace(/""/g, '"') : f; };
       if (tipo === 'cellIs') {
         var op = attr(cab, 'operator');
@@ -54554,7 +54596,7 @@ function xlAplicarEfectosImagen(g, ef) {
       var sx = Math.round(W0 * r.l), sy = Math.round(H0 * r.t), sw = Math.max(1, Math.round(W0 * (1 - r.l - r.r))), sh = Math.max(1, Math.round(H0 * (1 - r.t - r.b)));
       var esc = Math.min(1, 1600 / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * esc)), H = Math.max(1, Math.round(sh * esc));
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var cx = cv.getContext('2d');
-      var rgbDe = function (css) { var t = document.createElement('canvas'); t.width = t.height = 1; var c2 = t.getContext('2d'); c2.fillStyle = css; c2.fillRect(0, 0, 1, 1); var d = c2.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+      var rgbDe = function (css) { var t = document.createElement('canvas'); t.width = t.height = 1; var c2 = t.getContext('2d'); c2.fillStyle = css; c2.fillRect(0, 0, 1, 1); var d = c2.getImageData(0, 0, 1, 1).data; xlSoltarLienzo(t); return [d[0], d[1], d[2]]; };
       var filtros = []; if (ef.gris) filtros.push('grayscale(1)'); if (ef.lum) filtros.push('brightness(' + (1 + ef.lum.b) + ') contrast(' + (1 + ef.lum.c) + ')');
       if (filtros.length) cx.filter = filtros.join(' ');
       if (ef.flipH || ef.flipV) { cx.translate(ef.flipH ? W : 0, ef.flipV ? H : 0); cx.scale(ef.flipH ? -1 : 1, ef.flipV ? -1 : 1); }
@@ -54573,9 +54615,10 @@ function xlAplicarEfectosImagen(g, ef) {
         var cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H; var c3 = cv2.getContext('2d');
         if (ef.fondo) { c3.fillStyle = ef.fondo; c3.fillRect(0, 0, W, H); }
         if (ef.alfa !== undefined) c3.globalAlpha = ef.alfa;
-        c3.drawImage(cv, 0, 0); cv = cv2;
+        c3.drawImage(cv, 0, 0); xlSoltarLienzo(cv); cv = cv2;
       }
-      var url = cv.toDataURL('image/png');
+      var url = cv.toDataURL('image/png'); xlSoltarLienzo(cv);
+      if (!xlUrlLienzoOk(url)) return;
       g.src = url; delete imagenesCache[g.id];
       if (ef.recorte) { g.ratio = W / Math.max(1, H); }
       var el = document.querySelector('.forma-float[data-id="' + g.id + '"] img'); if (el) el.src = url;
@@ -54986,6 +55029,10 @@ function xlCeldaVinculada(ref, hoja, renombradas) {
   return r.toUpperCase();
 }
 // Reduce una imagen muy pesada (en segundo plano) para que el libro siga liviano
+// En iPhone/iPad Safari tiene un tope de memoria para los lienzos: si se pasa, el lienzo sale vacío y toDataURL da "data:,".
+// Esa imagen vacía no se usa nunca (queda la original), y cada lienzo se suelta apenas se usa para no llegar al tope.
+function xlUrlLienzoOk(u) { return typeof u === 'string' && /^data:image\/(png|jpeg);base64,/.test(u) && u.length > 200; }
+function xlSoltarLienzo(cv) { try { if (cv) { cv.width = 0; cv.height = 0; } } catch (e) {} }
 function xlAchicarImagen(g) {
   if (!g.src || g.src.length < 300000 || /^data:image\/svg/.test(g.src)) return;
   var im = new Image();
@@ -54994,7 +55041,8 @@ function xlAchicarImagen(g) {
     cv.width = Math.max(1, Math.round(im.naturalWidth * esc)); cv.height = Math.max(1, Math.round(im.naturalHeight * esc));
     var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, cv.width, cv.height);
     var png = /^data:image\/png/.test(g.src) ? cv.toDataURL('image/png') : '', url = png && png.length < 400000 ? png : (function () { cx.globalCompositeOperation = 'destination-over'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); })();
-    if (url.length < g.src.length) { g.src = url; delete imagenesCache[g.id]; var el = document.querySelector('.forma-float[data-id="' + g.id + '"] img'); if (el) el.src = url; autoSave(); }
+    xlSoltarLienzo(cv);
+    if (xlUrlLienzoOk(url) && url.length < g.src.length) { g.src = url; delete imagenesCache[g.id]; var el = document.querySelector('.forma-float[data-id="' + g.id + '"] img'); if (el) el.src = url; autoSave(); }
   };
   im.src = g.src;
 }
@@ -55557,7 +55605,7 @@ function leerEstilosXlsx(binario) {
     if (xf.indent > 0) out.indent = Math.min(8, xf.indent);
     // Formato de número también en celdas vacías (campos de un formulario): texto (@), moneda, propio…
     if (xf.numFmt === 49) out.esTexto = true;
-    else if (xf.numFmt > 0) { var codNf = formatosNum[xf.numFmt] || tablaSSF[xf.numFmt]; if (codNf && !(XLSX.SSF && XLSX.SSF.is_date && XLSX.SSF.is_date(codNf))) { var nfX = formatoDesdeExcelZ(codNf) || x27FormatoPropioExcel(codNf); if (nfX) { if (nfX.type !== 'custom') { nfX.zOrig = String(codNf); nfX.zSig = x27FirmaFormato(nfX); } out.numFormat = nfX; } } else if (codNf && xf.numFmt !== 14 && xf.numFmt !== 22) out.fechaZ = String(codNf); } // formato de fecha propio (d-mmm-yy…): solo se guarda para devolverlo al exportar
+    else if (xf.numFmt > 0) { var codNf = formatosNum[xf.numFmt] || tablaSSF[xf.numFmt]; if (codNf && !(XLSX.SSF && XLSX.SSF.is_date && XLSX.SSF.is_date(codNf))) { var nfX = formatoDesdeExcelZ(codNf) || x27FormatoPropioExcel(codNf); if (nfX) { if (nfX.type !== 'custom') { nfX.zOrig = String(codNf); nfX.zSig = x27FirmaFormato(nfX); } out.numFormat = nfX; } } else if (codNf && xf.numFmt !== 14 && xf.numFmt !== 22) { out.fechaZ = String(codNf); var nfF = x27FormatoPropioExcel(codNf); if (nfF) out.numFormat = nfF; } } // también en la celda vacía: lo que se escriba después (a mano o con una macro) se ve con ese formato, como en Excel // formato de fecha propio (d-mmm-yy…): solo se guarda para devolverlo al exportar
     if (xf.textRotation === 90) out.rot = 'up'; else if (xf.textRotation === 180) out.rot = 'down'; else if (xf.textRotation === 255) out.rot = 'stack';
     else if (xf.textRotation > 0 && xf.textRotation < 90) out.rotGrados = xf.textRotation;
     else if (xf.textRotation > 90 && xf.textRotation < 180) out.rotGrados = 90 - xf.textRotation; // 91–180 en Excel = hacia abajo
