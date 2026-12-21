@@ -69365,9 +69365,19 @@ function pyPrepararImports(p, codigo, avisoFn) {
 }
 // ── Python en la nube (opcional) ──
 // Con el servidor de python-nube/ (ver su LEEME) el código corre con el Python normal y las bibliotecas completas.
-// La opción no aparece hasta poner aquí su dirección, por ejemplo 'https://python-nube-xxxxx-uc.a.run.app'.
-var PYTHON_NUBE_URL = '';
+// Cloud Run le da al servicio una dirección fija: python-nube-<número del proyecto>.<región>.run.app (el número es el
+// messagingSenderId de Firebase). La app pregunta /salud al abrir el editor y la opción aparece sola cuando
+// python-nube/publicar.sh ya lo publicó. Con '' no se pregunta nada.
+var PYTHON_NUBE_URL = 'https://python-nube-687675833771.us-central1.run.app';
 function pyNubeDisponible() { return !!PYTHON_NUBE_URL; }
+function pyRevisarNube() {
+  if (!PYTHON_NUBE_URL) return Promise.resolve(false);
+  if (py.nubeViva === true && py.nubeURL === PYTHON_NUBE_URL) return Promise.resolve(true);
+  var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+  return fetch(PYTHON_NUBE_URL.replace(/\/+$/, '') + '/salud', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return !!(j && j.ok); }, function () { return false; })
+    .then(function (ok) { clearTimeout(t); py.nubeViva = ok; py.nubeURL = PYTHON_NUBE_URL; return ok; });
+}
 // Solo se mandan los rangos escritos tal cual en xl("...")
 function pyRangosDe(codigo) { var refs = {}; String(codigo).replace(/xl\(\s*["']([^"']+)["']\s*\)/g, function (_, r) { refs[r.trim()] = 1; return _; }); return Object.keys(refs); }
 function pyCorrerEnNube(codigo) {
@@ -69421,8 +69431,8 @@ function abrirEditorPython() {
   abrirPanel('🐍 Python',
     '<div class="mcrNota">Escribí Python. Con <code>xl("A1:B10")</code> leés celdas de la hoja (también <code>xl("Hoja2!A1:C5")</code>). Podés usar <code>import pandas</code>, <code>numpy</code>, <code>matplotlib</code>, <code>scipy</code>, <code>sklearn</code>, <code>statsmodels</code>, <code>sympy</code> y otras: la primera vez se descargan Python (unos 10 MB) y las bibliotecas que uses; quedan guardados en este dispositivo y después funcionan sin internet. Las que no trae Pyodide se buscan en PyPI (sirven las hechas solo en Python, como openpyxl).</div>' +
     '<textarea id="pyCodigo" class="mcrI pyCodigo" rows="9" spellcheck="false">' + escHtml(guardado || 'datos = xl("B2:B13")\nventas = [f[0] for f in datos if isinstance(f[0], (int, float))]\nsum(ventas) / len(ventas) if ventas else 0') + '</textarea>' +
-    (pyNubeDisponible() ? '<label class="mcrF" for="pyDonde">Dónde corre</label><select id="pyDonde" class="mcrI"><option value="local">📱 En este dispositivo (sin internet; los datos no salen)</option><option value="nube">☁️ En la nube (todas las bibliotecas)</option></select>' +
-      '<div class="mcrNota pyNubeAviso" id="pyNubeAviso" style="display:none"><span>' + escHtml(PY_NUBE_AVISO) + '</span> <button type="button" class="mcrBtnSec" id="pyNubeAcepto">Entiendo, usar la nube</button></div>' : '') +
+    (pyNubeDisponible() ? '<div id="pyDondeCaja" style="display:none"><label class="mcrF" for="pyDonde">Dónde corre</label><select id="pyDonde" class="mcrI"><option value="local">📱 En este dispositivo (sin internet; los datos no salen)</option><option value="nube">☁️ En la nube (todas las bibliotecas)</option></select>' +
+      '<div class="mcrNota pyNubeAviso" id="pyNubeAviso" style="display:none"><span>' + escHtml(PY_NUBE_AVISO) + '</span> <button type="button" class="mcrBtnSec" id="pyNubeAcepto">Entiendo, usar la nube</button></div></div>' : '') +
     '<div class="acBotones"><button type="button" class="mcrBtnSec" id="pyCorrer">▶ Ejecutar</button><button type="button" class="mcrBtnSec" id="pyCelda">Poner como =PY() en la celda</button></div>' +
     '<label class="mcrF">Resultado</label><pre id="pySalida" class="pySalida">—</pre><div id="pyFiguras" class="pyFiguras"></div>' +
     '<div class="mcrNota" id="pyGuardado">Guardado en este dispositivo: …</div>' +
@@ -69445,10 +69455,12 @@ function abrirEditorPython() {
     donde.onchange = function () { try { localStorage.setItem('mcr_py_donde', donde.value); } catch (e) {} verAviso(); };
     document.getElementById('pyNubeAcepto').onclick = function () { try { localStorage.setItem('mcr_py_nube_ok', '1'); } catch (e) {} verAviso(); };
     verAviso();
+    // La opción se muestra solo si el servidor ya está publicado y responde
+    pyRevisarNube().then(function (ok) { var caja = document.getElementById('pyDondeCaja'); if (caja && ok) { caja.style.display = ''; verAviso(); } });
   }
   document.getElementById('pyCorrer').onclick = function () {
     var out = document.getElementById('pySalida'), cod = area.value; try { localStorage.setItem('mcr_py_codigo', cod); } catch (e) {}
-    if (donde && donde.value === 'nube') {
+    if (donde && donde.value === 'nube' && py.nubeViva) {
       if (!nubeAceptada()) { avisoNube.style.display = ''; out.textContent = 'Leé el aviso y aceptalo para usar la nube.'; return; }
       var figsN = document.getElementById('pyFiguras'); if (figsN) figsN.innerHTML = '';
       out.textContent = '☁️ Corriendo en la nube…';

@@ -14,7 +14,6 @@ borra al terminar, con tiempo y memoria limitados. No se guarda ni el código ni
 Variables de entorno:
   PORT                  puerto (Cloud Run lo pone solo; 8080 por omisión)
   FIREBASE_PROYECTO     id del proyecto de Firebase cuyos usuarios pueden usarlo (obligatorio)
-  ORIGENES_PERMITIDOS   orígenes de la app separados por comas (CORS)
   LIMITE_SEGUNDOS       tiempo máximo por pedido (30)
   LIMITE_MEMORIA_MB     memoria máxima por pedido (1024)
   SIN_RED               1 = el código corre sin red (con unshare, si el sistema lo permite)
@@ -33,7 +32,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PROYECTO = os.environ.get("FIREBASE_PROYECTO", "").strip()
-ORIGENES = [o.strip() for o in os.environ.get("ORIGENES_PERMITIDOS", "").split(",") if o.strip()]
 SEGUNDOS = float(os.environ.get("LIMITE_SEGUNDOS", "30"))
 MEMORIA_MB = int(os.environ.get("LIMITE_MEMORIA_MB", "1024"))
 SIN_RED = os.environ.get("SIN_RED", "") == "1"
@@ -124,13 +122,12 @@ class Manejador(BaseHTTPRequestHandler):
         sys.stderr.write("%s %s\n" % (self.command, self.path.split("?")[0]))
 
     def _cors(self):
-        origen = self.headers.get("Origin", "")
-        if origen and (origen in ORIGENES or (SIN_SESION and not ORIGENES)):
-            self.send_header("Access-Control-Allow-Origin", origen)
-            self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
-            self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-            self.send_header("Access-Control-Max-Age", "3600")
+        # Cualquier origen: la web, GitHub Pages y la app del teléfono (que llega con origen "null").
+        # No abre nada: sin el token de sesión de Firebase no corre ningún código, y no se usan cookies.
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Max-Age", "3600")
 
     def _responder(self, codigo, cuerpo):
         datos = json.dumps(cuerpo, ensure_ascii=False).encode("utf-8")
