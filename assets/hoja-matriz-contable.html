@@ -3057,6 +3057,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnD101">🇨🇷 D-101</button>
         <button id="btnConciliacion">🏦 Conciliación</button>
         <button id="btnConcDiario">🏦 Conciliar Bancos vs Diario</button>
+        <button id="btnConcTarjeta" title="Importá el estado de la tarjeta de crédito (CSV o Excel) y conciliálo con la cuenta por pagar de la tarjeta">💳 Conciliar tarjeta de crédito</button>
         <button id="btnLibroMayorAuto">📗 Mayor Auto</button>
         <button id="btnBalanceAuto">📊 Balance Auto</button>
         <button id="btnFlujoAuto">💧 Flujo Efectivo</button>
@@ -4301,6 +4302,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <div style="flex:1;"><label class="field-label">Tolerancia de monto (₡)</label><input id="concTolMonto" type="text" inputmode="decimal" value="0.01" style="width:100%;border:1.5px solid #cce9ae;border-radius:8px;padding:8px 10px;font-size:13px;box-sizing:border-box;" /></div>
       </div>
       <button id="concElegirBtn" style="padding:10px;border-radius:8px;background:#217346;color:#fff;border:none;font-weight:700;">📂 Elegir el archivo del banco</button>
+      <button id="concTarjetaBtn" style="padding:8px;border-radius:8px;background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;font-weight:600;">💳 Es el estado de una tarjeta de crédito</button>
       <button id="concReglasBtn" style="padding:8px;border-radius:8px;background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;font-weight:600;">🧠 Reglas aprendidas (cuenta por descripción)</button>
       <div style="font-size:10.5px;color:#888;padding-bottom:8px;">Marca como <b>Conciliado</b> lo que coincide en monto y fecha; <b>Agrupado</b> cuando un movimiento es la suma de 2 o 3 del otro lado; <b>Revisar</b> cuando el monto es muy parecido o el signo es contrario; y deja <b>Solo en banco</b> / <b>Solo en libros</b> lo demás, con el resumen de diferencias arriba.</div>
     </div>
@@ -56904,14 +56906,16 @@ function rolEncabezadoBanco(h) {
   if (/saldo|balance/.test(h)) return 'saldo';
   if (/debito|retiro|cargo|^debit|^debe$|salida|egreso/.test(h)) return 'debito';
   if (/credito|deposito|abono|^credit|^haber$|entrada|ingreso/.test(h)) return 'credito';
-  if (/monto|importe|amount|^valor/.test(h)) return 'monto';
+  if (/monto|importe|amount|^valor/.test(h) || /^(en )?(colones|crc|dolares|usd|us\$|\$|₡)$/.test(h)) return 'monto';
   if (/^tipo|^d\/c$|^db\/cr$|^dc$|naturaleza|signo/.test(h)) return 'tipo';
   if (/descrip|detalle|concepto|glosa|motivo|beneficiario|comercio|narrativa/.test(h)) return 'desc';
   if (/referencia|documento|comprobante|numero|^num\b|^no\.?\s|^#|oficina|codigo|transacci|movimiento|operaci/.test(h)) return 'ref';
   return '';
 }
-function leerMovimientosBanco(aoa) {
-  var hdrRow = -1, col = { fecha: -1, desc: -1, monto: -1, debito: -1, credito: -1, saldo: -1, tipo: -1, ref: -1 };
+function monedaEncabezadoBanco(h) { return /dolar|usd|us\$|\$/.test(h) ? 'USD' : (/colon|crc|₡/.test(h) ? 'CRC' : ''); }
+function leerMovimientosBanco(aoa, opts) {
+  opts = opts || {};
+  var hdrRow = -1, col = { fecha: -1, desc: -1, monto: -1, debito: -1, credito: -1, saldo: -1, tipo: -1, ref: -1, montoCRC: -1, montoUSD: -1 };
   for (var r = 0; r < Math.min(aoa.length, 60) && hdrRow < 0; r++) {
     var roles = {}, llenas = 0, datos = 0;
     (aoa[r] || []).forEach(function (c) {
@@ -56928,15 +56932,18 @@ function leerMovimientosBanco(aoa) {
       var h = encabezadoBanco(c), rol = rolEncabezadoBanco(h);
       if (rol === 'fecha') fechas.push({ i: i, h: h });
       else if (rol === 'ref') refs.push({ i: i, h: h });
+      else if (rol === 'monto' && monedaEncabezadoBanco(h)) { var mon = monedaEncabezadoBanco(h); if (col['monto' + mon] < 0) col['monto' + mon] = i; if (col.monto < 0) col.monto = i; }
       else if (rol && col[rol] < 0) col[rol] = i;
     });
+    // Con una columna de colones y otra de dólares se usa la de la moneda pedida
+    if (col.montoCRC >= 0 && col.montoUSD >= 0) col.monto = opts.moneda === 'USD' ? col.montoUSD : col.montoCRC;
     // Con dos fechas (contable y de movimiento) se usa la del movimiento
     var fMov = fechas.filter(function (x) { return /movimiento|transacci|operaci|compra/.test(x.h); })[0];
     if (fechas.length) col.fecha = (fMov || fechas[0]).i;
     var refBuena = refs.filter(function (x) { return /referencia|documento|comprobante|numero|^num\b|^no\.?\s|^#/.test(x.h); })[0];
     if (refBuena) col.ref = refBuena.i;
     if (col.desc < 0) { var otraRef = refs.filter(function (x) { return x !== refBuena; })[0]; if (otraRef) col.desc = otraRef.i; else if (refBuena) { col.desc = refBuena.i; col.ref = -1; } }
-    if (col.desc < 0) { for (var k = 0; k < (aoa[hdrRow] || []).length; k++) { if ([col.fecha, col.monto, col.debito, col.credito, col.saldo, col.tipo, col.ref].indexOf(k) === -1 && encabezadoBanco(aoa[hdrRow][k])) { col.desc = k; break; } } }
+    if (col.desc < 0) { for (var k = 0; k < (aoa[hdrRow] || []).length; k++) { if ([col.fecha, col.monto, col.debito, col.credito, col.saldo, col.tipo, col.ref, col.montoCRC, col.montoUSD].indexOf(k) === -1 && encabezadoBanco(aoa[hdrRow][k])) { col.desc = k; break; } } }
   } else { col.fecha = 0; col.desc = 1; col.monto = 2; }
   var crudos = [], saldoFinal = null, saldoInicial = null, saldoCierre = null;
   function texto(v) { return v === null || v === undefined ? '' : (v instanceof Date ? formatearFechaCR(v) : String(v).trim()); }
@@ -56993,7 +57000,24 @@ function leerMovimientosBanco(aoa) {
     saldoFinal = (primero.ts !== null && ultimo.ts !== null && primero.ts > ultimo.ts) ? primero.saldo : ultimo.saldo;
   }
   if (saldoFinal === null) saldoFinal = saldoCierre;
-  return { movs: movs, saldoFinal: saldoFinal, saldoInicial: saldoInicial, hdrRow: hdrRow, col: col };
+  return { movs: movs, saldoFinal: saldoFinal, saldoInicial: saldoInicial, hdrRow: hdrRow, col: col, resumen: resumenArribaEstado(aoa, hdrRow) };
+}
+// Datos que las tarjetas ponen arriba de la tabla: pago de contado, pago mínimo y fecha límite de pago
+function resumenArribaEstado(aoa, hdrRow) {
+  var out = {};
+  for (var p = 0; p < Math.max(hdrRow, 0); p++) {
+    var fp = aoa[p] || [];
+    for (var q = 0; q < fp.length; q++) {
+      var et = encabezadoBanco(fp[q]), clave = /pago de contado|pago total|pago para no generar/.test(et) ? 'pagoContado' : /pago minimo/.test(et) ? 'pagoMinimo' : /fecha (limite|maxima) de pago|fecha de pago|pagar antes/.test(et) ? 'fechaLimite' : '';
+      if (!clave || out[clave] !== undefined) continue;
+      var enMisma = /:\s*(.+)$/.exec(String(fp[q])), val = null;
+      var leer = function (v) { return clave === 'fechaLimite' ? parsearFechaBanco(v) : parsearMontoBanco(v); };
+      if (enMisma) val = leer(enMisma[1].trim());
+      for (var q2 = q + 1; val === null && q2 < fp.length && q2 <= q + 3; q2++) val = leer(fp[q2]);
+      if (val !== null) out[clave] = val;
+    }
+  }
+  return out;
 }
 // Separa un texto CSV respetando comillas. El separador se decide mirando
 // varias líneas, porque los bancos ponen datos de la cuenta arriba de la tabla.
@@ -57067,7 +57091,7 @@ function detectarMonedaEstado(aoa, hdrRow, nombreArchivo) {
 // Contenido del archivo → lectura completa: movimientos, saldos, banco y moneda.
 // Excel (.xlsx, .xls de los de antes, o el .xls que en realidad es una tabla
 // HTML, como lo bajan varios bancos), CSV, TXT con tabuladores.
-function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
+function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario, opts) {
   // Un ".xls" que no es Excel por dentro (tabla HTML o texto con separadores) se lee como texto
   if (esBinario && typeof contenido === 'string' && !/^(PK|\xD0\xCF\x11\xE0)/.test(contenido)) {
     var bytes = new Uint8Array(contenido.length);
@@ -57082,10 +57106,10 @@ function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
   } else hojas.push(parsearCSVTexto(texto));
   var lectura = null, aoa = hojas[0] || [];
   for (var h = 0; h < hojas.length; h++) {
-    var l = leerMovimientosBanco(hojas[h]);
+    var l = leerMovimientosBanco(hojas[h], opts);
     if (l.movs.length) { lectura = l; aoa = hojas[h]; break; }
   }
-  if (!lectura) lectura = leerMovimientosBanco(aoa);
+  if (!lectura) lectura = leerMovimientosBanco(aoa, opts);
   lectura.aoa = aoa;
   lectura.nombreArchivo = nombreArchivo || '';
   lectura.banco = detectarBancoEstado(aoa, nombreArchivo, lectura.hdrRow);
@@ -57094,6 +57118,14 @@ function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
   lectura.desde = ts.length ? Math.min.apply(null, ts) : null;
   lectura.hasta = ts.length ? Math.max.apply(null, ts) : null;
   return lectura;
+}
+function releerEstadoCuenta(lectura, opts) {
+  var l = leerMovimientosBanco(lectura.aoa, opts);
+  ['aoa', 'nombreArchivo', 'banco'].forEach(function (k) { l[k] = lectura[k]; });
+  l.moneda = opts && opts.moneda ? opts.moneda : lectura.moneda;
+  var ts = l.movs.map(function (m) { return m.ts; }).filter(function (t) { return t !== null; });
+  l.desde = ts.length ? Math.min.apply(null, ts) : null; l.hasta = ts.length ? Math.max.apply(null, ts) : null;
+  return l;
 }
 var ACEPTA_ESTADO_CUENTA = '.csv,.txt,.tsv,.xlsx,.xls,.ods,.html,.htm,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,*/*';
 // Lee el archivo del banco (pide la contraseña si el Excel viene protegido).
@@ -57216,18 +57248,23 @@ document.getElementById('conciliacionClose').addEventListener('click', function 
   document.getElementById('conciliacionOverlay').classList.remove('show');
 });
 document.getElementById('btnConcDiario').addEventListener('click', iniciarConciliacionDiario);
+document.getElementById('btnConcTarjeta').addEventListener('click', iniciarConciliacionTarjeta);
+document.getElementById('concTarjetaBtn').addEventListener('click', iniciarConciliacionTarjeta);
 document.getElementById('concReglasBtn').addEventListener('click', function () { document.getElementById('conciliacionOverlay').classList.remove('show'); abrirReglasBanco(); });
 document.getElementById('concElegirBtn').addEventListener('click', function () {
   document.getElementById('bankFileInput').click();
 });
 var conciliarContraDiario = false;
 // Movimientos de las cuentas de Bancos del Diario contable (Debe = entra al banco, Haber = sale).
-function movimientosBancoDelDiario() {
+function movimientosBancoDelDiario(soloCuentas) {
   var cat = sheetData.Catalogo || {}, codigosBanco = {};
-  codigosBanco[CUENTAS_AUTO.bancos[0]] = true;
-  for (var r = 2; r < 60; r++) {
-    var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
-    if (cod && /^1/.test(cod) && /banco/i.test(nom)) codigosBanco[cod] = true;
+  if (soloCuentas) codigosBanco = soloCuentas;
+  else {
+    codigosBanco[CUENTAS_AUTO.bancos[0]] = true;
+    for (var r = 2; r < 60; r++) {
+      var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
+      if (cod && /^1/.test(cod) && /banco/i.test(nom)) codigosBanco[cod] = true;
+    }
   }
   var d = sheetData.Diario || {}, out = [];
   for (var i = 3; i < ROWS + 600; i++) {
@@ -57238,6 +57275,72 @@ function movimientosBancoDelDiario() {
     out.push({ ts: f ? f.getTime() : null, fechaTxt: f ? f.toLocaleDateString('es-CR') : String(d[cellId(i, 0)] || ''), desc: String(d[cellId(i, 4)] || d[cellId(i, 3)] || ''), monto: monto });
   }
   return out;
+}
+// ══ Tarjeta de crédito: estado de cuenta contra la cuenta por pagar de la tarjeta ══
+// En los libros la tarjeta es un pasivo: una compra lo sube (Haber) y un pago lo baja (Debe).
+// Unos bancos ponen las compras en positivo y los pagos en negativo, y otros al revés:
+// se adivina por los pagos ("SU PAGO GRACIAS") o, si no hay, porque casi todo son compras.
+function comprasEnPositivoTarjeta(movs) {
+  var pagos = movs.filter(function (m) { return /\b(pago|abono|gracias|pago recibido)\b/.test(sinTildesMin(m.desc)); });
+  if (pagos.length) return pagos.filter(function (m) { return m.monto < 0; }).length > pagos.length / 2;
+  return movs.filter(function (m) { return m.monto > 0; }).length > movs.length / 2;
+}
+function cuentaTarjetaPorDefecto() {
+  var cat = catalogoContable(), k = Object.keys(cat).filter(function (c) { return /tarjeta/i.test(cat[c].nombre) && tipoNormal(cat[c].tipo) === 'Pasivo'; })[0];
+  return k || '';
+}
+var CUENTA_TARJETA = ['2.1.06', 'Tarjeta de crédito por pagar', 'Pasivo'];
+function iniciarConciliacionTarjeta() {
+  if (!asegurarSistemaContable()) return;
+  var input = document.createElement('input');
+  input.type = 'file'; input.accept = ACEPTA_ESTADO_CUENTA; input.style.display = 'none';
+  document.body.appendChild(input);
+  input.onchange = function () {
+    var file = input.files && input.files[0];
+    if (input.parentNode) input.parentNode.removeChild(input);
+    if (file) leerEstadoCuentaArchivo(file, function (l) { document.getElementById('conciliacionOverlay').classList.remove('show'); mostrarEstadoTarjeta(l); });
+  };
+  input.click();
+}
+function mostrarEstadoTarjeta(lecturaOrig, monedaElegida) {
+  var dosMonedas = lecturaOrig.col && lecturaOrig.col.montoCRC >= 0 && lecturaOrig.col.montoUSD >= 0;
+  var moneda = monedaElegida || (dosMonedas ? 'CRC' : lecturaOrig.moneda);
+  var lectura = dosMonedas ? releerEstadoCuenta(lecturaOrig, { moneda: moneda }) : lecturaOrig;
+  lectura.esTarjeta = true; lectura.resumen = lectura.resumen || lecturaOrig.resumen || {};
+  if (!lectura.movs.length) { alert('No se detectaron movimientos en el estado de la tarjeta' + (dosMonedas ? ' en ' + (moneda === 'USD' ? 'dólares' : 'colones') : '') + '.'); if (!dosMonedas) return; }
+  var invertir = comprasEnPositivoTarjeta(lectura.movs), simb = moneda === 'USD' ? '$' : '₡';
+  var cat = catalogoContable(), cuentaDef = cuentaTarjetaPorDefecto();
+  var opPasivos = Object.keys(cat).filter(function (k) { return tipoNormal(cat[k].tipo) === 'Pasivo'; }).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); })
+    .map(function (k) { return '<option value="' + escHtml(k) + '"' + (k === cuentaDef ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>'; }).join('');
+  if (!cuentaDef) opPasivos = '<option value="__nueva" selected>➕ ' + CUENTA_TARJETA[0] + ' — ' + CUENTA_TARJETA[1] + ' (la creo)</option>' + opPasivos;
+  var rs = lectura.resumen, rot = rotuloEstadoCuenta(lectura);
+  function totales(inv) {
+    var compras = 0, pagos = 0;
+    lectura.movs.forEach(function (m) { var v = inv ? -m.monto : m.monto; if (v < 0) compras -= v; else pagos += v; });
+    return 'Compras y cargos ' + simb + fmtNum(r2c(compras)) + ' · Pagos y abonos ' + simb + fmtNum(r2c(pagos));
+  }
+  var html = '<div class="mcrNota" id="tjResumen"><b>💳 ' + (lectura.banco ? escHtml(lectura.banco.nombre) : 'Tarjeta') + '</b> · ' + lectura.movs.length + ' movimientos' + (lectura.desde !== null ? ' · ' + escHtml(rot.replace(/^.*?(del )/, '$1')) : '') +
+    '<br><span id="tjTotales">' + totales(invertir) + '</span>' +
+    (lectura.saldoFinal !== null && lectura.saldoFinal !== undefined ? '<br>Saldo ' + simb + fmtNum(lectura.saldoFinal) : '') +
+    (rs.pagoContado !== undefined ? '<br>Pago de contado ' + simb + fmtNum(rs.pagoContado) : '') + (rs.pagoMinimo !== undefined ? ' · Pago mínimo ' + simb + fmtNum(rs.pagoMinimo) : '') +
+    (rs.fechaLimite !== undefined ? '<br>📅 Fecha límite de pago <b>' + formatearFechaCR(new Date(rs.fechaLimite)) + '</b>' : '') + '</div>' +
+    (dosMonedas ? '<label class="mcrF">Moneda</label><select id="tjMoneda" class="mcrI"><option value="CRC"' + (moneda === 'CRC' ? ' selected' : '') + '>Colones</option><option value="USD"' + (moneda === 'USD' ? ' selected' : '') + '>Dólares</option></select>' : '') +
+    '<label class="mcrF">Cuenta de la tarjeta en tu Catálogo</label><select id="tjCuenta" class="mcrI">' + opPasivos + '</select>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="tjInvertir"' + (invertir ? ' checked' : '') + '> En este archivo las compras vienen en positivo y los pagos en negativo</label>' +
+    '<div class="mcrFila"><div><label class="mcrF">Tolerancia de fecha (días)</label><input id="tjTolDias" type="number" class="mcrI" value="3" min="0"></div><div><label class="mcrF">Tolerancia de monto</label><input id="tjTolMonto" class="mcrI" value="0.01"></div></div>' +
+    '<div class="mcrNota">Se compara con los asientos de esa cuenta en el Diario: compras = Haber, pagos = Debe. Lo que falte te lo ofrezco para registrar (compras a gastos, pagos desde Bancos), con las cuentas que la app ya aprendió.</div>';
+  abrirPanel('💳 Estado de la tarjeta', html, [{ texto: 'Cancelar' }, { texto: '💳 Conciliar', ok: true, accion: function () {
+    if (!lectura.movs.length) { alert('No hay movimientos en esta moneda.'); return false; }
+    var cu = document.getElementById('tjCuenta').value, inv = document.getElementById('tjInvertir').checked;
+    var tolD = parseInt(document.getElementById('tjTolDias').value, 10), tolM = parsearMontoBanco(document.getElementById('tjTolMonto').value);
+    setTimeout(function () {
+      if (cu === '__nueva') cu = asegurarCuentaEnCatalogo(CUENTA_TARJETA);
+      if (inv) lectura.movs = lectura.movs.map(function (m) { return Object.assign({}, m, { monto: -m.monto }); });
+      conciliarEstadoCuenta(lectura, true, { tolDias: isNaN(tolD) ? 3 : Math.max(0, tolD), tolMonto: tolM === null ? 0.01 : Math.max(0, tolM), cuentaLibros: cu });
+    }, 0);
+  } }]);
+  document.getElementById('tjInvertir').addEventListener('change', function () { document.getElementById('tjTotales').textContent = totales(this.checked); });
+  if (dosMonedas) document.getElementById('tjMoneda').addEventListener('change', function () { mostrarEstadoTarjeta(lecturaOrig, this.value); });
 }
 function iniciarConciliacionDiario() {
   if (!asegurarSistemaContable()) return;
@@ -57320,8 +57423,8 @@ function ofrecerRegistrarSoloBanco(filas, opts) {
   });
   if (opts.cuentaSalidas) defG = opts.cuentaSalidas;
   if (opts.cuentaEntradas) defI = opts.cuentaEntradas;
-  var excluir = codigosCuentasBancos(); if (opts.cuentaContra) excluir[opts.cuentaContra] = true;
-  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del ' + escHtml(opts.nombre || 'banco') + ' no están en tu Diario. Marcá los que querés registrar y revisá la cuenta de cada uno. 🧠 = cuenta aprendida de una vez anterior.</div>' +
+  var excluir = opts.conBancos ? {} : codigosCuentasBancos(); if (opts.cuentaContra) excluir[opts.cuentaContra] = true;
+  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del ' + escHtml(opts.nombre || 'banco') + ' no están en tu Diario' + (opts.conBancos ? ' (las compras van a gastos; los pagos de la tarjeta, a Bancos)' : '') + '. Marcá los que querés registrar y revisá la cuenta de cada uno. 🧠 = cuenta aprendida de una vez anterior.</div>' +
     '<div class="mcrFila"><div><label class="mcrF">Salidas sin regla</label><select id="cbGasto" class="mcrI">' + opcionesCuentasBanco(defG, excluir) + '</select></div>' +
     '<div><label class="mcrF">Entradas sin regla</label><select id="cbIngreso" class="mcrI">' + opcionesCuentasBanco(defI, excluir) + '</select></div></div><div style="margin-top:8px">';
   var aprendidas = 0;
@@ -57363,7 +57466,7 @@ function ofrecerRegistrarSoloBanco(filas, opts) {
   if (aprendidas) document.getElementById('saveStatus').textContent = '🧠 ' + aprendidas + ' movimiento(s) con la cuenta aprendida';
 }
 function crearHojaConciliacion(filas, saldoBanco, lectura) {
-  var name = crearHojaDestino('Conciliación');
+  var name = crearHojaDestino(lectura && lectura.esTarjeta ? 'Conciliación tarjeta' : 'Conciliación');
   var d = sheetData[name], f = sheetFormats[name];
   var moneda = { numFormat: { type: 'number', decimals: 2, thousands: true } };
   var colores = {
@@ -57373,7 +57476,7 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
   };
   var primera = 13, ultima = primera + filas.length - 1;
   var rngC = 'C' + primera + ':C' + ultima, rngF = 'F' + primera + ':F' + ultima, rngG = 'G' + primera + ':G' + ultima, rngH = 'H' + primera + ':H' + ultima;
-  d.A1 = '🏦 CONCILIACIÓN BANCARIA' + (lectura && lectura.banco ? ' — ' + lectura.banco.codigo : ''); f.A1 = { bold: true, bgColor: '#0891b2', fontColor: '#ffffff' };
+  d.A1 = (lectura && lectura.esTarjeta ? '💳 CONCILIACIÓN DE TARJETA' : '🏦 CONCILIACIÓN BANCARIA') + (lectura && lectura.banco ? ' — ' + lectura.banco.codigo : ''); f.A1 = { bold: true, bgColor: '#0891b2', fontColor: '#ffffff' };
   if (lectura) { var rot = rotuloEstadoCuenta(lectura); d.A2 = 'Estado de cuenta' + (lectura.nombreArchivo ? ' “' + lectura.nombreArchivo + '”' : '') + (rot ? ' · ' + rot : ''); f.A2 = { italic: true, fontColor: '#475569' }; }
   var resumen = [
     ['Total movimientos del banco', '=SUMA(' + rngC + ')'],
@@ -57389,7 +57492,13 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
     d['A' + (3 + i)] = it[0]; d['B' + (3 + i)] = it[1];
     f['B' + (3 + i)] = i === 7 ? { bold: true } : { bold: true, numFormat: moneda.numFormat };
   });
-  if (saldoBanco !== null && saldoBanco !== undefined) { d.D3 = 'Saldo final según el estado de cuenta'; d.F3 = String(saldoBanco); f.F3 = { bold: true, numFormat: moneda.numFormat }; }
+  if (lectura && lectura.esTarjeta) {
+    var rs = lectura.resumen || {}, fila = 4;
+    if (rs.pagoContado !== undefined) { d['D' + fila] = 'Pago de contado'; d['F' + fila] = String(rs.pagoContado); f['F' + fila] = { bold: true, numFormat: moneda.numFormat }; fila++; }
+    if (rs.pagoMinimo !== undefined) { d['D' + fila] = 'Pago mínimo'; d['F' + fila] = String(rs.pagoMinimo); f['F' + fila] = { numFormat: moneda.numFormat }; fila++; }
+    if (rs.fechaLimite !== undefined) { d['D' + fila] = 'Fecha límite de pago'; d['F' + fila] = formatearFechaCR(new Date(rs.fechaLimite)); f['F' + fila] = { bold: true }; }
+  }
+  if (saldoBanco !== null && saldoBanco !== undefined) { d.D3 = lectura && lectura.esTarjeta ? 'Saldo según el estado de la tarjeta' : 'Saldo final según el estado de cuenta'; d.F3 = String(saldoBanco); f.F3 = { bold: true, numFormat: moneda.numFormat }; }
   ['Fecha (banco)', 'Descripción (banco)', 'Monto (banco)', 'Fecha (libros)', 'Descripción (libros)', 'Monto (libros)', 'Diferencia', 'Estado'].forEach(function (h, i) {
     d[cellId(11, i)] = h; f[cellId(11, i)] = { bold: true, bgColor: '#245f09', fontColor: '#ffffff' };
   });
@@ -57408,7 +57517,8 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
 function conciliarEstadoCuenta(lectura, modoDiario, opts) {
   if (!lectura.movs.length) { alert('No se detectaron movimientos en el archivo. Se espera: Fecha, Descripción y Monto (o Débito y Crédito) en cada fila.'); return null; }
   var movLibros;
-  if (modoDiario) movLibros = movimientosBancoDelDiario();
+  if (opts && opts.cuentaLibros) { var sc = {}; sc[opts.cuentaLibros] = true; movLibros = movimientosBancoDelDiario(sc); }
+  else if (modoDiario) movLibros = movimientosBancoDelDiario();
   else {
     var libros = leerHojaParaModulos();
     movLibros = libros.rows.map(function (row) {
@@ -57432,7 +57542,8 @@ function conciliarEstadoCuenta(lectura, modoDiario, opts) {
   document.getElementById('conciliacionOverlay').classList.remove('show');
   var conc = filas.filter(function (x) { return /^Conciliado|^Agrupado/.test(x.estado); }).length;
   var rev = filas.filter(function (x) { return /^Revisar/.test(x.estado); }).length;
-  document.getElementById('saveStatus').textContent = '✓ Conciliación' + (lectura.banco ? ' ' + lectura.banco.codigo : '') + ': ' + conc + ' conciliados, ' + rev + ' por revisar, ' + (filas.length - conc - rev) + ' sin pareja';
+  document.getElementById('saveStatus').textContent = '✓ Conciliación' + (lectura.esTarjeta ? ' de tarjeta' : '') + (lectura.banco ? ' ' + lectura.banco.codigo : '') + ': ' + conc + ' conciliados, ' + rev + ' por revisar, ' + (filas.length - conc - rev) + ' sin pareja';
+  if (opts.cuentaLibros) { ofrecerRegistrarSoloBanco(filas, { nombre: 'estado de la tarjeta', cuentaContra: opts.cuentaLibros, prefijoOrigen: 'tarjeta', hoja: name, conBancos: true, cuentaEntradas: asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos) }); return filas; }
   if (modoDiario) { if (!hayLibros) alert('El archivo del banco se leyó, pero el Diario no tiene movimientos en cuentas de Bancos todavía.'); ofrecerRegistrarSoloBanco(filas); return filas; }
   if (!hayLibros) alert('El archivo del banco se leyó, pero la hoja activa no tiene movimientos de libros (columnas Fecha, Cuenta, Debe, Haber). Abrí primero la hoja de tu libro diario y volvé a conciliar.');
   return filas;
@@ -68736,7 +68847,7 @@ var XL_CINTA = [
     ['Impuestos', ['#btnResumenIVA!', { t: 'Recepción de facturas', i: '📥', g: 1, f: function () { abrirRecepcionFacturas(); } }, { t: 'Libros de compras y ventas', i: '📚', g: 1, f: function () { abrirLibrosCompraVenta(); } }, '#btnD104', '#btnD101', '#btnD105', '#btnRegimenSimplificado', '#btnXmlHacienda', '#btnLeerXml', '#btnValidarHacienda', '#btnExportXML']],
     ['Hacienda y tipo de cambio', ['#btnTipoCambio!', '#btnPadronHacienda', '#btnVencimientos', { t: 'Avisos de vencimientos', i: '🔔', f: function () { abrirAvisosVencimientos(); } }, '#btnDiferencial']],
     ['Planilla', [{ t: 'Liquidación laboral', i: '🤝', g: 1, f: function () { abrirLiquidacion(); } }, { t: 'Constancia salarial', i: '📄', g: 1, f: function () { constanciaSalarial(); } }, '#btnPlanilla!', '#btnPlanillas', '#btnCalcAportes', '#btnValidarMontos', '#btnExportNominaCCSS', '#btnReporteCCSS', '#btnValidarCCSS', '#btnCargarPadron', '#btnAlertasCCSS', '#btnHistorialAportes']],
-    ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
+    ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConcTarjeta', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
     ['Estados financieros', ['#btnEstadosFinancieros!', '#btnEEFFNiif', '#btnFlujoAuto', '#btnFlujoCaja', '#btnFlujoCajaProyectado', '#btnFlujo', '#btnBalanceComp', '#btnRatios', '#btnComparativo', '#btnHistorico', '#btnPresupuesto']],
     ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
   ]]
