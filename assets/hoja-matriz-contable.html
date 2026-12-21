@@ -50305,6 +50305,12 @@ function xmlGraficoNativo(g, d, nombreExport) {
   function numCache(vals) { return '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="' + vals.length + '"/>' + vals.map(function (v, i) { return '<c:pt idx="' + i + '"><c:v>' + (isFinite(v) ? v : 0) + '</c:v></c:pt>'; }).join('') + '</c:numCache>'; }
   function strPts(labs) { return '<c:ptCount val="' + labs.length + '"/>' + labs.map(function (v, i) { return '<c:pt idx="' + i + '"><c:v>' + escXml(v) + '</c:v></c:pt>'; }).join(''); }
   var catXml = refs.cat ? '<c:cat><c:strRef><c:f>' + escXml(refs.cat) + '</c:f><c:strCache>' + strPts(labels) + '</c:strCache></c:strRef></c:cat>' : '<c:cat><c:strLit>' + strPts(labels) + '</c:strLit></c:cat>';
+  // Categorías que son fechas de verdad: van como números con su formato (así Excel las ordena y las muestra como fechas)
+  var fechasC = !esTorta && d.fechasCat && d.fechasCat.length === labels.length && g.formatoEtiquetas ? d.fechasCat : null;
+  if (fechasC) {
+    var ptsF = '<c:formatCode>' + escXml(g.formatoEtiquetas) + '</c:formatCode><c:ptCount val="' + fechasC.length + '"/>' + fechasC.map(function (v, i) { return '<c:pt idx="' + i + '"><c:v>' + v + '</c:v></c:pt>'; }).join('');
+    catXml = refs.cat ? '<c:cat><c:numRef><c:f>' + escXml(refs.cat) + '</c:f><c:numCache>' + ptsF + '</c:numCache></c:numRef></c:cat>' : '<c:cat><c:numLit>' + ptsF + '</c:numLit></c:cat>';
+  }
   function valXml(i, vals) {
     var r = refs.ser[i] && refs.ser[i].val;
     return r ? '<c:val><c:numRef><c:f>' + escXml(r) + '</c:f>' + numCache(vals) + '</c:numRef></c:val>' : '<c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="' + vals.length + '"/>' + vals.map(function (v, k) { return '<c:pt idx="' + k + '"><c:v>' + (isFinite(v) ? v : 0) + '</c:v></c:pt>'; }).join('') + '</c:numLit></c:val>';
@@ -50361,15 +50367,39 @@ function xmlGraficoNativo(g, d, nombreExport) {
     }
     return x + '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>';
   }
+  // Etiquetas propias de una serie (como las trae Excel): solo en algunas series, con su formato (0%),
+  // con el nombre de la serie o con un texto en un solo punto ("PESO META") y las demás borradas
+  function banderasEtq(m) {
+    var sv = m === 'valor' || (!esTorta && (m === 'pct' || m === 'nombrepct')), sp = esTorta && (m === 'pct' || m === 'nombrepct');
+    return '<c:showLegendKey val="0"/><c:showVal val="' + (sv ? 1 : 0) + '"/><c:showCatName val="' + (m === 'nombre' || m === 'nombrepct' ? 1 : 0) + '"/><c:showSerName val="' + (m === 'serie' ? 1 : 0) + '"/><c:showPercent val="' + (sp ? 1 : 0) + '"/><c:showBubbleSize val="0"/>';
+  }
+  function dLblsSerie(i, s, vals) {
+    var sc = cfg.series[i] || {};
+    if (etqCel || (!sc.etiquetas && !sc.etqPuntos && !sc.codigoEtq)) return null;
+    var m = sc.etiquetas || modo;
+    var x = '<c:dLbls>';
+    if (sc.etqPuntos) vals.forEach(function (v, p) {
+      var kP = s.catAPunto ? s.catAPunto[p] : p, e = kP === undefined ? '' : sc.etqPuntos[kP];
+      if (e === undefined) return;
+      if (e === '' || e === null) { if (m !== 'no') x += '<c:dLbl><c:idx val="' + p + '"/><c:delete val="1"/></c:dLbl>'; return; }
+      if (e.texto) x += '<c:dLbl><c:idx val="' + p + '"/><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="es-CR"/><a:t>' + escXml(e.texto) + '</a:t></a:r></a:p></c:rich></c:tx>' + banderasEtq('valor') + '</c:dLbl>';
+      else if (e.modo) x += '<c:dLbl><c:idx val="' + p + '"/>' + banderasEtq(e.modo === 'nombre' ? 'serie' : e.modo) + '</c:dLbl>';
+    });
+    var fmtE = sc.codigoEtq ? sc.codigoEtq : m === 'valor' || (!esTorta && m === 'pct') ? formatoNumeroNativo(cfg.ejeFormato) : '';
+    return x + (fmtE ? '<c:numFmt formatCode="' + escXml(fmtE) + '" sourceLinked="0"/>' : '') + banderasEtq(m) + '</c:dLbls>';
+  }
   function serXml(s, i) {
-    var k = kind(i), col = colorSerieGrafico(cfg, i), vals = s.valores || [];
+    var k = kind(i), col = colorSerieGrafico(cfg, i), vals = s.valores || [], sc = cfg.series[i] || {};
     var nombre = s.nombre || ('Serie ' + (i + 1));
     var x = '<c:ser><c:idx val="' + i + '"/><c:order val="' + i + '"/>' + txXml(i, nombre);
     if (k === 'linea') {
-      x += '<c:spPr><a:ln w="' + Math.round(cfg.grosor * 12700) + '" cap="rnd">' + relleno(col) + '<a:round/></a:ln></c:spPr>';
-      x += cfg.marcadores === 'no' ? '<c:marker><c:symbol val="none"/></c:marker>' : '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' + relleno(col) + '<a:ln>' + relleno(col) + '</a:ln></c:spPr></c:marker>';
+      // Una serie "sin línea" solo está para poner etiquetas: en Excel va con la línea sin relleno
+      x += '<c:spPr>' + (sc.sinLinea ? '<a:ln><a:noFill/></a:ln>' : '<a:ln w="' + Math.round(cfg.grosor * 12700) + '" cap="rnd">' + relleno(col) + '<a:round/></a:ln>') + '</c:spPr>';
+      var conMarca = sc.marcador === true || sc.marcador === false ? sc.marcador : sc.sinLinea ? false : cfg.marcadores !== 'no';
+      x += !conMarca ? '<c:marker><c:symbol val="none"/></c:marker>' : '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>' + relleno(col) + '<a:ln>' + relleno(col) + '</a:ln></c:spPr></c:marker>';
     } else if (!esTorta) {
-      x += '<c:spPr>' + relleno(col) + (cfg.contorno ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln>' : '') + '</c:spPr>';
+      var rellenoS = k === 'area' && sc.alfa !== undefined && sc.alfa < 1 ? '<a:solidFill><a:srgbClr val="' + hex(col) + '"><a:alpha val="' + Math.round(sc.alfa * 100000) + '"/></a:srgbClr></a:solidFill>' : relleno(col);
+      x += '<c:spPr>' + rellenoS + (k === 'area' && sc.sinLinea ? '<a:ln><a:noFill/></a:ln>' : cfg.contorno ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln>' : '') + '</c:spPr>';
       if (k === 'barra') x += '<c:invertIfNegative val="0"/>';
     } else {
       x += '<c:spPr><a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr>';
@@ -50382,7 +50412,8 @@ function xmlGraficoNativo(g, d, nombreExport) {
         if (cp && (esTorta || hex(cp) !== hex(col))) x += '<c:dPt><c:idx val="' + p + '"/>' + (k === 'barra' ? '<c:invertIfNegative val="0"/>' : '') + '<c:bubble3D val="0"/><c:spPr>' + relleno(cp) + (esTorta ? '<a:ln w="12700"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln>' : '') + '</c:spPr></c:dPt>';
       });
     }
-    x += (etqCel ? dLblsCeldas(i, vals.length) : dLbls) + tendXml(i, k) + catXml + valXml(i, vals);
+    var dlS = dLblsSerie(i, s, vals);
+    x += (etqCel ? dLblsCeldas(i, vals.length) : dlS !== null ? dlS : dLbls) + tendXml(i, k) + catXml + valXml(i, vals);
     if (k === 'linea') x += '<c:smooth val="' + (cfg.suave ? 1 : 0) + '"/>';
     return x + '</c:ser>';
   }
@@ -50416,11 +50447,11 @@ function xmlGraficoNativo(g, d, nombreExport) {
     var posCat = horiz ? 'l' : 'b', posVal = horiz ? 'b' : 'l';
     // En barras horizontales la app pone la primera categoría arriba (en Excel eso es "orden inverso")
     var inv = horiz ? !g.ordenInverso : !!g.ordenInverso;
-    ejesXml = '<c:catAx><c:axId val="50010"/><c:scaling><c:orientation val="' + (inv ? 'maxMin' : 'minMax') + '"/></c:scaling><c:delete val="0"/><c:axPos val="' + posCat + '"/>' + (cfg.cuadricula === 'hv' ? grid : '') +
-      tituloEje(horiz ? cfg.tituloY : cfg.tituloX) + '<c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>' + rot +
+    ejesXml = '<c:catAx><c:axId val="50010"/><c:scaling><c:orientation val="' + (inv ? 'maxMin' : 'minMax') + '"/></c:scaling><c:delete val="' + (cfg.ejeCatOculto ? 1 : 0) + '"/><c:axPos val="' + posCat + '"/>' + (cfg.cuadricula === 'hv' ? grid : '') +
+      tituloEje(horiz ? cfg.tituloY : cfg.tituloX) + '<c:numFmt formatCode="' + escXml(fechasC ? g.formatoEtiquetas : 'General') + '" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>' + rot +
       '<c:crossAx val="50020"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>' +
-      '<c:valAx><c:axId val="50020"/>' + escala(cfg.ejeMin, cfg.ejeMax) + '<c:delete val="0"/><c:axPos val="' + posVal + '"/>' + (cfg.cuadricula !== 'no' ? grid : '') +
-      tituloEje(horiz ? cfg.tituloX : cfg.tituloY) + fmtNum + '<c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="50010"/><c:crosses val="' + (inv ? 'max' : 'autoZero') + '"/><c:crossBetween val="between"/></c:valAx>';
+      '<c:valAx><c:axId val="50020"/>' + escala(cfg.ejeMin, cfg.ejeMax) + '<c:delete val="' + (cfg.ejeOculto ? 1 : 0) + '"/><c:axPos val="' + posVal + '"/>' + (cfg.cuadricula !== 'no' ? grid : '') +
+      tituloEje(horiz ? cfg.tituloX : cfg.tituloY) + fmtNum + '<c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="50010"/><c:crosses val="' + (inv ? 'max' : 'autoZero') + '"/><c:crossBetween val="between"/>' + (cfg.ejePaso && !cien ? '<c:majorUnit val="' + cfg.ejePaso + '"/>' : '') + '</c:valAx>';
     if (hayEje2) {
       ejesXml += '<c:catAx><c:axId val="50030"/><c:scaling><c:orientation val="' + (inv ? 'maxMin' : 'minMax') + '"/></c:scaling><c:delete val="1"/><c:axPos val="b"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="50040"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>' +
         '<c:valAx><c:axId val="50040"/>' + escala(cfg.ejeMin2, cfg.ejeMax2) + '<c:delete val="0"/><c:axPos val="r"/>' + tituloEje(cfg.tituloY2) + fmtNum +
