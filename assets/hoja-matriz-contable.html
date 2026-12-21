@@ -3064,6 +3064,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnRecibo">📷 Recibo</button>
         <button id="btnCatalogoNegocio">📒 Catálogo por negocio</button>
         <button id="btnCierreMensual">🗓 Cierre mensual</button>
+        <button id="btnBitacora" title="Quién cambió qué en el Diario, y los cierres y reaperturas de meses con su motivo">📜 Bitácora</button>
         <button id="btnReporteContador">📑 Reporte para el contador</button>
         <button id="btnCuentasCobrar">⏳ Cuentas por cobrar</button>
         <button id="btnEstadosFinancieros">📈 Estados financieros</button>
@@ -42503,8 +42504,9 @@ function edicionEnMesCerrado(id, nuevoValor) {
   if (m[1] === 'A' && nuevoValor) { var f = fechaDe(nuevoValor); if (!isNaN(f.getTime()) && cerrados[claveMes(f)]) return true; }
   return false;
 }
-function cerrarMes(clave, cerrar) {
+function cerrarMes(clave, cerrar, motivo) {
   var cat = sheetData.Catalogo; if (!cat) return;
+  if (typeof revisarBitacoraDiario === 'function') { revisarBitacoraDiario(); if (!!mesesCerrados()[clave] !== !!cerrar) bitacoraAgregar({ tipo: cerrar ? 'cierre' : 'reapertura', mes: clave, motivo: motivo || '' }); }
   cat[cellId(1, 4)] = 'Meses cerrados (AAAA-MM)';
   var hallado = -1, libre = -1;
   for (var r = 2; r < 80; r++) { var v = String(cat[cellId(r, 4)] || '').trim(); if (v === clave) hallado = r; if (!v && libre < 0) libre = r; }
@@ -42587,6 +42589,7 @@ function abrirCierreMensual(claveInicial) {
       { texto: 'Crear hoja del cierre', accion: function () { snapshot(); var n = crearHojaCierre(c, R, pasos); buildTable(); renderTabs(); autoSave(); document.getElementById('saveStatus').textContent = '✓ Hoja ' + n + ' creada'; } },
       { texto: estaCerrado ? '🔓 Reabrir mes' : '🔒 Cerrar mes', ok: true, accion: function () {
         if (!estaCerrado && !todoOk && !confirm('Hay puntos pendientes en la revisión. ¿Cerrar el mes de todos modos?')) return false;
+        if (estaCerrado) { setTimeout(function () { pedirMotivoReabrir(c, function () { pintar(c); }); }, 0); return; }
         snapshot(); cerrarMes(c, !estaCerrado); autoSave();
         document.getElementById('saveStatus').textContent = estaCerrado ? '🔓 Mes reabierto' : '🔒 Mes ' + c + ' cerrado';
       } }
@@ -42594,6 +42597,15 @@ function abrirCierreMensual(claveInicial) {
     document.getElementById('cmMes').addEventListener('change', function () { pintar(this.value); });
   }
   pintar(clave);
+}
+// Reabrir un mes cerrado pide el motivo, que queda en la bitácora
+function pedirMotivoReabrir(c, listo) {
+  abrirPanel('🔓 Reabrir ' + c, '<div class="mcrNota">El mes queda abierto para editar sus asientos. El motivo queda en la bitácora del libro.</div><label class="mcrF">Motivo</label><textarea id="cmMotivo" class="mcrI" rows="3" placeholder="Ej.: corregir la factura 1234 registrada en la cuenta equivocada"></textarea>', [{ texto: 'Cancelar', accion: function () { if (listo) setTimeout(listo, 0); } }, { texto: '🔓 Reabrir mes', ok: true, accion: function () {
+    var m = document.getElementById('cmMotivo').value.trim();
+    if (m.length < 5) { alert('Escribí el motivo para reabrir el mes.'); return false; }
+    snapshot(); cerrarMes(c, false, m); autoSave();
+    document.getElementById('saveStatus').textContent = '🔓 Mes ' + c + ' reabierto: ' + m;
+  } }]);
 }
 document.getElementById('btnCierreMensual').addEventListener('click', function () { abrirCierreMensual(); });
 
@@ -58473,6 +58485,7 @@ function aplicarHojaRemota(hoja) {
   applyingRemote = true;
   try { sheetData[hoja] = r.datos; sheetFormats[hoja] = r.formatos; }
   finally { applyingRemote = false; }
+  if (hoja === 'Diario' && typeof bitacoraSincronizar === 'function') bitacoraSincronizar();
   nube.hashHoja[hoja] = huellaHoja(r.datos, r.formatos);
   if (typeof invalidarCalculoTodo === 'function') invalidarCalculoTodo();
   try { if (hoja === activeSheet) renderAllCells(); } catch (e) {}
@@ -59000,6 +59013,7 @@ function nubeAplicarRemotos(cambios) {
         if (typeof x26AntesRemoto === 'function') x26AntesRemoto(claveX26, c.h, c.k);
         if (nuevo === undefined) delete cont[c.k]; else cont[c.k] = nuevo;
         if (typeof x26DespuesRemoto === 'function') x26DespuesRemoto(claveX26, c.h, c.k);
+        if (typeof bitacoraRemoto === 'function') bitacoraRemoto(c.h, c.k, claveX26);
         tocadas[c.h] = 1;
         if (c.autor) quien[c.autor] = (quien[c.autor] || 0) + 1;
         if (c.campo === 'formatos') delete nubeSync.huellaFmt[c.h];
@@ -67035,6 +67049,112 @@ function programarRepublicar() {
   clearTimeout(republicarTimer);
   republicarTimer = setTimeout(function () { pubs.forEach(function (p) { try { publicarAhora(p).catch(function () {}); } catch (e) {} }); }, 20000);
 }
+// ══ Bitácora del Diario ══
+// Guarda con el libro quién cambió qué en el Diario (asientos agregados, líneas editadas o borradas)
+// y los cierres y reaperturas de meses con su motivo. Funciona sin sesión y sin internet:
+// compara el Diario con la última foto cada vez que se guarda.
+var bitacoraSombra = null, bitacoraDueno = null, bitacoraTimer = null;
+// (la D es el nombre de la cuenta, que se calcula solo)
+var BITACORA_NOMBRES = { A: 'fecha', B: 'asiento', C: 'cuenta', E: 'descripción', F: 'debe', G: 'haber' };
+function bitacoraLista() { opcionesLibro.bitacora = opcionesLibro.bitacora || []; return opcionesLibro.bitacora; }
+function bitacoraQuien() { return currentUser ? (currentUser.displayName || currentUser.email || 'Usuario') : 'Este dispositivo'; }
+function bitacoraAgregar(e) {
+  var L = bitacoraLista();
+  e.t = e.t || new Date().toISOString(); e.quien = e.quien || bitacoraQuien();
+  L.push(e);
+  if (L.length > 3000) L.splice(0, L.length - 3000);
+}
+function fotoDiarioBitacora() {
+  var d = sheetData.Diario || {}, out = {};
+  Object.keys(d).forEach(function (k) { var m = /^([ABCEFG])(\d+)$/.exec(k); if (m && +m[2] >= 4 && d[k] !== '' && d[k] != null) out[k] = String(d[k]); });
+  return out;
+}
+function bitacoraSincronizar() { bitacoraSombra = fotoDiarioBitacora(); bitacoraDueno = opcionesLibro; }
+function bitacoraRemoto(h, k, campo) { if (h !== 'Diario' || campo !== 'sheetData' || !bitacoraSombra || !/^[ABCEFG]\d+$/.test(k)) return; var v = (sheetData.Diario || {})[k]; if (v === '' || v == null) delete bitacoraSombra[k]; else bitacoraSombra[k] = String(v); }
+function textoMontoBitacora(v) { var n = parseFloat(v); return isNaN(n) ? v : fmtNum(n); }
+// Compara el Diario con la foto y anota lo que cambió, agrupado por asiento
+function revisarBitacoraDiario() {
+  if (bitacoraTimer) { clearTimeout(bitacoraTimer); bitacoraTimer = null; }
+  if (bitacoraDueno !== opcionesLibro || !bitacoraSombra) { bitacoraSincronizar(); return 0; }
+  if (sheets.indexOf('Diario') < 0) return 0;
+  var ahora = fotoDiarioBitacora(), antes = bitacoraSombra, filas = {};
+  Object.keys(ahora).concat(Object.keys(antes)).forEach(function (k) {
+    if (ahora[k] === antes[k]) return;
+    var m = /^([ABCEFG])(\d+)$/.exec(k), f = filas[m[2]] = filas[m[2]] || [];
+    if (!f.some(function (x) { return x.col === m[1]; })) f.push({ col: m[1], antes: antes[k] || '', despues: ahora[k] || '' });
+  });
+  bitacoraSombra = ahora;
+  var nums = Object.keys(filas).map(Number).sort(function (a, b) { return a - b; });
+  if (!nums.length) return 0;
+  if (nums.length > 300) { bitacoraAgregar({ tipo: 'cambios', detalle: nums.length + ' filas cambiadas a la vez (filas ' + nums[0] + ' a ' + nums[nums.length - 1] + '): ordenar, insertar/borrar filas, pegar o deshacer.' }); return 1; }
+  var grupos = [], porClave = {};
+  nums.forEach(function (n) {
+    var cambios = filas[n], val = function (col, cual) { var k = col + n; return cual === 'antes' ? antes[k] || '' : ahora[k] || ''; };
+    var vacioAntes = 'ABCEFG'.split('').every(function (c) { return !val(c, 'antes'); }), vacioAhora = 'ABCEFG'.split('').every(function (c) { return !val(c, 'ahora'); });
+    var tipo = vacioAntes ? 'asiento' : vacioAhora ? 'borrado' : 'edicion', cual = vacioAhora ? 'antes' : 'ahora', asiento = val('B', cual);
+    var clave = tipo + '|' + (asiento || 'f' + n);
+    var g = porClave[clave];
+    if (!g || tipo === 'edicion' && g.filas[g.filas.length - 1] !== n - 1 && asiento === '') { g = porClave[clave] = { tipo: tipo, asiento: asiento, filas: [], debe: 0, haber: 0, desc: '', fecha: '', cambios: [] }; grupos.push(g); }
+    g.filas.push(n);
+    g.debe += parseFloat(val('F', cual)) || 0; g.haber += parseFloat(val('G', cual)) || 0;
+    g.desc = g.desc || val('E', cual); g.fecha = g.fecha || val('A', cual);
+    if (tipo === 'edicion') cambios.forEach(function (c) { g.cambios.push(c.col + n + ' (' + BITACORA_NOMBRES[c.col] + '): ' + (/[FG]/.test(c.col) ? textoMontoBitacora(c.antes || '0') : c.antes || '(vacío)') + ' → ' + (/[FG]/.test(c.col) ? textoMontoBitacora(c.despues || '0') : c.despues || '(vacío)')); });
+  });
+  grupos.forEach(function (g) {
+    var rango = g.filas.length === 1 ? 'fila ' + g.filas[0] : 'filas ' + g.filas[0] + ' a ' + g.filas[g.filas.length - 1];
+    var base = (g.fecha ? g.fecha + ' · ' : '') + (g.desc ? g.desc + ' · ' : '');
+    if (g.tipo === 'asiento') bitacoraAgregar({ tipo: 'asiento', asiento: g.asiento, filas: rango, detalle: 'Asiento agregado · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
+    else if (g.tipo === 'borrado') bitacoraAgregar({ tipo: 'borrado', asiento: g.asiento, filas: rango, detalle: 'Líneas borradas · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
+    else bitacoraAgregar({ tipo: 'edicion', asiento: g.asiento, filas: rango, detalle: g.cambios.join('; ') });
+  });
+  return grupos.length;
+}
+function programarBitacora() { if (bitacoraTimer) return; bitacoraTimer = setTimeout(function () { bitacoraTimer = null; try { if (revisarBitacoraDiario()) autoSave(); } catch (e) {} }, 400); }
+(function () {
+  var orig = autoSave;
+  autoSave = function () { try { if (!applyingRemote && sheets.indexOf('Diario') >= 0) programarBitacora(); } catch (e) {} return orig.apply(this, arguments); };
+})();
+setTimeout(function () { try { bitacoraSincronizar(); } catch (e) {} }, 0);
+var BITACORA_TIPOS = { asiento: '➕ Asiento', edicion: '✏️ Edición', borrado: '🗑 Borrado', cambios: '↕ Cambios en bloque', cierre: '🔒 Cierre de mes', reapertura: '🔓 Reapertura de mes' };
+function filasBitacora(filtro, texto) {
+  texto = sinTildesMin(texto || '');
+  return bitacoraLista().slice().reverse().filter(function (e) {
+    if (filtro === 'diario' && !/asiento|edicion|borrado|cambios/.test(e.tipo)) return false;
+    if (filtro === 'meses' && !/cierre|reapertura/.test(e.tipo)) return false;
+    return !texto || sinTildesMin([e.detalle, e.motivo, e.asiento, e.mes, e.quien].join(' ')).indexOf(texto) >= 0;
+  });
+}
+function fechaHoraBitacora(iso) { var d = new Date(iso); return formatearFechaCR(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function abrirBitacora() {
+  revisarBitacoraDiario();
+  var html = '<div class="mcrNota">Todo lo que se agrega, cambia o borra en el Diario, y cada cierre o reapertura de mes con su motivo. Se guarda con el libro.</div>' +
+    '<div class="mcrFila"><div><select id="btFiltro" class="mcrI"><option value="">Todo</option><option value="diario">Cambios en el Diario</option><option value="meses">Cierres y reaperturas</option></select></div><div style="flex:2"><input id="btBuscar" class="mcrI" placeholder="Buscar (asiento, cuenta, motivo…)"></div></div>' +
+    '<div id="btLista" style="max-height:52vh;overflow:auto;margin-top:6px"></div>';
+  abrirPanel('📜 Bitácora del libro', html, [{ texto: 'Pasar a una hoja', accion: function () {
+    var L = filasBitacora(document.getElementById('btFiltro').value, document.getElementById('btBuscar').value);
+    if (!L.length) { alert('No hay movimientos en la bitácora.'); return false; }
+    snapshot();
+    var n = crearHojaDestino('Bitácora'), d = sheetData[n], f = sheetFormats[n];
+    d.A1 = '📜 BITÁCORA DEL LIBRO'; f.A1 = { bold: true, fontSize: 14, bgColor: '#334155', fontColor: '#ffffff' };
+    ['Fecha y hora', 'Quién', 'Qué', 'Asiento / mes', 'Filas', 'Detalle', 'Motivo'].forEach(function (h, c) { d[cellId(2, c)] = h; f[cellId(2, c)] = { bold: true, bgColor: '#e2e8f0' }; });
+    L.forEach(function (e, i) { [fechaHoraBitacora(e.t), e.quien, (BITACORA_TIPOS[e.tipo] || e.tipo).replace(/^\S+\s/, ''), e.asiento || e.mes || '', e.filas || '', e.detalle || '', e.motivo || ''].forEach(function (v, c) { if (v !== '') d[cellId(3 + i, c)] = String(v); }); });
+    colWidths[n] = { 0: 130, 1: 150, 2: 140, 3: 100, 4: 100, 5: 420, 6: 260 };
+    if (ROWS < L.length + 6) ROWS = L.length + 6;
+    activeSheet = n; buildTable(); renderTabs(); autoSave();
+    document.getElementById('saveStatus').textContent = '📜 Bitácora en la hoja "' + n + '": ' + L.length + ' movimiento(s)';
+  } }, { texto: 'Cerrar', ok: true }]);
+  function pintar() {
+    var L = filasBitacora(document.getElementById('btFiltro').value, document.getElementById('btBuscar').value);
+    document.getElementById('btLista').innerHTML = L.length ? L.slice(0, 400).map(function (e) {
+      return '<div class="btFila" style="padding:7px 0;border-bottom:1px solid #eef2ee;font-size:12.5px"><div><b>' + escHtml(BITACORA_TIPOS[e.tipo] || e.tipo) + (e.asiento ? ' #' + escHtml(e.asiento) : '') + (e.mes ? ' ' + escHtml(e.mes) : '') + '</b> <span style="color:#64748b">· ' + escHtml(fechaHoraBitacora(e.t)) + ' · ' + escHtml(e.quien) + (e.filas ? ' · ' + escHtml(e.filas) : '') + '</span></div>' +
+        (e.detalle ? '<div>' + escHtml(e.detalle) + '</div>' : '') + (e.motivo ? '<div style="color:#b45309">Motivo: ' + escHtml(e.motivo) + '</div>' : '') + '</div>';
+    }).join('') + (L.length > 400 ? '<div class="mcrNota">… y ' + (L.length - 400) + ' más (pasalas a una hoja para verlas todas).</div>' : '') : '<div class="mcrNota">Todavía no hay nada anotado.</div>';
+  }
+  document.getElementById('btFiltro').addEventListener('change', pintar);
+  document.getElementById('btBuscar').addEventListener('input', pintar);
+  pintar();
+}
+if (document.getElementById('btnBitacora')) document.getElementById('btnBitacora').addEventListener('click', abrirBitacora);
 (function () { var orig = autoSave; autoSave = function () { var r = orig.apply(this, arguments); try { if (!applyingRemote) programarRepublicar(); } catch (e) {} return r; }; })();
 function abrirPublicarWeb() {
   if (!currentUser || !firestoreDB) { aviso('Iniciá sesión para publicar en la web'); return; }
@@ -69018,7 +69138,7 @@ var XL_CINTA = [
     ['Planilla', [{ t: 'Liquidación laboral', i: '🤝', g: 1, f: function () { abrirLiquidacion(); } }, { t: 'Constancia salarial', i: '📄', g: 1, f: function () { constanciaSalarial(); } }, '#btnPlanilla!', '#btnPlanillas', '#btnCalcAportes', '#btnValidarMontos', '#btnExportNominaCCSS', '#btnReporteCCSS', '#btnValidarCCSS', '#btnCargarPadron', '#btnAlertasCCSS', '#btnHistorialAportes']],
     ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConcTarjeta', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
     ['Estados financieros', ['#btnEstadosFinancieros!', '#btnEEFFNiif', '#btnFlujoAuto', '#btnFlujoCaja', '#btnFlujoCajaProyectado', '#btnFlujo', '#btnBalanceComp', '#btnRatios', '#btnComparativo', '#btnHistorico', '#btnPresupuesto']],
-    ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
+    ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnBitacora', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
   ]]
 ];
 function xlBorrarFiltros() {
