@@ -771,7 +771,7 @@
   #sheetTable td { position: relative; }
   /* Los números de fila y los paneles inmovilizados quedan fijos al deslizar (la regla de arriba los soltaba). */
   #sheetTable td.rowhead, #sheetTable td.frozen-col, #sheetTable td.frozen-row-td { position: sticky; }
-  #sheetTable.sinCuadricula td:not(.rowhead) { border-color: transparent; }
+  #sheetTable.sinCuadricula td:not(.rowhead) { border-color: var(--fondo, transparent); }
   #sheetTable.sinEncabezados thead tr:not(.outlineHeaderRow), #sheetTable.sinEncabezados td.rowhead { display: none; }
   .fillHandle {
     position: absolute; width: 9px; height: 9px; right: -5px; bottom: -5px;
@@ -21705,6 +21705,7 @@ function x27CrudoDeFormateado(v) {
   if (typeof v !== 'string' || !/[,\u0020\u00a0\u202f]/.test(v) || !/^-?\d{1,3}(?:[\u0020\u00a0\u202f]\d{3})*(?:,\d+)?$/.test(v)) return v;
   return String(Number(v.replace(/[\u0020\u00a0\u202f]/g, '').replace(',', '.')));
 }
+var ERRORES_RECORDABLES = { '#N/A': 1, '#N/D': 1, '#VALOR!': 1, '#VALUE!': 1, '#DIV/0!': 1, '#NUM!': 1, '#REF!': 1, '#NOMBRE?': 1, '#NAME?': 1, '#NULO!': 1, '#NULL!': 1 };
 function terminarCacheCalculo() { cacheCalculo = null; }
 function computeValue(id) {
   // Una llamada suelta (por ejemplo al tocar una celda para ver su valor) también usa memoria
@@ -21751,7 +21752,9 @@ function computeValueMemo(id) {
   var valorCalculado = computeValueSinCache(id, hojaDeEstaCelda, clave);
   var huboCiclo = cicloEnCalculo; cicloEnCalculo = cicloAntes || huboCiclo;
   if (huboCiclo && iterActiva()) { iterValores[clave] = valorCalculado; iterNum[clave] = numeroDeValorCalc(valorCalculado); return valorCalculado; }
-  if (enPasada && cacheCalculo !== null && typeof valorCalculado === 'string' && valorCalculado.charAt(0) !== '#' && !claveCircularPendiente && !errorTablaPendiente) cacheCalculo[claveCache] = valorCalculado;
+  // Los errores de siempre (#N/A, #VALOR!…) también se recuerdan en la pasada: si no, una cadena de fórmulas que
+  // termina en NOD() y nombra dos veces a la celda de arriba se recalculaba sin fin (2^n) y congelaba la hoja
+  if (enPasada && cacheCalculo !== null && typeof valorCalculado === 'string' && (valorCalculado.charAt(0) !== '#' || ERRORES_RECORDABLES[valorCalculado]) && !claveCircularPendiente && !errorTablaPendiente) cacheCalculo[claveCache] = valorCalculado;
   if (inc && typeof rawInc === 'string' && rawInc.charAt(0) === '=') {
     if (huboCiclo || !formulaEsPura(rawInc) || formulaArrayInfo(rawInc)) calcInc.manchadas[clave] = 1;
     if (calcInc.manchadas[clave]) { if (padreInc) calcInc.manchadas[padreInc] = 1; }
@@ -24597,6 +24600,9 @@ function aplicarAnchosColumnas() {
   Object.keys(guardados).forEach(function (k) {
     var c = parseInt(k, 10), w = guardados[k];
     if (isNaN(c) || typeof w !== 'number' || !(w > 0)) return;
+    // Solo las columnas que la hoja dibuja: plantillas de Excel traen ancho para las 16 384 columnas
+    // (<col max="16384">) y eran más de 80 000 reglas de CSS que congelaban la hoja varios segundos
+    if (typeof COLS === 'number' && c >= COLS) return;
     w = Math.round(w);
     var celda = '#sheetTable .cell[data-c="' + c + '"]', th = '#sheetTable thead th[data-col="' + c + '"]';
     css += celda + ', ' + th + ' { min-width: ' + w + 'px; }\n';
@@ -26132,6 +26138,13 @@ function renderAllCellsInterno() {
     // Sin alineación propia: números y fechas a la derecha, texto a la izquierda (como Excel)
     el.style.textAlign = fmt.align === 'csel' ? 'center' : (fmt.align || (esValorNumericoOFecha(val) ? 'right' : ''));
     el.style.backgroundColor = fmt.bgColor || '';
+    // También la casilla: sin cuadrícula el borde queda transparente y dejaba ver líneas blancas entre celdas pintadas
+    // (y el borde, con --fondo: en Chrome el fondo de la casilla no pasa por debajo del borde de una tabla "collapse")
+    var tdFondo = el.parentNode;
+    if (tdFondo && tdFondo.tagName === 'TD' && (fmt.bgColor || tdFondo.style.backgroundColor)) {
+      tdFondo.style.backgroundColor = fmt.bgColor || '';
+      if (fmt.bgColor) tdFondo.style.setProperty('--fondo', fmt.bgColor); else tdFondo.style.removeProperty('--fondo');
+    }
     el.style.color = colorFormatoPersonalizado || fmt.fontColor || '';
     el.style.fontSize = fmt.fontSize ? (fmt.fontSize + 'px') : '';
     var decoTxt = (fmt.underline && !fmt.subr ? 'underline' : '') + (fmt.strike ? ' line-through' : '');
@@ -55234,6 +55247,171 @@ function ajustarTintExcel(hex, tint) {
 var PALETA_INDEXADA_EXCEL = ['000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '800000', '008000', '000080', '808000', '800080', '008080', 'C0C0C0', '808080', '9999FF', '993366', 'FFFFCC', 'CCFFFF', '660066', 'FF8080', '0066CC', 'CCCCFF'];
 // Eran solo 32: se completan los 64 de Excel (del 8 al 63 son los de ColorIndex 1–56)
 PALETA_INDEXADA_EXCEL = PALETA_INDEXADA_EXCEL.slice(0, 32).concat(['000080', 'FF00FF', 'FFFF00', '00FFFF', '800080', '800000', '008080', '0000FF', '00CCFF', 'CCFFFF', 'CCFFCC', 'FFFF99', '99CCFF', 'FF99CC', 'CC99FF', 'FFCC99', '3366FF', '33CCCC', '99CC00', 'FFCC00', 'FF9900', 'FF6600', '666699', '969696', '003366', '339966', '003300', '333300', '993300', '993366', '333399', '333333']);
+// ── Estilos de tabla de Excel al importar ──
+// La app guardaba el nombre del estilo (para devolverlo al exportar) pero no lo pintaba: las tablas
+// llegaban sin colores. Aquí se calcula el formato de cada celda de la tabla con el estilo propio del
+// libro (<tableStyles> + <dxfs>) o con uno de fábrica (TableStyleLight/Medium/Dark N, aproximado
+// con los colores del tema) y se le pone a la celda donde ella no trae lo suyo.
+function x41EstilosTablaLibro(xs, colorDe) {
+  var dxfs = [], defs = {};
+  var bloqD = (xs.match(/<dxfs\b[^>]*>([\s\S]*?)<\/dxfs>/) || [])[1] || '';
+  (bloqD.match(/<dxf>[\s\S]*?<\/dxf>|<dxf\/>/g) || []).forEach(function (d) {
+    var o = {}, fu = (d.match(/<font>[\s\S]*?<\/font>/) || [''])[0], re = (d.match(/<fill>[\s\S]*?<\/fill>/) || [''])[0], bo = (d.match(/<border\b[^>]*>[\s\S]*?<\/border>/) || [''])[0];
+    if (/<b\/>|<b val="(1|true)"/.test(fu)) o.bold = true;
+    var cf = fu.match(/<color\b[^>]*\/?>/); if (cf) o.color = colorDe(cf[0]);
+    if (re && !/patternType="none"/.test(re)) { var bg = re.match(/<bgColor\b[^>]*\/?>/), fg = re.match(/<fgColor\b[^>]*\/?>/); var cR = (bg && colorDe(bg[0])) || (fg && colorDe(fg[0])); if (cR) o.fill = cR; }
+    if (bo) {
+      o.b = {};
+      ['left', 'right', 'top', 'bottom', 'horizontal', 'vertical'].forEach(function (lado) {
+        var m = bo.match(new RegExp('<' + lado + '\\b([^>]*?)(?:/>|>([\\s\\S]*?)</' + lado + '>)'));
+        if (!m) return; var est = (m[1].match(/style="([^"]+)"/) || [])[1]; if (!est || est === 'none') return;
+        var c = (m[2] || '').match(/<color\b[^>]*\/?>/);
+        o.b[lado] = { w: est === 'thick' ? 3 : (/^medium/.test(est) || est === 'double' ? 2 : 1), c: (c && colorDe(c[0])) || '#000000', e: est === 'double' ? 'double' : (/[dD]ash/.test(est) ? 'dashed' : (est === 'dotted' || est === 'hair' ? 'dotted' : '')) };
+      });
+    }
+    dxfs.push(o);
+  });
+  var bloqT = (xs.match(/<tableStyles\b[^>]*>([\s\S]*?)<\/tableStyles>/) || [])[1] || '';
+  (bloqT.match(/<tableStyle\b[^>]*>[\s\S]*?<\/tableStyle>/g) || []).forEach(function (t) {
+    var nom = (t.match(/<tableStyle\b[^>]*\bname="([^"]*)"/) || [])[1]; if (!nom) return;
+    if (/\bpivot="1"/.test(t) && /\btable="0"/.test(t)) return;
+    var d = {};
+    (t.match(/<tableStyleElement\b[^>]*\/?>/g) || []).forEach(function (e) {
+      var ty = (e.match(/type="([^"]+)"/) || [])[1], di = (e.match(/dxfId="(\d+)"/) || [])[1];
+      if (ty && di !== undefined && dxfs[+di]) d[ty] = dxfs[+di];
+    });
+    defs[nom.replace(/&amp;/g, '&')] = d;
+  });
+  return defs;
+}
+function x41EstiloTablaFabrica(nombre, tema) {
+  var m = /^TableStyle(Light|Medium|Dark)(\d+)$/.exec(nombre || ''); if (!m) return null;
+  var fam = m[1], n = +m[2], v = (n - 1) % 7, grupo = Math.floor((n - 1) / 7);
+  var t = function (hex, k) { return '#' + ajustarTintExcel(String(hex).replace('#', '').toUpperCase(), k).toLowerCase(); };
+  var dk = tema[1] || '000000', C = v === 0 ? dk : (tema[3 + v] || dk), B = '#ffffff';
+  var c0 = '#' + C.toLowerCase(), claro = v === 0 ? '#d9d9d9' : t(C, 0.8), medio = v === 0 ? '#bfbfbf' : t(C, 0.6), linea = v === 0 ? '#808080' : t(C, 0.4);
+  var L = function (c, w, e) { return { w: w || 1, c: c, e: e || '' }; };
+  var tot = { bold: true, b: { top: L(c0, 2, 'double') } };
+  if (fam === 'Light' && grupo === 0) return { wholeTable: { color: v === 0 ? null : t(C, -0.25), b: { top: L(c0), bottom: L(c0) } }, headerRow: { bold: true, b: { bottom: L(c0) } }, totalRow: tot, firstRowStripe: { fill: claro }, firstColumnStripe: { fill: claro }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Light' && grupo === 1) return { wholeTable: { b: { top: L(c0), bottom: L(c0), left: L(c0), right: L(c0) } }, headerRow: { fill: c0, color: B, bold: true }, totalRow: tot, firstRowStripe: { b: { top: L(c0), bottom: L(c0) } }, firstColumnStripe: { b: { left: L(c0), right: L(c0) } }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Light') return { wholeTable: { b: { top: L(c0), bottom: L(c0), left: L(c0), right: L(c0), horizontal: L(c0), vertical: L(c0) } }, headerRow: { bold: true, b: { bottom: L(c0, 2) } }, totalRow: tot, firstRowStripe: { fill: claro }, firstColumnStripe: { fill: claro }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Medium' && grupo === 0) return { wholeTable: { b: { top: L(linea), bottom: L(linea), left: L(linea), right: L(linea), horizontal: L(linea) } }, headerRow: { fill: c0, color: B, bold: true }, totalRow: tot, firstRowStripe: { fill: claro }, firstColumnStripe: { fill: claro }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Medium' && grupo === 1) return { wholeTable: { fill: claro, b: { horizontal: L(B), vertical: L(B) } }, headerRow: { fill: c0, color: B, bold: true, b: { bottom: L(B, 3) } }, totalRow: { fill: c0, color: B, bold: true, b: { top: L(B, 3) } }, firstRowStripe: { fill: medio }, firstColumnStripe: { fill: medio }, firstColumn: { fill: c0, color: B, bold: true }, lastColumn: { fill: c0, color: B, bold: true } };
+  if (fam === 'Medium' && grupo === 2) return { wholeTable: { b: { top: L('#' + dk.toLowerCase(), 2), bottom: L('#' + dk.toLowerCase(), 2) } }, headerRow: { fill: c0, color: B, bold: true, b: { bottom: L('#' + dk.toLowerCase(), 2) } }, totalRow: tot, firstRowStripe: { fill: '#d9d9d9' }, firstColumnStripe: { fill: '#d9d9d9' }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Medium') return { wholeTable: { fill: claro, b: { top: L(linea), bottom: L(linea), left: L(linea), right: L(linea), horizontal: L(linea), vertical: L(linea) } }, headerRow: { bold: true }, totalRow: tot, firstRowStripe: { fill: medio }, firstColumnStripe: { fill: medio }, firstColumn: { bold: true }, lastColumn: { bold: true } };
+  if (fam === 'Dark' && n <= 7) { var base = v === 0 ? '#595959' : t(C, -0.25), osc = v === 0 ? '#404040' : t(C, -0.5); return { wholeTable: { fill: base, color: B }, headerRow: { fill: '#000000', color: B, bold: true, b: { bottom: L(B, 2) } }, totalRow: { fill: osc, color: B, bold: true, b: { top: L(B, 2) } }, firstRowStripe: { fill: osc }, firstColumnStripe: { fill: osc }, firstColumn: { fill: osc, color: B, bold: true }, lastColumn: { fill: osc, color: B, bold: true } }; }
+  if (fam === 'Dark') { var Cd = n === 8 ? dk : (tema[3 + (n - 9) * 2 + 1] || dk), cl = n === 8 ? '#d9d9d9' : t(Cd, 0.8), md = n === 8 ? '#bfbfbf' : t(Cd, 0.6); return { wholeTable: { fill: cl }, headerRow: { fill: '#000000', color: B, bold: true }, totalRow: { bold: true, b: { top: L('#000000', 2, 'double') } }, firstRowStripe: { fill: md }, firstColumnStripe: { fill: md }, firstColumn: { bold: true }, lastColumn: { bold: true } }; }
+  return null;
+}
+// Calcula y pone el formato de tabla en las celdas (mapa: ref → formato ya leído de la celda)
+function x41PintarTablas(xml, rutaHoja, archivo, attr, defsLibro, tema, mapa) {
+  var tps = xml.match(/<tablePart\b[^>]*>/g); if (!tps) return;
+  var relsTxt = archivo(rutaHoja.replace(/([^\/]+)$/, '_rels/$1.rels')), rels = {};
+  (String(relsTxt || '').match(/<Relationship\s[^>]*\/?>/g) || []).forEach(function (r) { rels[attr(r, 'Id')] = attr(r, 'Target'); });
+  var resolver = function (base, rel) { if (rel.charAt(0) === '/') return rel.slice(1); var p = base.split('/'); p.pop(); rel.split('/').forEach(function (x) { if (x === '..') p.pop(); else if (x !== '.') p.push(x); }); return p.join('/'); };
+  tps.forEach(function (tp) {
+    var id = attr(tp, 'r:id'); if (!id || !rels[id]) return;
+    var xt = archivo(resolver(rutaHoja, rels[id])), cab = (xt.match(/<table\b[^>]*>/) || [])[0]; if (!cab) return;
+    var info = (xt.match(/<tableStyleInfo\b[^>]*>/) || [])[0]; if (!info) return;
+    var nom = (attr(info, 'name') || '').replace(/&amp;/g, '&'), est = defsLibro[nom] || x41EstiloTablaFabrica(nom, tema); if (!est) return;
+    var mR = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec((attr(cab, 'ref') || '').replace(/\$/g, '').toUpperCase()); if (!mR) return;
+    var c1 = colIndex(mR[1]), r1 = +mR[2] - 1, c2 = colIndex(mR[3]), r2 = +mR[4] - 1;
+    if ((r2 - r1 + 1) * (c2 - c1 + 1) > 20000) return;
+    var nEnc = attr(cab, 'headerRowCount') === '0' ? 0 : 1, nTot = parseInt(attr(cab, 'totalsRowCount') || '0', 10) > 0 ? 1 : 0;
+    var bFil = attr(info, 'showRowStripes') === '1' || attr(info, 'showRowStripes') === 'true', bCol = attr(info, 'showColumnStripes') === '1', pCol = attr(info, 'showFirstColumn') === '1', uCol = attr(info, 'showLastColumn') === '1';
+    var d1 = r1 + nEnc, d2 = r2 - nTot;
+    for (var r = r1; r <= r2; r++) for (var c = c1; c <= c2; c++) {
+      var capas = [['wholeTable', r1, c1, r2, c2]], dato = r >= d1 && r <= d2;
+      if (bCol && dato) capas.push([((c - c1) % 2 === 0) ? 'firstColumnStripe' : 'secondColumnStripe', d1, c, d2, c]);
+      if (bFil && dato) capas.push([((r - d1) % 2 === 0) ? 'firstRowStripe' : 'secondRowStripe', r, c1, r, c2]);
+      if (uCol && c === c2) capas.push(['lastColumn', r1, c2, r2, c2]);
+      if (pCol && c === c1) capas.push(['firstColumn', r1, c1, r2, c1]);
+      if (nEnc && r === r1) { capas.push(['headerRow', r1, c1, r1, c2]); if (c === c1) capas.push(['firstHeaderCell', r, c, r, c]); if (c === c2) capas.push(['lastHeaderCell', r, c, r, c]); }
+      if (nTot && r === r2) { capas.push(['totalRow', r2, c1, r2, c2]); if (c === c1) capas.push(['firstTotalCell', r, c, r, c]); if (c === c2) capas.push(['lastTotalCell', r, c, r, c]); }
+      var res = { lados: {} };
+      capas.forEach(function (k) {
+        var e = est[k[0]]; if (!e) return;
+        if (e.fill) res.fill = e.fill; if (e.color) res.color = e.color; if (e.bold) res.bold = true;
+        if (e.b) {
+          var bb = e.b, L = res.lados;
+          if (c === k[2] ? bb.left : bb.vertical) L.left = c === k[2] ? bb.left : bb.vertical;
+          if (c === k[4] ? bb.right : bb.vertical) L.right = c === k[4] ? bb.right : bb.vertical;
+          if (r === k[1] ? bb.top : bb.horizontal) L.top = r === k[1] ? bb.top : bb.horizontal;
+          if (r === k[3] ? bb.bottom : bb.horizontal) L.bottom = r === k[3] ? bb.bottom : bb.horizontal;
+        }
+      });
+      var ref = cellId(r, c), prev = mapa[ref], f = prev ? Object.assign({}, prev) : {}, cambio = false;
+      if (res.fill && !f.bgColor) { f.bgColor = res.fill; cambio = true; }
+      if (res.color && !f.fontColor) { f.fontColor = res.color; cambio = true; }
+      if (res.bold && !f.bold) { f.bold = true; cambio = true; }
+      var lados = Object.keys(res.lados);
+      if (lados.length && !f.borders) {
+        var pri = res.lados[lados[0]], bo = { top: !!res.lados.top, bottom: !!res.lados.bottom, left: !!res.lados.left, right: !!res.lados.right, width: pri.w, color: pri.c };
+        if (pri.e) bo.estilo = pri.e;
+        if (lados.some(function (l) { var x = res.lados[l]; return x.w !== pri.w || x.c !== pri.c || (x.e || '') !== (pri.e || ''); })) {
+          bo.lados = {}; lados.forEach(function (l) { bo.lados[l] = { w: res.lados[l].w, c: res.lados[l].c, e: res.lados[l].e || '' }; }); bo.lados._k = x27ClaveBorde(bo);
+        }
+        f.borders = bo; cambio = true;
+      }
+      if (cambio) mapa[ref] = f;
+    }
+  });
+}
+// Celdas sin <c> propia dentro del área usada: toman el estilo de su fila (si la fila lo trae con
+// customFormat="1") o, si no, el de su columna. Solo hasta la última fila/columna usada o definida a mano.
+function x41EstilosFilaCol(xml, mapa, n, attr, fmtDe) {
+  if (xml.length > 8e6) return n;
+  var iSD = xml.indexOf('<sheetData'), cab = iSD >= 0 ? xml.slice(0, iSD) : xml;
+  var colEst = [], maxColDef = 0, hayCol = false, colInfinita = false;
+  ((cab.match(/<cols\b[^>]*>([\s\S]*?)<\/cols>/) || [])[1] || '').replace(/<col\b[^>]*\/?>/g, function (t) {
+    var a = parseInt(attr(t, 'min') || '0', 10), b = parseInt(attr(t, 'max') || '0', 10), st = attr(t, 'style');
+    if (!a || !b) return t;
+    if (b <= 200) maxColDef = Math.max(maxColDef, b);
+    if (st && st !== '0') { hayCol = true; if (b > 200) colInfinita = true; for (var k = a; k <= Math.min(b, 200); k++) colEst[k] = st; }
+    return t;
+  });
+  var filaEst = {}, hayFila = false, maxFila = 0, maxCol = 0, existen = {}, re = /<row\b([^>]*)>|<c\s+([^>]*?)\/?>/g, m;
+  while ((m = re.exec(xml))) {
+    if (m[1] !== undefined) {
+      var rr = parseInt(attr(m[1], 'r') || '0', 10); if (!rr) continue;
+      if (rr > maxFila) maxFila = rr;
+      var sr = attr(m[1], 's');
+      if (sr && sr !== '0' && /customFormat="(1|true)"/.test(m[1])) { filaEst[rr] = sr; hayFila = true; }
+      continue;
+    }
+    var ref = attr(m[2], 'r'); if (!ref) continue;
+    existen[ref] = 1;
+    var mc = /^([A-Z]+)(\d+)$/.exec(ref);
+    if (mc) { var ci = colIndex(mc[1]) + 1, ri = +mc[2]; if (ci > maxCol) maxCol = ci; if (ri > maxFila) maxFila = ri; }
+  }
+  if (!hayFila && !hayCol) return n;
+  var dim = attr((cab.match(/<dimension\b[^>]*\/?>/) || [''])[0], 'ref'), md = dim && /([A-Z]+)(\d+)$/.exec(dim.replace(/\$/g, ''));
+  if (md) { maxCol = Math.max(maxCol, colIndex(md[1]) + 1); maxFila = Math.max(maxFila, +md[2]); }
+  // Columnas pintadas "hasta el final" (p. ej. F:XFD): en Excel el fondo sigue a la derecha y abajo; aquí, lo que se ve al abrir
+  // (un margen corto alrededor de lo usado: pintar hasta muy lejos llenaba el libro de formatos)
+  maxCol = Math.min(200, Math.max(maxCol, maxColDef) + (colInfinita ? 3 : 0));
+  maxFila = Math.min(2000, maxFila + (hayCol ? 10 : 0));
+  // Solo lo que se ve en una celda vacía (relleno o bordes): la letra o la alineación de las vacías
+  // no cambian nada a la vista y llenaban el libro de miles de formatos. El blanco en una hoja sin
+  // cuadrícula tampoco se ve.
+  var sinCuad = /<sheetView\b[^>]*showGridLines="(0|false)"/.test(cab), visible = {};
+  var ve = function (st) {
+    if (st in visible) return visible[st];
+    var f = fmtDe(st), v = null;
+    if (f && (f.borders || (f.bgColor && !(sinCuad && /^#fff(fff)?$/i.test(f.bgColor))))) v = f;
+    return (visible[st] = v);
+  };
+  var puesto = 0;
+  for (var r = 1; r <= maxFila && n < 40000 && puesto < 6000; r++) {
+    for (var c = 1; c <= maxCol && n < 40000; c++) {
+      var st2 = filaEst[r] || colEst[c]; if (!st2) continue;
+      var id = cellId(r - 1, c - 1);
+      if (existen[id] || mapa[id]) continue;
+      var f = ve(st2); if (f) { mapa[id] = f; n++; puesto++; }
+    }
+  }
+  return n;
+}
 function leerEstilosXlsx(binario) {
   leerEstilosXlsx.colorDe = null;
   if (!window.XLSX || !XLSX.CFB) return {};
@@ -55391,7 +55569,7 @@ function leerEstilosXlsx(binario) {
   var wbXml = archivo('xl/workbook.xml'), rels = archivo('xl/_rels/workbook.xml.rels');
   var destinos = {};
   (rels.match(/<Relationship\s[^>]*\/?>/g) || []).forEach(function (r) { destinos[attr(r, 'Id')] = attr(r, 'Target'); });
-  var resultado = {};
+  var resultado = {}, defsTablas = null;
   (wbXml.match(/<sheet\s[^>]*\/?>/g) || []).forEach(function (t) {
     var nombre = desescapar(attr(t, 'name') || ''), rid = attr(t, 'r:id'), dest = destinos[rid];
     if (!nombre || !dest) return;
@@ -55418,6 +55596,10 @@ function leerEstilosXlsx(binario) {
       if (!(si in cache)) cache[si] = formatoDeXf(parseInt(si, 10));
       if (cache[si]) { mapa[ref] = cache[si]; n++; }
     }
+    // Estilo de fila (<row s=".." customFormat="1">) y de columna (<col style="..">): Excel lo usa en las
+    // celdas que no traen <c> propia. Las plantillas pintan así el fondo y el logo: sin esto quedaban franjas blancas.
+    try { if (!sinRef) n = x41EstilosFilaCol(xml, mapa, n, attr, function (s) { if (!(s in cache)) cache[s] = formatoDeXf(parseInt(s, 10)); return cache[s]; }); } catch (eFC) { console.warn('Estilos de fila/columna:', eFC); }
+    try { if (/<tablePart\b/.test(xml)) { if (!defsTablas) defsTablas = x41EstilosTablaLibro(xs, colorDe); x41PintarTablas(xml, 'xl/' + dest, archivo, attr, defsTablas, tema, mapa); } } catch (eTbE) { console.warn('Estilos de tabla:', eTbE); }
     resultado[nombre] = mapa;
   });
   return resultado;
@@ -55850,8 +56032,10 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           if (pxr > 0 && Math.abs(pxr - 20) > 0.6) colWidths[it.nombre]['r' + ri] = Math.round(Math.min(400, pxr) * 100) / 100;
           if (rw.hidden) { var ocF = sheetHiddenRows[it.nombre] || (sheetHiddenRows[it.nombre] = []); if (ocF.indexOf(ri) === -1) ocF.push(ri); }
         });
+        // (hasta un poco después de la última columna usada: muchas plantillas le ponen ancho a las 16 384)
+        var topeColsAncho = Math.max(COLS_INICIALES + 20, maxColUsada + 30);
         (wsX['!cols'] || []).forEach(function (col, ci) {
-          if (!col || ci >= MAX_COLS) return;
+          if (!col || ci >= MAX_COLS || ci > topeColsAncho) return;
           // El ancho tal cual viene en el archivo (caracteres con el relleno incluido): 7 px por carácter,
           // como Excel con Calibri 11. Al exportar se escribe al revés (px / 7), así vuelve igual.
           var px = col.width > 0 ? col.width * 7 : (col.wpx || (col.wch ? col.wch * 7 + 5 : 0));
