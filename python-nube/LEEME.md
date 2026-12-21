@@ -8,8 +8,10 @@ Este servidor agrega la opción **☁️ En la nube**: el código corre en un se
 normal y las bibliotecas completas (pandas, numpy, scipy, scikit-learn, statsmodels,
 matplotlib, seaborn, openpyxl, xlsxwriter, sympy…), parecido al Python de Excel.
 
-La opción **no aparece** en la app hasta que pongas la dirección del servidor en
-`PYTHON_NUBE_URL`, dentro de `assets/hoja-matriz-contable.html`.
+La opción **no aparece** en la app hasta que el servidor está publicado. La app lo busca sola en
+la dirección fija que Cloud Run le da: `https://python-nube-687675833771.us-central1.run.app`
+(`PYTHON_NUBE_URL` en `assets/hoja-matriz-contable.html`; el número es el del proyecto de Firebase).
+Al abrir el editor de Python pregunta `/salud`; si responde, aparece «Dónde corre».
 
 ## Qué se manda y qué se guarda
 
@@ -41,44 +43,48 @@ querés bloquearla de verdad, conectá el servicio a una red VPC con salida (*eg
 
 ## Publicarlo en Google Cloud Run
 
-Necesitás una cuenta de Google Cloud con facturación activa. La usamos porque Firebase ya
-está en Google Cloud: podés usar el mismo proyecto.
+Necesitás la cuenta de Google del proyecto de Firebase (`matriz-contable-cr-app`) con la
+**facturación activa** (console.cloud.google.com/billing). Sin facturación Google no deja usar
+Cloud Run, aunque el uso quede dentro de lo gratis.
 
-1. Instalá Google Cloud CLI (`gcloud`) e iniciá sesión con `gcloud auth login`.
-2. Desde esta carpeta (`python-nube/`), corré:
+1. Abrí la terminal de Cloud Shell, desde la computadora o el teléfono:
+   **shell.cloud.google.com/?show=terminal** (si pide autorizar, aceptá).
+2. Pegá esta línea y dale Enter:
 
    ```bash
-   gcloud run deploy python-nube \
-     --source . \
-     --region us-central1 \
-     --allow-unauthenticated \
-     --memory 2Gi --cpu 1 --concurrency 4 --timeout 60 \
-     --max-instances 3 \
-     --set-env-vars FIREBASE_PROYECTO=TU-PROYECTO-DE-FIREBASE,ORIGENES_PERMITIDOS=https://matriz-contable-app.vercel.app
+   curl -fsSL https://raw.githubusercontent.com/kacn1z-del/matriz-contable-app/main/python-nube/publicar.sh | bash
    ```
 
-   - `--allow-unauthenticated` deja entrar los pedidos, y el servidor revisa la sesión de
-     Firebase de cada uno.
-   - En `ORIGENES_PERMITIDOS` van todas las direcciones donde se abre la app, separadas por
-     comas: Vercel, GitHub Pages, tu dominio. La app del teléfono manda sus pedidos sin
-     origen web y no necesita estar en la lista.
-   - `--max-instances` pone un tope al gasto.
-3. Al terminar, `gcloud` te da una dirección como
-   `https://python-nube-xxxxx-uc.a.run.app`. Ponela en la hoja:
+   El script elige el proyecto, revisa la facturación, activa Cloud Run, construye y publica el
+   servidor (de 5 a 10 minutos la primera vez) y revisa que responda. Al final dice **✅ Listo**.
+3. Abrí la app → Fórmulas → Python: aparece «Dónde corre» con **☁️ En la nube**. No hay que
+   copiar ninguna dirección ni publicar la app de nuevo.
 
-   ```js
-   var PYTHON_NUBE_URL = 'https://python-nube-xxxxx-uc.a.run.app';
-   ```
+Para actualizar el servidor después, se pega la misma línea: baja lo último y lo vuelve a publicar.
 
-4. Revisá que esté vivo: abrí `https://…run.app/salud` y tiene que decir `{"ok": true}`.
+`publicar.sh` usa la región `us-central1` y el nombre `python-nube`: si los cambiás, la app no lo
+encuentra (habría que cambiar `PYTHON_NUBE_URL`).
 
-**Costo:** Cloud Run cobra por el tiempo que el servidor pasa atendiendo pedidos, y con cero
-instancias encendidas no cobra cuando nadie lo usa. Cada mes trae una parte gratis. Revisá
-los precios actuales en la página de Cloud Run y poné una alerta de presupuesto en la
-facturación.
+**Costo:** Cloud Run cobra por el tiempo que el servidor pasa atendiendo pedidos; con cero
+instancias encendidas no cobra cuando nadie lo usa, y cada mes trae una parte gratis. Construir la
+imagen usa Cloud Build y guardarla usa Artifact Registry, ambos con parte gratis. Revisá los
+precios actuales y poné una alerta de presupuesto en console.cloud.google.com/billing/budgets.
+`--max-instances 3` pone un tope.
+
+**Sin el script**, el comando es:
+
+```bash
+gcloud run deploy python-nube --source . --region us-central1 --allow-unauthenticated \
+  --memory 2Gi --cpu 1 --concurrency 4 --timeout 60 --min-instances 0 --max-instances 3 \
+  --set-env-vars FIREBASE_PROYECTO=matriz-contable-cr-app
+```
+
+El servidor acepta pedidos de cualquier origen (la web, GitHub Pages y la app del teléfono, que
+llega sin origen web): lo que protege es el token de sesión de Firebase, no el origen.
 
 También sirve cualquier otro servicio que corra contenedores (Fly.io, Railway, un VPS con
-Docker): construí la imagen con el `Dockerfile` y pasá las mismas variables.
+Docker): construí la imagen con el `Dockerfile`, pasá `FIREBASE_PROYECTO` y cambiá
+`PYTHON_NUBE_URL` en la hoja.
 
 ## Probarlo en tu computadora
 

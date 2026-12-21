@@ -1,7 +1,8 @@
 // Python en la nube (opcional): levanta el servidor de python-nube/ en esta computadora (sin sesión, solo para
 // probar) y lo usa desde el editor de Python de la hoja. Revisa que la opción esté escondida sin PYTHON_NUBE_URL,
 // el aviso de privacidad, que solo se manden los rangos de xl("..."), el resultado, los gráficos (si hay
-// matplotlib), los límites de tiempo, y que el servidor pida sesión cuando no está en modo de prueba.
+// matplotlib), los límites de tiempo, y que el servidor pida sesión cuando no está en modo de prueba. La opción
+// solo se ve cuando el servidor responde en /salud.
 // PYTHON=/ruta/a/python elige el intérprete (por omisión python3).
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
@@ -50,6 +51,8 @@ async function vivo(puerto) {
     ver('servidor: corta lo que gasta demasiada memoria', r.json && /memoria máxima/.test(r.json.error || ''), r);
     r = await pedir(P1, { codigo: 'xl("Z1")' });
     ver('servidor: rango que no se mandó da un aviso claro', r.json && /no se mandó desde la hoja/.test(r.json.error || ''), r);
+    const cors = await new Promise((ok) => http.get({ host: '127.0.0.1', port: P2, path: '/salud', headers: { Origin: 'null' } }, (res) => ok(res.headers['access-control-allow-origin'])).on('error', () => ok(null)));
+    ver('servidor publicado: acepta la app del teléfono (origen null) y la web', cors === '*', cors);
     r = await pedir(P2, { codigo: '1+1' });
     ver('servidor publicado: sin sesión no corre (401)', r.status === 401 && /Iniciá sesión/.test((r.json || {}).error || ''), r);
     r = await pedir(P2, { codigo: '1+1' }, { Authorization: 'Bearer token-falso' });
@@ -65,12 +68,17 @@ async function vivo(puerto) {
     await page.addInitScript(() => { try { localStorage.setItem('kcn_onboarding_visto', '1'); } catch (e) {} });
     await page.goto('file://' + HTML);
     await page.waitForFunction(() => typeof abrirEditorPython === 'function' && document.getElementById('cell_A1'), null, { timeout: 60000 });
+    ver('la app busca el servidor en la dirección fija de Cloud Run', await page.evaluate(() => PYTHON_NUBE_URL) === 'https://python-nube-687675833771.us-central1.run.app');
     await page.evaluate(() => abrirEditorPython());
-    ver('sin PYTHON_NUBE_URL no aparece la opción', (await page.$('#pyDonde')) === null);
-    await page.evaluate((u) => { cerrarPanel(); PYTHON_NUBE_URL = u; currentUser = { uid: 'prueba', email: 'prueba@ejemplo.test', getIdToken: () => Promise.resolve('token-de-prueba') };
+    await page.waitForFunction(() => py.nubeViva === false, null, { timeout: 10000 }).catch(() => {});
+    ver('si el servidor no está publicado, la opción no se ve', !(await page.isVisible('#pyDonde')) && (await page.evaluate(() => py.nubeViva)) === false);
+    await page.evaluate(() => { cerrarPanel(); PYTHON_NUBE_URL = ''; abrirEditorPython(); });
+    ver('con PYTHON_NUBE_URL vacía ni siquiera pregunta', (await page.$('#pyDondeCaja')) === null);
+    await page.evaluate((u) => { cerrarPanel(); PYTHON_NUBE_URL = u; py.nubeViva = undefined; currentUser = { uid: 'prueba', email: 'prueba@ejemplo.test', getIdToken: () => Promise.resolve('token-de-prueba') };
       const d = sheetData[activeSheet]; d.A1 = '10'; d.A2 = '20'; d.A3 = '30'; d.B1 = 'secreto'; d.C5 = 'no-se-manda'; }, 'http://127.0.0.1:' + P1);
     await page.evaluate(() => abrirEditorPython());
-    ver('con PYTHON_NUBE_URL aparece "Dónde corre"', (await page.$('#pyDonde')) !== null);
+    await page.waitForSelector('#pyDonde', { state: 'visible', timeout: 10000 }).catch(() => {});
+    ver('cuando el servidor responde aparece "Dónde corre" solo', await page.isVisible('#pyDonde'));
     await page.selectOption('#pyDonde', 'nube');
     ver('al elegir la nube sale el aviso de privacidad', await page.isVisible('#pyNubeAviso') && /no se guardan/i.test(await page.textContent('#pyNubeAviso')));
     await page.fill('#pyCodigo', 'datos = [f[0] for f in xl("A1:A3")]\nprint("filas", len(datos))\nsum(datos)');
