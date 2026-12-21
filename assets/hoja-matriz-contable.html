@@ -3163,7 +3163,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnExportD104" title="Exportar D-104 a PDF">📄 PDF D-104</button>
         <button id="btnDarkMode2" title="Alternar modo oscuro/claro">🌙 Oscuro</button>
         <button id="btnFlujo" title="Resumen de ingresos, gastos y neto">📈 Flujo</button>
-        <button id="btnBalanceComp" title="Compara saldos del mes actual vs anterior">📊 Balance comparativo</button>
+        <button id="btnBalanceComp" title="Situación financiera y resultados a dos fechas de corte, con la variación en colones y en %">📊 Balance comparativo</button>
         <button id="btnBusqueda" title="Busca movimientos por fecha, cuenta, monto o descripción">🔍 Búsqueda</button>
         <button id="btnXmlHacienda" title="Importa facturas electrónicas XML de Hacienda">📄 Importar XML</button>
         <button id="btnAlertas" title="Revisa vencimientos: IVA, Renta, CxC vencidas">⏰ Alertas</button>
@@ -94654,30 +94654,97 @@ function verHistoricoChangios(){
 }
 
 
-function balanceComparativo(mesActual,mesAnterior){
-  if(sheets.indexOf('Diario')<0)return[];
-  var diario=filasDeHoja('Diario'),saldos={act:{},ant:{}};
-  diario.slice(3).forEach(f=>{
-    var cod=f[2].trim(),fec=f[0].trim(),mov=toNum(f[5])-toNum(f[6]);
-    if(!cod)return;
-    if(fec.includes(mesActual)) saldos.act[cod]=(saldos.act[cod]||0)+mov;
-    if(fec.includes(mesAnterior)) saldos.ant[cod]=(saldos.ant[cod]||0)+mov;
+// ══ Balance comparativo: dos fechas de corte lado a lado ══
+// Situación financiera con los saldos a cada fecha y resultados del período que termina en
+// cada fecha (el mes o lo acumulado del año), con la variación en colones y en %.
+function balanceComparativo(corteA, corteB, periodo) {
+  var cat = catalogoContable(), movs = movimientosContables();
+  function inicio(c) { return periodo === 'anio' ? new Date(c.getFullYear(), 0, 1) : new Date(c.getFullYear(), c.getMonth(), 1); }
+  var finA = finDeDia(corteA), finB = finDeDia(corteB), iniA = inicio(corteA), iniB = inicio(corteB);
+  var balA = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha <= finA; }), balB = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha <= finB; });
+  var resA = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha >= iniA && m.fecha <= finA; }), resB = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha >= iniB && m.fecha <= finB; });
+  var codigos = {};
+  movs.forEach(function (m) { codigos[m.codigo] = true; });
+  var grupos = { Activo: [], Pasivo: [], Patrimonio: [], Ingreso: [], Costo: [], Gasto: [] }, sinCerrar = { a: 0, b: 0 };
+  Object.keys(codigos).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).forEach(function (k) {
+    var c = cat[k] || { codigo: k, nombre: '(no está en el Catálogo)', tipo: /^1/.test(k) ? 'Activo' : /^2/.test(k) ? 'Pasivo' : /^3/.test(k) ? 'Patrimonio' : /^4/.test(k) ? 'Ingreso' : 'Gasto' };
+    var t = tipoNormal(c.tipo); if (!grupos[t]) return;
+    var esBal = t === 'Activo' || t === 'Pasivo' || t === 'Patrimonio';
+    var a = r2c(saldoNatural((esBal ? balA : resA)[k], c)), b = r2c(saldoNatural((esBal ? balB : resB)[k], c));
+    if (!a && !b) return;
+    grupos[t].push({ codigo: k, nombre: c.nombre, a: a, b: b });
+    // Ingresos, costos y gastos todavía sin cerrar contra el patrimonio, a cada fecha
+    if (!esBal) { var sgn = t === 'Ingreso' ? 1 : -1; sinCerrar.a += sgn * saldoNatural(balA[k], c); sinCerrar.b += sgn * saldoNatural(balB[k], c); }
   });
-  var filas=[['Cuenta','Mes Actual','Mes Anterior','Variación','%']];
-  Object.keys(saldos.act).forEach(cod=>{
-    var act=saldos.act[cod]||0,ant=saldos.ant[cod]||0,var_=act-ant,pct=ant!==0?Math.round((var_/Math.abs(ant))*100):0;
-    filas.push([cod,String(Math.round(act*100)/100),String(Math.round(ant*100)/100),String(Math.round(var_*100)/100),String(pct)+'%']);
-  });
-  return filas;
+  if (r2c(sinCerrar.a) || r2c(sinCerrar.b)) grupos.Patrimonio.push({ codigo: '', nombre: 'Resultados acumulados sin cerrar', a: r2c(sinCerrar.a), b: r2c(sinCerrar.b) });
+  return grupos;
 }
-function abrirBalanceComparativo(){
-  var hoy=new Date(),mes=hoy.getMonth()+1,año=hoy.getFullYear();
-  var mesAct=año+'-'+String(mes).padStart(2,'0');
-  var mesAnt=año+'-'+String(mes-1).padStart(2,'0');
-  var filas=balanceComparativo(mesAct,mesAnt);
-  snapshot();
-  var r=escribirTablaEnHojaNueva(filas);
-  document.getElementById('saveStatus').textContent='📊 Balance comparativo creado: '+r.filas+' cuentas';
+function escribirBalanceComparativo(G, corteA, corteB, periodo) {
+  var nombre = crearHojaDestino('Comparativo');
+  activeSheet = nombre;
+  var d = sheetData[nombre], f = sheetFormats[nombre], DIN = { type: 'number', decimals: 2, thousands: true }, PCT = { type: 'percent', decimals: 1 };
+  var tA = formatearFechaCR(corteA), tB = formatearFechaCR(corteB);
+  d.A1 = '📊 BALANCE COMPARATIVO — ' + tA + ' contra ' + tB; f.A1 = { bold: true, fontSize: 14, bgColor: '#1e3a8a', fontColor: '#ffffff' };
+  d.A2 = 'Situación financiera: saldos a cada fecha. Resultados: ' + (periodo === 'anio' ? 'acumulado del año' : 'del mes') + ' que termina en cada fecha.'; f.A2 = { italic: true, fontColor: '#475569' };
+  var r = 3, totales = {};
+  function enc(titulo) {
+    d[cellId(r, 0)] = titulo; f[cellId(r, 0)] = { bold: true, bgColor: '#dbeafe' };
+    ['Cuenta', tA, tB, 'Variación', '%'].forEach(function (h, c) { d[cellId(r, c + 1)] = h; f[cellId(r, c + 1)] = { bold: true, bgColor: '#dbeafe' }; });
+    r++;
+  }
+  function fila(et, a, b, negrita) {
+    var n = r + 1;
+    d[cellId(r, 0)] = et.codigo || ''; d[cellId(r, 1)] = et.nombre || '';
+    d[cellId(r, 2)] = a; d[cellId(r, 3)] = b; d[cellId(r, 4)] = '=C' + n + '-D' + n; d[cellId(r, 5)] = '=SI(D' + n + '=0;"";E' + n + '/ABS(D' + n + '))';
+    for (var c = 2; c <= 4; c++) f[cellId(r, c)] = Object.assign({ numFormat: DIN }, negrita ? { bold: true } : {});
+    f[cellId(r, 5)] = Object.assign({ numFormat: PCT }, negrita ? { bold: true } : {});
+    if (negrita) { f[cellId(r, 0)] = { bold: true }; f[cellId(r, 1)] = { bold: true }; }
+    r++; return n;
+  }
+  function seccion(titulo, tipos) {
+    enc(titulo);
+    tipos.forEach(function (t) {
+      var ini = r + 1;
+      G[t].forEach(function (x) { fila(x, String(x.a), String(x.b)); });
+      var fin = r;
+      totales[t] = fila({ nombre: 'Total ' + t.toLowerCase() + (t === 'Ingreso' || t === 'Costo' || t === 'Gasto' ? 's' : t === 'Patrimonio' ? '' : 's') }, fin >= ini ? '=SUMA(C' + ini + ':C' + fin + ')' : '0', fin >= ini ? '=SUMA(D' + ini + ':D' + fin + ')' : '0', true);
+    });
+    r++;
+  }
+  seccion('SITUACIÓN FINANCIERA', ['Activo', 'Pasivo', 'Patrimonio']);
+  r--; var cuadre = fila({ nombre: 'Activo − Pasivo − Patrimonio (debe dar 0)' }, '=C' + totales.Activo + '-C' + totales.Pasivo + '-C' + totales.Patrimonio, '=D' + totales.Activo + '-D' + totales.Pasivo + '-D' + totales.Patrimonio, false);
+  f[cellId(cuadre - 1, 1)] = { italic: true, fontColor: '#475569' }; d[cellId(cuadre - 1, 5)] = ''; r++;
+  seccion('RESULTADOS', ['Ingreso', 'Costo', 'Gasto']);
+  var u = fila({ nombre: 'UTILIDAD (PÉRDIDA) DEL PERÍODO' }, '=C' + totales.Ingreso + '-C' + totales.Costo + '-C' + totales.Gasto, '=D' + totales.Ingreso + '-D' + totales.Costo + '-D' + totales.Gasto, true);
+  f[cellId(u - 1, 1)] = { bold: true, bgColor: '#fef3c7' };
+  colWidths[nombre] = { 0: 90, 1: 260, 2: 130, 3: 130, 4: 130, 5: 80 };
+  if (ROWS < r + 2) ROWS = r + 2;
+  return nombre;
+}
+function abrirBalanceComparativo() {
+  if (!requiereLibros()) return;
+  var hoy = new Date(), finMesAnt = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+  var iso = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  var html = '<div class="mcrNota">Compara la situación financiera y los resultados a dos fechas de corte, con la variación en colones y en porcentaje.</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Corte actual</label><input id="bcA" type="date" class="mcrI" value="' + iso(finMesAnt) + '"></div>' +
+    '<div><label class="mcrF">Comparar con</label><select id="bcModo" class="mcrI"><option value="mes">El mes anterior</option><option value="anio">El mismo mes del año anterior</option><option value="cierre">El cierre del año anterior</option><option value="otra">Otra fecha…</option></select></div></div>' +
+    '<div id="bcOtraW" style="display:none"><label class="mcrF">Otra fecha</label><input id="bcB" type="date" class="mcrI"></div>' +
+    '<label class="mcrF">Resultados</label><select id="bcPer" class="mcrI"><option value="mes">Del mes de cada fecha</option><option value="anio">Acumulado del año a cada fecha</option></select>';
+  abrirPanel('📊 Balance comparativo', html, [{ texto: 'Cancelar' }, { texto: 'Generar', ok: true, accion: function () {
+    var a = fechaDe(document.getElementById('bcA').value), modo = document.getElementById('bcModo').value, b;
+    if (isNaN(a.getTime())) { alert('Revisá la fecha de corte.'); return false; }
+    if (modo === 'mes') b = new Date(a.getFullYear(), a.getMonth(), 0);
+    else if (modo === 'anio') b = new Date(a.getFullYear() - 1, a.getMonth() + 1, 0);
+    else if (modo === 'cierre') b = new Date(a.getFullYear() - 1, 11, 31);
+    else { b = fechaDe(document.getElementById('bcB').value); if (isNaN(b.getTime())) { alert('Elegí la otra fecha.'); return false; } }
+    var per = document.getElementById('bcPer').value;
+    snapshot();
+    var G = balanceComparativo(a, b, per), hoja = escribirBalanceComparativo(G, a, b, per);
+    buildTable(); renderTabs(); autoSave();
+    var n = Object.keys(G).reduce(function (s, k) { return s + G[k].length; }, 0);
+    document.getElementById('saveStatus').textContent = '📊 Balance comparativo en la hoja "' + hoja + '": ' + n + ' cuentas';
+  } }]);
+  document.getElementById('bcModo').addEventListener('change', function () { document.getElementById('bcOtraW').style.display = this.value === 'otra' ? '' : 'none'; });
 }
 
 if(document.getElementById("btnHistorico"))document.getElementById("btnHistorico").addEventListener("click",verHistoricoChangios);
