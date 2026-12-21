@@ -1,7 +1,7 @@
 // Los gráficos de las plantillas (assets/plantillas): cada uno se abre con datos, como en Excel.
 // Revisa lo que esas plantillas destaparon: criterios con fecha o número en CONTAR.SI, =VERDADERO,
 // SI sin "si no", COINCIDIR(9.99E+307; fechas), nombres con DESREF/ELEGIR o relativos, rangos que
-// terminan en INDICE, series de etiquetas sin línea, etiquetas por punto y fondo oscuro.
+// terminan en INDICE, cadenas largas con nombres, lógicos como 1/0, series de etiquetas sin línea, etiquetas por punto y fondo oscuro.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -64,6 +64,10 @@ const ult = a => a[a.length - 1];
     ver('CONTAR.SI con criterio FALSO cuenta los lógicos falsos', v[3] === '1', v);
     ver('COINCIDIR(9.99E+307; fechas) encuentra la última fecha', v[4] === '1', v);
     ver('CONTAR.SI con criterio "1500" encuentra el número 1500', v[5] === '1', v);
+    await page.evaluate(() => { const el = document.getElementById('cell_A9'); el.focus(); el.textContent = '=REPETIR("x";VERDADERO)&SUMA(VERDADERO;2)'; el.dataset.editado = '1'; commitCell(el); delete el.dataset.editado; el.blur(); });
+    await page.waitForTimeout(300);
+    const rep = await page.evaluate(() => String(computeValueEnHoja(activeSheet, 'A9')));
+    ver('valores lógicos cuentan como 1/0 en argumentos numéricos (REPETIR)', rep === 'x2' || rep === 'x3', rep);
     ver('fórmulas: sin errores de página', !errores.length, errores);
     await page.close();
   }
@@ -73,7 +77,7 @@ const ult = a => a[a.length - 1];
     const { page, errores } = await abrir(b, 'plantilla-issuetracker.xlsx');
     const g = (await graficos(page)).find(x => x.tipo === 'mixed');
     const s = n => (g.series.find(x => x.nombre === n) || { valores: [] }).valores;
-    ver('incidencias: abiertas y cerradas acumulan hasta 14 (criterios con fecha)', g && ult(s('Opened')) === 14 && ult(s('Closed')) === 14 && Math.max(...s('Opened')) > 0, g && g.series.map(x => x.nombre + ':' + x.valores.slice(-3)));
+    ver('incidencias: abiertas y cerradas acumulan hasta 14 (criterios con fecha)', g && ult(s('Abiertas')) === 14 && ult(s('Cerradas')) === 14 && Math.max(...s('Abiertas')) > 0, g && g.series.map(x => x.nombre + ':' + x.valores.slice(-3)));
     ver('incidencias: fondo oscuro y eje de valores oculto como en Excel', g.estilo === 'oscuro' && g.ejeOculto, g);
     ver('incidencias: el eje de categorías usa fechas de verdad', g.fechasCat.length === g.cats.length && g.fechasCat[0] === 46143, g.fechasCat.slice(0, 3));
     ver('incidencias: las series de etiquetas no dibujan línea', g.cfg.filter(c => c.sinLinea).length >= 2, g.cfg);
@@ -85,13 +89,13 @@ const ult = a => a[a.length - 1];
   {
     const { page, errores } = await abrir(b, 'plantilla-pesoperdida.xlsx');
     const g = (await graficos(page))[0];
-    const meta = g && g.series.find(x => x.nombre === 'Goal Weight');
+    const meta = g && g.series.find(x => x.nombre === 'Peso meta');
     const cMeta = g && g.cfg[2];
-    ver('peso: la serie de progreso trae los pesos (176, 176, 177.6…)', g && g.series[0].valores.slice(0, 3).join() === '176,176,177.6', g && g.series[0].valores.slice(0, 5));
-    ver('peso: la meta queda en 172 en todo el gráfico', meta && meta.valores.length > 3 && meta.valores.every(v => v === 172), meta);
-    ver('peso: "GOAL WEIGHT" se escribe una sola vez (etiqueta por punto)', cMeta && cMeta.etqPuntos && cMeta.etqPuntos[0] && cMeta.etqPuntos[0].texto === 'GOAL WEIGHT' && cMeta.etqPuntos[1] === '', cMeta);
-    ver('peso: eje de fechas de verdad y paso de 5 en el eje', g.fechasCat.length > 3 && g.fechasCat[1] - g.fechasCat[0] === 7 && g.ejePaso === 5, { f: g.fechasCat.slice(0, 3), p: g.ejePaso });
-    const minimo = await page.evaluate(() => String(computeValueEnHoja('calculations', 'A3')));
+    ver('peso: la serie de progreso trae los pesos en kg (79.8, 79.8, 80.6…)', g && g.series[0].valores.slice(0, 3).map(v => +v.toFixed(1)).join() === '79.8,79.8,80.6', g && g.series[0].valores.slice(0, 5));
+    ver('peso: la meta queda en 78 kg en todo el gráfico', meta && meta.valores.length > 3 && meta.valores.every(v => v === 78), meta);
+    ver('peso: "PESO META" se escribe una sola vez (etiqueta por punto)', cMeta && cMeta.etqPuntos && cMeta.etqPuntos[0] && cMeta.etqPuntos[0].texto === 'PESO META' && cMeta.etqPuntos[1] === '', cMeta);
+    ver('peso: eje de fechas de verdad y paso de 2 kg en el eje', g.fechasCat.length > 3 && g.fechasCat[1] - g.fechasCat[0] === 7 && g.ejePaso === 2, { f: g.fechasCat.slice(0, 3), p: g.ejePaso });
+    const minimo = await page.evaluate(() => String(computeValueEnHoja('cálculos', 'A3')));
     ver('peso: CONTAR.SI(...; FALSE) ya no da 0', Number(minimo) > 0, minimo);
     ver('peso: sin errores de página', !errores.length, errores);
     await page.close();
@@ -104,6 +108,9 @@ const ult = a => a[a.length - 1];
     ver('jubilación: las edades corren 40, 41, 42… (nombre relativo movido por fila)', g && g.cats.slice(0, 3).join() === '40,41,42', g && g.cats.slice(0, 5));
     ver('jubilación: el ahorro crece año con año', g && g.series[2].valores[1] > g.series[2].valores[0] && g.series[2].valores[0] > 0, g && g.series[2].valores.slice(0, 4));
     ver('jubilación: el cono de incertidumbre es área opaca sin borde', g && g.cfg[0].opaco && g.cfg[0].sinLinea, g && g.cfg);
+    const msj = await page.evaluate(() => [String(computeValueEnHoja('Plan de jubilación', 'B2')), String(computeValueEnHoja('Cálculos', 'E8')), String(computeValueEnHoja('Cálculos', 'F7'))]);
+    ver('jubilación: el mensaje dice cuánto vas a tener, en colones (cadena larga con nombres)', /^¡FELICIDADES!/.test(msj[0]) && /₡/.test(msj[0]), msj);
+    ver('jubilación: la edad final sale de nombres A1:INDICE(...)', msj[1] === 'VERDADERO' && msj[2] === '84', msj);
     ver('jubilación: sin errores de página', !errores.length, errores);
     await page.close();
   }
@@ -115,7 +122,7 @@ const ult = a => a[a.length - 1];
     const barras = gs.find(x => x.tipo === 'bar_stacked100'), mixto = gs.find(x => x.tipo === 'mixed');
     ver('salud: el gráfico de 100 % trae calorías con datos', barras && barras.series[0].valores.some(v => v > 0), barras && barras.series.map(x => x.valores.slice(0, 3)));
     ver('salud: calorías quemadas 195, 265, 290…', mixto && mixto.series[0].valores.slice(0, 3).join() === '195,265,290', mixto && mixto.series[0].valores.slice(0, 5));
-    const c5 = await page.evaluate(() => [String(computeValueEnHoja('Chart Calculations', 'C5')), String(computeValueEnHoja('Chart Calculations', 'E5'))]);
+    const c5 = await page.evaluate(() => [String(computeValueEnHoja('Cálculos del gráfico', 'C5')), String(computeValueEnHoja('Cálculos del gráfico', 'E5'))]);
     ver('salud: COINCIDIR con fechas da la fila de hoy (no 0 ni "DOM")', c5[0] !== '0' && c5[0] !== '' && c5[1] !== 'DOM', c5);
     ver('salud: sin errores de página', !errores.length, errores);
     await page.close();
@@ -132,7 +139,7 @@ const ult = a => a[a.length - 1];
   {
     const { page, errores } = await abrir(b, 'plantilla-pareto.xlsx');
     const g = (await graficos(page))[0];
-    ver('pareto: se abre como Pareto con sus defectos ordenados', g && g.tipo === 'pareto' && g.cats[0] === 'Puckering' && g.series[0].valores.length === 11, g && { t: g.tipo, c: g.cats.slice(0, 3), n: g.series[0].valores.length });
+    ver('pareto: se abre como Pareto con sus defectos ordenados', g && g.tipo === 'pareto' && g.cats[0] === 'Fruncido' && g.series[0].valores.length === 11, g && { t: g.tipo, c: g.cats.slice(0, 3), n: g.series[0].valores.length });
     ver('pareto: sin errores de página', !errores.length, errores);
     await page.close();
   }
