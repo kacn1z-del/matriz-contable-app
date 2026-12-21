@@ -4301,6 +4301,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <div style="flex:1;"><label class="field-label">Tolerancia de monto (₡)</label><input id="concTolMonto" type="text" inputmode="decimal" value="0.01" style="width:100%;border:1.5px solid #cce9ae;border-radius:8px;padding:8px 10px;font-size:13px;box-sizing:border-box;" /></div>
       </div>
       <button id="concElegirBtn" style="padding:10px;border-radius:8px;background:#217346;color:#fff;border:none;font-weight:700;">📂 Elegir el archivo del banco</button>
+      <button id="concReglasBtn" style="padding:8px;border-radius:8px;background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;font-weight:600;">🧠 Reglas aprendidas (cuenta por descripción)</button>
       <div style="font-size:10.5px;color:#888;padding-bottom:8px;">Marca como <b>Conciliado</b> lo que coincide en monto y fecha; <b>Agrupado</b> cuando un movimiento es la suma de 2 o 3 del otro lado; <b>Revisar</b> cuando el monto es muy parecido o el signo es contrario; y deja <b>Solo en banco</b> / <b>Solo en libros</b> lo demás, con el resumen de diferencias arriba.</div>
     </div>
   </div>
@@ -57215,6 +57216,7 @@ document.getElementById('conciliacionClose').addEventListener('click', function 
   document.getElementById('conciliacionOverlay').classList.remove('show');
 });
 document.getElementById('btnConcDiario').addEventListener('click', iniciarConciliacionDiario);
+document.getElementById('concReglasBtn').addEventListener('click', function () { document.getElementById('conciliacionOverlay').classList.remove('show'); abrirReglasBanco(); });
 document.getElementById('concElegirBtn').addEventListener('click', function () {
   document.getElementById('bankFileInput').click();
 });
@@ -57242,42 +57244,123 @@ function iniciarConciliacionDiario() {
   conciliarContraDiario = true;
   document.getElementById('bankFileInput').click();
 }
-// Tras conciliar: ofrece registrar en el Diario lo que solo aparece en el banco (comisiones, intereses, depósitos).
-function ofrecerRegistrarSoloBanco(filas) {
-  var soloBanco = filas.filter(function (x) { return x.estado === 'Solo en banco' && x.banco; });
-  if (!soloBanco.length) { abrirPanel('🏦 Conciliación', '<p>✅ Todo lo del banco ya está en tu Diario.</p><div class="mcrNota">El detalle quedó en la hoja “Conciliación”.</div>', [{ texto: 'Cerrar', ok: true, accion: cerrarPanel }]); return; }
-  var cat = sheetData.Catalogo || {}, opG = '', opI = '';
-  for (var r = 2; r < 60; r++) {
-    var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
-    if (/^5/.test(cod)) opG += '<option value="' + escHtml(cod) + '"' + (/bancari|comisi|financ/i.test(nom) ? ' selected' : '') + '>' + escHtml(cod + ' — ' + nom) + '</option>';
-    if (/^4/.test(cod)) opI += '<option value="' + escHtml(cod) + '"' + (/interes|interés|financ/i.test(nom) ? ' selected' : '') + '>' + escHtml(cod + ' — ' + nom) + '</option>';
-  }
-  if (!opG) opG = '<option value="5.2.03">5.2.03 — Gastos</option>';
-  if (!opI) opI = '<option value="4.1.01">4.1.01 — Ventas</option>';
-  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del banco no están en tu Diario. Marcá los que querés registrar:</div>' +
-    '<label class="mcrF">Cuenta para salidas (comisiones, cargos…)</label><select id="cbGasto" class="mcrI">' + opG + '</select>' +
-    '<label class="mcrF">Cuenta para entradas (intereses, depósitos…)</label><select id="cbIngreso" class="mcrI">' + opI + '</select><div style="margin-top:8px">';
-  soloBanco.forEach(function (x, i) {
-    var m = x.banco.monto;
-    html += '<label style="display:block;border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:6px;font-size:13px"><input type="checkbox" class="cbSel" data-i="' + i + '" checked> ' +
-      escHtml(x.banco.fechaTxt) + ' · ' + escHtml(x.banco.desc || '') + '<br><b style="color:' + (m < 0 ? '#b91c1c' : '#15803d') + '">' + (m < 0 ? '−' : '+') + '₡' + fmtNum(Math.abs(m)) + '</b></label>';
+// ── Reglas que aprende la conciliación ──
+// Cuando registrás un movimiento que solo está en el banco, la app recuerda la
+// cuenta que elegiste para esa descripción ("COMISIÓN MANEJO DE CUENTA" → gastos
+// bancarios) y la propone sola la próxima vez. También se pueden escribir reglas
+// "si la descripción contiene…". Se guardan con el libro.
+function patronMovBanco(desc) {
+  return sinTildesMin(desc).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/\d/.test(w); }).slice(0, 6).join(' ');
+}
+function reglasBanco() { return (opcionesLibro.reglasBanco = opcionesLibro.reglasBanco || []); }
+function cuentaPorReglaBanco(mov) {
+  var p = patronMovBanco(mov.desc), signo = mov.monto < 0 ? 'S' : 'E', mejor = null, mejorS = 0;
+  if (!p) return null;
+  reglasBanco().forEach(function (r) {
+    if (r.signo && r.signo !== signo) return;
+    var s = 0;
+    if (r.tipo === 'contiene') { if ((' ' + p + ' ').indexOf(' ' + r.patron + ' ') !== -1 || p.indexOf(r.patron) !== -1) s = 2 + r.patron.length / 1000; }
+    else if (r.patron === p) s = 3;
+    else { var sim = similitudTexto(r.patron, p); if (sim >= 0.6) s = sim; }
+    if (s > mejorS) { mejorS = s; mejor = r; }
   });
-  html += '</div><div class="mcrNota">Se registran contra la cuenta de Bancos. Sin IVA; si lleva IVA usá “Registrar compra”.</div>';
-  abrirPanel('🏦 Registrar movimientos del banco', html, [{ texto: 'Ahora no' }, { texto: 'Registrar seleccionados', ok: true, accion: function () {
-    var gasto = document.getElementById('cbGasto').value, ingreso = document.getElementById('cbIngreso').value, n = 0, fallo = 0, origenes = origenesEnDiario();
+  return mejor;
+}
+function aprenderReglaBanco(mov, cuenta) {
+  var p = patronMovBanco(mov.desc), signo = mov.monto < 0 ? 'S' : 'E', R = reglasBanco();
+  if (!p || !cuenta) return;
+  var r = R.filter(function (x) { return x.tipo !== 'contiene' && x.patron === p && x.signo === signo; })[0];
+  if (r) { r.cuenta = cuenta; r.usos = (r.usos || 0) + 1; r.ultima = Date.now(); }
+  else { R.push({ patron: p, signo: signo, cuenta: cuenta, usos: 1, tipo: 'igual', ultima: Date.now() }); if (R.length > 400) R.sort(function (a, b) { return (b.ultima || 0) - (a.ultima || 0); }).length = 400; }
+}
+function opcionesCuentasBanco(sel, excluir) {
+  var cat = catalogoContable();
+  return Object.keys(cat).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).filter(function (k) { return !excluir || !excluir[k]; }).map(function (k) {
+    return '<option value="' + escHtml(k) + '"' + (k === sel ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>';
+  }).join('');
+}
+function codigosCuentasBancos() {
+  var cat = catalogoContable(), out = {};
+  out[CUENTAS_AUTO.bancos[0]] = true;
+  Object.keys(cat).forEach(function (k) { if (/^1/.test(k) && /banco/i.test(cat[k].nombre)) out[k] = true; });
+  return out;
+}
+function abrirReglasBanco(volver) {
+  var R = reglasBanco(), cat = catalogoContable();
+  var filas = R.length ? R.map(function (r, i) {
+    return '<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid #eef2ee;padding:6px 0;font-size:13px"><div style="flex:1"><b>' + (r.tipo === 'contiene' ? 'Contiene “' : '“') + escHtml(r.patron) + '”</b> ' + (r.signo === 'S' ? '(salida)' : r.signo === 'E' ? '(entrada)' : '') +
+      '<br>→ ' + escHtml(r.cuenta + (cat[r.cuenta] ? ' — ' + cat[r.cuenta].nombre : '')) + (r.usos ? ' · usada ' + r.usos + ' vez' + (r.usos === 1 ? '' : 'es') : '') + '</div><button class="rbBorrar" data-i="' + i + '" title="Borrar la regla">🗑</button></div>';
+  }).join('') : '<div class="mcrNota">Todavía no hay reglas. Se aprenden solas cuando registrás movimientos del banco en la conciliación.</div>';
+  var html = '<div class="mcrNota">La cuenta que elegís para un movimiento del banco se recuerda y se propone la próxima vez.</div>' + filas +
+    '<div style="margin-top:10px;font-weight:700;font-size:13px">➕ Regla nueva</div>' +
+    '<label class="mcrF">Si la descripción contiene</label><input id="rbTexto" class="mcrI" placeholder="Ej: SINPE MOVIL, COMISION, INTERES">' +
+    '<div class="mcrFila"><div><label class="mcrF">Movimiento</label><select id="rbSigno" class="mcrI"><option value="">Entrada o salida</option><option value="S">Salida</option><option value="E">Entrada</option></select></div>' +
+    '<div><label class="mcrF">Cuenta</label><select id="rbCuenta" class="mcrI">' + opcionesCuentasBanco('', codigosCuentasBancos()) + '</select></div></div>';
+  abrirPanel('🧠 Reglas de la conciliación', html, [{ texto: 'Cerrar', accion: function () { if (volver) setTimeout(volver, 0); } }, { texto: 'Agregar regla', ok: true, accion: function () {
+    var t = patronMovBanco(document.getElementById('rbTexto').value), cu = document.getElementById('rbCuenta').value;
+    if (!t || !cu) { alert('Escribí el texto (letras) y elegí la cuenta.'); return false; }
+    snapshot(); reglasBanco().unshift({ patron: t, signo: document.getElementById('rbSigno').value, cuenta: cu, tipo: 'contiene', usos: 0, ultima: Date.now() }); autoSave();
+    setTimeout(function () { abrirReglasBanco(volver); }, 0);
+  } }]);
+  document.querySelectorAll('#mcrPanelBody .rbBorrar').forEach(function (b) {
+    b.addEventListener('click', function () { snapshot(); reglasBanco().splice(parseInt(b.getAttribute('data-i'), 10), 1); autoSave(); abrirReglasBanco(volver); });
+  });
+}
+// Tras conciliar: ofrece registrar en el Diario lo que solo aparece en el banco (comisiones, intereses, depósitos),
+// cada uno con su cuenta: la de la regla aprendida o la de salidas/entradas por defecto.
+function ofrecerRegistrarSoloBanco(filas, opts) {
+  opts = opts || {};
+  var soloBanco = filas.filter(function (x) { return x.estado === 'Solo en banco' && x.banco; });
+  if (!soloBanco.length) { abrirPanel('🏦 Conciliación', '<p>✅ Todo lo del ' + (opts.nombre || 'banco') + ' ya está en tu Diario.</p><div class="mcrNota">El detalle quedó en la hoja “' + escHtml(opts.hoja || 'Conciliación') + '”.</div>', [{ texto: 'Cerrar', ok: true, accion: cerrarPanel }]); return; }
+  var cat = catalogoContable(), defG = '', defI = '';
+  Object.keys(cat).forEach(function (cod) {
+    var nom = cat[cod].nombre;
+    if (/^5/.test(cod) && (!defG || /bancari|comisi|financ/i.test(nom) && !/bancari|comisi|financ/i.test(cat[defG].nombre))) defG = cod;
+    if (/^4/.test(cod) && (!defI || /interes|interés|financ/i.test(nom) && !/interes|interés|financ/i.test(cat[defI].nombre))) defI = cod;
+  });
+  if (opts.cuentaSalidas) defG = opts.cuentaSalidas;
+  if (opts.cuentaEntradas) defI = opts.cuentaEntradas;
+  var excluir = codigosCuentasBancos(); if (opts.cuentaContra) excluir[opts.cuentaContra] = true;
+  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del ' + escHtml(opts.nombre || 'banco') + ' no están en tu Diario. Marcá los que querés registrar y revisá la cuenta de cada uno. 🧠 = cuenta aprendida de una vez anterior.</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Salidas sin regla</label><select id="cbGasto" class="mcrI">' + opcionesCuentasBanco(defG, excluir) + '</select></div>' +
+    '<div><label class="mcrF">Entradas sin regla</label><select id="cbIngreso" class="mcrI">' + opcionesCuentasBanco(defI, excluir) + '</select></div></div><div style="margin-top:8px">';
+  var aprendidas = 0;
+  soloBanco.forEach(function (x, i) {
+    var m = x.banco.monto, regla = cuentaPorReglaBanco(x.banco), cuenta = regla ? regla.cuenta : (m < 0 ? defG : defI);
+    if (regla) aprendidas++;
+    html += '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:6px;font-size:13px"><label><input type="checkbox" class="cbSel" data-i="' + i + '" checked> ' +
+      escHtml(x.banco.fechaTxt) + ' · ' + escHtml(x.banco.desc || '') + ' <b style="color:' + (m < 0 ? '#b91c1c' : '#15803d') + '">' + (m < 0 ? '−' : '+') + fmtNum(Math.abs(m)) + '</b></label>' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="cbIcono" style="width:18px">' + (regla ? '🧠' : '') + '</span><select class="mcrI cbCuenta" data-i="' + i + '" data-regla="' + (regla ? '1' : '') + '" style="padding:5px">' + opcionesCuentasBanco(cuenta, excluir) + '</select></div></div>';
+  });
+  html += '</div><div class="mcrNota">Se registran contra la cuenta ' + escHtml(opts.cuentaContra ? opts.cuentaContra + (cat[opts.cuentaContra] ? ' — ' + cat[opts.cuentaContra].nombre : '') : 'de Bancos') + '. Sin IVA; si lleva IVA usá “Registrar compra”. La cuenta que elijás queda aprendida para la próxima.</div>';
+  abrirPanel('🏦 Registrar movimientos del ' + (opts.nombre || 'banco'), html, [{ texto: 'Ahora no' }, { texto: '🧠 Reglas', accion: function () { setTimeout(function () { abrirReglasBanco(function () { ofrecerRegistrarSoloBanco(filas, opts); }); }, 0); } }, { texto: 'Registrar seleccionados', ok: true, accion: function () {
+    var n = 0, fallo = 0, origenes = origenesEnDiario(), cuentas = {};
+    document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) { cuentas[s.getAttribute('data-i')] = s.value; });
     snapshot();
+    var contra = opts.cuentaContra || asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos);
     document.querySelectorAll('#mcrPanelBody .cbSel:checked').forEach(function (cb) {
-      var b = soloBanco[parseInt(cb.getAttribute('data-i'), 10)].banco, monto = r2c(Math.abs(b.monto)), entrada = b.monto > 0;
-      var origen = 'banco-' + (b.ts || b.fechaTxt) + '-' + b.monto + '-' + String(b.desc || '').slice(0, 20);
-      if (origenes[origen]) return;
-      var cuentaBanco = asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos);
-      var L = entrada ? [{ codigo: cuentaBanco, debe: monto, haber: 0 }, { codigo: ingreso, debe: 0, haber: monto }] : [{ codigo: gasto, debe: monto, haber: 0 }, { codigo: cuentaBanco, debe: 0, haber: monto }];
+      var i = cb.getAttribute('data-i'), b = soloBanco[parseInt(i, 10)].banco, monto = r2c(Math.abs(b.monto)), entrada = b.monto > 0, cuenta = cuentas[i];
+      var origen = (opts.prefijoOrigen || 'banco') + '-' + (b.ts || b.fechaTxt) + '-' + b.monto + '-' + String(b.desc || '').slice(0, 20);
+      if (origenes[origen] || !cuenta) return;
+      var L = entrada ? [{ codigo: contra, debe: monto, haber: 0 }, { codigo: cuenta, debe: 0, haber: monto }] : [{ codigo: cuenta, debe: monto, haber: 0 }, { codigo: contra, debe: 0, haber: monto }];
       var f = b.ts ? new Date(b.ts) : new Date();
-      if (escribirAsientoEnDiario(f.toLocaleDateString('es-CR'), 'Banco — ' + (b.desc || 'movimiento'), L, origen)) { n++; origenes[origen] = true; } else fallo++;
+      if (escribirAsientoEnDiario(f.toLocaleDateString('es-CR'), (opts.nombre ? opts.nombre.charAt(0).toUpperCase() + opts.nombre.slice(1) : 'Banco') + ' — ' + (b.desc || 'movimiento'), L, origen)) { n++; origenes[origen] = true; aprenderReglaBanco(b, cuenta); } else fallo++;
     });
     activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
-    document.getElementById('saveStatus').textContent = '✓ ' + n + ' movimiento(s) del banco registrados en el Diario' + (fallo ? ' · ⚠ ' + fallo + ' no se pudieron' : '');
+    document.getElementById('saveStatus').textContent = '✓ ' + n + ' movimiento(s) del ' + (opts.nombre || 'banco') + ' registrados en el Diario' + (fallo ? ' · ⚠ ' + fallo + ' no se pudieron' : '');
   } }]);
+  // Las salidas/entradas por defecto cambian las filas que no tienen regla
+  ['cbGasto', 'cbIngreso'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () {
+      var v = this.value, salida = id === 'cbGasto';
+      document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) {
+        var b = soloBanco[parseInt(s.getAttribute('data-i'), 10)].banco;
+        if (!s.getAttribute('data-regla') && !s.dataset.tocada && (b.monto < 0) === salida) s.value = v;
+      });
+    });
+  });
+  document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) { s.addEventListener('change', function () { s.dataset.tocada = '1'; }); });
+  if (aprendidas) document.getElementById('saveStatus').textContent = '🧠 ' + aprendidas + ' movimiento(s) con la cuenta aprendida';
 }
 function crearHojaConciliacion(filas, saldoBanco, lectura) {
   var name = crearHojaDestino('Conciliación');
@@ -57333,7 +57416,15 @@ function conciliarEstadoCuenta(lectura, modoDiario, opts) {
       return { ts: ts, fechaTxt: fechaTexto(ts, row.fecha), desc: row.cuenta || '', monto: row.debe - row.haber };
     }).filter(function (m) { return m.monto !== 0; });
   }
-  var filas = conciliarMovimientos(lectura.movs, movLibros, opts || {});
+  // Solo los asientos del período del estado de cuenta (con la tolerancia de días): así lo
+  // ya conciliado en meses anteriores no se empareja con el mes nuevo
+  opts = opts || {};
+  var hayLibros = movLibros.length > 0;
+  if (lectura.desde !== null && lectura.desde !== undefined) {
+    var tol = (opts.tolDias === undefined ? 3 : opts.tolDias) * 86400000, ini = lectura.desde - tol, fin = lectura.hasta + tol;
+    movLibros = movLibros.filter(function (m) { return m.ts === null || (m.ts >= ini && m.ts <= fin); });
+  }
+  var filas = conciliarMovimientos(lectura.movs, movLibros, opts);
   snapshot();
   var name = crearHojaConciliacion(filas, lectura.saldoFinal, lectura);
   activeSheet = name;
@@ -57342,8 +57433,8 @@ function conciliarEstadoCuenta(lectura, modoDiario, opts) {
   var conc = filas.filter(function (x) { return /^Conciliado|^Agrupado/.test(x.estado); }).length;
   var rev = filas.filter(function (x) { return /^Revisar/.test(x.estado); }).length;
   document.getElementById('saveStatus').textContent = '✓ Conciliación' + (lectura.banco ? ' ' + lectura.banco.codigo : '') + ': ' + conc + ' conciliados, ' + rev + ' por revisar, ' + (filas.length - conc - rev) + ' sin pareja';
-  if (modoDiario) { if (!movLibros.length) alert('El archivo del banco se leyó, pero el Diario no tiene movimientos en cuentas de Bancos todavía.'); ofrecerRegistrarSoloBanco(filas); return filas; }
-  if (!movLibros.length) alert('El archivo del banco se leyó, pero la hoja activa no tiene movimientos de libros (columnas Fecha, Cuenta, Debe, Haber). Abrí primero la hoja de tu libro diario y volvé a conciliar.');
+  if (modoDiario) { if (!hayLibros) alert('El archivo del banco se leyó, pero el Diario no tiene movimientos en cuentas de Bancos todavía.'); ofrecerRegistrarSoloBanco(filas); return filas; }
+  if (!hayLibros) alert('El archivo del banco se leyó, pero la hoja activa no tiene movimientos de libros (columnas Fecha, Cuenta, Debe, Haber). Abrí primero la hoja de tu libro diario y volvé a conciliar.');
   return filas;
 }
 document.getElementById('bankFileInput').addEventListener('change', function (e) {

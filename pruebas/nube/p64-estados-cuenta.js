@@ -178,8 +178,8 @@ fs.writeFileSync(path.join(dir, 'estado-banco-popular.txt'), Buffer.concat([Buff
     for (let r = 13; r < 40; r++) { const e = d['H' + r]; if (e) est[e] = (est[e] || 0) + 1; }
     return { a1: d.A1, a2: /Banco de Costa Rica · en colones · del 02\/03\/2026 al 12\/03\/2026/.test(d.A2), saldo: d.F3, est };
   });
-  ver('BCR: conciliado contra el Diario, con el saldo final escrito arriba del estado', hojaBcr,
-    { a1: '🏦 CONCILIACIÓN BANCARIA — BCR', a2: true, saldo: '1180000', est: { 'Conciliado': 3, 'Solo en banco': 1, 'Solo en libros': 4 } });
+  ver('BCR: conciliado contra el Diario (solo asientos del período), con el saldo final escrito arriba del estado', hojaBcr,
+    { a1: '🏦 CONCILIACIÓN BANCARIA — BCR', a2: true, saldo: '1180000', est: { 'Conciliado': 3, 'Solo en banco': 1, 'Solo en libros': 2 } });
   ver('ofrece registrar la comisión de 2.000', /COMISIÓN TRANSFERENCIA/.test(await panel()), true);
   await boton('Ahora no');
 
