@@ -3053,16 +3053,18 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnResumenIVA">🧾 Resumen IVA</button>
         <button id="btnTipoCambio">💱 Tipo Cambio</button>
         <button id="btnPadronHacienda">🏛 Padrón Hacienda</button>
-        <button id="btnVencimientos">🗓 Vencimientos</button>
+        <button id="btnVencimientos" title="Vencimientos de este cliente: sus obligaciones, fechas corridas al día hábil y marcas de presentada">🗓 Vencimientos</button>
         <button id="btnD101">🇨🇷 D-101</button>
         <button id="btnConciliacion">🏦 Conciliación</button>
         <button id="btnConcDiario">🏦 Conciliar Bancos vs Diario</button>
+        <button id="btnConcTarjeta" title="Importá el estado de la tarjeta de crédito (CSV o Excel) y conciliálo con la cuenta por pagar de la tarjeta">💳 Conciliar tarjeta de crédito</button>
         <button id="btnLibroMayorAuto">📗 Mayor Auto</button>
         <button id="btnBalanceAuto">📊 Balance Auto</button>
         <button id="btnFlujoAuto">💧 Flujo Efectivo</button>
         <button id="btnRecibo">📷 Recibo</button>
         <button id="btnCatalogoNegocio">📒 Catálogo por negocio</button>
         <button id="btnCierreMensual">🗓 Cierre mensual</button>
+        <button id="btnBitacora" title="Quién cambió qué en el Diario, y los cierres y reaperturas de meses con su motivo">📜 Bitácora</button>
         <button id="btnReporteContador">📑 Reporte para el contador</button>
         <button id="btnCuentasCobrar">⏳ Cuentas por cobrar</button>
         <button id="btnEstadosFinancieros">📈 Estados financieros</button>
@@ -3086,7 +3088,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnValidarHacienda" title="Validar datos contra Hacienda">🏛️ Validar Hacienda</button>
         <button id="btnExportXML" title="Exportar en formato XML para Hacienda">📤 XML Hacienda</button>
         <button id="btnPlantillas" title="Crea hojas plantilla: F-104, Estado de Resultados, Balance General">📋 Plantillas contables</button>
-        <button id="btnFlujoCajaProyectado" title="Pronóstico del flujo de caja para los próximos 6 meses">📊 Flujo proyectado</button>
+        <button id="btnFlujoCajaProyectado" title="Saldo de Caja y Bancos semana a semana con lo que tenés por cobrar, por pagar y lo que se repite cada mes; avisa si se va a negativo">📊 Flujo proyectado</button>
         <button id="btnRoles" title="Asigna roles por hoja: editar, comentar, ver">🔐 Permisos por hoja</button>
         <button id="btnD104" title="Calcula IVA para formulario D-104 de Hacienda">📋 Reporte D-104</button>
         <button id="btnRatios" title="Calcula índices financieros (liquidez, rentabilidad, endeudamiento)">📊 Ratios</button>
@@ -3162,11 +3164,11 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnExportD104" title="Exportar D-104 a PDF">📄 PDF D-104</button>
         <button id="btnDarkMode2" title="Alternar modo oscuro/claro">🌙 Oscuro</button>
         <button id="btnFlujo" title="Resumen de ingresos, gastos y neto">📈 Flujo</button>
-        <button id="btnBalanceComp" title="Compara saldos del mes actual vs anterior">📊 Balance comparativo</button>
+        <button id="btnBalanceComp" title="Situación financiera y resultados a dos fechas de corte, con la variación en colones y en %">📊 Balance comparativo</button>
         <button id="btnBusqueda" title="Busca movimientos por fecha, cuenta, monto o descripción">🔍 Búsqueda</button>
         <button id="btnXmlHacienda" title="Importa facturas electrónicas XML de Hacienda">📄 Importar XML</button>
         <button id="btnAlertas" title="Revisa vencimientos: IVA, Renta, CxC vencidas">⏰ Alertas</button>
-        <button id="btnActivosFijos" title="Tabla de activos fijos con cálculo automático de depreciación en línea recta">🏗 Activos fijos (depreciación)</button>
+        <button id="btnActivosFijos" title="Registro de activos fijos (valor residual, vida útil) y asiento mensual de depreciación en el Diario">🏗 Activos fijos (depreciación)</button>
         <button id="btnPlanillas" title="Planilla con cargas sociales 2026 (trabajador 10,83%, patrono 26,83%), impuesto al salario, aguinaldo y asientos contables automáticos">📊 Planillas CR (CCSS)</button>
         <button id="btnCierreMes" title="Checklist guiado para cerrar el mes: IVA, depreciación, conciliación, balanza, y sellado final">📅 Cierre de mes</button>
         <button id="btnConciliar" title="Cargá el estado de cuenta del banco (CSV o Excel; BN, BCR, BAC u otro) y compará con tu Diario: marca lo que coincide y lo que falta">🏦 Conciliación bancaria</button>
@@ -4301,6 +4303,8 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <div style="flex:1;"><label class="field-label">Tolerancia de monto (₡)</label><input id="concTolMonto" type="text" inputmode="decimal" value="0.01" style="width:100%;border:1.5px solid #cce9ae;border-radius:8px;padding:8px 10px;font-size:13px;box-sizing:border-box;" /></div>
       </div>
       <button id="concElegirBtn" style="padding:10px;border-radius:8px;background:#217346;color:#fff;border:none;font-weight:700;">📂 Elegir el archivo del banco</button>
+      <button id="concTarjetaBtn" style="padding:8px;border-radius:8px;background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;font-weight:600;">💳 Es el estado de una tarjeta de crédito</button>
+      <button id="concReglasBtn" style="padding:8px;border-radius:8px;background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;font-weight:600;">🧠 Reglas aprendidas (cuenta por descripción)</button>
       <div style="font-size:10.5px;color:#888;padding-bottom:8px;">Marca como <b>Conciliado</b> lo que coincide en monto y fecha; <b>Agrupado</b> cuando un movimiento es la suma de 2 o 3 del otro lado; <b>Revisar</b> cuando el monto es muy parecido o el signo es contrario; y deja <b>Solo en banco</b> / <b>Solo en libros</b> lo demás, con el resumen de diferencias arriba.</div>
     </div>
   </div>
@@ -35704,45 +35708,131 @@ document.getElementById('btnPlanillas').addEventListener('click', abrirPlanillas
 // ══════════════════════════════════════════════
 // DEPRECIACIÓN DE ACTIVOS (línea recta)
 // ══════════════════════════════════════════════
+// ══ Activos fijos: registro y asiento mensual de depreciación (línea recta) ══
+// Hoja "Activos": cada activo con su valor, fecha, vida útil y valor residual. La
+// depreciación empieza el mes de compra (o el siguiente, si se elige) y para al
+// terminar la vida útil; el último mes se ajusta para llegar justo al valor residual.
+var ACTIVOS_ENC = ['Activo', 'Cuenta del activo', 'Valor de compra', 'Fecha de compra', 'Vida útil (años)', 'Valor residual', 'Depreciación mensual', 'Meses depreciados (a hoy)', 'Depreciación acumulada', 'Valor en libros', 'Estado'];
 function crearActivosFijos() {
   var sh = 'Activos';
-  if (sheets.indexOf(sh) < 0) { sheets.push(sh); sheetData[sh] = {}; sheetFormats[sh] = {}; }
+  if (sheets.indexOf(sh) < 0) { sheets.push(sh); sheetData[sh] = {}; sheetFormats[sh] = {}; sheetNotes[sh] = {}; sheetAttachments[sh] = {}; }
   activeSheet = sh;
-  var d = sheetData[sh], f = sheetFormats[sh];
-  var enca = ['Activo', 'Valor compra', 'Fecha compra', 'Vida útil (años)', 'Depreciación mensual', 'Depreciación acumulada', 'Valor en libros'];
-  enca.forEach(function (h, c) { d[cellId(0, c)] = h; f[cellId(0, c)] = { bold: true, bgColor: '#bfdbfe' }; });
-  var ejemplos = [['Computadora', '2500000', '01/01/2026', '4', '', '', ''], ['Vehículo', '15000000', '15/01/2026', '5', '', '', ''], ['Muebles', '1200000', '01/02/2026', '10', '', '', '']];
-  ejemplos.forEach(function (row, r) {
-    row.forEach(function (v, c) {
-      var cid = cellId(r + 1, c);
-      d[cid] = v;
-      if (c >= 1 && c <= 6) f[cid] = Object.assign({}, f[cid], { numFormat: { type: 'number', decimals: c === 4 ? 2 : 0, thousands: true } });
-    });
-    var r2 = r + 2;
-    d[cellId(r + 1, 4)] = '=SI(B' + r2 + '="";"";REDONDEAR(B' + r2 + '/(D' + r2 + '*12);2))';
-    d[cellId(r + 1, 5)] = '=SI(B' + r2 + '="";"";REDONDEAR((DIAS(HOY();FECHAVALOR(C' + r2 + '))/365)*(B' + r2 + '/D' + r2 + ');0))';
-    d[cellId(r + 1, 6)] = '=SI(B' + r2 + '="";"";B' + r2 + '-F' + r2 + ')';
-  });
-  for (var r = 4; r < 25; r++) {
-    var r2 = r + 1;
-    d[cellId(r, 4)] = '=SI(B' + r2 + '="";"";REDONDEAR(B' + r2 + '/(D' + r2 + '*12);2))';
-    d[cellId(r, 5)] = '=SI(B' + r2 + '="";"";REDONDEAR((DIAS(HOY();FECHAVALOR(C' + r2 + '))/365)*(B' + r2 + '/D' + r2 + ');0))';
-    d[cellId(r, 6)] = '=SI(B' + r2 + '="";"";B' + r2 + '-F' + r2 + ')';
+  var d = sheetData[sh], f = sheetFormats[sh], dinero = { type: 'number', decimals: 2, thousands: true };
+  ACTIVOS_ENC.forEach(function (h, c) { d[cellId(0, c)] = h; f[cellId(0, c)] = { bold: true, bgColor: '#bfdbfe' }; });
+  for (var r = 1; r <= 60; r++) {
+    var n = r + 1;
+    d[cellId(r, 6)] = '=SI(C' + n + '="";"";REDONDEAR((C' + n + '-N(F' + n + '))/(E' + n + '*12);2))';
+    d[cellId(r, 7)] = '=SI(C' + n + '="";"";MIN(MAX((AÑO(HOY())-AÑO(D' + n + '))*12+MES(HOY())-MES(D' + n + ')+1;0);E' + n + '*12))';
+    d[cellId(r, 8)] = '=SI(C' + n + '="";"";REDONDEAR((C' + n + '-N(F' + n + '))*H' + n + '/(E' + n + '*12);2))';
+    d[cellId(r, 9)] = '=SI(C' + n + '="";"";C' + n + '-I' + n + ')';
+    d[cellId(r, 10)] = '=SI(C' + n + '="";"";SI(H' + n + '>=E' + n + '*12;"Totalmente depreciado";"En uso"))';
+    [2, 5, 6, 8, 9].forEach(function (c) { f[cellId(r, c)] = { numFormat: dinero }; });
   }
-  colWidths[sh] = { 0: 200, 1: 120, 2: 110, 3: 110, 4: 140, 5: 160, 6: 140 };
-  buildTable(); autoSave();
+  colWidths[sh] = { 0: 200, 1: 110, 2: 120, 3: 110, 4: 100, 5: 110, 6: 130, 7: 130, 8: 150, 9: 130, 10: 150 };
+  buildTable(); renderTabs(); autoSave();
   return sh;
 }
+// Lee la hoja Activos por los encabezados (también la tabla vieja de 7 columnas)
+function leerActivosFijos() {
+  if (sheets.indexOf('Activos') < 0) return [];
+  var d = sheetData.Activos || {}, col = {}, out = [];
+  for (var c = 0; c < 20; c++) {
+    var h = sinTildesMin(d[cellId(0, c)] || '');
+    if (!h) continue;
+    if (col.nombre === undefined && /^activo|descripci/.test(h)) col.nombre = c;
+    else if (col.cuenta === undefined && /cuenta/.test(h)) col.cuenta = c;
+    else if (col.costo === undefined && /valor (de )?compra|costo|valor original/.test(h)) col.costo = c;
+    else if (col.fecha === undefined && /fecha/.test(h)) col.fecha = c;
+    else if (col.vida === undefined && /vida/.test(h)) col.vida = c;
+    else if (col.residual === undefined && /residual|rescate|salvamento/.test(h)) col.residual = c;
+  }
+  if (col.costo === undefined || col.fecha === undefined || col.vida === undefined) return [];
+  for (var r = 1; r < 2000; r++) {
+    var nombre = String(d[cellId(r, col.nombre === undefined ? 0 : col.nombre)] || '').trim();
+    var costo = parsearMontoBanco(computeValueEnHoja('Activos', cellId(r, col.costo)));
+    if (!nombre && costo === null) { if (r > 80) break; continue; }
+    if (costo === null || costo <= 0 || /^\(baja\)/i.test(nombre)) continue;
+    var fv = computeValueEnHoja('Activos', cellId(r, col.fecha)), ts = parsearFechaBanco(fv);
+    if (ts === null) { var fd = fechaDe(String(fv)); ts = isNaN(fd.getTime()) ? null : fd.getTime(); }
+    var vida = parseFloat(limpiaNum(computeValueEnHoja('Activos', cellId(r, col.vida))));
+    if (ts === null || !(vida > 0)) continue;
+    var residual = col.residual === undefined ? 0 : (parsearMontoBanco(computeValueEnHoja('Activos', cellId(r, col.residual))) || 0);
+    out.push({ fila: r + 1, nombre: nombre || 'Activo fila ' + (r + 1), cuenta: col.cuenta === undefined ? '' : String(d[cellId(r, col.cuenta)] || '').trim(), costo: costo, residual: Math.min(residual, costo), vida: vida, compra: new Date(ts) });
+  }
+  return out;
+}
+function mesesEntre(a, b) { return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); }
+// Depreciación de un activo en un mes ("aaaa-mm"); desdeSiguiente: empieza el mes después de la compra
+function depreciacionDelMes(a, clave, desdeSiguiente) {
+  var p = clave.split('-'), mes = new Date(+p[0], +p[1] - 1, 1), ini = new Date(a.compra.getFullYear(), a.compra.getMonth() + (desdeSiguiente ? 1 : 0), 1);
+  var k = mesesEntre(ini, mes) + 1, N = Math.round(a.vida * 12), base = a.costo - a.residual;
+  if (k < 1 || k > N || base <= 0) return 0;
+  return r2c(r2c(base * k / N) - r2c(base * (k - 1) / N));
+}
+function finDeMesTexto(clave) { var p = clave.split('-'); return formatearFechaCR(new Date(+p[0], +p[1], 0)); }
 function abrirActivosFijos() {
-  if (sheets.indexOf('Diario') < 0) { alert('Necesito la hoja Diario primero.'); return; }
-  var html = '<div class="mcrNota">Tabla de activos fijos con depreciación en línea recta. Los valores se recalculan diarios.</div>' +
-    '<div class="mcrFila"><div><label class="mcrF">Cuenta gasto (Ej: 5.2.04)</label><input id="afCta" class="mcrI" value="5.2.04"></div>' +
-    '<div><label class="mcrF">Cuenta activo (Ej: 1.2.01)</label><input id="afAct" class="mcrI" value="1.2.01"></div></div>' +
-    '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px;"><input type="checkbox" id="afAcum" checked> Usar cuenta de depreciación acumulada (Ej: 1.2.02)</label>' +
-    '<div class="mcrNota">1) Completa la tabla de activos. 2) Los cálculos son automáticos.</div><label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px;"><input type="checkbox" id="afAsientos"> Generar asiento de depreciación mensual</label><label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px;"><input type="checkbox" id="afRevalua"> Permitir revaluación de activos</label>';
-  abrirPanel('🏗 Activos fijos', html, [{ texto: 'Cancelar' }, { texto: 'Crear tabla', ok: true, accion: function () {
-    snapshot(); crearActivosFijos(); document.getElementById('saveStatus').textContent = '🏗 Tabla de activos creada';
-  } }]);
+  if (!asegurarSistemaContable()) return;
+  var activos = leerActivosFijos();
+  if (sheets.indexOf('Activos') < 0 || !activos.length) {
+    var hay = sheets.indexOf('Activos') >= 0;
+    abrirPanel('🏗 Activos fijos', '<div class="mcrNota">' + (hay ? 'La hoja <b>Activos</b> todavía no tiene activos con valor, fecha de compra y vida útil.' : 'Se crea la hoja <b>Activos</b>: escribís cada activo con su valor de compra, fecha, vida útil y valor residual, y la hoja calcula la depreciación mensual, la acumulada y el valor en libros.') +
+      '</div><div class="mcrNota">Después volvés a este botón para registrar el asiento de depreciación de cada mes en el Diario.</div>', [{ texto: 'Cerrar' }, { texto: hay ? 'Ir a la hoja Activos' : 'Crear la hoja Activos', ok: true, accion: function () {
+        if (!hay) { snapshot(); crearActivosFijos(); document.getElementById('saveStatus').textContent = '🏗 Hoja Activos creada: escribí tus activos'; }
+        else { activeSheet = 'Activos'; buildTable(); renderTabs(); }
+      } }]);
+    return;
+  }
+  var cat = catalogoContable(), op = opcionesLibro.activosFijos = opcionesLibro.activosFijos || {};
+  var ctaGasto = op.gasto || (cat['5.2.04'] ? '5.2.04' : ''), ctaAcum = op.acumulada || (cat['1.2.02'] ? '1.2.02' : '');
+  var opts = function (sel, filtro) { return Object.keys(cat).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).filter(function (k) { return filtro(cat[k]); }).map(function (k) { return '<option value="' + escHtml(k) + '"' + (k === sel ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>'; }).join(''); };
+  var hoy = new Date(), meses = '', previo = claveMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
+  for (var i = -1; i < 36; i++) { var fm = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), k = claveMes(fm); meses += '<option value="' + k + '"' + (k === previo ? ' selected' : '') + '>' + MESES_ES[fm.getMonth()] + ' ' + fm.getFullYear() + '</option>'; }
+  var html = '<div class="mcrFila"><div><label class="mcrF">Mes</label><select id="afMes" class="mcrI">' + meses + '</select></div>' +
+    '<div><label class="mcrF">Empieza a depreciarse</label><select id="afInicio" class="mcrI"><option value="">El mes de compra</option><option value="1"' + (op.desdeSiguiente ? ' selected' : '') + '>El mes siguiente</option></select></div></div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Gasto por depreciación</label><select id="afGasto" class="mcrI">' + opts(ctaGasto, function (c) { var t = tipoNormal(c.tipo); return t === 'Gasto' || t === 'Costo'; }) + '</select></div>' +
+    '<div><label class="mcrF">Depreciación acumulada</label><select id="afAcum" class="mcrI">' + opts(ctaAcum, function (c) { return tipoNormal(c.tipo) === 'Activo'; }) + '</select></div></div>' +
+    '<div id="afDetalle"></div><label id="afPendWrap" style="display:none;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="afPend" checked> <span id="afPendTxt"></span></label>';
+  abrirPanel('🏗 Depreciación de activos fijos', html, [{ texto: 'Cerrar' }, { texto: 'Ir a la hoja Activos', accion: function () { activeSheet = 'Activos'; buildTable(); renderTabs(); } }, { texto: 'Registrar asiento', ok: true, accion: registrar }]);
+  function estado() {
+    var mes = document.getElementById('afMes').value, sig = !!document.getElementById('afInicio').value, origenes = origenesEnDiario();
+    var detalle = activos.map(function (a) { return { a: a, monto: depreciacionDelMes(a, mes, sig) }; });
+    var total = r2c(detalle.reduce(function (s, x) { return s + x.monto; }, 0));
+    // Meses anteriores con depreciación y sin asiento
+    var ini = activos.reduce(function (m, a) { return !m || a.compra < m ? a.compra : m; }, null), pend = [];
+    var p = mes.split('-'), fin = new Date(+p[0], +p[1] - 1, 1);
+    for (var f = new Date(ini.getFullYear(), ini.getMonth(), 1); f < fin; f = new Date(f.getFullYear(), f.getMonth() + 1, 1)) {
+      var k = claveMes(f); if (origenes['depreciacion-' + k]) continue;
+      var t = r2c(activos.reduce(function (s, a) { return s + depreciacionDelMes(a, k, sig); }, 0)); if (t > 0) pend.push({ mes: k, total: t });
+    }
+    return { mes: mes, sig: sig, detalle: detalle, total: total, ya: !!origenes['depreciacion-' + mes], pend: pend };
+  }
+  function pintar() {
+    var E = estado();
+    document.getElementById('afDetalle').innerHTML = '<div class="pqVista" style="max-height:240px"><table><thead><tr><th>Activo</th><th>Valor</th><th>Vida</th><th>Este mes</th></tr></thead><tbody>' +
+      E.detalle.map(function (x) { return '<tr><td>' + escHtml(x.a.nombre) + '</td><td class="n">' + fmtNum(x.a.costo) + '</td><td>' + x.a.vida + ' años</td><td class="n">' + (x.monto ? fmtNum(x.monto) : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="mcrNota" id="afTotal">' + (E.ya ? '✅ El asiento de depreciación de este mes ya está en el Diario.' : 'Depreciación del mes: <b>₡' + fmtNum(E.total) + '</b> · Debe ' + escHtml(document.getElementById('afGasto').value) + ' / Haber ' + escHtml(document.getElementById('afAcum').value) + ' al ' + finDeMesTexto(E.mes)) + '</div>';
+    var w = document.getElementById('afPendWrap');
+    w.style.display = E.pend.length ? 'flex' : 'none';
+    document.getElementById('afPendTxt').textContent = 'Registrar también ' + E.pend.length + ' mes(es) anterior(es) sin asiento (₡' + fmtNum(r2c(E.pend.reduce(function (s, x) { return s + x.total; }, 0))) + ')';
+  }
+  function registrar() {
+    var E = estado(), gasto = document.getElementById('afGasto').value, acum = document.getElementById('afAcum').value;
+    if (!gasto || !acum) { alert('Elegí la cuenta de gasto y la de depreciación acumulada.'); return false; }
+    op.gasto = gasto; op.acumulada = acum; op.desdeSiguiente = E.sig;
+    var lista = (document.getElementById('afPend').checked ? E.pend : []).concat(E.ya || !E.total ? [] : [{ mes: E.mes, total: E.total }]);
+    if (!lista.length) { alert(E.ya ? 'El asiento de este mes ya está registrado.' : 'Este mes no hay depreciación que registrar.'); return false; }
+    snapshot();
+    var n = 0, fallo = [], antes = escribirAsientoEnDiario.cerrado || 0;
+    lista.forEach(function (x) {
+      if (escribirAsientoEnDiario(finDeMesTexto(x.mes), 'Depreciación de activos fijos — ' + x.mes, [{ codigo: gasto, debe: x.total, haber: 0 }, { codigo: acum, debe: 0, haber: x.total }], 'depreciacion-' + x.mes)) n++;
+      else fallo.push(x.mes);
+    });
+    var cerrados = (escribirAsientoEnDiario.cerrado || 0) - antes;
+    activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
+    document.getElementById('saveStatus').textContent = '🏗 ' + n + ' asiento(s) de depreciación registrados' + (fallo.length ? ' · ⚠ no se pudo: ' + fallo.join(', ') + (cerrados ? ' (mes cerrado)' : '') : '');
+  }
+  ['afMes', 'afInicio', 'afGasto', 'afAcum'].forEach(function (id) { document.getElementById(id).addEventListener('change', pintar); });
+  pintar();
 }
 
 // ══════════════════════════════════════════════
@@ -42414,8 +42504,9 @@ function edicionEnMesCerrado(id, nuevoValor) {
   if (m[1] === 'A' && nuevoValor) { var f = fechaDe(nuevoValor); if (!isNaN(f.getTime()) && cerrados[claveMes(f)]) return true; }
   return false;
 }
-function cerrarMes(clave, cerrar) {
+function cerrarMes(clave, cerrar, motivo) {
   var cat = sheetData.Catalogo; if (!cat) return;
+  if (typeof revisarBitacoraDiario === 'function') { revisarBitacoraDiario(); if (!!mesesCerrados()[clave] !== !!cerrar) bitacoraAgregar({ tipo: cerrar ? 'cierre' : 'reapertura', mes: clave, motivo: motivo || '' }); }
   cat[cellId(1, 4)] = 'Meses cerrados (AAAA-MM)';
   var hallado = -1, libre = -1;
   for (var r = 2; r < 80; r++) { var v = String(cat[cellId(r, 4)] || '').trim(); if (v === clave) hallado = r; if (!v && libre < 0) libre = r; }
@@ -42498,6 +42589,7 @@ function abrirCierreMensual(claveInicial) {
       { texto: 'Crear hoja del cierre', accion: function () { snapshot(); var n = crearHojaCierre(c, R, pasos); buildTable(); renderTabs(); autoSave(); document.getElementById('saveStatus').textContent = '✓ Hoja ' + n + ' creada'; } },
       { texto: estaCerrado ? '🔓 Reabrir mes' : '🔒 Cerrar mes', ok: true, accion: function () {
         if (!estaCerrado && !todoOk && !confirm('Hay puntos pendientes en la revisión. ¿Cerrar el mes de todos modos?')) return false;
+        if (estaCerrado) { setTimeout(function () { pedirMotivoReabrir(c, function () { pintar(c); }); }, 0); return; }
         snapshot(); cerrarMes(c, !estaCerrado); autoSave();
         document.getElementById('saveStatus').textContent = estaCerrado ? '🔓 Mes reabierto' : '🔒 Mes ' + c + ' cerrado';
       } }
@@ -42505,6 +42597,15 @@ function abrirCierreMensual(claveInicial) {
     document.getElementById('cmMes').addEventListener('change', function () { pintar(this.value); });
   }
   pintar(clave);
+}
+// Reabrir un mes cerrado pide el motivo, que queda en la bitácora
+function pedirMotivoReabrir(c, listo) {
+  abrirPanel('🔓 Reabrir ' + c, '<div class="mcrNota">El mes queda abierto para editar sus asientos. El motivo queda en la bitácora del libro.</div><label class="mcrF">Motivo</label><textarea id="cmMotivo" class="mcrI" rows="3" placeholder="Ej.: corregir la factura 1234 registrada en la cuenta equivocada"></textarea>', [{ texto: 'Cancelar', accion: function () { if (listo) setTimeout(listo, 0); } }, { texto: '🔓 Reabrir mes', ok: true, accion: function () {
+    var m = document.getElementById('cmMotivo').value.trim();
+    if (m.length < 5) { alert('Escribí el motivo para reabrir el mes.'); return false; }
+    snapshot(); cerrarMes(c, false, m); autoSave();
+    document.getElementById('saveStatus').textContent = '🔓 Mes ' + c + ' reabierto: ' + m;
+  } }]);
 }
 document.getElementById('btnCierreMensual').addEventListener('click', function () { abrirCierreMensual(); });
 
@@ -43693,32 +43794,115 @@ document.getElementById('btnProtegerHoja').addEventListener('click', function ()
   }
 });
 
-document.getElementById('btnVencimientos').addEventListener('click', function () {
-  var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-  function proximaFecha(dia, mesesLista) {
-    var y = hoy.getFullYear(), candidatos = [];
-    mesesLista.forEach(function (mes) { var d = new Date(y, mes, dia); if (d < hoy) d = new Date(y + 1, mes, dia); candidatos.push(d); });
-    candidatos.sort(function (a, b) { return a - b; });
-    return candidatos[0];
-  }
-  var todosMeses = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  var pp = [proximaFecha(30, [5, 8]), proximaFecha(31, [11])].sort(function (a, b) { return a - b; })[0];
-  var items = [
-    { nombre: 'Cierre del mes anterior (revisión contable)', fecha: proximaFecha(3, todosMeses), nota: 'Usá "Cierre mensual" del menú.' },
-    { nombre: 'Planilla CCSS mensual', fecha: proximaFecha(5, todosMeses) },
-    { nombre: 'IVA (D-104) mensual', fecha: proximaFecha(15, todosMeses), nota: 'Declaración y pago, a más tardar el día 15.' },
-    { nombre: 'Pago parcial de renta', fecha: pp, nota: '30 jun, 30 sep y 31 dic (actividad lucrativa).' },
-    { nombre: 'D-151 (Declaración informativa) anual', fecha: proximaFecha(28, [1]) },
-    { nombre: 'Renta / D-101 anual', fecha: proximaFecha(15, [2]) }
-  ];
-  items.forEach(function (it) { it.dias = Math.round((it.fecha - hoy) / 86400000); });
-  items.sort(function (a, b) { return a.dias - b.dias; });
+// ══ Vencimientos por cliente ══
+// Cada libro (cliente) guarda qué obligaciones tiene, su régimen, fechas propias y lo que ya se presentó.
+// Si la fecha cae sábado, domingo o feriado, pasa al siguiente día hábil.
+var OBLIGACIONES_CR = [
+  { id: 'cierre', nombre: 'Cierre del mes anterior (revisión contable)', dia: 3, meses: 'todos', nota: 'Usá "Cierre mensual" del menú.' },
+  { id: 'planilla', nombre: 'Planilla CCSS mensual', dia: 5, meses: 'todos' },
+  { id: 'iva', nombre: 'IVA (D-104) mensual', dia: 15, meses: 'todos', nota: 'Declaración y pago, a más tardar el día 15.', regimen: 'tradicional' },
+  { id: 'd105', nombre: 'Régimen simplificado (D-105) trimestral', dia: 15, meses: [0, 3, 6, 9], nota: 'Del trimestre anterior.', regimen: 'simplificado', apagada: true },
+  { id: 'parcial', nombre: 'Pago parcial de renta', fechas: [[30, 5], [30, 8], [31, 11]], nota: '30 jun, 30 sep y 31 dic (actividad lucrativa).' },
+  { id: 'd151', nombre: 'D-151 (Declaración informativa) anual', dia: 28, meses: [1] },
+  { id: 'renta', nombre: 'Renta / D-101 anual', dia: 15, meses: [2] },
+  { id: 'ipj', nombre: 'Impuesto a las personas jurídicas', dia: 31, meses: [0], nota: 'Sociedades: se paga en enero.', apagada: true }
+];
+var MESES_VENC = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function perfilVencimientos(soloLeer) {
+  var p = opcionesLibro.vencPerfil || {};
+  if (!soloLeer) opcionesLibro.vencPerfil = p;
+  if (!p.regimen) p.regimen = 'tradicional';
+  p.activas = p.activas || {}; p.propias = p.propias || []; p.presentadas = p.presentadas || {};
+  return p;
+}
+function obligacionesActivas(p) {
+  var base = OBLIGACIONES_CR.filter(function (o) {
+    if (p.activas[o.id] !== undefined) return p.activas[o.id];
+    return !o.apagada && (!o.regimen || o.regimen === p.regimen);
+  });
+  return base.concat(p.propias.map(function (x) { return { id: x.id, nombre: x.nombre, dia: x.dia, meses: x.mes < 0 ? 'todos' : [x.mes], nota: 'Agregada para este cliente.', propia: true }; }));
+}
+function esDiaHabilCR(d) { var w = d.getDay(); return w !== 0 && w !== 6 && !(typeof esFeriadoCR === 'function' && esFeriadoCR(d)); }
+function siguienteDiaHabilCR(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (var i = 0; i < 15 && !esDiaHabilCR(x); i++) x.setDate(x.getDate() + 1); return x; }
+function isoDia(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Fechas de una obligación entre dos días (la original y la corrida al día hábil)
+function ocurrenciasObligacion(o, desde, hasta) {
+  var out = [], pares = o.fechas || (o.meses === 'todos' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : o.meses).map(function (m) { return [o.dia, m]; });
+  for (var y = desde.getFullYear() - 1; y <= hasta.getFullYear() + 1; y++) pares.forEach(function (pm) {
+    var ult = new Date(y, pm[1] + 1, 0).getDate(), orig = new Date(y, pm[1], Math.min(pm[0], ult)), f = siguienteDiaHabilCR(orig);
+    if (f >= desde && f <= hasta) out.push({ original: orig, fecha: f });
+  });
+  return out.sort(function (a, b) { return a.fecha - b.fecha; });
+}
+// Lo que viene (y lo vencido sin presentar de las últimas semanas) para este cliente
+function vencimientosCliente(hoy, perfil) {
+  hoy = new Date(hoy || Date.now()); hoy.setHours(0, 0, 0, 0);
+  var p = perfil || perfilVencimientos(), out = [];
+  // Hacia atrás solo la última fecha del último mes (presentada ✅ o VENCIDA); hacia adelante hasta la primera sin presentar
+  var atras = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 31), adelante = new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate() + 7);
+  obligacionesActivas(p).forEach(function (o) {
+    var proxima = false, ultimaPasada = null;
+    ocurrenciasObligacion(o, atras, adelante).forEach(function (oc) {
+      var clave = o.id + '|' + isoDia(oc.original), pres = p.presentadas[clave], dias = Math.round((oc.fecha - hoy) / 86400000);
+      var it = { id: o.id, clave: clave, nombre: o.nombre, nota: o.nota || '', fecha: oc.fecha, original: oc.original, movida: oc.fecha.getTime() !== oc.original.getTime(), dias: dias, presentada: pres || '' };
+      if (dias < 0) { ultimaPasada = it; return; }
+      if (proxima) return;
+      out.push(it);
+      if (!pres) proxima = true;
+    });
+    if (ultimaPasada) out.push(ultimaPasada);
+  });
+  return out.sort(function (a, b) { return a.fecha - b.fecha || a.nombre.localeCompare(b.nombre); });
+}
+function abrirVencimientosCliente() {
+  var p = perfilVencimientos(), items = vencimientosCliente(new Date(), p);
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var pend = items.filter(function (it) { return !it.presentada; }), venc = pend.filter(function (it) { return it.dias < 0; });
   var filas = items.map(function (it) {
-    var color = it.dias <= 3 ? '#b91c1c' : it.dias <= 10 ? '#b45309' : '#15803d';
-    return '<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2ee;"><div style="min-width:62px;text-align:center;border-radius:10px;padding:6px 4px;background:' + color + '1a;color:' + color + ';font-weight:800;"><div style="font-size:18px;line-height:1">' + (it.dias === 0 ? 'HOY' : it.dias) + '</div><div style="font-size:10px;">' + (it.dias === 0 ? '' : (it.dias === 1 ? 'día' : 'días')) + '</div></div><div><div style="font-weight:700;">' + escHtml(it.nombre) + '</div><div class="mcrNota" style="margin:2px 0 0;">' + it.fecha.toLocaleDateString('es-CR') + (it.nota ? ' · ' + escHtml(it.nota) : '') + '</div></div></div>';
+    var color = it.presentada ? '#64748b' : it.dias < 0 ? '#7f1d1d' : it.dias <= 3 ? '#b91c1c' : it.dias <= 10 ? '#b45309' : '#15803d';
+    var num = it.presentada ? '✅' : it.dias < 0 ? 'VENCIDA' : it.dias === 0 ? 'HOY' : it.dias, sub = it.presentada || it.dias <= 0 ? (it.dias < 0 && !it.presentada ? 'hace ' + (-it.dias) + ' d' : '') : (it.dias === 1 ? 'día' : 'días');
+    return '<div class="vnFila" data-clave="' + escHtml(it.clave) + '" style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #eef2ee;' + (it.presentada ? 'opacity:.65' : '') + '"><div style="min-width:62px;text-align:center;border-radius:10px;padding:6px 4px;background:' + color + '1a;color:' + color + ';font-weight:800;"><div style="font-size:' + (typeof num === 'number' ? 18 : 12) + 'px;line-height:1.1">' + num + '</div><div style="font-size:10px;">' + sub + '</div></div>' +
+      '<div style="flex:1"><div style="font-weight:700;' + (it.presentada ? 'text-decoration:line-through' : '') + '">' + escHtml(it.nombre) + '</div><div class="mcrNota" style="margin:2px 0 0;">' + DIAS[it.fecha.getDay()] + ' ' + formatearFechaCR(it.fecha) + (it.movida ? ' · se corrió del ' + DIAS[it.original.getDay()] + ' ' + formatearFechaCR(it.original) + (esDiaHabilCR(new Date(it.original.getFullYear(), it.original.getMonth(), it.original.getDate())) ? '' : (it.original.getDay() % 6 === 0 ? ' (fin de semana)' : ' (feriado)')) : '') + (it.presentada ? ' · presentada el ' + escHtml(formatearFechaCR(fechaDe(it.presentada))) : '') + (it.nota ? ' · ' + escHtml(it.nota) : '') + '</div></div>' +
+      '<label style="display:flex;gap:5px;align-items:center;font-size:12px;white-space:nowrap"><input type="checkbox" class="vnPres" data-clave="' + escHtml(it.clave) + '"' + (it.presentada ? ' checked' : '') + '> Presentada</label></div>';
   }).join('');
-  abrirPanel('🗓 Próximos vencimientos', filas + '<div class="mcrNota">En la app del teléfono recibís un aviso 3 días antes y otro el mismo día (si diste permiso de notificaciones). Las fechas son las habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [{ texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } }, { texto: '🔔 Avisarme', accion: function () { setTimeout(abrirAvisosVencimientos, 0); } }, { texto: 'Cerrar', ok: true }]);
-});
+  var resumen = '<div class="mcrNota" id="vnResumen" style="margin:0 0 6px">Régimen ' + (p.regimen === 'simplificado' ? 'simplificado' : 'tradicional') + ' · ' + pend.length + ' pendiente(s)' + (venc.length ? ' · <b style="color:#b91c1c">⚠ ' + venc.length + ' vencida(s) sin presentar</b>' : '') + '</div>';
+  abrirPanel('🗓 Vencimientos de este cliente', resumen + filas + '<div class="mcrNota">Las fechas que caen en fin de semana o feriado pasan al siguiente día hábil. Marcá “Presentada” y aparece la siguiente. Son las fechas habituales: verificá siempre las vigentes en hacienda.go.cr y ccss.sa.cr.</div>', [
+    { texto: '⚙ Obligaciones', accion: function () { setTimeout(abrirObligacionesCliente, 0); } },
+    { texto: '📅 Al calendario del teléfono', accion: function () { abrirVencimientosCalendario(); return false; } },
+    { texto: '🔔 Avisarme', accion: function () { setTimeout(abrirAvisosVencimientos, 0); } }, { texto: 'Cerrar', ok: true }]);
+  document.querySelectorAll('.vnPres').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      if (cb.checked) p.presentadas[cb.dataset.clave] = isoDia(new Date()); else delete p.presentadas[cb.dataset.clave];
+      autoSave(); setTimeout(abrirVencimientosCliente, 0);
+    });
+  });
+}
+function abrirObligacionesCliente() {
+  var p = perfilVencimientos(), act = obligacionesActivas(p).map(function (o) { return o.id; });
+  var html = '<div class="mcrNota">Escogé qué presenta este cliente. Se guarda con el libro.</div>' +
+    '<label class="mcrF">Régimen de IVA</label><select id="obRegimen" class="mcrI"><option value="tradicional"' + (p.regimen !== 'simplificado' ? ' selected' : '') + '>Tradicional (D-104 mensual)</option><option value="simplificado"' + (p.regimen === 'simplificado' ? ' selected' : '') + '>Simplificado (D-105 trimestral)</option></select>' +
+    OBLIGACIONES_CR.map(function (o) { return '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px"><input type="checkbox" class="obSel" value="' + o.id + '"' + (act.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + escHtml(o.nombre) + '</label>'; }).join('') +
+    '<div style="font-weight:700;margin:12px 0 4px">Fechas propias de este cliente</div>' +
+    (p.propias.length ? p.propias.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin:3px 0"><span style="flex:1">' + escHtml(x.nombre) + ' · día ' + x.dia + ' de ' + (x.mes < 0 ? 'cada mes' : MESES_VENC[x.mes]) + '</span><button type="button" class="obBorrar mcrBtn" data-id="' + escHtml(x.id) + '">✕</button></div>'; }).join('') : '<div class="mcrNota" style="margin:0">Ninguna todavía (por ejemplo: patente municipal, póliza de riesgos del trabajo, alquiler).</div>') +
+    '<div class="mcrFila" style="margin-top:6px"><div style="flex:2"><input id="obNombre" class="mcrI" placeholder="Nombre (ej. Patente municipal)"></div><div><input id="obDia" type="number" min="1" max="31" class="mcrI" placeholder="Día"></div><div><select id="obMes" class="mcrI"><option value="-1">Cada mes</option>' + MESES_VENC.map(function (m, i) { return '<option value="' + i + '">' + m + '</option>'; }).join('') + '</select></div></div>';
+  function guardarSel() {
+    p.regimen = document.getElementById('obRegimen').value;
+    var marcadas = [].map.call(document.querySelectorAll('.obSel:checked'), function (x) { return x.value; });
+    OBLIGACIONES_CR.forEach(function (o) { p.activas[o.id] = marcadas.indexOf(o.id) >= 0; });
+  }
+  abrirPanel('⚙ Obligaciones del cliente', html, [{ texto: 'Agregar fecha', accion: function () {
+    var n = document.getElementById('obNombre').value.trim(), dia = parseInt(document.getElementById('obDia').value, 10);
+    if (!n || !(dia >= 1 && dia <= 31)) { alert('Escribí el nombre y el día (1 a 31).'); return false; }
+    guardarSel(); p.propias.push({ id: 'p' + Date.now().toString(36), nombre: n, dia: dia, mes: parseInt(document.getElementById('obMes').value, 10) });
+    autoSave(); setTimeout(abrirObligacionesCliente, 0);
+  } }, { texto: 'Guardar', ok: true, accion: function () { guardarSel(); autoSave(); setTimeout(abrirVencimientosCliente, 0); } }]);
+  document.getElementById('obRegimen').addEventListener('change', function () {
+    var s = this.value === 'simplificado';
+    document.querySelectorAll('.obSel').forEach(function (x) { if (x.value === 'iva') x.checked = !s; if (x.value === 'd105') x.checked = s; });
+  });
+  document.querySelectorAll('.obBorrar').forEach(function (b) { b.addEventListener('click', function () { guardarSel(); p.propias = p.propias.filter(function (x) { return x.id !== b.dataset.id; }); autoSave(); setTimeout(abrirObligacionesCliente, 0); }); });
+}
+document.getElementById('btnVencimientos').addEventListener('click', abrirVencimientosCliente);
 
 document.getElementById('btnD101').addEventListener('click', function () {
   snapshot();
@@ -56903,14 +57087,16 @@ function rolEncabezadoBanco(h) {
   if (/saldo|balance/.test(h)) return 'saldo';
   if (/debito|retiro|cargo|^debit|^debe$|salida|egreso/.test(h)) return 'debito';
   if (/credito|deposito|abono|^credit|^haber$|entrada|ingreso/.test(h)) return 'credito';
-  if (/monto|importe|amount|^valor/.test(h)) return 'monto';
+  if (/monto|importe|amount|^valor/.test(h) || /^(en )?(colones|crc|dolares|usd|us\$|\$|₡)$/.test(h)) return 'monto';
   if (/^tipo|^d\/c$|^db\/cr$|^dc$|naturaleza|signo/.test(h)) return 'tipo';
   if (/descrip|detalle|concepto|glosa|motivo|beneficiario|comercio|narrativa/.test(h)) return 'desc';
   if (/referencia|documento|comprobante|numero|^num\b|^no\.?\s|^#|oficina|codigo|transacci|movimiento|operaci/.test(h)) return 'ref';
   return '';
 }
-function leerMovimientosBanco(aoa) {
-  var hdrRow = -1, col = { fecha: -1, desc: -1, monto: -1, debito: -1, credito: -1, saldo: -1, tipo: -1, ref: -1 };
+function monedaEncabezadoBanco(h) { return /dolar|usd|us\$|\$/.test(h) ? 'USD' : (/colon|crc|₡/.test(h) ? 'CRC' : ''); }
+function leerMovimientosBanco(aoa, opts) {
+  opts = opts || {};
+  var hdrRow = -1, col = { fecha: -1, desc: -1, monto: -1, debito: -1, credito: -1, saldo: -1, tipo: -1, ref: -1, montoCRC: -1, montoUSD: -1 };
   for (var r = 0; r < Math.min(aoa.length, 60) && hdrRow < 0; r++) {
     var roles = {}, llenas = 0, datos = 0;
     (aoa[r] || []).forEach(function (c) {
@@ -56927,15 +57113,18 @@ function leerMovimientosBanco(aoa) {
       var h = encabezadoBanco(c), rol = rolEncabezadoBanco(h);
       if (rol === 'fecha') fechas.push({ i: i, h: h });
       else if (rol === 'ref') refs.push({ i: i, h: h });
+      else if (rol === 'monto' && monedaEncabezadoBanco(h)) { var mon = monedaEncabezadoBanco(h); if (col['monto' + mon] < 0) col['monto' + mon] = i; if (col.monto < 0) col.monto = i; }
       else if (rol && col[rol] < 0) col[rol] = i;
     });
+    // Con una columna de colones y otra de dólares se usa la de la moneda pedida
+    if (col.montoCRC >= 0 && col.montoUSD >= 0) col.monto = opts.moneda === 'USD' ? col.montoUSD : col.montoCRC;
     // Con dos fechas (contable y de movimiento) se usa la del movimiento
     var fMov = fechas.filter(function (x) { return /movimiento|transacci|operaci|compra/.test(x.h); })[0];
     if (fechas.length) col.fecha = (fMov || fechas[0]).i;
     var refBuena = refs.filter(function (x) { return /referencia|documento|comprobante|numero|^num\b|^no\.?\s|^#/.test(x.h); })[0];
     if (refBuena) col.ref = refBuena.i;
     if (col.desc < 0) { var otraRef = refs.filter(function (x) { return x !== refBuena; })[0]; if (otraRef) col.desc = otraRef.i; else if (refBuena) { col.desc = refBuena.i; col.ref = -1; } }
-    if (col.desc < 0) { for (var k = 0; k < (aoa[hdrRow] || []).length; k++) { if ([col.fecha, col.monto, col.debito, col.credito, col.saldo, col.tipo, col.ref].indexOf(k) === -1 && encabezadoBanco(aoa[hdrRow][k])) { col.desc = k; break; } } }
+    if (col.desc < 0) { for (var k = 0; k < (aoa[hdrRow] || []).length; k++) { if ([col.fecha, col.monto, col.debito, col.credito, col.saldo, col.tipo, col.ref, col.montoCRC, col.montoUSD].indexOf(k) === -1 && encabezadoBanco(aoa[hdrRow][k])) { col.desc = k; break; } } }
   } else { col.fecha = 0; col.desc = 1; col.monto = 2; }
   var crudos = [], saldoFinal = null, saldoInicial = null, saldoCierre = null;
   function texto(v) { return v === null || v === undefined ? '' : (v instanceof Date ? formatearFechaCR(v) : String(v).trim()); }
@@ -56992,7 +57181,24 @@ function leerMovimientosBanco(aoa) {
     saldoFinal = (primero.ts !== null && ultimo.ts !== null && primero.ts > ultimo.ts) ? primero.saldo : ultimo.saldo;
   }
   if (saldoFinal === null) saldoFinal = saldoCierre;
-  return { movs: movs, saldoFinal: saldoFinal, saldoInicial: saldoInicial, hdrRow: hdrRow, col: col };
+  return { movs: movs, saldoFinal: saldoFinal, saldoInicial: saldoInicial, hdrRow: hdrRow, col: col, resumen: resumenArribaEstado(aoa, hdrRow) };
+}
+// Datos que las tarjetas ponen arriba de la tabla: pago de contado, pago mínimo y fecha límite de pago
+function resumenArribaEstado(aoa, hdrRow) {
+  var out = {};
+  for (var p = 0; p < Math.max(hdrRow, 0); p++) {
+    var fp = aoa[p] || [];
+    for (var q = 0; q < fp.length; q++) {
+      var et = encabezadoBanco(fp[q]), clave = /pago de contado|pago total|pago para no generar/.test(et) ? 'pagoContado' : /pago minimo/.test(et) ? 'pagoMinimo' : /fecha (limite|maxima) de pago|fecha de pago|pagar antes/.test(et) ? 'fechaLimite' : '';
+      if (!clave || out[clave] !== undefined) continue;
+      var enMisma = /:\s*(.+)$/.exec(String(fp[q])), val = null;
+      var leer = function (v) { return clave === 'fechaLimite' ? parsearFechaBanco(v) : parsearMontoBanco(v); };
+      if (enMisma) val = leer(enMisma[1].trim());
+      for (var q2 = q + 1; val === null && q2 < fp.length && q2 <= q + 3; q2++) val = leer(fp[q2]);
+      if (val !== null) out[clave] = val;
+    }
+  }
+  return out;
 }
 // Separa un texto CSV respetando comillas. El separador se decide mirando
 // varias líneas, porque los bancos ponen datos de la cuenta arriba de la tabla.
@@ -57066,7 +57272,7 @@ function detectarMonedaEstado(aoa, hdrRow, nombreArchivo) {
 // Contenido del archivo → lectura completa: movimientos, saldos, banco y moneda.
 // Excel (.xlsx, .xls de los de antes, o el .xls que en realidad es una tabla
 // HTML, como lo bajan varios bancos), CSV, TXT con tabuladores.
-function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
+function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario, opts) {
   // Un ".xls" que no es Excel por dentro (tabla HTML o texto con separadores) se lee como texto
   if (esBinario && typeof contenido === 'string' && !/^(PK|\xD0\xCF\x11\xE0)/.test(contenido)) {
     var bytes = new Uint8Array(contenido.length);
@@ -57081,10 +57287,10 @@ function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
   } else hojas.push(parsearCSVTexto(texto));
   var lectura = null, aoa = hojas[0] || [];
   for (var h = 0; h < hojas.length; h++) {
-    var l = leerMovimientosBanco(hojas[h]);
+    var l = leerMovimientosBanco(hojas[h], opts);
     if (l.movs.length) { lectura = l; aoa = hojas[h]; break; }
   }
-  if (!lectura) lectura = leerMovimientosBanco(aoa);
+  if (!lectura) lectura = leerMovimientosBanco(aoa, opts);
   lectura.aoa = aoa;
   lectura.nombreArchivo = nombreArchivo || '';
   lectura.banco = detectarBancoEstado(aoa, nombreArchivo, lectura.hdrRow);
@@ -57093,6 +57299,14 @@ function estadoCuentaDesdeContenido(contenido, nombreArchivo, esBinario) {
   lectura.desde = ts.length ? Math.min.apply(null, ts) : null;
   lectura.hasta = ts.length ? Math.max.apply(null, ts) : null;
   return lectura;
+}
+function releerEstadoCuenta(lectura, opts) {
+  var l = leerMovimientosBanco(lectura.aoa, opts);
+  ['aoa', 'nombreArchivo', 'banco'].forEach(function (k) { l[k] = lectura[k]; });
+  l.moneda = opts && opts.moneda ? opts.moneda : lectura.moneda;
+  var ts = l.movs.map(function (m) { return m.ts; }).filter(function (t) { return t !== null; });
+  l.desde = ts.length ? Math.min.apply(null, ts) : null; l.hasta = ts.length ? Math.max.apply(null, ts) : null;
+  return l;
 }
 var ACEPTA_ESTADO_CUENTA = '.csv,.txt,.tsv,.xlsx,.xls,.ods,.html,.htm,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,*/*';
 // Lee el archivo del banco (pide la contraseña si el Excel viene protegido).
@@ -57215,17 +57429,23 @@ document.getElementById('conciliacionClose').addEventListener('click', function 
   document.getElementById('conciliacionOverlay').classList.remove('show');
 });
 document.getElementById('btnConcDiario').addEventListener('click', iniciarConciliacionDiario);
+document.getElementById('btnConcTarjeta').addEventListener('click', iniciarConciliacionTarjeta);
+document.getElementById('concTarjetaBtn').addEventListener('click', iniciarConciliacionTarjeta);
+document.getElementById('concReglasBtn').addEventListener('click', function () { document.getElementById('conciliacionOverlay').classList.remove('show'); abrirReglasBanco(); });
 document.getElementById('concElegirBtn').addEventListener('click', function () {
   document.getElementById('bankFileInput').click();
 });
 var conciliarContraDiario = false;
 // Movimientos de las cuentas de Bancos del Diario contable (Debe = entra al banco, Haber = sale).
-function movimientosBancoDelDiario() {
+function movimientosBancoDelDiario(soloCuentas) {
   var cat = sheetData.Catalogo || {}, codigosBanco = {};
-  codigosBanco[CUENTAS_AUTO.bancos[0]] = true;
-  for (var r = 2; r < 60; r++) {
-    var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
-    if (cod && /^1/.test(cod) && /banco/i.test(nom)) codigosBanco[cod] = true;
+  if (soloCuentas) codigosBanco = soloCuentas;
+  else {
+    codigosBanco[CUENTAS_AUTO.bancos[0]] = true;
+    for (var r = 2; r < 60; r++) {
+      var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
+      if (cod && /^1/.test(cod) && /banco/i.test(nom)) codigosBanco[cod] = true;
+    }
   }
   var d = sheetData.Diario || {}, out = [];
   for (var i = 3; i < ROWS + 600; i++) {
@@ -57237,50 +57457,197 @@ function movimientosBancoDelDiario() {
   }
   return out;
 }
+// ══ Tarjeta de crédito: estado de cuenta contra la cuenta por pagar de la tarjeta ══
+// En los libros la tarjeta es un pasivo: una compra lo sube (Haber) y un pago lo baja (Debe).
+// Unos bancos ponen las compras en positivo y los pagos en negativo, y otros al revés:
+// se adivina por los pagos ("SU PAGO GRACIAS") o, si no hay, porque casi todo son compras.
+function comprasEnPositivoTarjeta(movs) {
+  var pagos = movs.filter(function (m) { return /\b(pago|abono|gracias|pago recibido)\b/.test(sinTildesMin(m.desc)); });
+  if (pagos.length) return pagos.filter(function (m) { return m.monto < 0; }).length > pagos.length / 2;
+  return movs.filter(function (m) { return m.monto > 0; }).length > movs.length / 2;
+}
+function cuentaTarjetaPorDefecto() {
+  var cat = catalogoContable(), k = Object.keys(cat).filter(function (c) { return /tarjeta/i.test(cat[c].nombre) && tipoNormal(cat[c].tipo) === 'Pasivo'; })[0];
+  return k || '';
+}
+var CUENTA_TARJETA = ['2.1.06', 'Tarjeta de crédito por pagar', 'Pasivo'];
+function iniciarConciliacionTarjeta() {
+  if (!asegurarSistemaContable()) return;
+  var input = document.createElement('input');
+  input.type = 'file'; input.accept = ACEPTA_ESTADO_CUENTA; input.style.display = 'none';
+  document.body.appendChild(input);
+  input.onchange = function () {
+    var file = input.files && input.files[0];
+    if (input.parentNode) input.parentNode.removeChild(input);
+    if (file) leerEstadoCuentaArchivo(file, function (l) { document.getElementById('conciliacionOverlay').classList.remove('show'); mostrarEstadoTarjeta(l); });
+  };
+  input.click();
+}
+function mostrarEstadoTarjeta(lecturaOrig, monedaElegida) {
+  var dosMonedas = lecturaOrig.col && lecturaOrig.col.montoCRC >= 0 && lecturaOrig.col.montoUSD >= 0;
+  var moneda = monedaElegida || (dosMonedas ? 'CRC' : lecturaOrig.moneda);
+  var lectura = dosMonedas ? releerEstadoCuenta(lecturaOrig, { moneda: moneda }) : lecturaOrig;
+  lectura.esTarjeta = true; lectura.resumen = lectura.resumen || lecturaOrig.resumen || {};
+  if (!lectura.movs.length) { alert('No se detectaron movimientos en el estado de la tarjeta' + (dosMonedas ? ' en ' + (moneda === 'USD' ? 'dólares' : 'colones') : '') + '.'); if (!dosMonedas) return; }
+  var invertir = comprasEnPositivoTarjeta(lectura.movs), simb = moneda === 'USD' ? '$' : '₡';
+  var cat = catalogoContable(), cuentaDef = cuentaTarjetaPorDefecto();
+  var opPasivos = Object.keys(cat).filter(function (k) { return tipoNormal(cat[k].tipo) === 'Pasivo'; }).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); })
+    .map(function (k) { return '<option value="' + escHtml(k) + '"' + (k === cuentaDef ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>'; }).join('');
+  if (!cuentaDef) opPasivos = '<option value="__nueva" selected>➕ ' + CUENTA_TARJETA[0] + ' — ' + CUENTA_TARJETA[1] + ' (la creo)</option>' + opPasivos;
+  var rs = lectura.resumen, rot = rotuloEstadoCuenta(lectura);
+  function totales(inv) {
+    var compras = 0, pagos = 0;
+    lectura.movs.forEach(function (m) { var v = inv ? -m.monto : m.monto; if (v < 0) compras -= v; else pagos += v; });
+    return 'Compras y cargos ' + simb + fmtNum(r2c(compras)) + ' · Pagos y abonos ' + simb + fmtNum(r2c(pagos));
+  }
+  var html = '<div class="mcrNota" id="tjResumen"><b>💳 ' + (lectura.banco ? escHtml(lectura.banco.nombre) : 'Tarjeta') + '</b> · ' + lectura.movs.length + ' movimientos' + (lectura.desde !== null ? ' · ' + escHtml(rot.replace(/^.*?(del )/, '$1')) : '') +
+    '<br><span id="tjTotales">' + totales(invertir) + '</span>' +
+    (lectura.saldoFinal !== null && lectura.saldoFinal !== undefined ? '<br>Saldo ' + simb + fmtNum(lectura.saldoFinal) : '') +
+    (rs.pagoContado !== undefined ? '<br>Pago de contado ' + simb + fmtNum(rs.pagoContado) : '') + (rs.pagoMinimo !== undefined ? ' · Pago mínimo ' + simb + fmtNum(rs.pagoMinimo) : '') +
+    (rs.fechaLimite !== undefined ? '<br>📅 Fecha límite de pago <b>' + formatearFechaCR(new Date(rs.fechaLimite)) + '</b>' : '') + '</div>' +
+    (dosMonedas ? '<label class="mcrF">Moneda</label><select id="tjMoneda" class="mcrI"><option value="CRC"' + (moneda === 'CRC' ? ' selected' : '') + '>Colones</option><option value="USD"' + (moneda === 'USD' ? ' selected' : '') + '>Dólares</option></select>' : '') +
+    '<label class="mcrF">Cuenta de la tarjeta en tu Catálogo</label><select id="tjCuenta" class="mcrI">' + opPasivos + '</select>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="tjInvertir"' + (invertir ? ' checked' : '') + '> En este archivo las compras vienen en positivo y los pagos en negativo</label>' +
+    '<div class="mcrFila"><div><label class="mcrF">Tolerancia de fecha (días)</label><input id="tjTolDias" type="number" class="mcrI" value="3" min="0"></div><div><label class="mcrF">Tolerancia de monto</label><input id="tjTolMonto" class="mcrI" value="0.01"></div></div>' +
+    '<div class="mcrNota">Se compara con los asientos de esa cuenta en el Diario: compras = Haber, pagos = Debe. Lo que falte te lo ofrezco para registrar (compras a gastos, pagos desde Bancos), con las cuentas que la app ya aprendió.</div>';
+  abrirPanel('💳 Estado de la tarjeta', html, [{ texto: 'Cancelar' }, { texto: '💳 Conciliar', ok: true, accion: function () {
+    if (!lectura.movs.length) { alert('No hay movimientos en esta moneda.'); return false; }
+    var cu = document.getElementById('tjCuenta').value, inv = document.getElementById('tjInvertir').checked;
+    var tolD = parseInt(document.getElementById('tjTolDias').value, 10), tolM = parsearMontoBanco(document.getElementById('tjTolMonto').value);
+    setTimeout(function () {
+      if (cu === '__nueva') cu = asegurarCuentaEnCatalogo(CUENTA_TARJETA);
+      if (inv) lectura.movs = lectura.movs.map(function (m) { return Object.assign({}, m, { monto: -m.monto }); });
+      conciliarEstadoCuenta(lectura, true, { tolDias: isNaN(tolD) ? 3 : Math.max(0, tolD), tolMonto: tolM === null ? 0.01 : Math.max(0, tolM), cuentaLibros: cu });
+    }, 0);
+  } }]);
+  document.getElementById('tjInvertir').addEventListener('change', function () { document.getElementById('tjTotales').textContent = totales(this.checked); });
+  if (dosMonedas) document.getElementById('tjMoneda').addEventListener('change', function () { mostrarEstadoTarjeta(lecturaOrig, this.value); });
+}
 function iniciarConciliacionDiario() {
   if (!asegurarSistemaContable()) return;
   conciliarContraDiario = true;
   document.getElementById('bankFileInput').click();
 }
-// Tras conciliar: ofrece registrar en el Diario lo que solo aparece en el banco (comisiones, intereses, depósitos).
-function ofrecerRegistrarSoloBanco(filas) {
-  var soloBanco = filas.filter(function (x) { return x.estado === 'Solo en banco' && x.banco; });
-  if (!soloBanco.length) { abrirPanel('🏦 Conciliación', '<p>✅ Todo lo del banco ya está en tu Diario.</p><div class="mcrNota">El detalle quedó en la hoja “Conciliación”.</div>', [{ texto: 'Cerrar', ok: true, accion: cerrarPanel }]); return; }
-  var cat = sheetData.Catalogo || {}, opG = '', opI = '';
-  for (var r = 2; r < 60; r++) {
-    var cod = String(cat[cellId(r, 0)] || '').trim(), nom = String(cat[cellId(r, 1)] || '');
-    if (/^5/.test(cod)) opG += '<option value="' + escHtml(cod) + '"' + (/bancari|comisi|financ/i.test(nom) ? ' selected' : '') + '>' + escHtml(cod + ' — ' + nom) + '</option>';
-    if (/^4/.test(cod)) opI += '<option value="' + escHtml(cod) + '"' + (/interes|interés|financ/i.test(nom) ? ' selected' : '') + '>' + escHtml(cod + ' — ' + nom) + '</option>';
-  }
-  if (!opG) opG = '<option value="5.2.03">5.2.03 — Gastos</option>';
-  if (!opI) opI = '<option value="4.1.01">4.1.01 — Ventas</option>';
-  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del banco no están en tu Diario. Marcá los que querés registrar:</div>' +
-    '<label class="mcrF">Cuenta para salidas (comisiones, cargos…)</label><select id="cbGasto" class="mcrI">' + opG + '</select>' +
-    '<label class="mcrF">Cuenta para entradas (intereses, depósitos…)</label><select id="cbIngreso" class="mcrI">' + opI + '</select><div style="margin-top:8px">';
-  soloBanco.forEach(function (x, i) {
-    var m = x.banco.monto;
-    html += '<label style="display:block;border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:6px;font-size:13px"><input type="checkbox" class="cbSel" data-i="' + i + '" checked> ' +
-      escHtml(x.banco.fechaTxt) + ' · ' + escHtml(x.banco.desc || '') + '<br><b style="color:' + (m < 0 ? '#b91c1c' : '#15803d') + '">' + (m < 0 ? '−' : '+') + '₡' + fmtNum(Math.abs(m)) + '</b></label>';
+// ── Reglas que aprende la conciliación ──
+// Cuando registrás un movimiento que solo está en el banco, la app recuerda la
+// cuenta que elegiste para esa descripción ("COMISIÓN MANEJO DE CUENTA" → gastos
+// bancarios) y la propone sola la próxima vez. También se pueden escribir reglas
+// "si la descripción contiene…". Se guardan con el libro.
+function patronMovBanco(desc) {
+  return sinTildesMin(desc).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && !/\d/.test(w); }).slice(0, 6).join(' ');
+}
+function reglasBanco() { return (opcionesLibro.reglasBanco = opcionesLibro.reglasBanco || []); }
+function cuentaPorReglaBanco(mov) {
+  var p = patronMovBanco(mov.desc), signo = mov.monto < 0 ? 'S' : 'E', mejor = null, mejorS = 0;
+  if (!p) return null;
+  reglasBanco().forEach(function (r) {
+    if (r.signo && r.signo !== signo) return;
+    var s = 0;
+    if (r.tipo === 'contiene') { if ((' ' + p + ' ').indexOf(' ' + r.patron + ' ') !== -1 || p.indexOf(r.patron) !== -1) s = 2 + r.patron.length / 1000; }
+    else if (r.patron === p) s = 3;
+    else { var sim = similitudTexto(r.patron, p); if (sim >= 0.6) s = sim; }
+    if (s > mejorS) { mejorS = s; mejor = r; }
   });
-  html += '</div><div class="mcrNota">Se registran contra la cuenta de Bancos. Sin IVA; si lleva IVA usá “Registrar compra”.</div>';
-  abrirPanel('🏦 Registrar movimientos del banco', html, [{ texto: 'Ahora no' }, { texto: 'Registrar seleccionados', ok: true, accion: function () {
-    var gasto = document.getElementById('cbGasto').value, ingreso = document.getElementById('cbIngreso').value, n = 0, fallo = 0, origenes = origenesEnDiario();
+  return mejor;
+}
+function aprenderReglaBanco(mov, cuenta) {
+  var p = patronMovBanco(mov.desc), signo = mov.monto < 0 ? 'S' : 'E', R = reglasBanco();
+  if (!p || !cuenta) return;
+  var r = R.filter(function (x) { return x.tipo !== 'contiene' && x.patron === p && x.signo === signo; })[0];
+  if (r) { r.cuenta = cuenta; r.usos = (r.usos || 0) + 1; r.ultima = Date.now(); }
+  else { R.push({ patron: p, signo: signo, cuenta: cuenta, usos: 1, tipo: 'igual', ultima: Date.now() }); if (R.length > 400) R.sort(function (a, b) { return (b.ultima || 0) - (a.ultima || 0); }).length = 400; }
+}
+function opcionesCuentasBanco(sel, excluir) {
+  var cat = catalogoContable();
+  return Object.keys(cat).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).filter(function (k) { return !excluir || !excluir[k]; }).map(function (k) {
+    return '<option value="' + escHtml(k) + '"' + (k === sel ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>';
+  }).join('');
+}
+function codigosCuentasBancos() {
+  var cat = catalogoContable(), out = {};
+  out[CUENTAS_AUTO.bancos[0]] = true;
+  Object.keys(cat).forEach(function (k) { if (/^1/.test(k) && /banco/i.test(cat[k].nombre)) out[k] = true; });
+  return out;
+}
+function abrirReglasBanco(volver) {
+  var R = reglasBanco(), cat = catalogoContable();
+  var filas = R.length ? R.map(function (r, i) {
+    return '<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid #eef2ee;padding:6px 0;font-size:13px"><div style="flex:1"><b>' + (r.tipo === 'contiene' ? 'Contiene “' : '“') + escHtml(r.patron) + '”</b> ' + (r.signo === 'S' ? '(salida)' : r.signo === 'E' ? '(entrada)' : '') +
+      '<br>→ ' + escHtml(r.cuenta + (cat[r.cuenta] ? ' — ' + cat[r.cuenta].nombre : '')) + (r.usos ? ' · usada ' + r.usos + ' vez' + (r.usos === 1 ? '' : 'es') : '') + '</div><button class="rbBorrar" data-i="' + i + '" title="Borrar la regla">🗑</button></div>';
+  }).join('') : '<div class="mcrNota">Todavía no hay reglas. Se aprenden solas cuando registrás movimientos del banco en la conciliación.</div>';
+  var html = '<div class="mcrNota">La cuenta que elegís para un movimiento del banco se recuerda y se propone la próxima vez.</div>' + filas +
+    '<div style="margin-top:10px;font-weight:700;font-size:13px">➕ Regla nueva</div>' +
+    '<label class="mcrF">Si la descripción contiene</label><input id="rbTexto" class="mcrI" placeholder="Ej: SINPE MOVIL, COMISION, INTERES">' +
+    '<div class="mcrFila"><div><label class="mcrF">Movimiento</label><select id="rbSigno" class="mcrI"><option value="">Entrada o salida</option><option value="S">Salida</option><option value="E">Entrada</option></select></div>' +
+    '<div><label class="mcrF">Cuenta</label><select id="rbCuenta" class="mcrI">' + opcionesCuentasBanco('', codigosCuentasBancos()) + '</select></div></div>';
+  abrirPanel('🧠 Reglas de la conciliación', html, [{ texto: 'Cerrar', accion: function () { if (volver) setTimeout(volver, 0); } }, { texto: 'Agregar regla', ok: true, accion: function () {
+    var t = patronMovBanco(document.getElementById('rbTexto').value), cu = document.getElementById('rbCuenta').value;
+    if (!t || !cu) { alert('Escribí el texto (letras) y elegí la cuenta.'); return false; }
+    snapshot(); reglasBanco().unshift({ patron: t, signo: document.getElementById('rbSigno').value, cuenta: cu, tipo: 'contiene', usos: 0, ultima: Date.now() }); autoSave();
+    setTimeout(function () { abrirReglasBanco(volver); }, 0);
+  } }]);
+  document.querySelectorAll('#mcrPanelBody .rbBorrar').forEach(function (b) {
+    b.addEventListener('click', function () { snapshot(); reglasBanco().splice(parseInt(b.getAttribute('data-i'), 10), 1); autoSave(); abrirReglasBanco(volver); });
+  });
+}
+// Tras conciliar: ofrece registrar en el Diario lo que solo aparece en el banco (comisiones, intereses, depósitos),
+// cada uno con su cuenta: la de la regla aprendida o la de salidas/entradas por defecto.
+function ofrecerRegistrarSoloBanco(filas, opts) {
+  opts = opts || {};
+  var soloBanco = filas.filter(function (x) { return x.estado === 'Solo en banco' && x.banco; });
+  if (!soloBanco.length) { abrirPanel('🏦 Conciliación', '<p>✅ Todo lo del ' + (opts.nombre || 'banco') + ' ya está en tu Diario.</p><div class="mcrNota">El detalle quedó en la hoja “' + escHtml(opts.hoja || 'Conciliación') + '”.</div>', [{ texto: 'Cerrar', ok: true, accion: cerrarPanel }]); return; }
+  var cat = catalogoContable(), defG = '', defI = '';
+  Object.keys(cat).forEach(function (cod) {
+    var nom = cat[cod].nombre;
+    if (/^5/.test(cod) && (!defG || /bancari|comisi|financ/i.test(nom) && !/bancari|comisi|financ/i.test(cat[defG].nombre))) defG = cod;
+    if (/^4/.test(cod) && (!defI || /interes|interés|financ/i.test(nom) && !/interes|interés|financ/i.test(cat[defI].nombre))) defI = cod;
+  });
+  if (opts.cuentaSalidas) defG = opts.cuentaSalidas;
+  if (opts.cuentaEntradas) defI = opts.cuentaEntradas;
+  var excluir = opts.conBancos ? {} : codigosCuentasBancos(); if (opts.cuentaContra) excluir[opts.cuentaContra] = true;
+  var html = '<div class="mcrNota">' + soloBanco.length + ' movimiento(s) del ' + escHtml(opts.nombre || 'banco') + ' no están en tu Diario' + (opts.conBancos ? ' (las compras van a gastos; los pagos de la tarjeta, a Bancos)' : '') + '. Marcá los que querés registrar y revisá la cuenta de cada uno. 🧠 = cuenta aprendida de una vez anterior.</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Salidas sin regla</label><select id="cbGasto" class="mcrI">' + opcionesCuentasBanco(defG, excluir) + '</select></div>' +
+    '<div><label class="mcrF">Entradas sin regla</label><select id="cbIngreso" class="mcrI">' + opcionesCuentasBanco(defI, excluir) + '</select></div></div><div style="margin-top:8px">';
+  var aprendidas = 0;
+  soloBanco.forEach(function (x, i) {
+    var m = x.banco.monto, regla = cuentaPorReglaBanco(x.banco), cuenta = regla ? regla.cuenta : (m < 0 ? defG : defI);
+    if (regla) aprendidas++;
+    html += '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:6px;font-size:13px"><label><input type="checkbox" class="cbSel" data-i="' + i + '" checked> ' +
+      escHtml(x.banco.fechaTxt) + ' · ' + escHtml(x.banco.desc || '') + ' <b style="color:' + (m < 0 ? '#b91c1c' : '#15803d') + '">' + (m < 0 ? '−' : '+') + fmtNum(Math.abs(m)) + '</b></label>' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="cbIcono" style="width:18px">' + (regla ? '🧠' : '') + '</span><select class="mcrI cbCuenta" data-i="' + i + '" data-regla="' + (regla ? '1' : '') + '" style="padding:5px">' + opcionesCuentasBanco(cuenta, excluir) + '</select></div></div>';
+  });
+  html += '</div><div class="mcrNota">Se registran contra la cuenta ' + escHtml(opts.cuentaContra ? opts.cuentaContra + (cat[opts.cuentaContra] ? ' — ' + cat[opts.cuentaContra].nombre : '') : 'de Bancos') + '. Sin IVA; si lleva IVA usá “Registrar compra”. La cuenta que elijás queda aprendida para la próxima.</div>';
+  abrirPanel('🏦 Registrar movimientos del ' + (opts.nombre || 'banco'), html, [{ texto: 'Ahora no' }, { texto: '🧠 Reglas', accion: function () { setTimeout(function () { abrirReglasBanco(function () { ofrecerRegistrarSoloBanco(filas, opts); }); }, 0); } }, { texto: 'Registrar seleccionados', ok: true, accion: function () {
+    var n = 0, fallo = 0, origenes = origenesEnDiario(), cuentas = {};
+    document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) { cuentas[s.getAttribute('data-i')] = s.value; });
     snapshot();
+    var contra = opts.cuentaContra || asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos);
     document.querySelectorAll('#mcrPanelBody .cbSel:checked').forEach(function (cb) {
-      var b = soloBanco[parseInt(cb.getAttribute('data-i'), 10)].banco, monto = r2c(Math.abs(b.monto)), entrada = b.monto > 0;
-      var origen = 'banco-' + (b.ts || b.fechaTxt) + '-' + b.monto + '-' + String(b.desc || '').slice(0, 20);
-      if (origenes[origen]) return;
-      var cuentaBanco = asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos);
-      var L = entrada ? [{ codigo: cuentaBanco, debe: monto, haber: 0 }, { codigo: ingreso, debe: 0, haber: monto }] : [{ codigo: gasto, debe: monto, haber: 0 }, { codigo: cuentaBanco, debe: 0, haber: monto }];
+      var i = cb.getAttribute('data-i'), b = soloBanco[parseInt(i, 10)].banco, monto = r2c(Math.abs(b.monto)), entrada = b.monto > 0, cuenta = cuentas[i];
+      var origen = (opts.prefijoOrigen || 'banco') + '-' + (b.ts || b.fechaTxt) + '-' + b.monto + '-' + String(b.desc || '').slice(0, 20);
+      if (origenes[origen] || !cuenta) return;
+      var L = entrada ? [{ codigo: contra, debe: monto, haber: 0 }, { codigo: cuenta, debe: 0, haber: monto }] : [{ codigo: cuenta, debe: monto, haber: 0 }, { codigo: contra, debe: 0, haber: monto }];
       var f = b.ts ? new Date(b.ts) : new Date();
-      if (escribirAsientoEnDiario(f.toLocaleDateString('es-CR'), 'Banco — ' + (b.desc || 'movimiento'), L, origen)) { n++; origenes[origen] = true; } else fallo++;
+      if (escribirAsientoEnDiario(f.toLocaleDateString('es-CR'), (opts.nombre ? opts.nombre.charAt(0).toUpperCase() + opts.nombre.slice(1) : 'Banco') + ' — ' + (b.desc || 'movimiento'), L, origen)) { n++; origenes[origen] = true; aprenderReglaBanco(b, cuenta); } else fallo++;
     });
     activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
-    document.getElementById('saveStatus').textContent = '✓ ' + n + ' movimiento(s) del banco registrados en el Diario' + (fallo ? ' · ⚠ ' + fallo + ' no se pudieron' : '');
+    document.getElementById('saveStatus').textContent = '✓ ' + n + ' movimiento(s) del ' + (opts.nombre || 'banco') + ' registrados en el Diario' + (fallo ? ' · ⚠ ' + fallo + ' no se pudieron' : '');
   } }]);
+  // Las salidas/entradas por defecto cambian las filas que no tienen regla
+  ['cbGasto', 'cbIngreso'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () {
+      var v = this.value, salida = id === 'cbGasto';
+      document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) {
+        var b = soloBanco[parseInt(s.getAttribute('data-i'), 10)].banco;
+        if (!s.getAttribute('data-regla') && !s.dataset.tocada && (b.monto < 0) === salida) s.value = v;
+      });
+    });
+  });
+  document.querySelectorAll('#mcrPanelBody .cbCuenta').forEach(function (s) { s.addEventListener('change', function () { s.dataset.tocada = '1'; }); });
+  if (aprendidas) document.getElementById('saveStatus').textContent = '🧠 ' + aprendidas + ' movimiento(s) con la cuenta aprendida';
 }
 function crearHojaConciliacion(filas, saldoBanco, lectura) {
-  var name = crearHojaDestino('Conciliación');
+  var name = crearHojaDestino(lectura && lectura.esTarjeta ? 'Conciliación tarjeta' : 'Conciliación');
   var d = sheetData[name], f = sheetFormats[name];
   var moneda = { numFormat: { type: 'number', decimals: 2, thousands: true } };
   var colores = {
@@ -57290,7 +57657,7 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
   };
   var primera = 13, ultima = primera + filas.length - 1;
   var rngC = 'C' + primera + ':C' + ultima, rngF = 'F' + primera + ':F' + ultima, rngG = 'G' + primera + ':G' + ultima, rngH = 'H' + primera + ':H' + ultima;
-  d.A1 = '🏦 CONCILIACIÓN BANCARIA' + (lectura && lectura.banco ? ' — ' + lectura.banco.codigo : ''); f.A1 = { bold: true, bgColor: '#0891b2', fontColor: '#ffffff' };
+  d.A1 = (lectura && lectura.esTarjeta ? '💳 CONCILIACIÓN DE TARJETA' : '🏦 CONCILIACIÓN BANCARIA') + (lectura && lectura.banco ? ' — ' + lectura.banco.codigo : ''); f.A1 = { bold: true, bgColor: '#0891b2', fontColor: '#ffffff' };
   if (lectura) { var rot = rotuloEstadoCuenta(lectura); d.A2 = 'Estado de cuenta' + (lectura.nombreArchivo ? ' “' + lectura.nombreArchivo + '”' : '') + (rot ? ' · ' + rot : ''); f.A2 = { italic: true, fontColor: '#475569' }; }
   var resumen = [
     ['Total movimientos del banco', '=SUMA(' + rngC + ')'],
@@ -57306,7 +57673,13 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
     d['A' + (3 + i)] = it[0]; d['B' + (3 + i)] = it[1];
     f['B' + (3 + i)] = i === 7 ? { bold: true } : { bold: true, numFormat: moneda.numFormat };
   });
-  if (saldoBanco !== null && saldoBanco !== undefined) { d.D3 = 'Saldo final según el estado de cuenta'; d.F3 = String(saldoBanco); f.F3 = { bold: true, numFormat: moneda.numFormat }; }
+  if (lectura && lectura.esTarjeta) {
+    var rs = lectura.resumen || {}, fila = 4;
+    if (rs.pagoContado !== undefined) { d['D' + fila] = 'Pago de contado'; d['F' + fila] = String(rs.pagoContado); f['F' + fila] = { bold: true, numFormat: moneda.numFormat }; fila++; }
+    if (rs.pagoMinimo !== undefined) { d['D' + fila] = 'Pago mínimo'; d['F' + fila] = String(rs.pagoMinimo); f['F' + fila] = { numFormat: moneda.numFormat }; fila++; }
+    if (rs.fechaLimite !== undefined) { d['D' + fila] = 'Fecha límite de pago'; d['F' + fila] = formatearFechaCR(new Date(rs.fechaLimite)); f['F' + fila] = { bold: true }; }
+  }
+  if (saldoBanco !== null && saldoBanco !== undefined) { d.D3 = lectura && lectura.esTarjeta ? 'Saldo según el estado de la tarjeta' : 'Saldo final según el estado de cuenta'; d.F3 = String(saldoBanco); f.F3 = { bold: true, numFormat: moneda.numFormat }; }
   ['Fecha (banco)', 'Descripción (banco)', 'Monto (banco)', 'Fecha (libros)', 'Descripción (libros)', 'Monto (libros)', 'Diferencia', 'Estado'].forEach(function (h, i) {
     d[cellId(11, i)] = h; f[cellId(11, i)] = { bold: true, bgColor: '#245f09', fontColor: '#ffffff' };
   });
@@ -57325,7 +57698,8 @@ function crearHojaConciliacion(filas, saldoBanco, lectura) {
 function conciliarEstadoCuenta(lectura, modoDiario, opts) {
   if (!lectura.movs.length) { alert('No se detectaron movimientos en el archivo. Se espera: Fecha, Descripción y Monto (o Débito y Crédito) en cada fila.'); return null; }
   var movLibros;
-  if (modoDiario) movLibros = movimientosBancoDelDiario();
+  if (opts && opts.cuentaLibros) { var sc = {}; sc[opts.cuentaLibros] = true; movLibros = movimientosBancoDelDiario(sc); }
+  else if (modoDiario) movLibros = movimientosBancoDelDiario();
   else {
     var libros = leerHojaParaModulos();
     movLibros = libros.rows.map(function (row) {
@@ -57333,7 +57707,15 @@ function conciliarEstadoCuenta(lectura, modoDiario, opts) {
       return { ts: ts, fechaTxt: fechaTexto(ts, row.fecha), desc: row.cuenta || '', monto: row.debe - row.haber };
     }).filter(function (m) { return m.monto !== 0; });
   }
-  var filas = conciliarMovimientos(lectura.movs, movLibros, opts || {});
+  // Solo los asientos del período del estado de cuenta (con la tolerancia de días): así lo
+  // ya conciliado en meses anteriores no se empareja con el mes nuevo
+  opts = opts || {};
+  var hayLibros = movLibros.length > 0;
+  if (lectura.desde !== null && lectura.desde !== undefined) {
+    var tol = (opts.tolDias === undefined ? 3 : opts.tolDias) * 86400000, ini = lectura.desde - tol, fin = lectura.hasta + tol;
+    movLibros = movLibros.filter(function (m) { return m.ts === null || (m.ts >= ini && m.ts <= fin); });
+  }
+  var filas = conciliarMovimientos(lectura.movs, movLibros, opts);
   snapshot();
   var name = crearHojaConciliacion(filas, lectura.saldoFinal, lectura);
   activeSheet = name;
@@ -57341,9 +57723,10 @@ function conciliarEstadoCuenta(lectura, modoDiario, opts) {
   document.getElementById('conciliacionOverlay').classList.remove('show');
   var conc = filas.filter(function (x) { return /^Conciliado|^Agrupado/.test(x.estado); }).length;
   var rev = filas.filter(function (x) { return /^Revisar/.test(x.estado); }).length;
-  document.getElementById('saveStatus').textContent = '✓ Conciliación' + (lectura.banco ? ' ' + lectura.banco.codigo : '') + ': ' + conc + ' conciliados, ' + rev + ' por revisar, ' + (filas.length - conc - rev) + ' sin pareja';
-  if (modoDiario) { if (!movLibros.length) alert('El archivo del banco se leyó, pero el Diario no tiene movimientos en cuentas de Bancos todavía.'); ofrecerRegistrarSoloBanco(filas); return filas; }
-  if (!movLibros.length) alert('El archivo del banco se leyó, pero la hoja activa no tiene movimientos de libros (columnas Fecha, Cuenta, Debe, Haber). Abrí primero la hoja de tu libro diario y volvé a conciliar.');
+  document.getElementById('saveStatus').textContent = '✓ Conciliación' + (lectura.esTarjeta ? ' de tarjeta' : '') + (lectura.banco ? ' ' + lectura.banco.codigo : '') + ': ' + conc + ' conciliados, ' + rev + ' por revisar, ' + (filas.length - conc - rev) + ' sin pareja';
+  if (opts.cuentaLibros) { ofrecerRegistrarSoloBanco(filas, { nombre: 'estado de la tarjeta', cuentaContra: opts.cuentaLibros, prefijoOrigen: 'tarjeta', hoja: name, conBancos: true, cuentaEntradas: asegurarCuentaEnCatalogo(CUENTAS_AUTO.bancos) }); return filas; }
+  if (modoDiario) { if (!hayLibros) alert('El archivo del banco se leyó, pero el Diario no tiene movimientos en cuentas de Bancos todavía.'); ofrecerRegistrarSoloBanco(filas); return filas; }
+  if (!hayLibros) alert('El archivo del banco se leyó, pero la hoja activa no tiene movimientos de libros (columnas Fecha, Cuenta, Debe, Haber). Abrí primero la hoja de tu libro diario y volvé a conciliar.');
   return filas;
 }
 document.getElementById('bankFileInput').addEventListener('change', function (e) {
@@ -58102,6 +58485,7 @@ function aplicarHojaRemota(hoja) {
   applyingRemote = true;
   try { sheetData[hoja] = r.datos; sheetFormats[hoja] = r.formatos; }
   finally { applyingRemote = false; }
+  if (hoja === 'Diario' && typeof bitacoraSincronizar === 'function') bitacoraSincronizar();
   nube.hashHoja[hoja] = huellaHoja(r.datos, r.formatos);
   if (typeof invalidarCalculoTodo === 'function') invalidarCalculoTodo();
   try { if (hoja === activeSheet) renderAllCells(); } catch (e) {}
@@ -58629,6 +59013,7 @@ function nubeAplicarRemotos(cambios) {
         if (typeof x26AntesRemoto === 'function') x26AntesRemoto(claveX26, c.h, c.k);
         if (nuevo === undefined) delete cont[c.k]; else cont[c.k] = nuevo;
         if (typeof x26DespuesRemoto === 'function') x26DespuesRemoto(claveX26, c.h, c.k);
+        if (typeof bitacoraRemoto === 'function') bitacoraRemoto(c.h, c.k, claveX26);
         tocadas[c.h] = 1;
         if (c.autor) quien[c.autor] = (quien[c.autor] || 0) + 1;
         if (c.campo === 'formatos') delete nubeSync.huellaFmt[c.h];
@@ -66664,6 +67049,118 @@ function programarRepublicar() {
   clearTimeout(republicarTimer);
   republicarTimer = setTimeout(function () { pubs.forEach(function (p) { try { publicarAhora(p).catch(function () {}); } catch (e) {} }); }, 20000);
 }
+// ══ Bitácora del Diario ══
+// Guarda con el libro quién cambió qué en el Diario (asientos agregados, líneas editadas o borradas)
+// y los cierres y reaperturas de meses con su motivo. Funciona sin sesión y sin internet:
+// compara el Diario con la última foto cada vez que se guarda.
+var bitacoraSombra = null, bitacoraDueno = null;
+// (la D es el nombre de la cuenta, que se calcula solo)
+var BITACORA_NOMBRES = { A: 'fecha', B: 'asiento', C: 'cuenta', E: 'descripción', F: 'debe', G: 'haber' };
+function bitacoraLista() { opcionesLibro.bitacora = opcionesLibro.bitacora || []; return opcionesLibro.bitacora; }
+function bitacoraQuien() { return currentUser ? (currentUser.displayName || currentUser.email || 'Usuario') : 'Este dispositivo'; }
+function bitacoraAgregar(e) {
+  var L = bitacoraLista();
+  e.t = e.t || new Date().toISOString(); e.quien = e.quien || bitacoraQuien();
+  L.push(e);
+  if (L.length > 3000) L.splice(0, L.length - 3000);
+}
+function fotoDiarioBitacora() {
+  var d = sheetData.Diario || {}, out = {};
+  Object.keys(d).forEach(function (k) { var m = /^([ABCEFG])(\d+)$/.exec(k); if (m && +m[2] >= 4 && d[k] !== '' && d[k] != null) out[k] = String(d[k]); });
+  return out;
+}
+function bitacoraSincronizar() { bitacoraSombra = fotoDiarioBitacora(); bitacoraDueno = opcionesLibro; }
+function bitacoraRemoto(h, k, campo) { if (h !== 'Diario' || campo !== 'sheetData' || !bitacoraSombra || !/^[ABCEFG]\d+$/.test(k)) return; var v = (sheetData.Diario || {})[k]; if (v === '' || v == null) delete bitacoraSombra[k]; else bitacoraSombra[k] = String(v); }
+function textoMontoBitacora(v) { var n = parseFloat(v); return isNaN(n) ? v : fmtNum(n); }
+// Compara el Diario con la foto y anota lo que cambió, agrupado por asiento
+function revisarBitacoraDiario() {
+  if (bitacoraDueno !== opcionesLibro || !bitacoraSombra) { bitacoraSincronizar(); return 0; }
+  if (sheets.indexOf('Diario') < 0) return 0;
+  var ahora = fotoDiarioBitacora(), antes = bitacoraSombra, filas = {};
+  Object.keys(ahora).concat(Object.keys(antes)).forEach(function (k) {
+    if (ahora[k] === antes[k]) return;
+    var m = /^([ABCEFG])(\d+)$/.exec(k), f = filas[m[2]] = filas[m[2]] || [];
+    if (!f.some(function (x) { return x.col === m[1]; })) f.push({ col: m[1], antes: antes[k] || '', despues: ahora[k] || '' });
+  });
+  bitacoraSombra = ahora;
+  var nums = Object.keys(filas).map(Number).sort(function (a, b) { return a - b; });
+  if (!nums.length) return 0;
+  if (nums.length > 300) { bitacoraAgregar({ tipo: 'cambios', detalle: nums.length + ' filas cambiadas a la vez (filas ' + nums[0] + ' a ' + nums[nums.length - 1] + '): ordenar, insertar/borrar filas, pegar o deshacer.' }); return 1; }
+  var grupos = [], porClave = {};
+  nums.forEach(function (n) {
+    var cambios = filas[n], val = function (col, cual) { var k = col + n; return cual === 'antes' ? antes[k] || '' : ahora[k] || ''; };
+    var vacioAntes = 'ABCEFG'.split('').every(function (c) { return !val(c, 'antes'); }), vacioAhora = 'ABCEFG'.split('').every(function (c) { return !val(c, 'ahora'); });
+    var tipo = vacioAntes ? 'asiento' : vacioAhora ? 'borrado' : 'edicion', cual = vacioAhora ? 'antes' : 'ahora', asiento = val('B', cual);
+    var clave = tipo + '|' + (asiento || 'f' + n);
+    var g = porClave[clave];
+    if (!g || tipo === 'edicion' && g.filas[g.filas.length - 1] !== n - 1 && asiento === '') { g = porClave[clave] = { tipo: tipo, asiento: asiento, filas: [], debe: 0, haber: 0, desc: '', fecha: '', cambios: [] }; grupos.push(g); }
+    g.filas.push(n);
+    g.debe += parseFloat(val('F', cual)) || 0; g.haber += parseFloat(val('G', cual)) || 0;
+    g.desc = g.desc || val('E', cual); g.fecha = g.fecha || val('A', cual);
+    if (tipo === 'edicion') cambios.forEach(function (c) { g.cambios.push(c.col + n + ' (' + BITACORA_NOMBRES[c.col] + '): ' + (/[FG]/.test(c.col) ? textoMontoBitacora(c.antes || '0') : c.antes || '(vacío)') + ' → ' + (/[FG]/.test(c.col) ? textoMontoBitacora(c.despues || '0') : c.despues || '(vacío)')); });
+  });
+  grupos.forEach(function (g) {
+    var rango = g.filas.length === 1 ? 'fila ' + g.filas[0] : 'filas ' + g.filas[0] + ' a ' + g.filas[g.filas.length - 1];
+    var base = (g.fecha ? g.fecha + ' · ' : '') + (g.desc ? g.desc + ' · ' : '');
+    if (g.tipo === 'asiento') bitacoraAgregar({ tipo: 'asiento', asiento: g.asiento, filas: rango, detalle: 'Asiento agregado · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
+    else if (g.tipo === 'borrado') bitacoraAgregar({ tipo: 'borrado', asiento: g.asiento, filas: rango, detalle: 'Líneas borradas · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
+    else {
+      // Ediciones seguidas del mismo asiento (misma persona, menos de 2 minutos) van en una sola entrada
+      var L = bitacoraLista(), u = L[L.length - 1], f1 = g.filas[0], f2 = g.filas[g.filas.length - 1];
+      if (u && u.tipo === 'edicion' && u.asiento && u.asiento === g.asiento && u.quien === bitacoraQuien() && Date.now() - new Date(u.t).getTime() < 120000 && u.f1) {
+        u.f1 = Math.min(u.f1, f1); u.f2 = Math.max(u.f2, f2); u.filas = u.f1 === u.f2 ? 'fila ' + u.f1 : 'filas ' + u.f1 + ' a ' + u.f2;
+        u.detalle += '; ' + g.cambios.join('; '); u.t = new Date().toISOString();
+      } else bitacoraAgregar({ tipo: 'edicion', asiento: g.asiento, filas: rango, f1: f1, f2: f2, detalle: g.cambios.join('; ') });
+    }
+  });
+  return grupos.length;
+}
+// Se anota en el mismo guardado (antes de guardar), así queda con el libro sin otro guardado aparte
+(function () {
+  var orig = autoSave;
+  autoSave = function () { try { if (!applyingRemote && sheets.indexOf('Diario') >= 0) revisarBitacoraDiario(); } catch (e) {} return orig.apply(this, arguments); };
+})();
+setTimeout(function () { try { bitacoraSincronizar(); } catch (e) {} }, 0);
+var BITACORA_TIPOS = { asiento: '➕ Asiento', edicion: '✏️ Edición', borrado: '🗑 Borrado', cambios: '↕ Cambios en bloque', cierre: '🔒 Cierre de mes', reapertura: '🔓 Reapertura de mes' };
+function filasBitacora(filtro, texto) {
+  texto = sinTildesMin(texto || '');
+  return bitacoraLista().slice().reverse().filter(function (e) {
+    if (filtro === 'diario' && !/asiento|edicion|borrado|cambios/.test(e.tipo)) return false;
+    if (filtro === 'meses' && !/cierre|reapertura/.test(e.tipo)) return false;
+    return !texto || sinTildesMin([e.detalle, e.motivo, e.asiento, e.mes, e.quien].join(' ')).indexOf(texto) >= 0;
+  });
+}
+function fechaHoraBitacora(iso) { var d = new Date(iso); return formatearFechaCR(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function abrirBitacora() {
+  revisarBitacoraDiario();
+  var html = '<div class="mcrNota">Todo lo que se agrega, cambia o borra en el Diario, y cada cierre o reapertura de mes con su motivo. Se guarda con el libro.</div>' +
+    '<div class="mcrFila"><div><select id="btFiltro" class="mcrI"><option value="">Todo</option><option value="diario">Cambios en el Diario</option><option value="meses">Cierres y reaperturas</option></select></div><div style="flex:2"><input id="btBuscar" class="mcrI" placeholder="Buscar (asiento, cuenta, motivo…)"></div></div>' +
+    '<div id="btLista" style="max-height:52vh;overflow:auto;margin-top:6px"></div>';
+  abrirPanel('📜 Bitácora del libro', html, [{ texto: 'Pasar a una hoja', accion: function () {
+    var L = filasBitacora(document.getElementById('btFiltro').value, document.getElementById('btBuscar').value);
+    if (!L.length) { alert('No hay movimientos en la bitácora.'); return false; }
+    snapshot();
+    var n = crearHojaDestino('Bitácora'), d = sheetData[n], f = sheetFormats[n];
+    d.A1 = '📜 BITÁCORA DEL LIBRO'; f.A1 = { bold: true, fontSize: 14, bgColor: '#334155', fontColor: '#ffffff' };
+    ['Fecha y hora', 'Quién', 'Qué', 'Asiento / mes', 'Filas', 'Detalle', 'Motivo'].forEach(function (h, c) { d[cellId(2, c)] = h; f[cellId(2, c)] = { bold: true, bgColor: '#e2e8f0' }; });
+    L.forEach(function (e, i) { [fechaHoraBitacora(e.t), e.quien, (BITACORA_TIPOS[e.tipo] || e.tipo).replace(/^\S+\s/, ''), e.asiento || e.mes || '', e.filas || '', e.detalle || '', e.motivo || ''].forEach(function (v, c) { if (v !== '') d[cellId(3 + i, c)] = String(v); }); });
+    colWidths[n] = { 0: 130, 1: 150, 2: 140, 3: 100, 4: 100, 5: 420, 6: 260 };
+    if (ROWS < L.length + 6) ROWS = L.length + 6;
+    activeSheet = n; buildTable(); renderTabs(); autoSave();
+    document.getElementById('saveStatus').textContent = '📜 Bitácora en la hoja "' + n + '": ' + L.length + ' movimiento(s)';
+  } }, { texto: 'Cerrar', ok: true }]);
+  function pintar() {
+    var L = filasBitacora(document.getElementById('btFiltro').value, document.getElementById('btBuscar').value);
+    document.getElementById('btLista').innerHTML = L.length ? L.slice(0, 400).map(function (e) {
+      return '<div class="btFila" style="padding:7px 0;border-bottom:1px solid #eef2ee;font-size:12.5px"><div><b>' + escHtml(BITACORA_TIPOS[e.tipo] || e.tipo) + (e.asiento ? ' #' + escHtml(e.asiento) : '') + (e.mes ? ' ' + escHtml(e.mes) : '') + '</b> <span style="color:#64748b">· ' + escHtml(fechaHoraBitacora(e.t)) + ' · ' + escHtml(e.quien) + (e.filas ? ' · ' + escHtml(e.filas) : '') + '</span></div>' +
+        (e.detalle ? '<div>' + escHtml(e.detalle) + '</div>' : '') + (e.motivo ? '<div style="color:#b45309">Motivo: ' + escHtml(e.motivo) + '</div>' : '') + '</div>';
+    }).join('') + (L.length > 400 ? '<div class="mcrNota">… y ' + (L.length - 400) + ' más (pasalas a una hoja para verlas todas).</div>' : '') : '<div class="mcrNota">Todavía no hay nada anotado.</div>';
+  }
+  document.getElementById('btFiltro').addEventListener('change', pintar);
+  document.getElementById('btBuscar').addEventListener('input', pintar);
+  pintar();
+}
+if (document.getElementById('btnBitacora')) document.getElementById('btnBitacora').addEventListener('click', abrirBitacora);
 (function () { var orig = autoSave; autoSave = function () { var r = orig.apply(this, arguments); try { if (!applyingRemote) programarRepublicar(); } catch (e) {} return r; }; })();
 function abrirPublicarWeb() {
   if (!currentUser || !firestoreDB) { aviso('Iniciá sesión para publicar en la web'); return; }
@@ -68645,9 +69142,9 @@ var XL_CINTA = [
     ['Impuestos', ['#btnResumenIVA!', { t: 'Recepción de facturas', i: '📥', g: 1, f: function () { abrirRecepcionFacturas(); } }, { t: 'Libros de compras y ventas', i: '📚', g: 1, f: function () { abrirLibrosCompraVenta(); } }, '#btnD104', '#btnD101', '#btnD105', '#btnRegimenSimplificado', '#btnXmlHacienda', '#btnLeerXml', '#btnValidarHacienda', '#btnExportXML']],
     ['Hacienda y tipo de cambio', ['#btnTipoCambio!', '#btnPadronHacienda', '#btnVencimientos', { t: 'Avisos de vencimientos', i: '🔔', f: function () { abrirAvisosVencimientos(); } }, '#btnDiferencial']],
     ['Planilla', [{ t: 'Liquidación laboral', i: '🤝', g: 1, f: function () { abrirLiquidacion(); } }, { t: 'Constancia salarial', i: '📄', g: 1, f: function () { constanciaSalarial(); } }, '#btnPlanilla!', '#btnPlanillas', '#btnCalcAportes', '#btnValidarMontos', '#btnExportNominaCCSS', '#btnReporteCCSS', '#btnValidarCCSS', '#btnCargarPadron', '#btnAlertasCCSS', '#btnHistorialAportes']],
-    ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
+    ['Bancos', ['#btnConciliacion!', '#btnConcDiario', '#btnConcTarjeta', '#btnConciliar', '#btnImportExtracto', '#btnCobros', '#btnRecurrentes', '#btnCuentasCobrar']],
     ['Estados financieros', ['#btnEstadosFinancieros!', '#btnEEFFNiif', '#btnFlujoAuto', '#btnFlujoCaja', '#btnFlujoCajaProyectado', '#btnFlujo', '#btnBalanceComp', '#btnRatios', '#btnComparativo', '#btnHistorico', '#btnPresupuesto']],
-    ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
+    ['Cierre', [{ t: 'Asistente de cierre', i: '🧭', g: 1, f: function () { asistenteCierre(); } }, '#btnCierreMensual!', '#btnBitacora', '#btnCierreMes', '#btnCierreAnual', '#btnReporteContador', '#btnRecibo', '#btnAlertas', '#btnRoles']]
   ]]
 ];
 function xlBorrarFiltros() {
@@ -69586,19 +70083,10 @@ function asistenteCierre(clave, paso) {
 // 8) AVISOS DE VENCIMIENTOS: correo (todos los días lo revisa el servidor) y aviso en la app
 // ══════════════════════════════════════════════
 var AVISOS_VENC_URL = 'https://matriz-contable-app.vercel.app/api/avisos-vencimientos';
-function vencimientosCR(hoy) {
-  hoy = new Date(hoy || Date.now()); hoy.setHours(0, 0, 0, 0);
-  var prox = function (dia, meses) { var y = hoy.getFullYear(), c = []; meses.forEach(function (m) { var d = new Date(y, m, dia); if (d < hoy) d = new Date(y + 1, m, dia); c.push(d); }); c.sort(function (a, b) { return a - b; }); return c[0]; };
-  var todos = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  var it = [
-    { id: 'planilla', nombre: 'Planilla CCSS mensual', fecha: prox(5, todos) },
-    { id: 'iva', nombre: 'IVA (D-104) mensual', fecha: prox(15, todos) },
-    { id: 'parcial', nombre: 'Pago parcial de renta', fecha: [prox(30, [5, 8]), prox(31, [11])].sort(function (a, b) { return a - b; })[0] },
-    { id: 'd151', nombre: 'D-151 informativa anual', fecha: prox(28, [1]) },
-    { id: 'renta', nombre: 'Renta D-101 anual', fecha: prox(15, [2]) }
-  ];
-  it.forEach(function (x) { x.dias = Math.round((x.fecha - hoy) / 86400000); });
-  return it.sort(function (a, b) { return a.dias - b.dias; });
+// Próximos vencimientos sin presentar (los avisos usan el perfil del libro abierto; general = las fechas de siempre)
+function vencimientosCR(hoy, general) {
+  var p = general ? { regimen: 'tradicional', activas: {}, propias: [], presentadas: {} } : perfilVencimientos(true);
+  return vencimientosCliente(hoy, p).filter(function (v) { return v.dias >= 0 && !v.presentada && v.id !== 'cierre'; });
 }
 function avisosVencLocal() { try { return JSON.parse(localStorage.getItem('mcr_avisos_venc') || '{}'); } catch (e) { return {}; } }
 function abrirAvisosVencimientos() {
@@ -69996,7 +70484,7 @@ function abrirModoContador() {
   if (!currentUser || !firestoreDB) { aviso('Iniciá sesión para ver tus empresas'); return; }
   var lista = empresasContador(), hoy = new Date(), mes = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
   var tareas = [['iva', 'IVA'], ['planilla', 'Planilla'], ['cierre', 'Cierre']];
-  var venc = vencimientosCR().slice(0, 3);
+  var venc = vencimientosCR(null, true).slice(0, 3);
   var pend = function (k) { return lista.filter(function (e) { return !estadoEmpresaMes(e.id, mes)[k]; }).length; };
   var html = '<button type="button" class="egAccion" id="ctRecepcion">📥 Recepción de facturas de tus clientes</button><button type="button" class="egAccion" id="ctHonorarios">💼 Honorarios de tus clientes</button><div class="ctVenc">' + venc.map(function (v) {
     var k = v.id === 'iva' ? 'iva' : v.id === 'planilla' ? 'planilla' : null;
@@ -93967,7 +94455,6 @@ setInterval(autoSave, 20000);
 function validarCierre() { var e=[]; if(sheets.indexOf('Diario')<0)e.push('Falta Diario'); else{var d=filasDeHoja('Diario'),db=0,hb=0; d.slice(3).forEach(f=>{db+=toNum(f[5]);hb+=toNum(f[6]);}); if(Math.abs(db-hb)>0.01)e.push('Debe≠Haber en Diario');} return e; }
 function generarBalanza() { if(sheets.indexOf('Diario')<0)return; var d=filasDeHoja('Diario'),s={}; d.slice(3).forEach(f=>{var c=f[2].trim(); if(!c)return; var m=toNum(f[5])-toNum(f[6]); s[c]=(s[c]||0)+m;}); var filas=[['Código','Cuenta','Debe','Haber']]; Object.keys(s).sort().forEach(c=>{var sa=s[c]; filas.push([c,c,sa>0?sa:0,sa<0?-sa:0]);}); var r=escribirTablaEnHojaNueva(filas); return r; }
 function liquidarEmpleado(emp,sueldo,meses) { var a=Math.round(sueldo*Math.max(0,meses)*100/1200),p=Math.round(sueldo*30/360),c=Math.round(sueldo*meses*100/1200); return{aguinaldo:a,preaviso:p,cesantia:c,total:a+p+c}; }
-function generarAsientoDepreciacion(mes) { if(sheets.indexOf('Activos')<0||sheets.indexOf('Diario')<0)return; var a=filasDeHoja('Activos'),td=0; a.slice(1).forEach(f=>{td+=toNum(f[4]);}); if(!td)return; activeSheet='Diario'; var d=sheetData.Diario,pf=Object.keys(d).map(k=>{var m=/_(\d+)$/.exec(k); return m?parseInt(m[1]):0;}).reduce((a,b)=>Math.max(a,b),3)+1; d[cellId(pf,0)]=new Date().toLocaleDateString('es-CR'); d[cellId(pf,1)]='DEPRE-'+mes; d[cellId(pf,2)]='5.2.04'; d[cellId(pf,5)]=td; d[cellId(pf+1,2)]='1.2.02'; d[cellId(pf+1,6)]=td; buildTable(); }
 function darBajaActivo(row) { if(sheets.indexOf('Activos')<0)return; activeSheet='Activos'; var d=sheetData.Activos; d[cellId(row,0)]='(BAJA) '+(d[cellId(row,0)]||''); (sheetFormats.Activos=sheetFormats.Activos||{})[cellId(row,0)]=Object.assign({},sheetFormats.Activos[cellId(row,0)],{strike:true}); buildTable(); }
 
 
@@ -93991,11 +94478,174 @@ function pronosticarFlujoCaja(datos,mesesAdelante){
   var pronostico=[];for(var i=0;i<mesesAdelante;i++){pronostico.push({mes:i+1,flujo:Math.round((m*(n+i)+b)*100)/100});}
   return pronostico;
 }
-function abrirFlujoCajaProyectado(){
-  var datos=calcularFlujoCaja();if(datos.length<2){alert('Necesito datos del Diario.');return;}
-  var proy=pronosticarFlujoCaja(datos,6),labels=proy.map(p=>'Mes+'+p.mes),values=proy.map(p=>p.flujo);
-  snapshot();insertChart('line','Flujo proyectado (6 meses)',labels,values,null,null);
-  document.getElementById('saveStatus').textContent='📊 Proyección creada';
+// ══ Flujo de caja proyectado por semanas ══
+// Parte del saldo de Caja y Bancos y suma, semana a semana:
+//  · cobros: la hoja CuentasPorCobrar (de Hacienda) o, si no está, lo que queda abierto en
+//    Clientes en el Diario (facturas menos cobros, de la más vieja a la más nueva) + el plazo;
+//  · pagos: lo que queda abierto en Proveedores (y la tarjeta) + el plazo de pago;
+//  · lo que se repite cada mes en Bancos (alquiler, planilla, servicios…), detectado en los
+//    últimos meses del Diario, y las facturas recurrentes.
+// Avisa la primera semana en que el saldo se va a negativo.
+function lineasDiarioContable() {
+  var d = sheetData.Diario || {}, out = [];
+  for (var r = 3; r < ROWS + 600; r++) {
+    if (d[cellId(r, 9)] === undefined) break;
+    var cod = String(d[cellId(r, 2)] || '').trim(); if (!cod) continue;
+    var f = fechaFilaDiario(r), debe = parseFloat(limpiaNum(computeValueEnHoja('Diario', cellId(r, 5)))) || 0, haber = parseFloat(limpiaNum(computeValueEnHoja('Diario', cellId(r, 6)))) || 0;
+    out.push({ fila: r, fecha: f, num: String(d[cellId(r, 1)] || '').trim(), cuenta: cod, desc: String(d[cellId(r, 4)] || d[cellId(r, 3)] || '').trim(), debe: debe, haber: haber });
+  }
+  return out;
+}
+function cuentasFlujo() {
+  var cat = catalogoContable(), out = { caja: {}, clientes: {}, proveedores: {} };
+  out.caja[CUENTAS_AUTO.caja[0]] = true; out.caja[CUENTAS_AUTO.bancos[0]] = true;
+  out.clientes[CUENTAS_AUTO.clientes[0]] = true; out.proveedores[CUENTAS_AUTO.proveedores[0]] = true;
+  Object.keys(cat).forEach(function (k) {
+    var n = sinTildesMin(cat[k].nombre), t = tipoNormal(cat[k].tipo);
+    if (t === 'Activo' && /^(caja|banco)|caja chica|cuenta corriente|ahorro/.test(n)) out.caja[k] = true;
+    if (t === 'Activo' && /cliente|por cobrar/.test(n)) out.clientes[k] = true;
+    if (t === 'Pasivo' && /proveedor|cuentas por pagar|tarjeta/.test(n)) out.proveedores[k] = true;
+  });
+  return out;
+}
+// Partidas abiertas de una cuenta: los aumentos se van cancelando con los pagos, de la más vieja a la más nueva
+function partidasAbiertasFlujo(lineas, cuentas, aumentaEnDebe) {
+  var abiertas = [], pagado = 0;
+  lineas.filter(function (l) { return cuentas[l.cuenta]; }).sort(function (a, b) { return (a.fecha ? a.fecha.getTime() : 0) - (b.fecha ? b.fecha.getTime() : 0) || a.fila - b.fila; }).forEach(function (l) {
+    var sube = aumentaEnDebe ? l.debe - l.haber : l.haber - l.debe;
+    if (sube > 0) abiertas.push({ fecha: l.fecha, desc: l.desc, monto: r2c(sube) }); else pagado += -sube;
+  });
+  abiertas.forEach(function (p) { var usa = Math.min(p.monto, pagado); p.monto = r2c(p.monto - usa); pagado = r2c(pagado - usa); });
+  return abiertas.filter(function (p) { return p.monto > 0.005; });
+}
+function cobrosDeHojaCxC() {
+  if (sheets.indexOf('CuentasPorCobrar') < 0) return null;
+  var d = sheetData.CuentasPorCobrar || {}, hdr = -1, cV = -1, cS = -1, cC = 0, cF = -1;
+  for (var r = 0; r < 30 && hdr < 0; r++) for (var c = 0; c < 15; c++) { var h = sinTildesMin(d[cellId(r, c)] || ''); if (h === 'vence') { hdr = r; cV = c; } }
+  if (hdr < 0) return null;
+  for (var c2 = 0; c2 < 15; c2++) { var h2 = sinTildesMin(d[cellId(hdr, c2)] || ''); if (/^saldo/.test(h2)) cS = c2; if (h2 === 'factura') cF = c2; }
+  if (cS < 0) return null;
+  var out = [];
+  for (var r2 = hdr + 1; r2 < hdr + 5000; r2++) {
+    var cli = d[cellId(r2, cC)]; if (cli === undefined || cli === '') break;
+    var monto = parsearMontoBanco(computeValueEnHoja('CuentasPorCobrar', cellId(r2, cS))), v = parsearFechaBanco(computeValueEnHoja('CuentasPorCobrar', cellId(r2, cV)));
+    if (v === null) { var fd = fechaDe(String(d[cellId(r2, cV)] || '')); v = isNaN(fd.getTime()) ? null : fd.getTime(); }
+    if (monto && monto > 0) out.push({ fecha: v === null ? null : new Date(v), detalle: String(cli) + (cF >= 0 ? ' · factura ' + d[cellId(r2, cF)] : ''), monto: monto });
+  }
+  return out;
+}
+// Lo que se repite cada mes en Caja/Bancos (mismo texto y signo en al menos 2 de los últimos 3 meses), sin cobros a clientes ni pagos a proveedores
+function recurrentesDelDiario(lineas, ctas, hoy) {
+  var porAsiento = {};
+  lineas.forEach(function (l) { var k = l.num || ('f' + l.fila); (porAsiento[k] = porAsiento[k] || []).push(l); });
+  var desde = new Date(hoy.getFullYear(), hoy.getMonth() - 3, 1), grupos = {};
+  Object.keys(porAsiento).forEach(function (k) {
+    var ls = porAsiento[k];
+    if (ls.some(function (l) { return ctas.clientes[l.cuenta] || ctas.proveedores[l.cuenta]; })) return;
+    ls.forEach(function (l) {
+      if (!ctas.caja[l.cuenta] || !l.fecha || l.fecha < desde || l.fecha >= new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)) return;
+      var monto = r2c(l.debe - l.haber), p = patronMovBanco(l.desc) || patronMovBanco((ls.filter(function (x) { return x !== l; })[0] || {}).desc || '');
+      if (!monto || !p) return;
+      var g = grupos[p + (monto > 0 ? '+' : '-')] = grupos[p + (monto > 0 ? '+' : '-')] || { desc: l.desc, meses: {}, montos: [], dias: [] };
+      g.meses[claveMes(l.fecha)] = true; g.montos.push(monto); g.dias.push(l.fecha.getDate()); g.desc = l.desc;
+    });
+  });
+  return Object.keys(grupos).map(function (k) { return grupos[k]; }).filter(function (g) { return Object.keys(g.meses).length >= 2; }).map(function (g) {
+    var dias = g.dias.slice().sort(function (a, b) { return a - b; });
+    return { desc: g.desc, monto: r2c(g.montos.reduce(function (s, x) { return s + x; }, 0) / g.montos.length), dia: dias[Math.floor(dias.length / 2)], meses: Object.keys(g.meses).length };
+  });
+}
+function calcularFlujoProyectado(cfg) {
+  var hoy = cfg.hoy, semanas = cfg.semanas, fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + semanas * 7);
+  var lineas = lineasDiarioContable(), ctas = cuentasFlujo(), items = [];
+  var saldo = r2c(lineas.filter(function (l) { return ctas.caja[l.cuenta] && (!l.fecha || l.fecha <= hoy); }).reduce(function (s, l) { return s + l.debe - l.haber; }, 0));
+  function agregar(fecha, tipo, detalle, monto) {
+    if (!monto) return;
+    var f = !fecha || fecha < hoy ? (cfg.vencidas ? new Date(hoy) : null) : fecha;
+    if (!f || f >= fin) return;
+    items.push({ fecha: f, tipo: tipo, detalle: detalle + (fecha && fecha < hoy ? ' (vencida el ' + formatearFechaCR(fecha) + ')' : ''), monto: r2c(monto), semana: Math.floor((f - hoy) / (7 * 86400000)) + 1 });
+  }
+  var cxc = cobrosDeHojaCxC(), origenCobros = cxc ? 'hoja CuentasPorCobrar' : 'Clientes en el Diario';
+  if (!cxc) cxc = partidasAbiertasFlujo(lineas, ctas.clientes, true).map(function (p) { return { fecha: p.fecha ? new Date(p.fecha.getTime() + cfg.plazoCobro * 86400000) : null, detalle: p.desc || 'Factura por cobrar', monto: p.monto }; });
+  cxc.forEach(function (p) { agregar(p.fecha, 'Cobro', p.detalle, p.monto); });
+  partidasAbiertasFlujo(lineas, ctas.proveedores, false).forEach(function (p) { agregar(p.fecha ? new Date(p.fecha.getTime() + cfg.plazoPago * 86400000) : null, 'Pago', p.desc || 'Factura de proveedor', -p.monto); });
+  var rec = cfg.recurrentes ? recurrentesDelDiario(lineas, ctas, hoy) : [];
+  (cfg.facturasRecurrentes || []).forEach(function (p) { rec.push({ desc: 'Factura recurrente: ' + (p.nombre || p.receptorNombre || 'cliente'), monto: r2c(totalAproxRecurrente(p)), dia: p.dia || 1, factura: true }); });
+  rec.forEach(function (r) {
+    for (var m = 0; m <= Math.ceil(semanas / 4) + 1; m++) {
+      var ult = new Date(hoy.getFullYear(), hoy.getMonth() + m + 1, 0).getDate(), f = new Date(hoy.getFullYear(), hoy.getMonth() + m, Math.min(r.dia, ult));
+      if (f < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) continue;
+      // Este mes ya pasó si ya hay un movimiento igual en el Diario
+      if (m === 0 && !r.factura && f <= hoy) continue;
+      agregar(f, r.monto > 0 ? 'Entrada que se repite' : 'Salida que se repite', r.desc, r.monto);
+    }
+  });
+  items.sort(function (a, b) { return a.fecha - b.fecha; });
+  var filas = [], acum = saldo, negativa = null;
+  for (var s = 1; s <= semanas; s++) {
+    var ini = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + (s - 1) * 7), finS = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + s * 7 - 1);
+    var de = items.filter(function (x) { return x.semana === s; }), sum = function (t, signo) { return r2c(de.filter(function (x) { return (t ? x.tipo === t : !/^Cobro$|^Pago$/.test(x.tipo)) && (signo > 0 ? x.monto > 0 : x.monto < 0); }).reduce(function (a, x) { return a + Math.abs(x.monto); }, 0)); };
+    var fila = { semana: s, ini: ini, fin: finS, cobros: sum('Cobro', 1), pagos: sum('Pago', -1), otrasE: sum('', 1), otrasS: sum('', -1) };
+    fila.neto = r2c(fila.cobros - fila.pagos + fila.otrasE - fila.otrasS); acum = r2c(acum + fila.neto); fila.saldo = acum;
+    if (acum < 0 && !negativa) negativa = fila;
+    filas.push(fila);
+  }
+  return { saldoInicial: saldo, filas: filas, items: items, negativa: negativa, origenCobros: origenCobros, recurrentes: rec };
+}
+function escribirFlujoProyectado(R, cfg) {
+  var nombre = 'Flujo proyectado';
+  if (sheets.indexOf(nombre) === -1) nombre = crearHojaDestino(nombre);
+  activeSheet = nombre; sheetData[nombre] = {}; sheetFormats[nombre] = {}; sheetGraficos[nombre] = [];
+  var d = sheetData[nombre], f = sheetFormats[nombre], DIN = { type: 'number', decimals: 2, thousands: true };
+  d.A1 = '💧 FLUJO DE CAJA PROYECTADO — ' + cfg.semanas + ' semanas desde el ' + formatearFechaCR(cfg.hoy); f.A1 = { bold: true, fontSize: 14, bgColor: '#0e7490', fontColor: '#ffffff' };
+  d.A2 = 'Cobros: ' + R.origenCobros + ' (plazo ' + cfg.plazoCobro + ' días) · Pagos a proveedores: plazo ' + cfg.plazoPago + ' días · Cambiá los montos y el saldo se recalcula.'; f.A2 = { italic: true, fontColor: '#475569' };
+  d.A3 = 'Saldo inicial (Caja y Bancos)'; d.B3 = String(R.saldoInicial); f.A3 = { bold: true }; f.B3 = { bold: true, numFormat: DIN };
+  var enc = ['Semana', 'Desde', 'Hasta', 'Cobros', 'Pagos', 'Otras entradas', 'Otras salidas', 'Flujo neto', 'Saldo final', 'Aviso'];
+  enc.forEach(function (h, c) { d[cellId(4, c)] = h; f[cellId(4, c)] = { bold: true, bgColor: '#cffafe' }; });
+  R.filas.forEach(function (x, i) {
+    var r = 5 + i, n = r + 1;
+    d[cellId(r, 0)] = 'Semana ' + x.semana; d[cellId(r, 1)] = formatearFechaCR(x.ini); d[cellId(r, 2)] = formatearFechaCR(x.fin);
+    d[cellId(r, 3)] = String(x.cobros); d[cellId(r, 4)] = String(x.pagos); d[cellId(r, 5)] = String(x.otrasE); d[cellId(r, 6)] = String(x.otrasS);
+    d[cellId(r, 7)] = '=D' + n + '-E' + n + '+F' + n + '-G' + n; d[cellId(r, 8)] = '=' + (i ? 'I' + (n - 1) : '$B$3') + '+H' + n;
+    d[cellId(r, 9)] = '=SI(I' + n + '<0;"⚠ Saldo negativo";"")';
+    for (var c = 3; c <= 8; c++) f[cellId(r, c)] = { numFormat: DIN };
+    f[cellId(r, 9)] = { bold: true, fontColor: '#b91c1c' };
+    if (x.saldo < 0) f[cellId(r, 8)] = { numFormat: DIN, bold: true, fontColor: '#b91c1c', bgColor: '#fee2e2' };
+  });
+  var r0 = 5 + R.filas.length + 2;
+  d[cellId(r0, 0)] = 'DETALLE'; f[cellId(r0, 0)] = { bold: true };
+  ['Fecha', 'Tipo', 'Detalle', 'Monto', 'Semana'].forEach(function (h, c) { d[cellId(r0 + 1, c)] = h; f[cellId(r0 + 1, c)] = { bold: true, bgColor: '#e2e8f0' }; });
+  R.items.forEach(function (x, i) {
+    var r = r0 + 2 + i;
+    d[cellId(r, 0)] = formatearFechaCR(x.fecha); d[cellId(r, 1)] = x.tipo; d[cellId(r, 2)] = x.detalle; d[cellId(r, 3)] = String(x.monto); d[cellId(r, 4)] = String(x.semana);
+    f[cellId(r, 3)] = { numFormat: DIN, fontColor: x.monto < 0 ? '#b91c1c' : '#15803d' };
+  });
+  colWidths[nombre] = { 0: 110, 1: 120, 2: 260, 3: 120, 4: 110, 5: 120, 6: 120, 7: 120, 8: 130, 9: 150 };
+  if (ROWS < r0 + 3 + R.items.length) ROWS = r0 + 3 + R.items.length;
+  return nombre;
+}
+function abrirFlujoCajaProyectado() {
+  if (!asegurarSistemaContable()) return;
+  var op = opcionesLibro.flujoProyectado = opcionesLibro.flujoProyectado || { semanas: 12, plazoCobro: 30, plazoPago: 30, vencidas: true, recurrentes: true };
+  var html = '<div class="mcrNota">Proyecta semana a semana el saldo de Caja y Bancos con lo que tenés por cobrar y por pagar, más lo que se repite cada mes, y te avisa si se va a negativo.</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Semanas</label><select id="fpSem" class="mcrI">' + [4, 8, 12, 13, 26].map(function (n) { return '<option' + (n === op.semanas ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="mcrF">Días para cobrar (crédito)</label><input id="fpCob" type="number" class="mcrI" value="' + op.plazoCobro + '" min="0"></div>' +
+    '<div><label class="mcrF">Días para pagar a proveedores</label><input id="fpPag" type="number" class="mcrI" value="' + op.plazoPago + '" min="0"></div></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px"><input type="checkbox" id="fpVenc"' + (op.vencidas ? ' checked' : '') + '> Lo vencido se cobra/paga en la primera semana</label>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px"><input type="checkbox" id="fpRec"' + (op.recurrentes ? ' checked' : '') + '> Incluir lo que se repite cada mes en Bancos (alquiler, planilla, servicios…)</label>';
+  abrirPanel('💧 Flujo de caja proyectado', html, [{ texto: 'Cancelar' }, { texto: 'Proyectar', ok: true, accion: function () {
+    op.semanas = parseInt(document.getElementById('fpSem').value, 10); op.plazoCobro = Math.max(0, parseInt(document.getElementById('fpCob').value, 10) || 0); op.plazoPago = Math.max(0, parseInt(document.getElementById('fpPag').value, 10) || 0);
+    op.vencidas = document.getElementById('fpVenc').checked; op.recurrentes = document.getElementById('fpRec').checked;
+    var h = new Date(), cfg = Object.assign({ hoy: new Date(h.getFullYear(), h.getMonth(), h.getDate()), facturasRecurrentes: typeof facturasRecurrentes !== 'undefined' ? facturasRecurrentes : [] }, op);
+    var R = calcularFlujoProyectado(cfg);
+    snapshot();
+    escribirFlujoProyectado(R, cfg);
+    insertChart('line', 'Saldo proyectado por semana', R.filas.map(function (x) { return 'S' + x.semana; }), R.filas.map(function (x) { return x.saldo; }), null, null);
+    buildTable(); renderTabs(); autoSave();
+    var ult = R.filas[R.filas.length - 1];
+    document.getElementById('saveStatus').textContent = R.negativa ? '⚠ El saldo se va a negativo en la semana ' + R.negativa.semana + ' (del ' + formatearFechaCR(R.negativa.ini) + '): ₡' + fmtNum(R.negativa.saldo) : '💧 Flujo proyectado: saldo en ' + cfg.semanas + ' semanas ₡' + fmtNum(ult.saldo);
+    if (R.negativa) setTimeout(function () { abrirPanel('⚠ Saldo negativo a la vista', '<p>Con lo que tenés por cobrar y por pagar, el saldo de Caja y Bancos queda en <b class="mcrMal">₡' + fmtNum(R.negativa.saldo) + '</b> en la <b>semana ' + R.negativa.semana + '</b> (del ' + formatearFechaCR(R.negativa.ini) + ' al ' + formatearFechaCR(R.negativa.fin) + ').</p><div class="mcrNota">Revisá el detalle en la hoja “Flujo proyectado”: podés adelantar cobros, mover pagos o pedir financiamiento.</div>', [{ texto: 'Entendido', ok: true }]); }, 0);
+  } }]);
 }
 
 
@@ -94204,30 +94854,97 @@ function verHistoricoChangios(){
 }
 
 
-function balanceComparativo(mesActual,mesAnterior){
-  if(sheets.indexOf('Diario')<0)return[];
-  var diario=filasDeHoja('Diario'),saldos={act:{},ant:{}};
-  diario.slice(3).forEach(f=>{
-    var cod=f[2].trim(),fec=f[0].trim(),mov=toNum(f[5])-toNum(f[6]);
-    if(!cod)return;
-    if(fec.includes(mesActual)) saldos.act[cod]=(saldos.act[cod]||0)+mov;
-    if(fec.includes(mesAnterior)) saldos.ant[cod]=(saldos.ant[cod]||0)+mov;
+// ══ Balance comparativo: dos fechas de corte lado a lado ══
+// Situación financiera con los saldos a cada fecha y resultados del período que termina en
+// cada fecha (el mes o lo acumulado del año), con la variación en colones y en %.
+function balanceComparativo(corteA, corteB, periodo) {
+  var cat = catalogoContable(), movs = movimientosContables();
+  function inicio(c) { return periodo === 'anio' ? new Date(c.getFullYear(), 0, 1) : new Date(c.getFullYear(), c.getMonth(), 1); }
+  var finA = finDeDia(corteA), finB = finDeDia(corteB), iniA = inicio(corteA), iniB = inicio(corteB);
+  var balA = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha <= finA; }), balB = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha <= finB; });
+  var resA = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha >= iniA && m.fecha <= finA; }), resB = saldosPorCuenta(movs, function (m) { return m.fecha && m.fecha >= iniB && m.fecha <= finB; });
+  var codigos = {};
+  movs.forEach(function (m) { codigos[m.codigo] = true; });
+  var grupos = { Activo: [], Pasivo: [], Patrimonio: [], Ingreso: [], Costo: [], Gasto: [] }, sinCerrar = { a: 0, b: 0 };
+  Object.keys(codigos).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).forEach(function (k) {
+    var c = cat[k] || { codigo: k, nombre: '(no está en el Catálogo)', tipo: /^1/.test(k) ? 'Activo' : /^2/.test(k) ? 'Pasivo' : /^3/.test(k) ? 'Patrimonio' : /^4/.test(k) ? 'Ingreso' : 'Gasto' };
+    var t = tipoNormal(c.tipo); if (!grupos[t]) return;
+    var esBal = t === 'Activo' || t === 'Pasivo' || t === 'Patrimonio';
+    var a = r2c(saldoNatural((esBal ? balA : resA)[k], c)), b = r2c(saldoNatural((esBal ? balB : resB)[k], c));
+    if (!a && !b) return;
+    grupos[t].push({ codigo: k, nombre: c.nombre, a: a, b: b });
+    // Ingresos, costos y gastos todavía sin cerrar contra el patrimonio, a cada fecha
+    if (!esBal) { var sgn = t === 'Ingreso' ? 1 : -1; sinCerrar.a += sgn * saldoNatural(balA[k], c); sinCerrar.b += sgn * saldoNatural(balB[k], c); }
   });
-  var filas=[['Cuenta','Mes Actual','Mes Anterior','Variación','%']];
-  Object.keys(saldos.act).forEach(cod=>{
-    var act=saldos.act[cod]||0,ant=saldos.ant[cod]||0,var_=act-ant,pct=ant!==0?Math.round((var_/Math.abs(ant))*100):0;
-    filas.push([cod,String(Math.round(act*100)/100),String(Math.round(ant*100)/100),String(Math.round(var_*100)/100),String(pct)+'%']);
-  });
-  return filas;
+  if (r2c(sinCerrar.a) || r2c(sinCerrar.b)) grupos.Patrimonio.push({ codigo: '', nombre: 'Resultados acumulados sin cerrar', a: r2c(sinCerrar.a), b: r2c(sinCerrar.b) });
+  return grupos;
 }
-function abrirBalanceComparativo(){
-  var hoy=new Date(),mes=hoy.getMonth()+1,año=hoy.getFullYear();
-  var mesAct=año+'-'+String(mes).padStart(2,'0');
-  var mesAnt=año+'-'+String(mes-1).padStart(2,'0');
-  var filas=balanceComparativo(mesAct,mesAnt);
-  snapshot();
-  var r=escribirTablaEnHojaNueva(filas);
-  document.getElementById('saveStatus').textContent='📊 Balance comparativo creado: '+r.filas+' cuentas';
+function escribirBalanceComparativo(G, corteA, corteB, periodo) {
+  var nombre = crearHojaDestino('Comparativo');
+  activeSheet = nombre;
+  var d = sheetData[nombre], f = sheetFormats[nombre], DIN = { type: 'number', decimals: 2, thousands: true }, PCT = { type: 'percent', decimals: 1 };
+  var tA = formatearFechaCR(corteA), tB = formatearFechaCR(corteB);
+  d.A1 = '📊 BALANCE COMPARATIVO — ' + tA + ' contra ' + tB; f.A1 = { bold: true, fontSize: 14, bgColor: '#1e3a8a', fontColor: '#ffffff' };
+  d.A2 = 'Situación financiera: saldos a cada fecha. Resultados: ' + (periodo === 'anio' ? 'acumulado del año' : 'del mes') + ' que termina en cada fecha.'; f.A2 = { italic: true, fontColor: '#475569' };
+  var r = 3, totales = {};
+  function enc(titulo) {
+    d[cellId(r, 0)] = titulo; f[cellId(r, 0)] = { bold: true, bgColor: '#dbeafe' };
+    ['Cuenta', tA, tB, 'Variación', '%'].forEach(function (h, c) { d[cellId(r, c + 1)] = h; f[cellId(r, c + 1)] = { bold: true, bgColor: '#dbeafe' }; });
+    r++;
+  }
+  function fila(et, a, b, negrita) {
+    var n = r + 1;
+    d[cellId(r, 0)] = et.codigo || ''; d[cellId(r, 1)] = et.nombre || '';
+    d[cellId(r, 2)] = a; d[cellId(r, 3)] = b; d[cellId(r, 4)] = '=C' + n + '-D' + n; d[cellId(r, 5)] = '=SI(D' + n + '=0;"";E' + n + '/ABS(D' + n + '))';
+    for (var c = 2; c <= 4; c++) f[cellId(r, c)] = Object.assign({ numFormat: DIN }, negrita ? { bold: true } : {});
+    f[cellId(r, 5)] = Object.assign({ numFormat: PCT }, negrita ? { bold: true } : {});
+    if (negrita) { f[cellId(r, 0)] = { bold: true }; f[cellId(r, 1)] = { bold: true }; }
+    r++; return n;
+  }
+  function seccion(titulo, tipos) {
+    enc(titulo);
+    tipos.forEach(function (t) {
+      var ini = r + 1;
+      G[t].forEach(function (x) { fila(x, String(x.a), String(x.b)); });
+      var fin = r;
+      totales[t] = fila({ nombre: 'Total ' + t.toLowerCase() + (t === 'Ingreso' || t === 'Costo' || t === 'Gasto' ? 's' : t === 'Patrimonio' ? '' : 's') }, fin >= ini ? '=SUMA(C' + ini + ':C' + fin + ')' : '0', fin >= ini ? '=SUMA(D' + ini + ':D' + fin + ')' : '0', true);
+    });
+    r++;
+  }
+  seccion('SITUACIÓN FINANCIERA', ['Activo', 'Pasivo', 'Patrimonio']);
+  r--; var cuadre = fila({ nombre: 'Activo − Pasivo − Patrimonio (debe dar 0)' }, '=C' + totales.Activo + '-C' + totales.Pasivo + '-C' + totales.Patrimonio, '=D' + totales.Activo + '-D' + totales.Pasivo + '-D' + totales.Patrimonio, false);
+  f[cellId(cuadre - 1, 1)] = { italic: true, fontColor: '#475569' }; d[cellId(cuadre - 1, 5)] = ''; r++;
+  seccion('RESULTADOS', ['Ingreso', 'Costo', 'Gasto']);
+  var u = fila({ nombre: 'UTILIDAD (PÉRDIDA) DEL PERÍODO' }, '=C' + totales.Ingreso + '-C' + totales.Costo + '-C' + totales.Gasto, '=D' + totales.Ingreso + '-D' + totales.Costo + '-D' + totales.Gasto, true);
+  f[cellId(u - 1, 1)] = { bold: true, bgColor: '#fef3c7' };
+  colWidths[nombre] = { 0: 90, 1: 260, 2: 130, 3: 130, 4: 130, 5: 80 };
+  if (ROWS < r + 2) ROWS = r + 2;
+  return nombre;
+}
+function abrirBalanceComparativo() {
+  if (!requiereLibros()) return;
+  var hoy = new Date(), finMesAnt = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+  var iso = function (x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  var html = '<div class="mcrNota">Compara la situación financiera y los resultados a dos fechas de corte, con la variación en colones y en porcentaje.</div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Corte actual</label><input id="bcA" type="date" class="mcrI" value="' + iso(finMesAnt) + '"></div>' +
+    '<div><label class="mcrF">Comparar con</label><select id="bcModo" class="mcrI"><option value="mes">El mes anterior</option><option value="anio">El mismo mes del año anterior</option><option value="cierre">El cierre del año anterior</option><option value="otra">Otra fecha…</option></select></div></div>' +
+    '<div id="bcOtraW" style="display:none"><label class="mcrF">Otra fecha</label><input id="bcB" type="date" class="mcrI"></div>' +
+    '<label class="mcrF">Resultados</label><select id="bcPer" class="mcrI"><option value="mes">Del mes de cada fecha</option><option value="anio">Acumulado del año a cada fecha</option></select>';
+  abrirPanel('📊 Balance comparativo', html, [{ texto: 'Cancelar' }, { texto: 'Generar', ok: true, accion: function () {
+    var a = fechaDe(document.getElementById('bcA').value), modo = document.getElementById('bcModo').value, b;
+    if (isNaN(a.getTime())) { alert('Revisá la fecha de corte.'); return false; }
+    if (modo === 'mes') b = new Date(a.getFullYear(), a.getMonth(), 0);
+    else if (modo === 'anio') b = new Date(a.getFullYear() - 1, a.getMonth() + 1, 0);
+    else if (modo === 'cierre') b = new Date(a.getFullYear() - 1, 11, 31);
+    else { b = fechaDe(document.getElementById('bcB').value); if (isNaN(b.getTime())) { alert('Elegí la otra fecha.'); return false; } }
+    var per = document.getElementById('bcPer').value;
+    snapshot();
+    var G = balanceComparativo(a, b, per), hoja = escribirBalanceComparativo(G, a, b, per);
+    buildTable(); renderTabs(); autoSave();
+    var n = Object.keys(G).reduce(function (s, k) { return s + G[k].length; }, 0);
+    document.getElementById('saveStatus').textContent = '📊 Balance comparativo en la hoja "' + hoja + '": ' + n + ' cuentas';
+  } }]);
+  document.getElementById('bcModo').addEventListener('change', function () { document.getElementById('bcOtraW').style.display = this.value === 'otra' ? '' : 'none'; });
 }
 
 if(document.getElementById("btnHistorico"))document.getElementById("btnHistorico").addEventListener("click",verHistoricoChangios);
