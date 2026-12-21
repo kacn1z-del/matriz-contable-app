@@ -67053,7 +67053,7 @@ function programarRepublicar() {
 // Guarda con el libro quién cambió qué en el Diario (asientos agregados, líneas editadas o borradas)
 // y los cierres y reaperturas de meses con su motivo. Funciona sin sesión y sin internet:
 // compara el Diario con la última foto cada vez que se guarda.
-var bitacoraSombra = null, bitacoraDueno = null, bitacoraTimer = null;
+var bitacoraSombra = null, bitacoraDueno = null;
 // (la D es el nombre de la cuenta, que se calcula solo)
 var BITACORA_NOMBRES = { A: 'fecha', B: 'asiento', C: 'cuenta', E: 'descripción', F: 'debe', G: 'haber' };
 function bitacoraLista() { opcionesLibro.bitacora = opcionesLibro.bitacora || []; return opcionesLibro.bitacora; }
@@ -67074,7 +67074,6 @@ function bitacoraRemoto(h, k, campo) { if (h !== 'Diario' || campo !== 'sheetDat
 function textoMontoBitacora(v) { var n = parseFloat(v); return isNaN(n) ? v : fmtNum(n); }
 // Compara el Diario con la foto y anota lo que cambió, agrupado por asiento
 function revisarBitacoraDiario() {
-  if (bitacoraTimer) { clearTimeout(bitacoraTimer); bitacoraTimer = null; }
   if (bitacoraDueno !== opcionesLibro || !bitacoraSombra) { bitacoraSincronizar(); return 0; }
   if (sheets.indexOf('Diario') < 0) return 0;
   var ahora = fotoDiarioBitacora(), antes = bitacoraSombra, filas = {};
@@ -67105,14 +67104,21 @@ function revisarBitacoraDiario() {
     var base = (g.fecha ? g.fecha + ' · ' : '') + (g.desc ? g.desc + ' · ' : '');
     if (g.tipo === 'asiento') bitacoraAgregar({ tipo: 'asiento', asiento: g.asiento, filas: rango, detalle: 'Asiento agregado · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
     else if (g.tipo === 'borrado') bitacoraAgregar({ tipo: 'borrado', asiento: g.asiento, filas: rango, detalle: 'Líneas borradas · ' + base + g.filas.length + ' línea(s) · ₡' + fmtNum(r2c(Math.max(g.debe, g.haber))) });
-    else bitacoraAgregar({ tipo: 'edicion', asiento: g.asiento, filas: rango, detalle: g.cambios.join('; ') });
+    else {
+      // Ediciones seguidas del mismo asiento (misma persona, menos de 2 minutos) van en una sola entrada
+      var L = bitacoraLista(), u = L[L.length - 1], f1 = g.filas[0], f2 = g.filas[g.filas.length - 1];
+      if (u && u.tipo === 'edicion' && u.asiento && u.asiento === g.asiento && u.quien === bitacoraQuien() && Date.now() - new Date(u.t).getTime() < 120000 && u.f1) {
+        u.f1 = Math.min(u.f1, f1); u.f2 = Math.max(u.f2, f2); u.filas = u.f1 === u.f2 ? 'fila ' + u.f1 : 'filas ' + u.f1 + ' a ' + u.f2;
+        u.detalle += '; ' + g.cambios.join('; '); u.t = new Date().toISOString();
+      } else bitacoraAgregar({ tipo: 'edicion', asiento: g.asiento, filas: rango, f1: f1, f2: f2, detalle: g.cambios.join('; ') });
+    }
   });
   return grupos.length;
 }
-function programarBitacora() { if (bitacoraTimer) return; bitacoraTimer = setTimeout(function () { bitacoraTimer = null; try { if (revisarBitacoraDiario()) autoSave(); } catch (e) {} }, 400); }
+// Se anota en el mismo guardado (antes de guardar), así queda con el libro sin otro guardado aparte
 (function () {
   var orig = autoSave;
-  autoSave = function () { try { if (!applyingRemote && sheets.indexOf('Diario') >= 0) programarBitacora(); } catch (e) {} return orig.apply(this, arguments); };
+  autoSave = function () { try { if (!applyingRemote && sheets.indexOf('Diario') >= 0) revisarBitacoraDiario(); } catch (e) {} return orig.apply(this, arguments); };
 })();
 setTimeout(function () { try { bitacoraSincronizar(); } catch (e) {} }, 0);
 var BITACORA_TIPOS = { asiento: '➕ Asiento', edicion: '✏️ Edición', borrado: '🗑 Borrado', cambios: '↕ Cambios en bloque', cierre: '🔒 Cierre de mes', reapertura: '🔓 Reapertura de mes' };
