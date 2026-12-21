@@ -4,7 +4,8 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@dojocoding/hacienda-sdk": "latest",
+    "@dojocoding/hacienda-sdk": "0.16.3",
+    "node-forge": "^1.4.5",
     "pg": "^8.23.1",
     "mysql2": "^3.26.1",
     "mssql": "^12.8.4"
