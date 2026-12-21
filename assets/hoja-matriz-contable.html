@@ -3167,7 +3167,7 @@ html.modoFormulario body > :not(#formPublico) { display: none !important; }
         <button id="btnBusqueda" title="Busca movimientos por fecha, cuenta, monto o descripción">🔍 Búsqueda</button>
         <button id="btnXmlHacienda" title="Importa facturas electrónicas XML de Hacienda">📄 Importar XML</button>
         <button id="btnAlertas" title="Revisa vencimientos: IVA, Renta, CxC vencidas">⏰ Alertas</button>
-        <button id="btnActivosFijos" title="Tabla de activos fijos con cálculo automático de depreciación en línea recta">🏗 Activos fijos (depreciación)</button>
+        <button id="btnActivosFijos" title="Registro de activos fijos (valor residual, vida útil) y asiento mensual de depreciación en el Diario">🏗 Activos fijos (depreciación)</button>
         <button id="btnPlanillas" title="Planilla con cargas sociales 2026 (trabajador 10,83%, patrono 26,83%), impuesto al salario, aguinaldo y asientos contables automáticos">📊 Planillas CR (CCSS)</button>
         <button id="btnCierreMes" title="Checklist guiado para cerrar el mes: IVA, depreciación, conciliación, balanza, y sellado final">📅 Cierre de mes</button>
         <button id="btnConciliar" title="Cargá el estado de cuenta del banco (CSV o Excel; BN, BCR, BAC u otro) y compará con tu Diario: marca lo que coincide y lo que falta">🏦 Conciliación bancaria</button>
@@ -35707,45 +35707,131 @@ document.getElementById('btnPlanillas').addEventListener('click', abrirPlanillas
 // ══════════════════════════════════════════════
 // DEPRECIACIÓN DE ACTIVOS (línea recta)
 // ══════════════════════════════════════════════
+// ══ Activos fijos: registro y asiento mensual de depreciación (línea recta) ══
+// Hoja "Activos": cada activo con su valor, fecha, vida útil y valor residual. La
+// depreciación empieza el mes de compra (o el siguiente, si se elige) y para al
+// terminar la vida útil; el último mes se ajusta para llegar justo al valor residual.
+var ACTIVOS_ENC = ['Activo', 'Cuenta del activo', 'Valor de compra', 'Fecha de compra', 'Vida útil (años)', 'Valor residual', 'Depreciación mensual', 'Meses depreciados (a hoy)', 'Depreciación acumulada', 'Valor en libros', 'Estado'];
 function crearActivosFijos() {
   var sh = 'Activos';
-  if (sheets.indexOf(sh) < 0) { sheets.push(sh); sheetData[sh] = {}; sheetFormats[sh] = {}; }
+  if (sheets.indexOf(sh) < 0) { sheets.push(sh); sheetData[sh] = {}; sheetFormats[sh] = {}; sheetNotes[sh] = {}; sheetAttachments[sh] = {}; }
   activeSheet = sh;
-  var d = sheetData[sh], f = sheetFormats[sh];
-  var enca = ['Activo', 'Valor compra', 'Fecha compra', 'Vida útil (años)', 'Depreciación mensual', 'Depreciación acumulada', 'Valor en libros'];
-  enca.forEach(function (h, c) { d[cellId(0, c)] = h; f[cellId(0, c)] = { bold: true, bgColor: '#bfdbfe' }; });
-  var ejemplos = [['Computadora', '2500000', '01/01/2026', '4', '', '', ''], ['Vehículo', '15000000', '15/01/2026', '5', '', '', ''], ['Muebles', '1200000', '01/02/2026', '10', '', '', '']];
-  ejemplos.forEach(function (row, r) {
-    row.forEach(function (v, c) {
-      var cid = cellId(r + 1, c);
-      d[cid] = v;
-      if (c >= 1 && c <= 6) f[cid] = Object.assign({}, f[cid], { numFormat: { type: 'number', decimals: c === 4 ? 2 : 0, thousands: true } });
-    });
-    var r2 = r + 2;
-    d[cellId(r + 1, 4)] = '=SI(B' + r2 + '="";"";REDONDEAR(B' + r2 + '/(D' + r2 + '*12);2))';
-    d[cellId(r + 1, 5)] = '=SI(B' + r2 + '="";"";REDONDEAR((DIAS(HOY();FECHAVALOR(C' + r2 + '))/365)*(B' + r2 + '/D' + r2 + ');0))';
-    d[cellId(r + 1, 6)] = '=SI(B' + r2 + '="";"";B' + r2 + '-F' + r2 + ')';
-  });
-  for (var r = 4; r < 25; r++) {
-    var r2 = r + 1;
-    d[cellId(r, 4)] = '=SI(B' + r2 + '="";"";REDONDEAR(B' + r2 + '/(D' + r2 + '*12);2))';
-    d[cellId(r, 5)] = '=SI(B' + r2 + '="";"";REDONDEAR((DIAS(HOY();FECHAVALOR(C' + r2 + '))/365)*(B' + r2 + '/D' + r2 + ');0))';
-    d[cellId(r, 6)] = '=SI(B' + r2 + '="";"";B' + r2 + '-F' + r2 + ')';
+  var d = sheetData[sh], f = sheetFormats[sh], dinero = { type: 'number', decimals: 2, thousands: true };
+  ACTIVOS_ENC.forEach(function (h, c) { d[cellId(0, c)] = h; f[cellId(0, c)] = { bold: true, bgColor: '#bfdbfe' }; });
+  for (var r = 1; r <= 60; r++) {
+    var n = r + 1;
+    d[cellId(r, 6)] = '=SI(C' + n + '="";"";REDONDEAR((C' + n + '-N(F' + n + '))/(E' + n + '*12);2))';
+    d[cellId(r, 7)] = '=SI(C' + n + '="";"";MIN(MAX((AÑO(HOY())-AÑO(D' + n + '))*12+MES(HOY())-MES(D' + n + ')+1;0);E' + n + '*12))';
+    d[cellId(r, 8)] = '=SI(C' + n + '="";"";REDONDEAR((C' + n + '-N(F' + n + '))*H' + n + '/(E' + n + '*12);2))';
+    d[cellId(r, 9)] = '=SI(C' + n + '="";"";C' + n + '-I' + n + ')';
+    d[cellId(r, 10)] = '=SI(C' + n + '="";"";SI(H' + n + '>=E' + n + '*12;"Totalmente depreciado";"En uso"))';
+    [2, 5, 6, 8, 9].forEach(function (c) { f[cellId(r, c)] = { numFormat: dinero }; });
   }
-  colWidths[sh] = { 0: 200, 1: 120, 2: 110, 3: 110, 4: 140, 5: 160, 6: 140 };
-  buildTable(); autoSave();
+  colWidths[sh] = { 0: 200, 1: 110, 2: 120, 3: 110, 4: 100, 5: 110, 6: 130, 7: 130, 8: 150, 9: 130, 10: 150 };
+  buildTable(); renderTabs(); autoSave();
   return sh;
 }
+// Lee la hoja Activos por los encabezados (también la tabla vieja de 7 columnas)
+function leerActivosFijos() {
+  if (sheets.indexOf('Activos') < 0) return [];
+  var d = sheetData.Activos || {}, col = {}, out = [];
+  for (var c = 0; c < 20; c++) {
+    var h = sinTildesMin(d[cellId(0, c)] || '');
+    if (!h) continue;
+    if (col.nombre === undefined && /^activo|descripci/.test(h)) col.nombre = c;
+    else if (col.cuenta === undefined && /cuenta/.test(h)) col.cuenta = c;
+    else if (col.costo === undefined && /valor (de )?compra|costo|valor original/.test(h)) col.costo = c;
+    else if (col.fecha === undefined && /fecha/.test(h)) col.fecha = c;
+    else if (col.vida === undefined && /vida/.test(h)) col.vida = c;
+    else if (col.residual === undefined && /residual|rescate|salvamento/.test(h)) col.residual = c;
+  }
+  if (col.costo === undefined || col.fecha === undefined || col.vida === undefined) return [];
+  for (var r = 1; r < 2000; r++) {
+    var nombre = String(d[cellId(r, col.nombre === undefined ? 0 : col.nombre)] || '').trim();
+    var costo = parsearMontoBanco(computeValueEnHoja('Activos', cellId(r, col.costo)));
+    if (!nombre && costo === null) { if (r > 80) break; continue; }
+    if (costo === null || costo <= 0 || /^\(baja\)/i.test(nombre)) continue;
+    var fv = computeValueEnHoja('Activos', cellId(r, col.fecha)), ts = parsearFechaBanco(fv);
+    if (ts === null) { var fd = fechaDe(String(fv)); ts = isNaN(fd.getTime()) ? null : fd.getTime(); }
+    var vida = parseFloat(limpiaNum(computeValueEnHoja('Activos', cellId(r, col.vida))));
+    if (ts === null || !(vida > 0)) continue;
+    var residual = col.residual === undefined ? 0 : (parsearMontoBanco(computeValueEnHoja('Activos', cellId(r, col.residual))) || 0);
+    out.push({ fila: r + 1, nombre: nombre || 'Activo fila ' + (r + 1), cuenta: col.cuenta === undefined ? '' : String(d[cellId(r, col.cuenta)] || '').trim(), costo: costo, residual: Math.min(residual, costo), vida: vida, compra: new Date(ts) });
+  }
+  return out;
+}
+function mesesEntre(a, b) { return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); }
+// Depreciación de un activo en un mes ("aaaa-mm"); desdeSiguiente: empieza el mes después de la compra
+function depreciacionDelMes(a, clave, desdeSiguiente) {
+  var p = clave.split('-'), mes = new Date(+p[0], +p[1] - 1, 1), ini = new Date(a.compra.getFullYear(), a.compra.getMonth() + (desdeSiguiente ? 1 : 0), 1);
+  var k = mesesEntre(ini, mes) + 1, N = Math.round(a.vida * 12), base = a.costo - a.residual;
+  if (k < 1 || k > N || base <= 0) return 0;
+  return r2c(r2c(base * k / N) - r2c(base * (k - 1) / N));
+}
+function finDeMesTexto(clave) { var p = clave.split('-'); return formatearFechaCR(new Date(+p[0], +p[1], 0)); }
 function abrirActivosFijos() {
-  if (sheets.indexOf('Diario') < 0) { alert('Necesito la hoja Diario primero.'); return; }
-  var html = '<div class="mcrNota">Tabla de activos fijos con depreciación en línea recta. Los valores se recalculan diarios.</div>' +
-    '<div class="mcrFila"><div><label class="mcrF">Cuenta gasto (Ej: 5.2.04)</label><input id="afCta" class="mcrI" value="5.2.04"></div>' +
-    '<div><label class="mcrF">Cuenta activo (Ej: 1.2.01)</label><input id="afAct" class="mcrI" value="1.2.01"></div></div>' +
-    '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px;"><input type="checkbox" id="afAcum" checked> Usar cuenta de depreciación acumulada (Ej: 1.2.02)</label>' +
-    '<div class="mcrNota">1) Completa la tabla de activos. 2) Los cálculos son automáticos.</div><label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px;"><input type="checkbox" id="afAsientos"> Generar asiento de depreciación mensual</label><label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:14px;"><input type="checkbox" id="afRevalua"> Permitir revaluación de activos</label>';
-  abrirPanel('🏗 Activos fijos', html, [{ texto: 'Cancelar' }, { texto: 'Crear tabla', ok: true, accion: function () {
-    snapshot(); crearActivosFijos(); document.getElementById('saveStatus').textContent = '🏗 Tabla de activos creada';
-  } }]);
+  if (!asegurarSistemaContable()) return;
+  var activos = leerActivosFijos();
+  if (sheets.indexOf('Activos') < 0 || !activos.length) {
+    var hay = sheets.indexOf('Activos') >= 0;
+    abrirPanel('🏗 Activos fijos', '<div class="mcrNota">' + (hay ? 'La hoja <b>Activos</b> todavía no tiene activos con valor, fecha de compra y vida útil.' : 'Se crea la hoja <b>Activos</b>: escribís cada activo con su valor de compra, fecha, vida útil y valor residual, y la hoja calcula la depreciación mensual, la acumulada y el valor en libros.') +
+      '</div><div class="mcrNota">Después volvés a este botón para registrar el asiento de depreciación de cada mes en el Diario.</div>', [{ texto: 'Cerrar' }, { texto: hay ? 'Ir a la hoja Activos' : 'Crear la hoja Activos', ok: true, accion: function () {
+        if (!hay) { snapshot(); crearActivosFijos(); document.getElementById('saveStatus').textContent = '🏗 Hoja Activos creada: escribí tus activos'; }
+        else { activeSheet = 'Activos'; buildTable(); renderTabs(); }
+      } }]);
+    return;
+  }
+  var cat = catalogoContable(), op = opcionesLibro.activosFijos = opcionesLibro.activosFijos || {};
+  var ctaGasto = op.gasto || (cat['5.2.04'] ? '5.2.04' : ''), ctaAcum = op.acumulada || (cat['1.2.02'] ? '1.2.02' : '');
+  var opts = function (sel, filtro) { return Object.keys(cat).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).filter(function (k) { return filtro(cat[k]); }).map(function (k) { return '<option value="' + escHtml(k) + '"' + (k === sel ? ' selected' : '') + '>' + escHtml(k + ' — ' + cat[k].nombre) + '</option>'; }).join(''); };
+  var hoy = new Date(), meses = '', previo = claveMes(new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1));
+  for (var i = -1; i < 36; i++) { var fm = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1), k = claveMes(fm); meses += '<option value="' + k + '"' + (k === previo ? ' selected' : '') + '>' + MESES_ES[fm.getMonth()] + ' ' + fm.getFullYear() + '</option>'; }
+  var html = '<div class="mcrFila"><div><label class="mcrF">Mes</label><select id="afMes" class="mcrI">' + meses + '</select></div>' +
+    '<div><label class="mcrF">Empieza a depreciarse</label><select id="afInicio" class="mcrI"><option value="">El mes de compra</option><option value="1"' + (op.desdeSiguiente ? ' selected' : '') + '>El mes siguiente</option></select></div></div>' +
+    '<div class="mcrFila"><div><label class="mcrF">Gasto por depreciación</label><select id="afGasto" class="mcrI">' + opts(ctaGasto, function (c) { var t = tipoNormal(c.tipo); return t === 'Gasto' || t === 'Costo'; }) + '</select></div>' +
+    '<div><label class="mcrF">Depreciación acumulada</label><select id="afAcum" class="mcrI">' + opts(ctaAcum, function (c) { return tipoNormal(c.tipo) === 'Activo'; }) + '</select></div></div>' +
+    '<div id="afDetalle"></div><label id="afPendWrap" style="display:none;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="afPend" checked> <span id="afPendTxt"></span></label>';
+  abrirPanel('🏗 Depreciación de activos fijos', html, [{ texto: 'Cerrar' }, { texto: 'Ir a la hoja Activos', accion: function () { activeSheet = 'Activos'; buildTable(); renderTabs(); } }, { texto: 'Registrar asiento', ok: true, accion: registrar }]);
+  function estado() {
+    var mes = document.getElementById('afMes').value, sig = !!document.getElementById('afInicio').value, origenes = origenesEnDiario();
+    var detalle = activos.map(function (a) { return { a: a, monto: depreciacionDelMes(a, mes, sig) }; });
+    var total = r2c(detalle.reduce(function (s, x) { return s + x.monto; }, 0));
+    // Meses anteriores con depreciación y sin asiento
+    var ini = activos.reduce(function (m, a) { return !m || a.compra < m ? a.compra : m; }, null), pend = [];
+    var p = mes.split('-'), fin = new Date(+p[0], +p[1] - 1, 1);
+    for (var f = new Date(ini.getFullYear(), ini.getMonth(), 1); f < fin; f = new Date(f.getFullYear(), f.getMonth() + 1, 1)) {
+      var k = claveMes(f); if (origenes['depreciacion-' + k]) continue;
+      var t = r2c(activos.reduce(function (s, a) { return s + depreciacionDelMes(a, k, sig); }, 0)); if (t > 0) pend.push({ mes: k, total: t });
+    }
+    return { mes: mes, sig: sig, detalle: detalle, total: total, ya: !!origenes['depreciacion-' + mes], pend: pend };
+  }
+  function pintar() {
+    var E = estado();
+    document.getElementById('afDetalle').innerHTML = '<div class="pqVista" style="max-height:240px"><table><thead><tr><th>Activo</th><th>Valor</th><th>Vida</th><th>Este mes</th></tr></thead><tbody>' +
+      E.detalle.map(function (x) { return '<tr><td>' + escHtml(x.a.nombre) + '</td><td class="n">' + fmtNum(x.a.costo) + '</td><td>' + x.a.vida + ' años</td><td class="n">' + (x.monto ? fmtNum(x.monto) : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="mcrNota" id="afTotal">' + (E.ya ? '✅ El asiento de depreciación de este mes ya está en el Diario.' : 'Depreciación del mes: <b>₡' + fmtNum(E.total) + '</b> · Debe ' + escHtml(document.getElementById('afGasto').value) + ' / Haber ' + escHtml(document.getElementById('afAcum').value) + ' al ' + finDeMesTexto(E.mes)) + '</div>';
+    var w = document.getElementById('afPendWrap');
+    w.style.display = E.pend.length ? 'flex' : 'none';
+    document.getElementById('afPendTxt').textContent = 'Registrar también ' + E.pend.length + ' mes(es) anterior(es) sin asiento (₡' + fmtNum(r2c(E.pend.reduce(function (s, x) { return s + x.total; }, 0))) + ')';
+  }
+  function registrar() {
+    var E = estado(), gasto = document.getElementById('afGasto').value, acum = document.getElementById('afAcum').value;
+    if (!gasto || !acum) { alert('Elegí la cuenta de gasto y la de depreciación acumulada.'); return false; }
+    op.gasto = gasto; op.acumulada = acum; op.desdeSiguiente = E.sig;
+    var lista = (document.getElementById('afPend').checked ? E.pend : []).concat(E.ya || !E.total ? [] : [{ mes: E.mes, total: E.total }]);
+    if (!lista.length) { alert(E.ya ? 'El asiento de este mes ya está registrado.' : 'Este mes no hay depreciación que registrar.'); return false; }
+    snapshot();
+    var n = 0, fallo = [], antes = escribirAsientoEnDiario.cerrado || 0;
+    lista.forEach(function (x) {
+      if (escribirAsientoEnDiario(finDeMesTexto(x.mes), 'Depreciación de activos fijos — ' + x.mes, [{ codigo: gasto, debe: x.total, haber: 0 }, { codigo: acum, debe: 0, haber: x.total }], 'depreciacion-' + x.mes)) n++;
+      else fallo.push(x.mes);
+    });
+    var cerrados = (escribirAsientoEnDiario.cerrado || 0) - antes;
+    activeSheet = 'Diario'; buildTable(); renderTabs(); autoSave();
+    document.getElementById('saveStatus').textContent = '🏗 ' + n + ' asiento(s) de depreciación registrados' + (fallo.length ? ' · ⚠ no se pudo: ' + fallo.join(', ') + (cerrados ? ' (mes cerrado)' : '') : '');
+  }
+  ['afMes', 'afInicio', 'afGasto', 'afAcum'].forEach(function (id) { document.getElementById(id).addEventListener('change', pintar); });
+  pintar();
 }
 
 // ══════════════════════════════════════════════
@@ -94169,7 +94255,6 @@ setInterval(autoSave, 20000);
 function validarCierre() { var e=[]; if(sheets.indexOf('Diario')<0)e.push('Falta Diario'); else{var d=filasDeHoja('Diario'),db=0,hb=0; d.slice(3).forEach(f=>{db+=toNum(f[5]);hb+=toNum(f[6]);}); if(Math.abs(db-hb)>0.01)e.push('Debe≠Haber en Diario');} return e; }
 function generarBalanza() { if(sheets.indexOf('Diario')<0)return; var d=filasDeHoja('Diario'),s={}; d.slice(3).forEach(f=>{var c=f[2].trim(); if(!c)return; var m=toNum(f[5])-toNum(f[6]); s[c]=(s[c]||0)+m;}); var filas=[['Código','Cuenta','Debe','Haber']]; Object.keys(s).sort().forEach(c=>{var sa=s[c]; filas.push([c,c,sa>0?sa:0,sa<0?-sa:0]);}); var r=escribirTablaEnHojaNueva(filas); return r; }
 function liquidarEmpleado(emp,sueldo,meses) { var a=Math.round(sueldo*Math.max(0,meses)*100/1200),p=Math.round(sueldo*30/360),c=Math.round(sueldo*meses*100/1200); return{aguinaldo:a,preaviso:p,cesantia:c,total:a+p+c}; }
-function generarAsientoDepreciacion(mes) { if(sheets.indexOf('Activos')<0||sheets.indexOf('Diario')<0)return; var a=filasDeHoja('Activos'),td=0; a.slice(1).forEach(f=>{td+=toNum(f[4]);}); if(!td)return; activeSheet='Diario'; var d=sheetData.Diario,pf=Object.keys(d).map(k=>{var m=/_(\d+)$/.exec(k); return m?parseInt(m[1]):0;}).reduce((a,b)=>Math.max(a,b),3)+1; d[cellId(pf,0)]=new Date().toLocaleDateString('es-CR'); d[cellId(pf,1)]='DEPRE-'+mes; d[cellId(pf,2)]='5.2.04'; d[cellId(pf,5)]=td; d[cellId(pf+1,2)]='1.2.02'; d[cellId(pf+1,6)]=td; buildTable(); }
 function darBajaActivo(row) { if(sheets.indexOf('Activos')<0)return; activeSheet='Activos'; var d=sheetData.Activos; d[cellId(row,0)]='(BAJA) '+(d[cellId(row,0)]||''); (sheetFormats.Activos=sheetFormats.Activos||{})[cellId(row,0)]=Object.assign({},sheetFormats.Activos[cellId(row,0)],{strike:true}); buildTable(); }
 
 
