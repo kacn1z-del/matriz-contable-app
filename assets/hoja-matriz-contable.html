@@ -15980,12 +15980,42 @@ function x27HojaContexto() {
 }
 function x27HojaEnFormula(h) { return /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(h) && !/^[A-Za-z]{1,3}\d+$/.test(h) ? h : "'" + String(h).replace(/'/g, "''") + "'"; }
 var x27ProfNombreXl = 0;
+// Nombre con referencias relativas (PlanYear = FILAS($B$15:$B1)): Excel las guarda como si la celda
+// activa fuera A1, así que se mueven con la celda que usa el nombre ($B1 en la fila 15 es $B15, y
+// $I1048576 es "la fila de arriba": se da la vuelta al pasar del borde, como en Excel)
+function x27MoverRefsNombre(f, df, dc) {
+  if (!df && !dc) return f;
+  return String(f).split(/("(?:[^"]|"")*")/).map(function (seg, ix) {
+    if (ix % 2) return seg;
+    return seg.replace(/(^|[^A-Za-z0-9_.\]'])(\$?)([A-Z]{1,3})(\$?)(\d{1,7})(?![A-Za-z0-9_(!.])/g, function (m0, pre, dC, col, dR, fila) {
+      if (dC && dR) return m0;
+      var c = colIndex(col), r = +fila - 1;
+      if (c >= MAX_COLUMNAS || r >= MAX_FILAS_HOJA) return m0;
+      if (!dC) c = ((c + dc) % MAX_COLUMNAS + MAX_COLUMNAS) % MAX_COLUMNAS;
+      if (!dR) r = ((r + df) % MAX_FILAS_HOJA + MAX_FILAS_HOJA) % MAX_FILAS_HOJA;
+      return pre + dC + colLetter(c) + dR + (r + 1);
+    });
+  }).join('');
+}
+var X27_RX_REF_RELATIVA = /(^|[^A-Za-z0-9_.$])[A-Z]{1,3}\$?\d|\$[A-Z]{1,3}\d/;
 function x27TextoNombreXl(def, ambito) {
   if (def.f !== undefined) {
     if (x27ProfNombreXl > 8) return '#REF!';
     var r;
+    var fNombre = String(def.f);
+    if (X27_RX_REF_RELATIVA.test(fNombre.replace(/"(?:[^"]|"")*"/g, '""'))) {
+      var topN = pilaEvaluacionFormulas[pilaEvaluacionFormulas.length - 1] || '', mN = /!([A-Z]+)(\d+)$/.exec(topN);
+      if (mN) fNombre = x27MoverRefsNombre(fNombre, +mN[2] - 1, colIndex(mN[1]));
+    }
+    // Nombre que es un rango que se mueve (DESREF/ELEGIR, como los rangos de los gráficos de Excel):
+    // se usa el rango que da ahora, así MIN(Periodos) o SUMA(Valores) leen las celdas como en Excel
+    if (def.xl && /\b(OFFSET|CHOOSE)\s*\(/i.test(def.xl) && typeof rangoDeExprGrafico === 'function') {
+      var rgD = '';
+      x27ProfNombreXl++; try { rgD = rangoDeExprGrafico(def.xl, 0); } catch (eD) { rgD = ''; } finally { x27ProfNombreXl--; }
+      if (rgD) return rgD;
+    }
     // (sin $: a la fórmula que usa el nombre ya se le quitaron)
-    x27ProfNombreXl++; try { r = sustituirRangosNombrados(quitarDolaresDeRefs(String(def.f).replace(/^=/, ''))); } finally { x27ProfNombreXl--; }
+    x27ProfNombreXl++; try { r = sustituirRangosNombrados(quitarDolaresDeRefs(fNombre.replace(/^=/, ''))); } finally { x27ProfNombreXl--; }
     r = r.replace(/(?:'(?:[^']|'')+'|[\p{L}\p{N}_.]+)!#REF!/gu, '#REF!'); // nombre roto (Hoja1!#REF!)
     // entre paréntesis solo si tiene operadores afuera de funciones y comillas (2*3, A1+B1), para no cambiar la precedencia
     var plano = r.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""'), prof = 0, conOp = false;
@@ -16370,6 +16400,9 @@ function resolveArg(a) {
   if (/^[A-Za-z]+\d+$/.test(a)) return computeValue(a.toUpperCase());
   if (a.startsWith('=')) return computeExpr(a.substring(1));
   if (!isNaN(a) && a !== '') return parseFloat(a);
+  // VERDADERO/FALSO escritos en la fórmula (también TRUE/FALSE de los libros de Excel en inglés)
+  if (a.length <= 9 && /^(VERDADERO|TRUE)$/i.test(a)) return 'VERDADERO';
+  if (a.length <= 9 && /^(FALSO|FALSE)$/i.test(a)) return 'FALSO';
   // Signo menos delante de una celda o función (-D1, -SUMA(A1:A3)), como en PAGO(i;n;-B1):
   // antes daba 0 porque "-D1" no se reconocía como número.
   if (/^[-−]/.test(a) && a.length > 1) {
@@ -18112,6 +18145,9 @@ function computeExprInterno(expr) {
   expr = expandirFilasColumnasCompletas(expr);
   if (typeof vbaExpandirUDF === 'function') expr = vbaExpandirUDF(expr);
   var exprUp = expr.toUpperCase().trim();
+  // =VERDADERO o =FALSO solos (y =TRUE / =FALSE de Excel en inglés): el valor lógico
+  if (exprUp === 'VERDADERO' || exprUp === 'TRUE') return 'VERDADERO';
+  if (exprUp === 'FALSO' || exprUp === 'FALSE') return 'FALSO';
   try {
     // Atajo: si la expresión no empieza con "NOMBRE(" y termina en ")", ninguna función puede coincidir
     // (así una fórmula como =A1*2 no prueba las ~500 funciones). Las regex se guardan para no recrearlas.
@@ -18370,6 +18406,8 @@ function computeExprInterno(expr) {
       // Como en Excel: un argumento escrito pero vacío (=SI(A1;"x";)) vale 0
       var siRama = evalCond(args[0]) ? 1 : 2;
       if (args.length > siRama && String(args[siRama]).trim() === '') return '0';
+      // Como en Excel: sin el tercer argumento, si la condición no se cumple el resultado es FALSO
+      if (siRama === 2 && args.length < 3) return 'FALSO';
       return String(resolveArg(args[siRama] || ''));
     }
     if ((inner = matchFn('Y|AND')) !== null) { args = splitArgs(inner); return args.every(function (a) { return evalCond(a); }) ? 'VERDADERO' : 'FALSO'; }
@@ -18958,6 +18996,8 @@ if ((inner = matchFn('SI|IF')) !== null) {
       // Como en Excel: un argumento escrito pero vacío (=SI(A1;"x";)) vale 0
       var siRama = evalCond(args[0]) ? 1 : 2;
       if (args.length > siRama && String(args[siRama]).trim() === '') return '0';
+      // Como en Excel: sin el tercer argumento, si la condición no se cumple el resultado es FALSO
+      if (siRama === 2 && args.length < 3) return 'FALSO';
       return String(resolveArg(args[siRama] || ''));
     }
 if ((inner = matchFn('Y|AND')) !== null) {
@@ -21921,6 +21961,8 @@ function pagoExcel(r, n, va, vf, tipo) {
 function numeroDeCoincidir(v) {
   if (typeof v === 'number') return v;
   var t = String(v === null || v === undefined ? '' : v).trim();
+  // Una fecha (como quedan en las celdas: "21/12/2026") vale su número de serie, como en Excel
+  if (/^\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4}$/.test(t)) { var sF = serialDeFechaTexto(t); if (!isNaN(sF)) return sF; }
   if (!t || !/\d/.test(t) || !/^[\s\d.,₡$%+\-\u00a0\u202f]+$/.test(t)) return NaN;
   var n = toNum(t);
   return typeof n === 'number' ? n : NaN;
@@ -44544,11 +44586,15 @@ function datosVisiblesGrafico(g) {
   if (g.ordenInverso) idx.reverse();
   function tomar(a) { return Array.isArray(a) && (a.length === n || (a === d.etqCeldas && a.length)) ? idx.map(function (k) { return a[k]; }) : a; }
   var res = Object.assign({}, d);
-  ['labels', 'values', 'values2', 'values3', 'values4', 'ohlc', 'grupos', 'gantt', 'etqCeldas'].forEach(function (k) { if (d[k]) res[k] = tomar(d[k]); });
+  ['labels', 'values', 'values2', 'values3', 'values4', 'ohlc', 'grupos', 'gantt', 'etqCeldas', 'fechasCat'].forEach(function (k) { if (d[k]) res[k] = tomar(d[k]); });
   if (d.series) {
     var ser = d.series.filter(function (s) { return ocS.indexOf(String(s.nombre)) === -1; });
     if (!ser.length) ser = d.series.slice(0, 1);
-    res.series = ser.map(function (s) { return { nombre: s.nombre, valores: tomar(s.valores) }; });
+    res.series = ser.map(function (s) {
+      var o = { nombre: s.nombre, valores: tomar(s.valores) };
+      if (s.catAPunto) { o.catAPunto = {}; idx.forEach(function (k, j) { if (s.catAPunto[k] !== undefined) o.catAPunto[j] = s.catAPunto[k]; }); }
+      return o;
+    });
     if (d.series.length > 1 || ocS.length) { res.values = res.series[0] ? res.series[0].valores : []; res.values2 = res.series[1] ? res.series[1].valores : null; }
   }
   return res;
@@ -44648,6 +44694,7 @@ function abrirPlantillasGrafico(g, el) {
 }
 function opcionesDibujoGrafico(g, d) {
   var cfg = cfgGrafico(g);
+  if (d && d.fechasCat) cfg.fechasCat = d.fechasCat;
   if (cfg.etiquetas === 'celdas') { cfg.etqCeldas = d.etqCeldas || (g.etiquetasRango && isRange(g.etiquetasRango) ? rangeVals(g.etiquetasRango).map(String) : null); cfg.etqCeldasSerie = g.etiquetasSerie === undefined ? 0 : Number(g.etiquetasSerie); }
   return { tendencia: !!g.tendencia, bins: g.bins, nombres: nombresSeriesGrafico(g), v3: d.values3, v4: d.values4, grupos: d.grupos, ohlc: d.ohlc, series: d.series, gantt: d.gantt, cfg: cfg };
 }
@@ -45371,6 +45418,142 @@ function datosDeGrafico(g) {
   var e = g.estatico || { labels: [], values: [], values2: null };
   return conSeriesGrafico(g, { labels: e.labels || [], values: e.values || [], values2: e.values2 || null });
 }
+// Rangos con nombre de Excel que se mueven solos (=DESREF(...), ELEGIR, SI.ERROR): se resuelven al dibujar el gráfico,
+// así el gráfico sigue a los datos como en Excel. Si no se puede, el gráfico usa los valores que traía el archivo.
+function partirArgsGrafico(t) {
+  var out = [], prof = 0, ini = 0, com = false;
+  for (var i = 0; i < t.length; i++) {
+    var ch = t.charAt(i);
+    if (ch === '"') com = !com;
+    else if (com) continue;
+    else if (ch === '(') prof++;
+    else if (ch === ')') prof--;
+    else if (ch === ',' && prof === 0) { out.push(t.slice(ini, i).trim()); ini = i + 1; }
+  }
+  out.push(t.slice(ini).trim());
+  return out;
+}
+function escalarExcelGrafico(a) {
+  a = String(a === undefined ? '' : a).trim(); if (a === '') return NaN;
+  if (/^-?\d+(\.\d+)?$/.test(a)) return Number(a);
+  // Con computeExpr las celdas que se leen quedan como dependencias de la fórmula que está calculando
+  var aNum = function (v) { if (v === 'VERDADERO') return 1; if (v === 'FALSO') return 0; var n = typeof v === 'number' ? v : Number(limpiaNum(String(v))); return isFinite(n) ? n : NaN; };
+  try { var r = aNum(computeExpr(formulaDesdeExcel(a))); if (isFinite(r)) return r; } catch (e) {}
+  try { return aNum(evaluarFormulaSuelta('=' + formulaDesdeExcel(a))); } catch (e2) { return NaN; }
+}
+function rangoDeExprGrafico(t, prof) {
+  t = String(t || '').trim().replace(/^=/, ''); if (!t || prof > 10) return '';
+  var m = /^(?:'((?:[^']|'')+)'|([^!'(]+))!\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(t);
+  if (m) {
+    var h = (m[1] || m[2]).replace(/''/g, "'"); if (sheets.indexOf(h) === -1) return '';
+    return (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(h) ? h : "'" + h.replace(/'/g, "''") + "'") + '!' + m[3] + m[4] + (m[5] ? ':' + m[5] + m[6] : '');
+  }
+  if (/^[A-Za-z_\\][A-Za-z0-9_.\\]*$/.test(t)) return rangoDeNombreGrafico(t, prof + 1);
+  // Hoja!$G$15:INDEX(Hoja!$G$15:$G$114, n): desde una celda hasta la que da INDEX
+  var mIdx = /^((?:'(?:[^']|'')+'|[^!'(:]+)!\$?[A-Z]+\$?\d+):(?:INDEX|INDICE)\(([\s\S]*)\)$/i.exec(t);
+  if (mIdx) {
+    var ini = rangoDeExprGrafico(mIdx[1], prof + 1), aI = partirArgsGrafico(mIdx[2]), baseI = rangoDeExprGrafico(aI[0], prof + 1);
+    if (!ini || !baseI) return '';
+    var pI = partirRango(baseI), b1 = /^([A-Z]+)(\d+)$/.exec(pI.from), b2 = /^([A-Z]+)(\d+)$/.exec(pI.to || pI.from); if (!b1 || !b2) return '';
+    var filasI = +b2[2] - +b1[2] + 1, colsI = colIndex(b2[1]) - colIndex(b1[1]) + 1;
+    var nF = escalarExcelGrafico(aI[1]), nC = aI[2] ? escalarExcelGrafico(aI[2]) : 1;
+    if (filasI === 1 && !aI[2]) { nC = nF; nF = 1; }
+    if (!(nF >= 1 && nF <= filasI && nC >= 1 && nC <= colsI)) return '';
+    return ini + ':' + cellId(+b1[2] - 1 + Math.floor(nF) - 1, colIndex(b1[1]) + Math.floor(nC) - 1);
+  }
+  var f = /^([A-Za-z.]+)\(([\s\S]*)\)$/.exec(t); if (!f) return '';
+  var fn = f[1].toUpperCase(), args = partirArgsGrafico(f[2]);
+  if (fn === 'OFFSET' || fn === 'DESREF') {
+    var base = rangoDeExprGrafico(args[0], prof + 1); if (!base) return '';
+    var pr = partirRango(base), a1 = /^([A-Z]+)(\d+)$/.exec(pr.from), a2 = /^([A-Z]+)(\d+)$/.exec(pr.to || pr.from); if (!a1 || !a2) return '';
+    var r1 = +a1[2] - 1, c1 = colIndex(a1[1]), alto0 = +a2[2] - +a1[2] + 1, ancho0 = colIndex(a2[1]) - c1 + 1;
+    var df = args[1] ? escalarExcelGrafico(args[1]) : 0, dc = args[2] ? escalarExcelGrafico(args[2]) : 0;
+    var alto = args[3] ? escalarExcelGrafico(args[3]) : alto0, ancho = args[4] ? escalarExcelGrafico(args[4]) : ancho0;
+    if (![df, dc, alto, ancho].every(isFinite)) return '';
+    alto = Math.floor(alto); ancho = Math.floor(ancho); r1 += Math.floor(df); c1 += Math.floor(dc);
+    if (alto < 1 || ancho < 1 || r1 < 0 || c1 < 0) return '';
+    var hr = pr.hoja, hRef = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(hr) ? hr : "'" + hr.replace(/'/g, "''") + "'";
+    return hRef + '!' + cellId(r1, c1) + ':' + cellId(r1 + alto - 1, c1 + ancho - 1);
+  }
+  if (fn === 'CHOOSE' || fn === 'ELEGIR') { var i = Math.floor(escalarExcelGrafico(args[0])); return i >= 1 && i < args.length ? rangoDeExprGrafico(args[i], prof + 1) : ''; }
+  if (fn === 'IFERROR' || fn === 'SI.ERROR') return rangoDeExprGrafico(args[0], prof + 1);
+  return '';
+}
+function rangoDeNombreGrafico(nombre, prof) {
+  prof = prof || 0; if (prof > 10 || !nombre) return '';
+  var k = String(nombre).trim().toUpperCase(), r = resolverNombreRango(k);
+  if (r) return r;
+  var nx = colWidths.__nombresXl && colWidths.__nombresXl[k];
+  return nx && nx.xl ? rangoDeExprGrafico(nx.xl, prof + 1) : '';
+}
+// Nombre con cuentas (opened_labels = opened+label_offset, label_offset = MAX(opened, closed)*4%):
+// cada nombre se cambia por su rango (o por su fórmula entre paréntesis) y se calcula como matriz
+function exprSinNombresGrafico(t, prof) {
+  if (prof > 8) return null;
+  var out = '', i = 0, falla = false;
+  while (i < t.length) {
+    var ch = t.charAt(i);
+    if (ch === '"' || ch === "'") { var j = t.indexOf(ch, i + 1); while (j > 0 && t.charAt(j + 1) === ch) j = t.indexOf(ch, j + 2); if (j < 0) j = t.length - 1; out += t.slice(i, j + 1); i = j + 1; continue; }
+    var m = /^[A-Za-z_\\][A-Za-z0-9_.\\]*/.exec(t.slice(i));
+    if (m && !/[A-Za-z0-9_.$!\]]/.test(t.charAt(i - 1) || '')) {
+      var w = m[0], sig = t.slice(i + w.length).replace(/^\s+/, '').charAt(0);
+      if (sig !== '(' && sig !== '!' && !/^\$?[A-Za-z]{1,3}\$?\d+$/.test(w) && !/^(TRUE|FALSE)$/i.test(w)) {
+        var k = w.toUpperCase(), rg = rangoDeNombreGrafico(w, prof + 1), nx = colWidths.__nombresXl && colWidths.__nombresXl[k];
+        if (rg) w = rg;
+        else if (nx && nx.xl) { var sub = exprSinNombresGrafico(String(nx.xl).replace(/^=/, ''), prof + 1); if (sub === null) falla = true; else w = '(' + sub + ')'; }
+        else falla = true;
+      }
+      out += w; i += m[0].length; continue;
+    }
+    out += ch; i++;
+  }
+  return falla ? null : out;
+}
+function valoresDeNombreGrafico(nombre) {
+  var nx = colWidths.__nombresXl && colWidths.__nombresXl[String(nombre || '').trim().toUpperCase()];
+  if (!nx || !nx.xl) return null;
+  try {
+    var e = exprSinNombresGrafico(String(nx.xl).replace(/^=/, ''), 0); if (!e) return null;
+    var m = evaluarMotor(prepararExprMotor(formulaDesdeExcel(e)));
+    if (!m || m.k !== 'a' || !m.filas) return null;
+    var out = []; m.filas.forEach(function (fila) { fila.forEach(function (c) { out.push(c && c.k === 'n' && isFinite(c.v) ? c.v : 0); }); });
+    return out.length ? out : null;
+  } catch (err) { return null; }
+}
+// Números del eje de categorías con el formato de Excel (fechas 10/2, 3/15/2026…)
+// Número de una categoría: 46297, "46297" o una fecha que llegó como texto ("05/10/2026")
+function numCategoriaGrafico(c) {
+  if (typeof c === 'number') return c;
+  var t = String(c == null ? '' : c).trim();
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (/^\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4}$/.test(t)) { var sf = serialDeFechaTexto(t); if (isFinite(sf)) return sf; }
+  return NaN;
+}
+function etiquetaConFormatoGrafico(v, codigo) {
+  var n = numCategoriaGrafico(v);
+  if (!isFinite(n) || !codigo) return v;
+  try { var t = evaluarFormulaSuelta('=TEXTO(' + n + ';"' + String(codigo).replace(/"/g, '""') + '")'); return t === undefined || t === null || /^#/.test(String(t)) ? v : String(t); } catch (e) { return v; }
+}
+// Una serie de dispersión dentro de un gráfico de categorías (por ejemplo la línea de meta): se ubica por su X sobre las categorías
+function valoresSobreCategorias(xs, ys, cats) {
+  var pares = []; for (var i = 0; i < xs.length; i++) if (isFinite(xs[i]) && isFinite(ys[i])) pares.push([Number(xs[i]), Number(ys[i])]);
+  pares.sort(function (a, b) { return a[0] - b[0]; });
+  return cats.map(function (c) {
+    var x = numCategoriaGrafico(c); if (!isFinite(x) || !pares.length) return null;
+    for (var k = 0; k < pares.length; k++) {
+      if (pares[k][0] === x) return pares[k][1];
+      if (k && pares[k - 1][0] < x && x < pares[k][0]) { var p0 = pares[k - 1], p1 = pares[k]; return p0[1] + (p1[1] - p0[1]) * (x - p0[0]) / (p1[0] - p0[0]); }
+    }
+    return null;
+  });
+}
+// Número de una etiqueta con el formato de Excel de esa serie (#,##0 → sin decimales); se guarda lo ya calculado
+var textosCodigoGrafico = new Map();
+function textoConCodigoGrafico(v, codigo) {
+  var k = codigo + '\u0001' + v, t = textosCodigoGrafico.get(k);
+  if (t === undefined) { if (textosCodigoGrafico.size > 4000) textosCodigoGrafico.clear(); t = String(etiquetaConFormatoGrafico(Number(v), codigo)); textosCodigoGrafico.set(k, t); }
+  return t;
+}
 // Gráficos traídos de Excel: cada serie con su propio rango (pueden estar en columnas sueltas o en otras hojas)
 function valorDeRefGrafico(ref) {
   var r = String(ref || ''), i = r.lastIndexOf('!');
@@ -45385,11 +45568,32 @@ function numsDeRefGrafico(ref) {
 }
 function datosSeriesExplicitas(g) {
   var f = g.fuente, sl = f.series;
-  var nums = function (s, campo, fijos) { var v = numsDeRefGrafico(s[campo]); return v || (s[fijos] || []).map(function (x) { x = Number(x); return isFinite(x) ? x : 0; }); };
+  var dinamico = function (n) { if (!n) return ''; try { var r = rangoDeNombreGrafico(n); return r && isRange(r) ? r : ''; } catch (e) { return ''; } };
+  var camposDin = { rango: 'nombreDinamico', x: 'xNombre' };
+  var nums = function (s, campo, fijos) { var rd = dinamico(s[camposDin[campo]]); if (rd) return rangeNums(rd); var vn = s[camposDin[campo]] && valoresDeNombreGrafico(s[camposDin[campo]]); if (vn) return vn; var v = numsDeRefGrafico(s[campo]); return v || (s[fijos] || []).map(function (x) { x = Number(x); return isFinite(x) ? x : 0; }); };
   var nombre = function (s, i) { if (s.nombreRango) { var v = valorDeRefGrafico(s.nombreRango); if (v !== '' && v !== null && v !== undefined) return String(v); } return s.nombre || ('Serie ' + (i + 1)); };
   var series = sl.map(function (s, i) { return { nombre: nombre(s, i), valores: nums(s, 'rango', 'valoresFijos') }; });
   var n = series.reduce(function (m, s) { return Math.max(m, s.valores.length); }, 0);
-  var labels = f.rangoEtiquetas && isRange(f.rangoEtiquetas) ? rangeVals(f.rangoEtiquetas) : (f.etiquetasFijas || []).slice();
+  var rEtq = dinamico(f.etiquetasNombre);
+  var labels = rEtq ? rangeVals(rEtq) : f.rangoEtiquetas && isRange(f.rangoEtiquetas) ? rangeVals(f.rangoEtiquetas) : (f.etiquetasFijas || []).slice();
+  if (g.tipo !== 'scatter' && g.tipo !== 'scatter_lines' && g.tipo !== 'bubble') {
+    sl.forEach(function (s, i) {
+      if (!(s.x || s.xFijos || s.xNombre)) return;
+      var xsP = nums(s, 'x', 'xFijos'), catsN = labels.map(numCategoriaGrafico), cap = {};
+      // Cada punto queda en la categoría más cercana a su X (para sus etiquetas propias)
+      xsP.forEach(function (xv, k) { var mejor = -1, dist = Infinity; catsN.forEach(function (cn, ci) { var d0 = Math.abs(cn - xv); if (isFinite(d0) && d0 < dist) { dist = d0; mejor = ci; } }); if (mejor >= 0 && cap[mejor] === undefined) cap[mejor] = k; });
+      series[i].valores = valoresSobreCategorias(xsP, series[i].valores, labels);
+      series[i].catAPunto = cap;
+    });
+    n = series.reduce(function (m, s) { return Math.max(m, s.valores.length); }, 0);
+  }
+  // Fechas del eje con el formato de Excel (10/5, 5/1/26…); la fecha real va aparte para ubicar los puntos
+  var fechasCat = null;
+  if (g.formatoEtiquetas && g.tipo !== 'scatter' && g.tipo !== 'scatter_lines' && g.tipo !== 'bubble') {
+    var serialesC = labels.map(numCategoriaGrafico);
+    if (serialesC.length && serialesC.every(function (x) { return isFinite(x) && x > 0; })) fechasCat = serialesC;
+    labels = labels.map(function (v) { return etiquetaConFormatoGrafico(v, g.formatoEtiquetas); });
+  }
   if (g.tipo === 'scatter' || g.tipo === 'scatter_lines' || g.tipo === 'bubble') {
     var xs = sl[0] && (sl[0].x || sl[0].xFijos) ? nums(sl[0], 'x', 'xFijos') : series[0] ? series[0].valores.map(function (v, i) { return i + 1; }) : [];
     var lista = [{ nombre: 'X', valores: xs }];
@@ -45399,7 +45603,9 @@ function datosSeriesExplicitas(g) {
     if (!labels.length) labels = xs.map(function (x) { return String(x); });
   }
   if (!labels.length) for (var k = 0; k < n; k++) labels.push(String(k + 1));
-  return { labels: labels, values: series[0] ? series[0].valores : [], values2: series[1] ? series[1].valores : null, series: series };
+  var res = { labels: labels, values: series[0] ? series[0].valores : [], values2: series[1] ? series[1].valores : null, series: series };
+  if (fechasCat && fechasCat.length === labels.length) res.fechasCat = fechasCat;
+  return res;
 }
 function esRangoMultiColumna(r) {
   if (!r || !isRange(r)) return false;
@@ -46630,7 +46836,12 @@ function drawChart(canvasId, type, title, labels, values, values2, opts) {
     ctxM.setTransform(dprM, 0, 0, dprM, 0, 0);
     var nom = opts.nombres || [];
     var ser = opts.series && opts.series.length ? opts.series : [{ nombre: nom[0] || '', valores: values || [] }].concat(values2 && values2.length ? [{ nombre: nom[1] || '', valores: values2 }] : []);
-    ser = ser.map(function (s2) { return { nombre: s2.nombre, valores: (s2.valores || []).map(function (v) { v = Number(v); return isFinite(v) ? v : 0; }) }; });
+    ser = ser.map(function (s2) {
+      var o2 = { nombre: s2.nombre, valores: (s2.valores || []).map(function (v) { v = Number(v); return isFinite(v) ? v : 0; }) };
+      // Serie de dispersión ubicada sobre las categorías: fuera de su rango de X no hay punto (hueco, como en Excel)
+      if (s2.catAPunto) { o2.catAPunto = s2.catAPunto; o2.huecos = (s2.valores || []).map(function (v) { return v === null || v === undefined || !isFinite(Number(v)); }); }
+      return o2;
+    });
     var cfgM = opts.cfg || cfgGrafico({ tendencia: !!opts.tendencia });
     var especiales = { bar3d: dibujarBarras3DSeries, pie3d: dibujarTorta3DSeries, radialbar: dibujarRadialSeries, waterfall: dibujarCascadaSeries, funnel: dibujarEmbudoSeries, boxplot: dibujarCajaSeries, radar: dibujarRadarSeries, bubble: dibujarBurbujaSeries, heat: dibujarCalorSeries, superficie: x13DibujarSuperficie, contorno: x13DibujarContorno, mapa_cr: dibujarMapaSeries, mapa_mundo: dibujarMapaMundoSeries, mapa_ca: dibujarMapaCASeries };
     if (especiales[type]) especiales[type](cvsM, ctxM, WM, HM, type, title, labels || [], ser, cfgM);
@@ -47245,7 +47456,7 @@ function cfgGrafico(g) {
     tituloX: v('tituloX', ''), tituloY: v('tituloY', ''), tituloY2: v('tituloY2', ''),
     ejeMin: g.ejeMin, ejeMax: g.ejeMax, ejeMin2: g.ejeMin2, ejeMax2: g.ejeMax2,
     ejeFormato: v('ejeFormato', 'auto'),          // auto | num | moneda | dolar | pct | miles | millones
-    ejeLog: !!g.ejeLog,
+    ejeLog: !!g.ejeLog, ejeOculto: !!g.ejeOculto, ejeCatOculto: !!g.ejeCatOculto, ejePaso: Number(g.ejePaso) > 0 ? Number(g.ejePaso) : 0,
     paleta: (typeof a11yVisual !== 'undefined' && a11yVisual.daltonismo) ? 'accesible' : (PALETAS_GRAFICO[g.paleta] ? g.paleta : 'matriz'),
     series: g.seriesCfg || [],                    // [{ color, tipo: barra|linea|area, eje: 1|2 }]
     marcadores: v('marcadores', 'auto'),          // auto | si | no
@@ -47495,7 +47706,9 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   // los puntos se separan según los días reales y no a igual distancia.
   var DIA_MS = 86400000, fechasTs = null;
   if (cfg.ejeFechas !== 'texto' && !horizontal && nCat >= 2 && kinds.indexOf('barra') === -1 && !cfg.tablaDatos) {
-    var tsTmp = labels.slice(0, nCat).map(function (l) { var t0 = String(l == null ? '' : l).trim(); if (!esFechaEtiqueta(t0)) return null; var dd = fechaDe(t0); return isNaN(dd.getTime()) ? null : dd.getTime(); });
+    var tsTmp = cfg.fechasCat && cfg.fechasCat.length >= nCat
+      ? cfg.fechasCat.slice(0, nCat).map(function (sr) { var dd = fechaDe(sr); return isNaN(dd.getTime()) ? null : dd.getTime(); }) // fechas reales de un gráfico de Excel (el texto viene con su formato)
+      : labels.slice(0, nCat).map(function (l) { var t0 = String(l == null ? '' : l).trim(); if (!esFechaEtiqueta(t0)) return null; var dd = fechaDe(t0); return isNaN(dd.getTime()) ? null : dd.getTime(); });
     if (tsTmp.every(function (t1) { return t1 !== null; }) && x23Max(tsTmp) > x23Min(tsTmp)) fechasTs = tsTmp;
   }
   if (fechasTs && tend && tend.f) {
@@ -47509,8 +47722,9 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     var lo = Infinity, hi = -Infinity, hayBarra = false;
     series.forEach(function (s, si) {
       if (ejes[si] !== eje) return;
-      if (kinds[si] !== 'linea') hayBarra = true;
+      if (kinds[si] !== 'linea' && kinds[si] !== 'area') hayBarra = true;
       for (var i = 0; i < nCat; i++) {
+        if (s.huecos && s.huecos[i]) continue;
         var a = apilado ? tope[si][i] : vals[si][i], b0 = apilado ? base[si][i] : a;
         var err = cfg.errores ? tamanoErrorGrafico(cfg, vals[si][i], vals[si]) : 0;
         lo = Math.min(lo, a - err, b0); hi = Math.max(hi, a + err, b0);
@@ -47522,6 +47736,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     if (!isFinite(lo)) { lo = 0; hi = 1; }
     // Como Excel: el eje empieza en 0, salvo líneas donde el mínimo está muy por encima de 0
     if (hayBarra || !(lo > 0 && lo >= hi * 5 / 6)) lo = Math.min(lo, 0);
+    else if (hi > lo) { var marg = (hi - lo) / 2; hi += (hi - lo) * 0.05; lo = Math.max(0, lo - marg); } // como Excel: margen abajo y un poco arriba
     if (hi < 0 && hayBarra) hi = 0;
     var mn = eje === 1 ? cfg.ejeMin : cfg.ejeMin2, mx = eje === 1 ? cfg.ejeMax : cfg.ejeMax2;
     if (cien && eje === 1) { lo = Math.min(0, lo); hi = 1; }
@@ -47538,6 +47753,8 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
       }
     }
     var es = escalaBonita(isFinite(mn) ? mn : lo, isFinite(mx) ? mx : hi, H < 150 ? 3 : 4);
+    // Unidad principal de Excel (majorUnit): las marcas van de ese tamaño
+    if (cfg.ejePaso && eje === 1 && !cien) { var pE = cfg.ejePaso, loE = isFinite(mn) ? mn : lo, hiE = isFinite(mx) ? mx : hi; if ((hiE - loE) / pE <= 40) es = { min: Math.floor(loE / pE + 1e-9) * pE, max: Math.ceil(hiE / pE - 1e-9) * pE, paso: pE }; }
     if (isFinite(mn)) es.min = mn; if (isFinite(mx)) es.max = mx;
     if (es.max <= es.min) es.max = es.min + 1;
     var ticks = []; for (var tv = es.min; tv <= es.max + es.paso / 2; tv += es.paso) ticks.push(Math.round(tv / es.paso) * es.paso);
@@ -47575,16 +47792,16 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     series.forEach(function (s) { anchoNomTab = Math.max(anchoNomTab, ctx.measureText(s.nombre || '').width + 16); });
     anchoNomTab = Math.min(W * 0.28, anchoNomTab);
     padB += filaTab * (nS + 1);
-  } else if (!horizontal && cfg.rotar && !fechasTs) {
+  } else if (!horizontal && cfg.rotar && !fechasTs && !cfg.ejeCatOculto) {
     var maxEt = 0; labels.forEach(function (l) { maxEt = Math.max(maxEt, ctx.measureText(String(l == null ? '' : l)).width); });
     var angP = cfg.rotar * Math.PI / 180;
     padB += Math.min(H * 0.35, maxEt * Math.sin(angP) + fs * Math.cos(angP) + 10);
-  } else if (!horizontal) padB += fs + 8; // etiquetas de categoría
+  } else if (!horizontal && !cfg.ejeCatOculto) padB += fs + 8; // etiquetas de categoría
   // Ancho de los números del eje
   function anchoTicks(E, fmt) { var a = 0; if (E) E.ticks.forEach(function (t) { a = Math.max(a, ctx.measureText(formatoValorGrafico(t, fmt, true)).width); }); return Math.ceil(a) + 8; }
   var anchoCat = 0;
   if (horizontal) { labels.forEach(function (l) { anchoCat = Math.max(anchoCat, ctx.measureText(String(l == null ? '' : l)).width); }); anchoCat = Math.min(Math.ceil(anchoCat) + 10, Math.round(W * 0.35)); }
-  var areaX0 = padL + (horizontal ? anchoCat : Math.max(anchoTicks(E1, fmt1), tabla ? anchoNomTab : 0));
+  var areaX0 = padL + (horizontal ? anchoCat : Math.max(cfg.ejeOculto ? 0 : anchoTicks(E1, fmt1), tabla ? anchoNomTab : 0));
   var areaX1 = W - padR - (E2 ? anchoTicks(E2, fmt2) : 0);
   var areaY0 = padT, areaY1 = H - padB - (horizontal ? fs + 8 : 0);
   var cW = Math.max(10, areaX1 - areaX0), cH = Math.max(10, areaY1 - areaY0);
@@ -47620,7 +47837,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     } else {
       var yy = Math.round(py1(t)) + 0.5;
       if (cfg.cuadricula !== 'no' || t === 0) { ctx.strokeStyle = t === 0 ? C.cero : C.rejilla; ctx.beginPath(); ctx.moveTo(areaX0, yy); ctx.lineTo(areaX1, yy); ctx.stroke(); }
-      ctx.fillStyle = C.suave; ctx.textAlign = 'right'; ctx.fillText(formatoValorGrafico(t, fmt1, true), areaX0 - 4, yy + fs / 2 - 1);
+      if (!cfg.ejeOculto) { ctx.fillStyle = C.suave; ctx.textAlign = 'right'; ctx.fillText(formatoValorGrafico(t, fmt1, true), areaX0 - 4, yy + fs / 2 - 1); }
     }
   });
   if (E2) E2.ticks.forEach(function (t) { var yy = Math.round(py2(t)) + 0.5; ctx.fillStyle = C.suave; ctx.textAlign = 'left'; ctx.fillText(formatoValorGrafico(t, fmt2, true), areaX1 + 4, yy + fs / 2 - 1); });
@@ -47637,7 +47854,18 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   var etqModo = cfg.etiquetas;
   var nBarrasSeries = kinds.filter(function (k) { return k === 'barra'; }).length || 1;
   if (etqModo === 'auto') etqModo = (nCat <= 8 && slot / (apilado ? 1 : nBarrasSeries) >= 22 && nS <= 3 && tipo !== 'mixed' && tipo !== 'combo') ? 'valor' : 'no';
+  // Cada serie puede traer sus propias etiquetas (gráficos de Excel con números solo en algunas series)
+  function etqDe(si) { var sc = cfg.series[si]; return sc && sc.etiquetas ? sc.etiquetas : etqModo; }
   function textoEtq(v, si, ci) {
+    var scE = cfg.series[si];
+    if (scE && scE.etqPuntos && etqModo !== 'celdas') {
+      var kP = series[si] && series[si].catAPunto ? series[si].catAPunto[ci] : ci, eP = kP === undefined ? undefined : scE.etqPuntos[kP];
+      if (eP === '' || (kP === undefined && series[si] && series[si].catAPunto)) return '';
+      if (eP && eP.texto) return eP.texto;
+      if (eP && eP.modo === 'nombre') return series[si].nombre || '';
+    }
+    if (scE && scE.etiquetas === 'serie' && etqModo !== 'celdas') return series[si] && series[si].nombre || '';
+    if (scE && scE.codigoEtq && etqModo !== 'celdas') return textoConCodigoGrafico(v, scE.codigoEtq);
     // "Valor desde celdas": el texto de cada etiqueta sale de un rango de la hoja
     if (etqModo === 'celdas') {
       if (!cfg.etqCeldas || (cfg.etqCeldasSerie >= 0 && si !== cfg.etqCeldasSerie)) return '';
@@ -47696,7 +47924,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
           if (horizontal) { var ex1 = px1(v - er), ex2 = px1(v + er), ym = y + h / 2; ctx.beginPath(); ctx.moveTo(ex1, ym); ctx.lineTo(ex2, ym); ctx.moveTo(ex1, ym - 3); ctx.lineTo(ex1, ym + 3); ctx.moveTo(ex2, ym - 3); ctx.lineTo(ex2, ym + 3); ctx.stroke(); }
           else { var ey1 = py(v - er), ey2 = py(v + er), xm = x + w / 2; ctx.beginPath(); ctx.moveTo(xm, ey1); ctx.lineTo(xm, ey2); ctx.moveTo(xm - 3, ey1); ctx.lineTo(xm + 3, ey1); ctx.moveTo(xm - 3, ey2); ctx.lineTo(xm + 3, ey2); ctx.stroke(); }
         }
-        if (etqModo !== 'no') etiquetasPendientes.push({ v: cien ? v1 - v0 : v, si: si, ci: i, x: x, y: y, w: w, h: h, arriba: arriba, dentro: apilado });
+        if (etqDe(si) !== 'no') etiquetasPendientes.push({ v: cien ? v1 - v0 : v, si: si, ci: i, x: x, y: y, w: w, h: h, arriba: arriba, dentro: apilado });
       }
     });
   }
@@ -47708,14 +47936,15 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     for (var i = 0; i < nCat; i++) { var yv = py(apilado ? tope[si][i] : vals[si][i]); if (i === 0) ctx.moveTo(cx(i), yv); else ctx.lineTo(cx(i), yv); }
     for (var j = nCat - 1; j >= 0; j--) ctx.lineTo(cx(j), py(apilado ? base[si][j] : Math.max(0, E1.min)));
     ctx.closePath();
-    ctx.globalAlpha = apilado ? 0.85 : 0.3; ctx.fillStyle = colores[si]; ctx.fill(); ctx.globalAlpha = 1;
-    ctx.beginPath(); ctx.strokeStyle = colores[si]; ctx.lineWidth = Math.min(cfg.grosor, 3);
+    var scA = cfg.series[si] || {};
+    ctx.globalAlpha = scA.alfa !== undefined ? scA.alfa : scA.opaco ? 1 : apilado ? 0.85 : 0.3; ctx.fillStyle = colores[si]; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.strokeStyle = (cfg.series[si] || {}).sinLinea ? 'rgba(0,0,0,0)' : colores[si]; ctx.lineWidth = Math.min(cfg.grosor, 3);
     for (var i2 = 0; i2 < nCat; i2++) { var y2 = py(apilado ? tope[si][i2] : vals[si][i2]); if (i2 === 0) ctx.moveTo(cx(i2), y2); else ctx.lineTo(cx(i2), y2); }
     ctx.stroke();
     for (var i3 = 0; i3 < nCat; i3++) {
       var yh = py(apilado ? tope[si][i3] : vals[si][i3]);
       hits.push({ x: cx(i3) - slot / 2, y: yh - 8, w: slot, h: 16, texto: tip(si, i3, vals[si][i3], cien ? ' (' + formatoValorGrafico((apilado ? tope[si][i3] - base[si][i3] : 0), 'pct') + ')' : '') });
-      if (etqModo !== 'no') etiquetasPendientes.push({ v: cien ? tope[si][i3] - base[si][i3] : vals[si][i3], si: si, ci: i3, x: cx(i3), y: yh, punto: true });
+      if (etqDe(si) !== 'no') etiquetasPendientes.push({ v: cien ? tope[si][i3] - base[si][i3] : vals[si][i3], si: si, ci: i3, x: cx(i3), y: yh, punto: true });
     }
   });
   // Barras arriba/abajo y líneas de máx/mín van detrás de las líneas (como Excel)
@@ -47723,11 +47952,13 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   // ── Líneas ──
   kinds.forEach(function (kd, si) {
     if (kd !== 'linea') return;
-    var py = pyS(si), escalon = tipo === 'step';
-    ctx.beginPath(); ctx.strokeStyle = colores[si]; ctx.lineWidth = cfg.grosor; ctx.lineJoin = 'round';
+    var py = pyS(si), escalon = tipo === 'step', scL = cfg.series[si] || {};
+    ctx.beginPath(); ctx.strokeStyle = scL.sinLinea ? 'rgba(0,0,0,0)' : colores[si]; ctx.lineWidth = cfg.grosor; ctx.lineJoin = 'round';
     if (tipo === 'line_double' && si > 0) ctx.setLineDash([5, 3]);
+    var huecosL = series[si].huecos, empezar = true;
     for (var i = 0; i < nCat; i++) {
       var yv = py(apilado ? tope[si][i] : vals[si][i]);
+      if (huecosL && !escalon && !cfg.suave) { if (huecosL[i]) { empezar = true; continue; } if (empezar) { ctx.moveTo(cx(i), yv); empezar = false; } else ctx.lineTo(cx(i), yv); continue; }
       if (escalon) { var xa = cx(i) - slot / 2, xb = cx(i) + slot / 2; if (i === 0) ctx.moveTo(xa, yv); else ctx.lineTo(xa, yv); ctx.lineTo(xb, yv); }
       else if (cfg.suave) continue;
       else if (i === 0) ctx.moveTo(cx(i), yv); else ctx.lineTo(cx(i), yv);
@@ -47735,7 +47966,9 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
     if (cfg.suave && !escalon) { var ptsS = []; for (var iS = 0; iS < nCat; iS++) { var vS = apilado ? tope[si][iS] : vals[si][iS]; if (vS !== null && vS !== undefined && isFinite(vS)) ptsS.push([cx(iS), py(vS)]); } x10TrazoSuave(ctx, ptsS); }
     ctx.stroke(); ctx.setLineDash([]);
     var conMarcas = cfg.marcadores === 'si' || (cfg.marcadores === 'auto' && !escalon && nCat <= 40 && (tipo !== 'line' || nCat <= 24));
+    if (scL.marcador === true || scL.marcador === false) conMarcas = scL.marcador; else if (scL.sinLinea) conMarcas = false;
     for (var j = 0; j < nCat; j++) {
+      if (huecosL && huecosL[j]) continue;
       var yj = py(apilado ? tope[si][j] : vals[si][j]);
       if (conMarcas) { ctx.beginPath(); ctx.arc(cx(j), yj, Math.max(2.5, cfg.grosor + 0.8), 0, Math.PI * 2); ctx.fillStyle = colores[si]; ctx.fill(); ctx.strokeStyle = C.fondo; ctx.lineWidth = 1; ctx.stroke(); }
       if (cfg.errores && !apilado) {
@@ -47743,7 +47976,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
         ctx.strokeStyle = colores[si]; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx(j), e1); ctx.lineTo(cx(j), e2); ctx.moveTo(cx(j) - 3, e1); ctx.lineTo(cx(j) + 3, e1); ctx.moveTo(cx(j) - 3, e2); ctx.lineTo(cx(j) + 3, e2); ctx.stroke();
       }
       hits.push({ x: cx(j) - Math.max(10, slot / 2), y: yj - 12, w: Math.max(20, slot), h: 24, texto: tip(si, j, vals[si][j]) });
-      if (etqModo !== 'no') etiquetasPendientes.push({ v: vals[si][j], si: si, ci: j, x: cx(j), y: yj, punto: true });
+      if (etqDe(si) !== 'no') etiquetasPendientes.push({ v: vals[si][j], si: si, ci: j, x: cx(j), y: yj, punto: true });
     }
   });
   // ── Etiquetas de datos (encima de todo) ──
@@ -47751,7 +47984,7 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   etiquetasPendientes.forEach(function (e) {
     var txt = textoEtq(e.v, e.si, e.ci), tw = ctx.measureText(txt).width;
     if (!txt) return;
-    if (e.punto) { ctx.textAlign = 'center'; ctx.fillStyle = C.texto; ctx.fillText(txt, e.x, e.y - 6); return; }
+    if (e.punto) { var izq = e.x - tw / 2 < areaX0, der = e.x + tw / 2 > areaX1; ctx.textAlign = izq ? 'left' : der ? 'right' : 'center'; ctx.fillStyle = C.texto; ctx.fillText(txt, izq ? Math.max(areaX0, e.x - 4) : der ? Math.min(areaX1, e.x + 4) : e.x, e.y - 6); return; }
     if (horizontal) {
       if (e.dentro) { if (e.w >= tw + 4) { ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(txt, e.x + e.w / 2, e.y + e.h / 2 + fs / 2 - 1); } return; }
       ctx.textAlign = 'left'; ctx.fillStyle = C.texto; ctx.fillText(txt, e.x + e.w + 3, e.y + e.h / 2 + fs / 2 - 1); return;
@@ -47790,7 +48023,8 @@ function dibujarGraficoSeries(cvs, ctx, W, H, tipo, title, labels, series, cfg) 
   }
   // ── Etiquetas de categoría o tabla de datos ──
   ctx.font = fs + 'px sans-serif';
-  if (horizontal) {
+  if (cfg.ejeCatOculto && !tabla && !horizontal) { /* eje de categorías borrado en Excel */ }
+  else if (horizontal) {
     ctx.textAlign = 'right'; ctx.fillStyle = C.texto;
     for (var hi2 = 0; hi2 < nCat; hi2++) ctx.fillText(textoQueCabe(ctx, labels[hi2], anchoCat - 8), areaX0 - 5, cy(hi2) + fs / 2 - 1);
   } else if (tabla) {
@@ -54251,6 +54485,7 @@ function leerExtrasXlsx(binario) {
       var mapaRels = function (txt) { var o = {}; (String(txt || '').match(/<Relationship\s[^>]*\/?>/g) || []).forEach(function (r) { o[attr(r, 'Id')] = attr(r, 'Target'); }); return o; };
       var resolver = function (base, rel) { if (rel.charAt(0) === '/') return rel.slice(1); var partes = base.split('/'); partes.pop(); rel.split('/').forEach(function (x) { if (x === '..') partes.pop(); else if (x !== '.') partes.push(x); }); return partes.join('/'); };
       var L = { archivo: archivo, archivoBytes: archivoBytes, resolver: resolver, mapaRels: mapaRels, tema: tema || xlTema(archivo) };
+      L.nombresLibro = xlNombresGraficoEx(archivo);
       var relsH = mapaRels(relsHoja);
       ex.tema = L.tema;
       ex.hojaGrafico = /(^|\/)chartsheets\//.test(rutaHoja);
@@ -54470,6 +54705,7 @@ function analizarGraficoXlsx(texto, tema) {
       var esLineaG = tipoG === 'lineChart' || tipoG === 'scatterChart' || (tipoG === 'radarChart' && info.radar !== 'filled');
       s.color = esLineaG ? (lin && lin.color && lin.color !== 'none' ? lin.color : (rel && rel !== 'none' ? rel : null)) : (rel && rel !== 'none' ? rel : null);
       s.sinLinea = !!(lin && lin.color === 'none');
+      var sfA = sp && xlHijo(sp, 'solidFill'), alA = sfA && xlDesc(sfA, 'alpha'); if (alA) s.alfa = Math.max(0, Math.min(1, xlNum(alA.getAttribute('val'), 100000) / 100000));
       if (lin && lin.ancho) s.grosor = lin.ancho;
       var mk = xlHijo(ser, 'marker');
       if (mk) { s.marcador = xlVal(mk, 'symbol') || ''; if (!s.color) { var mc = xlRelleno(xlHijo(mk, 'spPr'), tema); if (mc && mc !== 'none') s.color = mc; } }
@@ -54477,6 +54713,17 @@ function analizarGraficoXlsx(texto, tema) {
       s.puntos = {};
       xlHijos(ser, 'dPt').forEach(function (p) { var c = xlRelleno(xlHijo(p, 'spPr'), tema); if (!c || c === 'none') { var lp = xlLinea(xlHijo(p, 'spPr'), tema); c = lp && lp.color; } if (c && c !== 'none') s.puntos[xlNum(xlVal(p, 'idx'), 0)] = c; });
       s.etiquetas = xlEtiquetasDatos(xlHijo(ser, 'dLbls')) || dlG;
+      // Etiquetas de puntos sueltos (dLbl): un texto propio ("GOAL WEIGHT") o borradas
+      var dlS = xlHijo(ser, 'dLbls');
+      if (dlS) xlHijos(dlS, 'dLbl').forEach(function (d1) {
+        var ix = xlNum(xlVal(d1, 'idx'), -1); if (ix < 0) return;
+        var ep = s.etqPuntos || (s.etqPuntos = {});
+        if (xlVal(d1, 'delete') === '1') { ep[ix] = ''; return; }
+        var txD = xlHijo(d1, 'tx'), modo = xlEtiquetasDatos(d1);
+        if (txD && xlHijo(txD, 'rich')) ep[ix] = { texto: xlTextoRico(txD) };
+        else if (modo === 'no') ep[ix] = '';
+        else ep[ix] = { modo: modo };
+      });
       var dl = xlHijo(ser, 'dLbls') || xlHijo(gr, 'dLbls'), nf = dl && xlHijo(dl, 'numFmt');
       if (nf) s.formatoEtiquetas = nf.getAttribute('formatCode');
       var tl = xlHijo(ser, 'trendline');
@@ -54502,35 +54749,46 @@ function analizarGraficoXlsx(texto, tema) {
   if (e1.min !== null && e1.min !== undefined) spec.ejeMin = xlNum(e1.min); if (e1.max !== null && e1.max !== undefined) spec.ejeMax = xlNum(e1.max);
   if (e2.min !== null && e2.min !== undefined) spec.ejeMin2 = xlNum(e2.min); if (e2.max !== null && e2.max !== undefined) spec.ejeMax2 = xlNum(e2.max);
   spec.ejeLog = !!e1.log; spec.catInversa = !!ec.inverso;
+  var muV = ejeVal && xlVal(ejeVal, 'majorUnit'); if (muV && isFinite(+muV) && +muV > 0) spec.ejePaso = +muV;
+  var nfC = ejeCat && xlHijo(ejeCat, 'numFmt'); if (nfC && nfC.getAttribute('sourceLinked') !== '1' && nfC.getAttribute('formatCode')) spec.formatoCat = nfC.getAttribute('formatCode');
   var nfV = ejeVal && xlHijo(ejeVal, 'numFmt');
   spec.ejeFormato = nfV && nfV.getAttribute('sourceLinked') !== '1' ? xlFormatoEje(nfV.getAttribute('formatCode')) : '';
   if (!spec.ejeFormato && spec.series[0] && spec.series[0].val && spec.series[0].val.formato) spec.ejeFormato = xlFormatoEje(spec.series[0].val.formato);
   var gridV = ejeVal && xlHijo(ejeVal, 'majorGridlines'), gridC = ejeCat && xlHijo(ejeCat, 'majorGridlines');
   spec.cuadricula = gridV && gridC ? 'hv' : gridV ? 'h' : gridC ? 'hv' : 'no';
-  spec.ejeOculto = borrado(ejeVal);
+  spec.ejeOculto = borrado(ejeVal); spec.ejeCatOculto = borrado(ejeCat);
   var bp = ejeCat && xlDesc(xlHijo(ejeCat, 'txPr'), 'bodyPr'), rot = bp ? xlNum(bp.getAttribute('rot'), 0) / -60000 : 0;
   if (rot >= 30 && rot < 60) spec.rotar = 45; else if (rot >= 60) spec.rotar = 90;
   // Leyenda, tabla de datos
   var ley = xlHijo(chart, 'legend');
   spec.leyenda = ley ? ({ b: 'abajo', t: 'arriba', r: 'derecha', l: 'izquierda', tr: 'derecha' }[xlVal(ley, 'legendPos') || 'r'] || 'derecha') : 'no';
   spec.tablaDatos = !!xlHijo(plot, 'dTable');
+  // Fondo oscuro (del área de trazado o de todo el gráfico): se usa el estilo oscuro de la app
+  var fondoP = xlRelleno(xlHijo(plot, 'spPr'), tema), fondoC = xlRelleno(xlHijo(raiz, 'spPr'), tema);
+  var fondo = fondoP && fondoP !== 'none' ? fondoP : fondoC;
+  var mF = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(fondo || '');
+  if (mF && (0.299 * parseInt(mF[1], 16) + 0.587 * parseInt(mF[2], 16) + 0.114 * parseInt(mF[3], 16)) / 255 < 0.4) spec.fondoOscuro = true;
   return spec;
 }
 // Gráficos nuevos de Excel 2016 (chartEx: cascada, embudo, rectángulos, proyección solar, histograma, cajas)
-function analizarGraficoExXlsx(texto, tema) {
+function analizarGraficoExXlsx(texto, tema, nombresLibro) {
   var raiz = xlXml(texto); if (!raiz) return null;
+  // Excel guarda los rangos de estos gráficos como nombres ocultos del libro (_xlchart.v1.3 → 'Hoja'!$D$7:$D$17)
+  var refDe = function (f) { f = String(f || '').trim(); return nombresLibro && /^_xlchart\./i.test(f) && nombresLibro[f.toLowerCase()] ? nombresLibro[f.toLowerCase()] : f; };
   var datos = {};
   xlDescs(raiz, 'data').forEach(function (d) {
     var id = d.getAttribute('id'), o = {};
     xlHijos(d).forEach(function (dim) {
       var f = xlHijo(dim, 'f'), lv = xlHijos(dim, 'lvl'), tipo = dim.getAttribute('type');
       var vals = []; if (lv.length) xlHijos(lv[lv.length - 1], 'pt').forEach(function (p) { vals[xlNum(p.getAttribute('idx'), vals.length)] = p.textContent; });
-      o[tipo] = { f: f ? f.textContent.trim() : '', valores: vals, niveles: lv.length };
+      o[tipo] = { f: f ? refDe(f.textContent) : '', valores: vals, niveles: lv.length };
     });
     datos[id] = o;
   });
   var serie = xlDesc(raiz, 'series'); if (!serie) return null;
   var layout = serie.getAttribute('layoutId');
+  // Pareto: columnas (clusteredColumn) más su línea acumulada (paretoLine) en otra serie
+  if (xlDescs(raiz, 'series').some(function (s) { return s.getAttribute('layoutId') === 'paretoLine'; })) layout = 'paretoLine';
   var tipo = { waterfall: 'waterfall', funnel: 'funnel', treemap: 'treemap', sunburst: 'sunburst', boxWhisker: 'boxplot', clusteredColumn: 'histogram', paretoLine: 'pareto', regionMap: 'bar' }[layout] || 'bar';
   var dId = xlVal(serie, 'dataId') || (xlHijo(serie, 'dataId') && xlHijo(serie, 'dataId').getAttribute('val')) || '0';
   var d = datos[dId] || datos[Object.keys(datos)[0]] || {};
@@ -54538,7 +54796,7 @@ function analizarGraficoExXlsx(texto, tema) {
   // Gráfico de mapa de Excel: mapa de Costa Rica, de Centroamérica o del mundo según los lugares
   if (layout === 'regionMap' && typeof m3TipoGraficoMapa === 'function') { try { spec.tipoApp = m3TipoGraficoMapa((d.cat && d.cat.valores) || []); } catch (eMapa) {} }
   var tit = xlDesc(raiz, 'title'), tv = tit && xlDesc(xlDesc(tit, 'txData'), 'v'); spec.titulo = tv ? tv.textContent : tit ? xlTextoRico(tit) : '';
-  var txs = xlHijo(serie, 'tx'); if (txs) { var fN = xlDesc(txs, 'f'), vN = xlDesc(txs, 'v'); spec.nombreRef = fN ? fN.textContent : ''; spec.nombre = vN ? vN.textContent : ''; }
+  var txs = xlHijo(serie, 'tx'); if (txs) { var fN = xlDesc(txs, 'f'), vN = xlDesc(txs, 'v'); spec.nombreRef = fN ? refDe(fN.textContent) : ''; spec.nombre = vN ? vN.textContent : ''; }
   if (tipo === 'histogram') { var bc = xlDesc(serie, 'binCount'); if (bc) spec.bins = xlNum(bc.getAttribute('val'), 0); if (!xlDesc(serie, 'binning') && !xlDesc(serie, 'aggregation')) spec.tipoApp = 'bar'; }
   var subt = xlDesc(serie, 'subtotals');
   if (subt) spec.subtotales = xlHijos(subt, 'idx').map(function (i) { return xlNum(i.getAttribute('val'), -1); });
@@ -54546,6 +54804,19 @@ function analizarGraficoExXlsx(texto, tema) {
   var dl = xlDesc(serie, 'dataLabels'); spec.etiquetas = dl ? (dl.getAttribute('pos') || xlDesc(dl, 'visibility') ? 'valor' : 'valor') : 'no';
   var ley = xlDesc(raiz, 'legend'); spec.leyenda = ley ? ({ b: 'abajo', t: 'arriba', r: 'derecha', l: 'izquierda' }[ley.getAttribute('pos')] || 'derecha') : 'no';
   return spec;
+}
+// Nombres ocultos _xlchart.* del libro (los rangos de los gráficos de Excel 2016), leídos una vez por archivo
+var xlNombresGraficoExCache = { fn: null, val: null };
+function xlNombresGraficoEx(archivo) {
+  if (xlNombresGraficoExCache.fn === archivo) return xlNombresGraficoExCache.val;
+  var o = {}, wb = '';
+  try { wb = String(archivo('xl/workbook.xml') || ''); } catch (e) {}
+  (wb.match(/<definedName\b[^>]*name="_xlchart\.[^"]*"[^>]*>[\s\S]*?<\/definedName>/g) || []).forEach(function (d) {
+    var n = (d.match(/name="([^"]*)"/) || [])[1], v = d.replace(/^<[^>]*>/, '').replace(/<\/definedName>$/, '').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+    if (n) o[n.toLowerCase()] = v;
+  });
+  xlNombresGraficoExCache = { fn: archivo, val: o };
+  return o;
 }
 // ── Dibujo de una hoja: gráficos, imágenes, formas y grupos ──
 function xlAncla(anc) {
@@ -54668,7 +54939,7 @@ function leerDibujoXlsx(xmlDib, rutaDib, relsDib, L) {
       if (ch && id && relsDib[id]) {
         var ruta = L.resolver(rutaDib, relsDib[id]), xc = L.archivo(ruta);
         var esEx = ch.namespaceURI && /chartex/i.test(ch.namespaceURI);
-        var spec = xc ? (esEx ? analizarGraficoExXlsx(xc, L.tema) : analizarGraficoXlsx(xc, L.tema)) : null;
+        var spec = xc ? (esEx ? analizarGraficoExXlsx(xc, L.tema, L.nombresLibro) : analizarGraficoXlsx(xc, L.tema)) : null;
         if (spec) res.push({ clase: 'grafico', ancla: ancla, sub: sub, spec: spec, nombre: nvG ? nvG.getAttribute('name') : '', macro: el.getAttribute('macro') || '' });
         else res.push({ clase: 'omitido', motivo: 'gráfico' });
       } else if (xlDesc(el, 'relIds') || xlDesc(el, 'slicer') || xlDesc(el, 'timeslicer')) { /* SmartArt y segmentaciones: los maneja otra parte */ }
@@ -54876,7 +55147,12 @@ function xlRefApp(ref, hoja, renombradas) {
 function xlNumeros(vals) { return (vals || []).map(function (v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }); }
 // Nombre de macro de Excel ([0]!Macro1, 'Libro.xlsm'!Modulo1.Macro1) → Modulo1.Macro1
 function xlNombreMacro(m) { m = String(m || '').trim(); if (!m) return ''; return m.replace(/^.*!/, '').replace(/^'|'$/g, ''); }
-var XL_TIPO_SERIE = { barChart: 'barra', lineChart: 'linea', areaChart: 'area' };
+var XL_TIPO_SERIE = { barChart: 'barra', lineChart: 'linea', areaChart: 'area', scatterChart: 'linea' };
+// Referencia de serie que es un nombre del libro ([0]!Valores, 'Libro.xlsx'!Fechas, Fechas) → el nombre; '' si es un rango común
+function xlNombreDeSerie(f) {
+  var m = /^(?:(?:\[\d+\]|'[^']*'|[^'!]*)!)?([A-Za-z_\\][A-Za-z0-9_.\\]*)$/.exec(String(f || '').trim());
+  return m && !/^[A-Z]{1,3}\d+$/i.test(m[1]) && !/^(TRUE|FALSE)$/i.test(m[1]) ? m[1] : '';
+}
 function graficoAppDesdeSpec(spec, hoja, renombradas) {
   var ref = function (r) { return xlRefApp(r, hoja, renombradas); };
   var acentos = [spec.tema.accent1, spec.tema.accent2, spec.tema.accent3, spec.tema.accent4, spec.tema.accent5, spec.tema.accent6].map(function (c) { return '#' + String(c).toLowerCase(); });
@@ -54924,14 +55200,22 @@ function graficoAppDesdeSpec(spec, hoja, renombradas) {
   if (!g.fuente) {
     var lista = series.map(function (s) {
       var o = { nombre: s.nombre || '' };
-      var rv = ref(s.val && s.val.f); if (rv) o.rango = rv; else o.valoresFijos = xlNumeros(s.val && s.val.valores);
+      var rv = ref(s.val && s.val.f); if (rv) o.rango = rv; else { o.valoresFijos = xlNumeros(s.val && s.val.valores); var nd = xlNombreDeSerie(s.val && s.val.f); if (nd) o.nombreDinamico = nd; }
+      if (!esXY && s.grupo.tipo === 'scatterChart' && s.cat) { var rx2 = ref(s.cat.f); if (rx2) o.x = rx2; else { o.xFijos = xlNumeros(s.cat.valores); var nx2 = xlNombreDeSerie(s.cat.f); if (nx2) o.xNombre = nx2; } }
       if (s.nombreRef) { var rn = ref(s.nombreRef); if (rn) o.nombreRango = rn; }
-      if (esXY && s.cat) { var rx = ref(s.cat.f); if (rx) o.x = rx; else o.xFijos = xlNumeros(s.cat.valores); }
+      if (esXY && s.cat) { var rx = ref(s.cat.f); if (rx) o.x = rx; else { o.xFijos = xlNumeros(s.cat.valores); var nx = xlNombreDeSerie(s.cat.f); if (nx) o.xNombre = nx; } }
       if (t === 'bubbleChart' && s.tam) { var rt = ref(s.tam.f); if (rt) o.tam = rt; else o.tamFijos = xlNumeros(s.tam.valores); }
       return o;
     });
     g.fuente = { rango: lista[0] && lista[0].rango || '', rango2: '', rangoEtiquetas: '', series: lista };
-    if (!esXY && s0.cat) { var rc = ref(s0.cat.f); if (rc) g.fuente.rangoEtiquetas = rc; else if (s0.cat.valores.length) g.fuente.etiquetasFijas = s0.cat.valores.slice(); }
+    var sCat = series.filter(function (s) { return s.grupo.tipo !== 'scatterChart' && s.cat; })[0] || s0;
+    if (!esXY && sCat.cat) {
+      var rc = ref(sCat.cat.f); if (rc) g.fuente.rangoEtiquetas = rc; else if (sCat.cat.valores.length) g.fuente.etiquetasFijas = sCat.cat.valores.slice();
+      var ne = !rc && xlNombreDeSerie(sCat.cat.f); if (ne) g.fuente.etiquetasNombre = ne;
+      // Categorías que son fechas guardadas como número: se muestran con el formato de Excel
+      var fc = spec.formatoCat || sCat.cat.formato || '';
+      if (sCat.cat.num && /[dmy]/i.test(fc.replace(/"[^"]*"|\[[^\]]*\]/g, '')) && !/^general$/i.test(fc)) g.formatoEtiquetas = fc;
+    }
   }
   // Título (como Excel: sin título propio y una sola serie → el nombre de la serie)
   if (spec.tituloRef && ref(spec.tituloRef)) g.titulo = '=' + ref(spec.tituloRef);
@@ -54966,14 +55250,36 @@ function graficoAppDesdeSpec(spec, hoja, renombradas) {
   var conEtq = series.filter(function (s) { return s.etiquetas && s.etiquetas !== 'no'; })[0];
   g.etiquetas = conEtq ? conEtq.etiquetas : 'no';
   if (g.etiquetas === 'nombre' && !esTorta) g.etiquetas = 'valor';
+  // Formato propio de los números de las etiquetas (0%, #,##0…), como en Excel
+  if (!esXY) series.forEach(function (s, i) { if (s.formatoEtiquetas && !/^general$/i.test(s.formatoEtiquetas) && s.etiquetas && s.etiquetas !== 'no' && g.seriesCfg[i]) g.seriesCfg[i].codigoEtq = s.formatoEtiquetas; });
+  // Cada serie como en Excel cuando no son todas iguales: etiquetas solo en algunas, líneas invisibles
+  // (series que solo están para poner números), marcadores en unas sí y en otras no
+  if (!esTorta && !esXY && g.seriesCfg.length > 1) {
+    var etqDistintas = series.some(function (s) { return (s.etiquetas || 'no') !== (series[0].etiquetas || 'no') || s.etqPuntos; });
+    var esLineaS = function (s) { return s.grupo.tipo === 'lineChart' || s.grupo.tipo === 'scatterChart'; };
+    var marcDistintos = series.filter(esLineaS).some(function (s, i, a) { return (s.marcador === 'none') !== (a[0].marcador === 'none'); });
+    series.forEach(function (s, i) {
+      var o = g.seriesCfg[i];
+      if (etqDistintas || s.etqPuntos) { o.etiquetas = s.etiquetas === 'nombre' ? 'serie' : (s.etiquetas || 'no'); if (s.formatoEtiquetas && !/^general$/i.test(s.formatoEtiquetas)) o.codigoEtq = s.formatoEtiquetas; }
+      if (s.etqPuntos) o.etqPuntos = s.etqPuntos;
+      if (s.sinLinea && (esLineaS(s) || s.grupo.tipo === 'areaChart')) o.sinLinea = true;
+      if (s.grupo.tipo === 'areaChart' && s.color) { o.opaco = true; if (s.alfa !== undefined && s.alfa < 1) o.alfa = s.alfa; }
+      if (marcDistintos && esLineaS(s)) o.marcador = s.marcador !== 'none';
+    });
+    if (etqDistintas && g.etiquetas === 'no') g.etiquetas = 'valor';
+  }
   g.leyenda = spec.leyenda;
   if (!esTorta && !esXY) g.cuadricula = spec.cuadricula;
   ['tituloX', 'tituloY', 'tituloY2'].forEach(function (k) { if (spec[k]) g[k] = spec[k]; });
   ['ejeMin', 'ejeMax', 'ejeMin2', 'ejeMax2'].forEach(function (k) { if (isFinite(spec[k])) g[k] = spec[k]; });
   if (spec.ejeFormato && !/stacked100/.test(g.tipo)) g.ejeFormato = spec.ejeFormato;
   if (spec.ejeLog) g.ejeLog = true;
+  if (spec.ejePaso) g.ejePaso = spec.ejePaso;
+  // Ejes que Excel tiene borrados (solo se ven las series)
+  if (!esTorta && !esXY) { if (spec.ejeOculto) g.ejeOculto = true; if (spec.ejeCatOculto) g.ejeCatOculto = true; }
   if (spec.rotar) g.rotarEtiquetas = spec.rotar;
   if (spec.tablaDatos) g.tablaDatos = true;
+  if (spec.fondoOscuro) g.estilo = 'oscuro';
   var horiz = /^bar_h/.test(g.tipo);
   if (!esTorta && !esXY && (horiz ? !spec.catInversa : spec.catInversa)) g.ordenInverso = true;
   // Líneas: marcadores, grosor, suavizado
@@ -81523,6 +81829,26 @@ function x23CompilarCrit(critOriginal) {
   } else {
     var bajo = crit.toLowerCase();
     resto = function (val) { return (typeof val === 'string' ? val : String(val)).toLowerCase() === bajo; };
+    // VERDADERO/FALSO (o TRUE/FALSE): encuentra el valor lógico, esté escrito en español o en inglés
+    if (/^(verdadero|true|falso|false)$/.test(bajo)) {
+      var quiere = bajo === 'verdadero' || bajo === 'true';
+      return function (val) { if (val === true || val === false) return val === quiere; var t = typeof val === 'string' ? val.trim().toLowerCase() : ''; return quiere ? (t === 'verdadero' || t === 'true') : (t === 'falso' || t === 'false'); };
+    }
+    // Sin operador, Excel compara por valor: "05/05/2026" (una fecha que llegó como texto) encuentra
+    // la fecha 5/5/2026 de la tabla aunque esté escrita distinto, y 46147 también la encuentra.
+    var RX_VALOR = /^(?:[-+]?\d[\d\s\u00a0\u202f.,]*%?|\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})$/;
+    if (numerico === null && RX_VALOR.test(crit)) {
+      var ncV = x27NumCriterio(crit);
+      if (!isNaN(ncV)) {
+        var restoTxt = resto;
+        return function (val) {
+          if (restoTxt(val)) return true;
+          if (typeof val !== 'number' && !(typeof val === 'string' && RX_VALOR.test(val.trim()))) return false;
+          var nv = x23NumRapido(typeof val === 'string' ? val.trim() : val);
+          return !isNaN(nv) && Math.abs(nv - ncV) < 1e-9;
+        };
+      }
+    }
   }
   if (numerico === null) return resto;
   return function (val) { var nv = x23NumRapido(val); if (!isNaN(nv)) return nv === numerico; return resto(val); };
@@ -82069,6 +82395,8 @@ function x30Filas(vals, crit) {
   if (hecho) return hecho;
   var t = c.trim(), simple = t.charAt(0) !== '=' && t.indexOf('*') < 0 && t.indexOf('?') < 0, out = [], i;
   for (i = 0; simple && i < X30_OPS.length; i++) if (t.indexOf(X30_OPS[i]) === 0) simple = false;
+  // Un número o una fecha se compara por valor (como matchCrit), no por el texto exacto
+  if (simple && /^(?:[-+]?\d[\d\s\u00a0\u202f.,]*%?|\d{1,4}[\/-]\d{1,2}[\/-]\d{1,4})$/.test(t)) simple = false;
   if (simple) {
     x30Indice(e);
     for (i = e.mapa.get(t.toLowerCase()); i !== undefined && i >= 0; i = e.sig[i]) out.push(i);
