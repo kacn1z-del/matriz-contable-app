@@ -95,7 +95,7 @@ function base64url(x) {
   return Buffer.from(x).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
 }
 
-async function tokenGoogle() {
+export async function tokenGoogle() {
   if (tokenGoogleCache.token && Date.now() < tokenGoogleCache.vence) return tokenGoogleCache.token
   const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}')
   if (!sa.client_email || !sa.private_key) throw new Error('Falta FIREBASE_SERVICE_ACCOUNT en Vercel')
@@ -168,6 +168,7 @@ export async function leerPlanGuardado(uid) {
   return {
     pagadoHasta: (f.pagadoHasta && f.pagadoHasta.timestampValue) || null,
     paypalSuscripcion: (f.paypalSuscripcion && f.paypalSuscripcion.stringValue) || '',
+    email: (f.email && f.email.stringValue) || '',
   }
 }
 

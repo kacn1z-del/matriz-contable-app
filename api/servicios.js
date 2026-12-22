@@ -861,6 +861,7 @@ async function leerPlanGuardado(uid) {
   return {
     pagadoHasta: (f.pagadoHasta && f.pagadoHasta.timestampValue) || null,
     paypalSuscripcion: (f.paypalSuscripcion && f.paypalSuscripcion.stringValue) || '',
+    email: (f.email && f.email.stringValue) || '',
   }
 }
 

@@ -12,8 +12,12 @@
  *
  * Si cancelan o falla el cobro no se quita nada: el Pro dura hasta el final
  * de lo que ya pagaron y después se apaga solo.
+ *
+ * Además manda un correo al administrador (variable AVISO_PAGOS_CORREO) con
+ * cada cliente nuevo, renovación cobrada, cancelación o cobro fallido.
  */
-import { tokenPaypal, baseApiPaypal, procesarSuscripcion } from './_paypal.js'
+import { tokenPaypal, baseApiPaypal, procesarSuscripcion, leerSuscripcion } from './_paypal.js'
+import { avisarPago } from './_avisos-pagos.js'
 
 // Vercel tiene que entregar el cuerpo tal cual llegó para revisar la firma
 export const config = { api: { bodyParser: false } }
@@ -69,7 +73,10 @@ export default async function handler(req, res) {
       return
     }
     const r = await procesarSuscripcion(idSus)
-    res.status(200).json({ ok: true, evento: evento.event_type, resultado: r })
+    // Aviso por correo al administrador (si falla, igual se responde 200 para que PayPal no reintente)
+    const s = await leerSuscripcion(idSus, token).catch(() => null)
+    const aviso = await avisarPago(evento, s)
+    res.status(200).json({ ok: true, evento: evento.event_type, resultado: r, aviso: aviso.enviado })
   } catch (err) {
     // 500 hace que PayPal reintente más tarde
     res.status(500).json({ error: String((err && err.message) || err) })
