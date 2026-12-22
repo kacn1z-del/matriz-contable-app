@@ -2062,6 +2062,18 @@ body.modoLectura #editBar, body.modoLectura .cresize, body.modoLectura .ftools {
 .plEstado { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; line-height: 1.45; }
 .plEstado.prueba { background: #ecfccb; color: #365314; }
 .plEstado.pro { background: #fef9c3; color: #713f12; }
+.mpTabla { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.mpTabla th { text-align: left; color: #6b7280; font-weight: 600; padding: 5px 6px; border-bottom: 1px solid #e5e7eb; }
+.mpTabla td { padding: 6px; border-bottom: 1px solid #f1f5f9; }
+.mpTabla td.ok { color: #15803d; font-weight: 600; } .mpTabla td.mal { color: #b91c1c; }
+.mpDatos { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; margin: 4px 0 10px; }
+.mpDatos span { color: #6b7280; }
+.mpAcciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.mpAcciones button { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+.mpAcciones button.peligro { border-color: #fecaca; color: #b91c1c; }
+.mpAcciones button.ok { background: #2d7a0c; border-color: #2d7a0c; color: #fff; }
+.mpConfirmar { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; }
+.mpConfirmar select { width: 100%; margin: 6px 0 8px; padding: 6px; border-radius: 8px; border: 1px solid #d1d5db; }
 .plEstado.basico { background: #eef2ff; color: #312e81; }
 .plTit { font-weight: 800; font-size: 16px; margin: 6px 0 4px; }
 .plLista { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
@@ -68646,8 +68658,103 @@ function abrirPlanes(motivo) {
   else if (!enTienda && p.estado !== 'pro') botones.push({ texto: '💳 Suscribirme ($21/mes)', ok: true, accion: function () { irAPagarPlan(); return false; } });
   if (p.estado === 'basico' || p.estado === 'prueba') botones.splice(1, 0, { texto: '🔄 Ya pagué', accion: function () { verificarPagoPlan(); return false; } });
   if (esAdminPlanes()) botones.splice(1, 0, { texto: '👑 Clientes', accion: function () { abrirAdminPlanes(); return false; } });
+  if (currentUser && !enTienda && !p.admin) botones.splice(1, 0, { texto: '💳 Mis pagos', accion: function () { abrirMisPagos(); return false; } });
   abrirPanel('⭐ Planes de Matriz Contable CR', html, botones);
   document.querySelectorAll('#mcrPanelBody .plOpcion').forEach(function (b) { b.onclick = function () { irAPagarPlanClave(b.dataset.plan); }; });
+}
+
+// ══════════════════════════════════════════════
+// 💳 Mis pagos: plan, próximo cobro, pagos hechos, cambiar de plan o cancelar
+// ══════════════════════════════════════════════
+var MI_CUENTA_URL = 'https://matriz-contable-app.vercel.app/api/mi-cuenta';
+function llamarMiCuenta(datos) {
+  if (!currentUser) return Promise.reject(new Error('Iniciá sesión'));
+  return currentUser.getIdToken().then(function (idToken) {
+    return fetch(MI_CUENTA_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ idToken: idToken }, datos)), cache: 'no-store' });
+  }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || ('Error ' + r.status)); return d; });
+  });
+}
+function fechaCorta(iso) {
+  if (!iso) return '';
+  var d = new Date(iso); if (isNaN(d)) return '';
+  return d.toLocaleDateString('es-CR', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+var ESTADO_SUSCRIPCION = {
+  ACTIVE: ['Activa', 'ok'], APPROVED: ['Activándose', 'ok'], APPROVAL_PENDING: ['Esperando aprobación', ''],
+  SUSPENDED: ['En pausa: PayPal no pudo cobrar', 'mal'], CANCELLED: ['Cancelada', 'mal'], EXPIRED: ['Terminada', 'mal']
+};
+function htmlMisPagos(d) {
+  var p = planActual, h = '', s = d.suscripcion;
+  if (d.siempre) h += '<div class="plEstado pro">♾ Tenés <b>Pro para siempre</b>, sin pagar. No hay cobros en esta cuenta.</div>';
+  else if (s) {
+    var e = ESTADO_SUSCRIPCION[s.estado] || [s.estado, ''];
+    var cls = s.estado === 'ACTIVE' || s.estado === 'APPROVED' ? 'pro' : 'basico';
+    h += '<div class="plEstado ' + cls + '">';
+    if (s.estado === 'ACTIVE' || s.estado === 'APPROVED') h += '⭐ Tu suscripción está <b>activa</b>.' + (s.proximoCobro ? ' El próximo cobro es el <b>' + escHtml(fechaCorta(s.proximoCobro)) + '</b>.' : '');
+    else if (s.estado === 'SUSPENDED') h += '⚠ PayPal no pudo cobrar y puso la suscripción en pausa. Revisá la tarjeta en PayPal o suscribite de nuevo.';
+    else h += 'Tu suscripción está cancelada.' + (d.pagadoHasta && new Date(d.pagadoHasta) > new Date() ? ' Seguís con Pro hasta el <b>' + escHtml(fechaCorta(d.pagadoHasta)) + '</b> y después no se cobra nada más.' : '');
+    h += '</div><div class="mpDatos"><span>Plan</span><b>' + escHtml(s.nombre + (s.precio ? ' · ' + s.precio : '')) + '</b>' +
+      '<span>Estado</span><b>' + escHtml(e[0]) + '</b>' +
+      (s.desde ? '<span>Desde</span><b>' + escHtml(fechaCorta(s.desde)) + '</b>' : '') +
+      (d.pagadoHasta ? '<span>Pro hasta</span><b>' + escHtml(fechaCorta(d.pagadoHasta)) + '</b>' : '') + '</div>';
+  } else if (d.pagadoHasta && new Date(d.pagadoHasta) > new Date()) {
+    h += '<div class="plEstado pro">⭐ Tenés Pro hasta el <b>' + escHtml(fechaCorta(d.pagadoHasta)) + '</b>. No tenés cobros automáticos: cuando termine, renovás si querés.</div>';
+  } else if (p.estado === 'prueba') {
+    h += '<div class="plEstado prueba">🎁 Estás en la prueba Pro gratis hasta el <b>' + escHtml(p.hasta ? p.hasta.toLocaleDateString('es-CR') : '') + '</b>. No se te ha cobrado nada.</div>';
+  } else {
+    h += '<div class="plEstado basico">No tenés una suscripción activa. No se te está cobrando nada.</div>';
+  }
+  if (d.errorPaypal) h += '<div class="mcrNota">⚠ ' + escHtml(d.errorPaypal) + '</div>';
+  var pagos = d.pagos || [];
+  h += '<div class="plTit">Pagos</div>';
+  if (!pagos.length) h += '<div class="mcrNota">Todavía no hay pagos en esta cuenta.</div>';
+  else h += '<table class="mpTabla"><thead><tr><th>Fecha</th><th>Monto</th><th>Medio</th><th>Estado</th></tr></thead><tbody>' + pagos.map(function (x) {
+    return '<tr><td>' + escHtml(fechaCorta(x.fecha)) + '</td><td>' + escHtml(x.monto) + '</td><td>' + escHtml(x.medio) + '</td><td class="' + (x.estado === 'pagado' || x.estado === 'aprobado' ? 'ok' : x.estado === 'pendiente' ? '' : 'mal') + '">' + escHtml(x.estado) + '</td></tr>';
+  }).join('') + '</tbody></table>';
+  h += '<div class="mpAcciones">';
+  if (s && (s.estado === 'ACTIVE' || s.estado === 'APPROVED')) h += '<button type="button" data-mp="cambiar">🔁 Cambiar de plan</button><button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
+  else if (!d.siempre) h += '<button type="button" class="ok" data-mp="pagar">⭐ Suscribirme</button>';
+  if (s && s.estado === 'SUSPENDED') h += '<button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
+  h += '</div><div id="mpConfirmar"></div>';
+  if (s) h += '<div class="mcrNota">También la ves en PayPal → Configuración → Pagos automáticos. Código: ' + escHtml(s.id) + '</div>';
+  return h;
+}
+function abrirMisPagos() {
+  if (!currentUser) { document.getElementById('btnAccount').click(); return; }
+  abrirPanel('💳 Mis pagos', '<div class="mcrNota">Cargando tus pagos…</div>', [{ texto: 'Cerrar' }]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  llamarMiCuenta({ accion: 'pagos' }).then(function (d) {
+    if (document.getElementById('mcrPanelTitulo').textContent !== '💳 Mis pagos') return;
+    cuerpo.innerHTML = htmlMisPagos(d);
+    cuerpo.querySelectorAll('[data-mp]').forEach(function (b) {
+      b.onclick = function () {
+        var que = b.dataset.mp;
+        if (que === 'pagar' || que === 'cambiar') irAPagarPlan();
+        else if (que === 'cancelar') pedirConfirmarCancelacion(d);
+      };
+    });
+  }).catch(function (e) {
+    cuerpo.innerHTML = '<div class="plEstado basico">No se pudo cargar: ' + escHtml(e.message || String(e)) + '</div>';
+  });
+}
+function pedirConfirmarCancelacion(d) {
+  var caja = document.getElementById('mpConfirmar'); if (!caja) return;
+  var hasta = d.pagadoHasta && new Date(d.pagadoHasta) > new Date() ? fechaCorta(d.pagadoHasta) : '';
+  caja.innerHTML = '<div class="mpConfirmar"><b>¿Cancelar la suscripción?</b><br>No se te cobra nada más.' + (hasta ? ' Seguís con Pro hasta el <b>' + escHtml(hasta) + '</b>; después tus libros siguen siendo tuyos y gratis.' : '') +
+    '<select id="mpMotivo"><option value="">¿Por qué cancelás? (opcional)</option><option>Es muy caro</option><option>Ya no lo uso</option><option>Me falta una función</option><option>Uso otro programa</option><option>Es temporal, vuelvo después</option></select>' +
+    '<div class="mpAcciones" style="margin:0"><button type="button" class="peligro" id="mpSiCancelar">Sí, cancelar</button><button type="button" id="mpNoCancelar">No, seguir con Pro</button></div></div>';
+  document.getElementById('mpNoCancelar').onclick = function () { caja.innerHTML = ''; };
+  document.getElementById('mpSiCancelar').onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Cancelando…';
+    llamarMiCuenta({ accion: 'cancelar', motivo: document.getElementById('mpMotivo').value }).then(function () {
+      aviso('Listo: cancelamos tu suscripción. No se te cobra nada más.');
+      abrirMisPagos();
+    }).catch(function (e) {
+      b.disabled = false; b.textContent = 'Sí, cancelar';
+      caja.insertAdjacentHTML('beforeend', '<div class="mcrNota" style="color:#b91c1c">' + escHtml(e.message || String(e)) + '</div>');
+    });
+  };
 }
 
 // Abre la página de pago (solo en la web; en la app de la tienda no se cobra)
@@ -68665,7 +68772,7 @@ function pintarTarjetaPlanInicio() {
   if (p.estado === 'sinCuenta') { cls = 'prueba'; tit = '🎁 Probá Pro gratis por 1 mes'; sub = 'Factura Electrónica, Sibö, trabajo en equipo y más. Sin tarjeta.'; boton = 'Crear cuenta'; accion = 'cuenta'; }
   else if (p.admin) { cls = 'pro'; tit = '👑 Administrador'; sub = 'Activá o revisá los planes de tus clientes.'; boton = 'Clientes'; accion = 'admin'; }
   else if (p.estado === 'pro' && p.siempre) { cls = 'pro'; tit = '⭐ Plan Pro activo'; sub = 'Para siempre, sin pagar'; }
-  else if (p.estado === 'pro') { cls = 'pro'; tit = '⭐ Plan Pro activo'; sub = p.hasta ? 'Hasta el ' + p.hasta.toLocaleDateString('es-CR') + (enTienda ? '' : ' · se renueva solo') : ''; }
+  else if (p.estado === 'pro') { cls = 'pro'; tit = '⭐ Plan Pro activo'; sub = p.hasta ? 'Hasta el ' + p.hasta.toLocaleDateString('es-CR') + (enTienda ? '' : ' · se renueva solo') : ''; if (!enTienda) { boton = '💳 Mis pagos'; accion = 'pagos'; } }
   else if (p.estado === 'prueba') { cls = p.dias <= 5 ? 'fin' : 'prueba'; tit = '🎁 Prueba Pro · ' + p.dias + (p.dias === 1 ? ' día' : ' días'); sub = enTienda ? 'Disfrutá todas las funciones Pro.' : 'Seguí con Pro después de la prueba por ' + PLAN_PRECIO + '.'; if (!enTienda) { boton = '⭐ Suscribirme'; accion = 'pagar'; } }
   else { cls = 'basico'; tit = 'Tu prueba Pro terminó'; sub = enTienda ? 'Las funciones Pro están en pausa en esta cuenta.' : 'Tus datos siguen intactos. Volvé a Pro por ' + PLAN_PRECIO + '.'; if (!enTienda) { boton = '⭐ Suscribirme'; accion = 'pagar'; } }
   var div = document.createElement('div');
@@ -68679,6 +68786,7 @@ function pintarTarjetaPlanInicio() {
   if (b) b.onclick = function () {
     if (accion === 'pagar') irAPagarPlan();
     else if (accion === 'admin') abrirAdminPlanes();
+    else if (accion === 'pagos') abrirMisPagos();
     else if (accion === 'cuenta') { if (typeof ehCerrar === 'function') ehCerrar(); document.getElementById('btnAccount').click(); }
   };
 }
