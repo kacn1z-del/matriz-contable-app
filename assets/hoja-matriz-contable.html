@@ -2184,6 +2184,7 @@ body.letraGrande #ribbonTrigger, body.letraGrande #ribbonOverlay, body.letraGran
 .apTarjeta { display: flex; flex-direction: column; align-items: center; border: 1px solid #d5ddd2; background: #f8faf7; border-radius: 12px; padding: 8px 4px; }
 .apTarjeta b { font-size: 22px; color: #14532d; } .apTarjeta span { font-size: 11.5px; color: #4b5563; text-align: center; }
 .apTarjeta.on { outline: 2px solid #1f7a44; background: #ecfccb; }
+.apSiempreLink { background: none; border: 0; padding: 0; font: inherit; color: #1f7a44; text-decoration: underline; cursor: pointer; } .apSiempreLink.on { font-weight: 700; }
 .apTarjeta.apPrueba b { color: #b45309; } .apTarjeta.apPro b { color: #15803d; } .apTarjeta.apBasico b { color: #6b7280; } .apTarjeta.apSemana b { color: #b91c1c; }
 .xlSoloAdmin { display: none !important; }
 body.esAdminPlanes .xlSoloAdmin { display: flex !important; }
@@ -70156,14 +70157,17 @@ setInterval(function () { avisosVencRevisar(false); }, 3600000);
 // 9) PANEL DEL ADMINISTRADOR: resumen de cuentas y planes
 // ══════════════════════════════════════════════
 function resumenPlanesAdmin(docs) {
-  var ahora = Date.now(), semana = 7 * 86400000, R = { total: docs.length, prueba: 0, pro: 0, paypal: 0, basico: 0, vencenPrueba: [], vencenPro: [], nuevas: 0 };
+  var ahora = Date.now(), semana = 7 * 86400000, R = { total: docs.length, prueba: 0, pro: 0, siempre: 0, pagando: 0, ingreso: 0, paypal: 0, basico: 0, vencenPrueba: [], vencenPro: [], nuevas: 0 };
   docs.forEach(function (d) {
     var x = d.data(), est = calcularPlanAjeno(x), ini = fechaDeCampo(x.inicioPrueba), pag = fechaDeCampo(x.pagadoHasta);
     R[est.estado]++;
-    if (est.estado === 'pro' && /ACTIVE/i.test(x.paypalEstado || '')) R.paypal++;
+    // Las cuentas con Pro para siempre no pagan: no cuentan como clientes que pagan ni suman al ingreso
+    if (est.siempre) R.siempre++;
+    else if (est.estado === 'pro') { R.pagando++; R.ingreso += x.tipoPlan === 'contador' ? 49 : 21; }
+    if (est.estado === 'pro' && !est.siempre && /ACTIVE/i.test(x.paypalEstado || '')) R.paypal++;
     if (ini && ahora - ini.getTime() < semana) R.nuevas++;
     if (est.estado === 'prueba' && ini) { var fin = ini.getTime() + PLAN_DIAS_PRUEBA * 86400000; if (fin - ahora < semana) R.vencenPrueba.push(x.email || d.id); }
-    if (est.estado === 'pro' && pag && pag.getTime() - ahora < semana) R.vencenPro.push(x.email || d.id);
+    if (est.estado === 'pro' && !est.siempre && pag && pag.getTime() - ahora < semana) R.vencenPro.push(x.email || d.id);
   });
   return R;
 }
@@ -70171,20 +70175,25 @@ function pintarResumenPlanes(docs) {
   var cont = document.getElementById('apResumen'); if (!cont) return;
   var R = resumenPlanesAdmin(docs);
   var tarjeta = function (n, t, clase, filtro) { return '<button type="button" class="apTarjeta ' + clase + '" data-f="' + filtro + '"><b>' + n + '</b><span>' + t + '</span></button>'; };
-  cont.innerHTML = '<div class="apTarjetas">' + tarjeta(R.total, 'Cuentas', '', '') + tarjeta(R.prueba, 'En prueba', 'apPrueba', 'prueba') + tarjeta(R.pro, 'Pagando (Pro)', 'apPro', 'pro') +
+  cont.innerHTML = '<div class="apTarjetas">' + tarjeta(R.total, 'Cuentas', '', '') + tarjeta(R.prueba, 'En prueba', 'apPrueba', 'prueba') + tarjeta(R.pagando, 'Pagando (Pro)', 'apPro', 'pagando') +
     tarjeta(R.basico, 'Prueba vencida', 'apBasico', 'basico') + tarjeta(R.vencenPrueba.length + R.vencenPro.length, 'Vencen esta semana', 'apSemana', 'semana') + tarjeta(R.nuevas, 'Nuevas (7 días)', '', 'nuevas') + '</div>' +
-    '<div class="mcrNota">Ingreso estimado: <b>$' + (R.pro * 21) + ' USD/mes</b> (' + R.pro + ' × $21) · ' + R.paypal + ' con suscripción PayPal activa.</div>';
+    '<div class="mcrNota">Ingreso estimado: <b>$' + R.ingreso + ' USD/mes</b> (' + R.pagando + (R.pagando === 1 ? ' cuenta que paga' : ' cuentas que pagan') + ') · ' + R.paypal + ' con suscripción PayPal activa' +
+    (R.siempre ? ' · <button type="button" class="apSiempreLink" data-f="siempre">♾ ' + R.siempre + ' con Pro para siempre</button> (no pagan)' : '') + '.</div>';
   cont.querySelectorAll('.apTarjeta').forEach(function (b) { b.onclick = function () { apFiltroEstado = b.dataset.f; cont.querySelectorAll('.apTarjeta').forEach(function (x) { x.classList.toggle('on', x === b && !!b.dataset.f); }); var i = document.getElementById('apBuscar'); if (i) i.dispatchEvent(new Event('input')); }; });
+  var ls = cont.querySelector('.apSiempreLink');
+  if (ls) ls.onclick = function () { apFiltroEstado = apFiltroEstado === 'siempre' ? '' : 'siempre'; cont.querySelectorAll('.apTarjeta').forEach(function (x) { x.classList.remove('on'); }); ls.classList.toggle('on', apFiltroEstado === 'siempre'); var i = document.getElementById('apBuscar'); if (i) i.dispatchEvent(new Event('input')); };
 }
 var apFiltroEstado = '';
 function apCumpleFiltro(d) {
   if (!apFiltroEstado) return true;
   var x = d.data(), est = calcularPlanAjeno(x), ahora = Date.now(), semana = 7 * 86400000;
+  if (apFiltroEstado === 'siempre') return !!est.siempre;
+  if (apFiltroEstado === 'pagando') return est.estado === 'pro' && !est.siempre;
   if (apFiltroEstado === 'nuevas') { var ini = fechaDeCampo(x.inicioPrueba); return !!ini && ahora - ini.getTime() < semana; }
   if (apFiltroEstado === 'semana') {
     var i2 = fechaDeCampo(x.inicioPrueba), p = fechaDeCampo(x.pagadoHasta);
     if (est.estado === 'prueba' && i2) return i2.getTime() + PLAN_DIAS_PRUEBA * 86400000 - ahora < semana;
-    return est.estado === 'pro' && !!p && p.getTime() - ahora < semana;
+    return est.estado === 'pro' && !est.siempre && !!p && p.getTime() - ahora < semana;
   }
   return est.estado === apFiltroEstado;
 }
