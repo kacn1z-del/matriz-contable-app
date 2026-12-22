@@ -73,6 +73,7 @@ Nada de esto toca el Firebase de verdad: los emuladores usan el proyecto `demo-m
 - `p78-invitar.js`: «🎁 Invitá a un colega»: enlace `?invita=`, ventana con el enlace, WhatsApp y los números, y el mes gratis en «Mis pagos»; servidor simulado.
 - `p79-sinpe.js`: «📱 Pagar por SINPE Móvil» (comprobante, foto achicada, errores) y la revisión del administrador (ver foto, aprobar, rechazar con motivo); servidor simulado.
 - `p80-planes-disponibles.js`: la ventana de planes solo ofrece los planes creados en PayPal (`api/paypal-config`); sin respuesta, solo el mensual.
+- `p81-razones.js`: 📊 Razones financieras con semáforo (liquidez, endeudamiento, rentabilidad y rotación) con un Diario de ejemplo calculado a mano; hoja «Razones» y aviso si el Diario no cuadra.
 - `../api/prueba-paypal-repetidas.mjs`: una cuenta no queda con dos suscripciones de PayPal (se queda la más nueva y la otra se cancela) y `/api/paypal-estado` para la página de pago; PayPal y Firestore simulados.
 - `../api/prueba-avisos-pagos.mjs`: correo al administrador desde el webhook de PayPal (cliente nuevo, renovación, cobro fallido, cancelación), sin repetir avisos; PayPal, Firestore y Resend simulados.
 - `../api/prueba-avisos-prueba.mjs`: correo al cliente 3 días antes y el último día de la prueba Pro (sin repetir, sin escribirle a quien ya pagó); Firestore y Resend simulados.
