@@ -68523,6 +68523,9 @@ var planDoc = null, planEscucha = null;
 
 function enAppDeTienda() { return !!window.ReactNativeWebView; }
 function esAdminPlanes() { return !!(currentUser && PLAN_ADMINS.indexOf(String(currentUser.email || '').toLowerCase()) !== -1); }
+// Pro sin vencimiento (regalo del administrador): pagadoHasta el 31/12/2999
+var PLAN_PARA_SIEMPRE = new Date(2999, 11, 31, 23, 59, 0);
+function esParaSiempre(f) { return !!(f && f.getFullYear && f.getFullYear() >= 2999); }
 function fechaDeCampo(x) { if (!x) return null; if (x.toDate) return x.toDate(); var d = new Date(x); return isNaN(d) ? null : d; }
 
 function calcularPlan(doc) {
@@ -68531,7 +68534,7 @@ function calcularPlan(doc) {
   if (esAdminPlanes()) return { estado: 'pro', dias: 0, hasta: null, admin: true };
   if (!doc) return { estado: 'cargando', dias: 0, hasta: null };
   var ahora = Date.now(), pagado = fechaDeCampo(doc.pagadoHasta), inicio = fechaDeCampo(doc.inicioPrueba) || new Date();
-  if (pagado && pagado.getTime() > ahora) return { estado: 'pro', dias: Math.ceil((pagado.getTime() - ahora) / 86400000), hasta: pagado, tipo: doc.tipoPlan || 'pro' };
+  if (pagado && pagado.getTime() > ahora) return { estado: 'pro', dias: Math.ceil((pagado.getTime() - ahora) / 86400000), hasta: pagado, tipo: doc.tipoPlan || 'pro', siempre: esParaSiempre(pagado) };
   var finPrueba = inicio.getTime() + PLAN_DIAS_PRUEBA * 86400000;
   if (ahora < finPrueba) return { estado: 'prueba', dias: Math.ceil((finPrueba - ahora) / 86400000), hasta: new Date(finPrueba) };
   return { estado: 'basico', dias: 0, hasta: pagado || new Date(finPrueba) };
@@ -68613,6 +68616,7 @@ function abrirPlanes(motivo) {
   if (motivo) html += '<div class="plMotivo">🔒 <b>' + escHtml(motivo) + '</b> es parte del plan Pro.</div>';
   if (p.estado === 'sinCuenta') html += '<div class="plEstado prueba">Creá tu cuenta gratis y tenés <b>1 mes de Pro</b> sin pagar nada ni poner tarjeta.</div>';
   else if (p.estado === 'prueba') html += '<div class="plEstado prueba">🎁 Estás en la prueba Pro: te quedan <b>' + p.dias + (p.dias === 1 ? ' día' : ' días') + '</b> (hasta el ' + p.hasta.toLocaleDateString('es-CR') + ').</div>';
+  else if (p.estado === 'pro' && p.siempre) html += '<div class="plEstado pro">⭐ Tenés Pro para siempre, sin pagar. ¡Gracias!</div>';
   else if (p.estado === 'pro') html += '<div class="plEstado pro">⭐ Tenés Pro' + (p.hasta ? ' hasta el ' + p.hasta.toLocaleDateString('es-CR') : '') + '. ¡Gracias!' + (enTienda || p.admin ? '' : '<br><small>Se renueva solo con PayPal cada mes. Para cancelar: PayPal → Configuración → Pagos → Pagos automáticos.</small>') + '</div>';
   else html += '<div class="plEstado basico">Tu prueba terminó. La hoja, las fórmulas, los gráficos y tus datos siguen siendo tuyos y gratis; las funciones Pro quedan en pausa.</div>';
   html += '<div class="plTit">⭐ Plan Pro' + (enTienda ? '' : ' · ' + PLAN_PRECIO) + '</div><ul class="plLista">' +
@@ -68646,6 +68650,7 @@ function pintarTarjetaPlanInicio() {
   if (p.estado === 'cargando') return;
   if (p.estado === 'sinCuenta') { cls = 'prueba'; tit = '🎁 Probá Pro gratis por 1 mes'; sub = 'Factura Electrónica, Sibö, trabajo en equipo y más. Sin tarjeta.'; boton = 'Crear cuenta'; accion = 'cuenta'; }
   else if (p.admin) { cls = 'pro'; tit = '👑 Administrador'; sub = 'Activá o revisá los planes de tus clientes.'; boton = 'Clientes'; accion = 'admin'; }
+  else if (p.estado === 'pro' && p.siempre) { cls = 'pro'; tit = '⭐ Plan Pro activo'; sub = 'Para siempre, sin pagar'; }
   else if (p.estado === 'pro') { cls = 'pro'; tit = '⭐ Plan Pro activo'; sub = p.hasta ? 'Hasta el ' + p.hasta.toLocaleDateString('es-CR') + (enTienda ? '' : ' · se renueva solo') : ''; }
   else if (p.estado === 'prueba') { cls = p.dias <= 5 ? 'fin' : 'prueba'; tit = '🎁 Prueba Pro · ' + p.dias + (p.dias === 1 ? ' día' : ' días'); sub = enTienda ? 'Disfrutá todas las funciones Pro.' : 'Seguí con Pro después de la prueba por ' + PLAN_PRECIO + '.'; if (!enTienda) { boton = '⭐ Suscribirme'; accion = 'pagar'; } }
   else { cls = 'basico'; tit = 'Tu prueba Pro terminó'; sub = enTienda ? 'Las funciones Pro están en pausa en esta cuenta.' : 'Tus datos siguen intactos. Volvé a Pro por ' + PLAN_PRECIO + '.'; if (!enTienda) { boton = '⭐ Suscribirme'; accion = 'pagar'; } }
@@ -68726,18 +68731,24 @@ function abrirAdminPlanes(filtro) {
       var x = d.data(), est = calcularPlanAjeno(x);
       return '<div class="fpItem"><div><b>' + escHtml(x.email || d.id) + '</b><br><small class="ap_' + est.estado + '">' + est.texto + '</small></div>' +
         '<div class="fpBotones"><button type="button" data-uid="' + d.id + '" data-m="1">+1 mes</button><button type="button" data-uid="' + d.id + '" data-m="12">+1 año</button>' +
+        (est.siempre ? '' : '<button type="button" data-uid="' + d.id + '" data-m="siempre" title="Pro sin vencimiento y sin pagar">♾ Para siempre</button>') +
         (est.estado === 'pro' ? '<button type="button" data-uid="' + d.id + '" data-m="0">Quitar</button>' : '') + '</div></div>';
     }).join('') : '<div class="mcrNota">No hay clientes con ese correo.</div>';
     document.querySelectorAll('#apLista .fpBotones button').forEach(function (b) {
       b.onclick = function () {
-        var uid = b.dataset.uid, meses = parseInt(b.dataset.m, 10), doc = docs.filter(function (d) { return d.id === uid; })[0], x = doc ? doc.data() : {};
+        var uid = b.dataset.uid, siempre = b.dataset.m === 'siempre', meses = siempre ? 0 : parseInt(b.dataset.m, 10), doc = docs.filter(function (d) { return d.id === uid; })[0], x = doc ? doc.data() : {};
         var base = fechaDeCampo(x.pagadoHasta), ahora = new Date();
         if (!base || base < ahora) base = ahora;
         var hasta = null;
-        if (meses) { hasta = new Date(base.getTime()); hasta.setMonth(hasta.getMonth() + meses); }
-        firestoreDB.collection('planes').doc(uid).update({ pagadoHasta: hasta ? firebase.firestore.Timestamp.fromDate(hasta) : null, actualizadoPor: currentUser.email, actualizado: firebase.firestore.FieldValue.serverTimestamp() })
-          .then(function () { aviso(meses ? '⭐ Pro hasta el ' + hasta.toLocaleDateString('es-CR') : 'Plan Pro quitado'); abrirAdminPlanes(document.getElementById('apBuscar').value); })
-          .catch(function (e) { aviso('No se pudo: ' + (e && e.message)); });
+        if (siempre) hasta = new Date(PLAN_PARA_SIEMPRE.getTime());
+        else if (meses) { if (esParaSiempre(base)) base = ahora; hasta = new Date(base.getTime()); hasta.setMonth(hasta.getMonth() + meses); }
+        var guardar = function () {
+          firestoreDB.collection('planes').doc(uid).update({ pagadoHasta: hasta ? firebase.firestore.Timestamp.fromDate(hasta) : null, actualizadoPor: currentUser.email, actualizado: firebase.firestore.FieldValue.serverTimestamp() })
+            .then(function () { aviso(siempre ? '⭐ ' + (x.email || 'La cuenta') + ' tiene Pro para siempre' : meses ? '⭐ Pro hasta el ' + hasta.toLocaleDateString('es-CR') : 'Plan Pro quitado'); abrirAdminPlanes(document.getElementById('apBuscar').value); })
+            .catch(function (e) { aviso('No se pudo: ' + (e && e.message)); });
+        };
+        if (siempre) confirmarPro('¿Dejar a ' + (x.email || 'esta cuenta') + ' con Pro para siempre, sin pagar? Lo podés quitar después con «Quitar».').then(function (ok) { if (ok) guardar(); });
+        else guardar();
       };
     });
   };
@@ -68750,7 +68761,7 @@ function abrirAdminPlanes(filtro) {
 }
 function calcularPlanAjeno(x) {
   var ahora = Date.now(), pagado = fechaDeCampo(x.pagadoHasta), inicio = fechaDeCampo(x.inicioPrueba) || new Date();
-  if (pagado && pagado.getTime() > ahora) return { estado: 'pro', texto: '⭐ Pro hasta el ' + pagado.toLocaleDateString('es-CR') };
+  if (pagado && pagado.getTime() > ahora) return esParaSiempre(pagado) ? { estado: 'pro', siempre: true, texto: '⭐ Pro para siempre (sin pagar)' } : { estado: 'pro', texto: '⭐ Pro hasta el ' + pagado.toLocaleDateString('es-CR') };
   var fin = inicio.getTime() + PLAN_DIAS_PRUEBA * 86400000;
   if (ahora < fin) return { estado: 'prueba', texto: '🎁 Prueba · quedan ' + Math.ceil((fin - ahora) / 86400000) + ' días' };
   return { estado: 'basico', texto: 'Básico · prueba vencida el ' + new Date(fin).toLocaleDateString('es-CR') };
