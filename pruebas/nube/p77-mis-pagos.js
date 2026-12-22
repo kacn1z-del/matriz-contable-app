@@ -51,7 +51,7 @@ const DIA = 86400000;
   ver('dice que está activa y el próximo cobro', /Tu suscripción está activa\. El próximo cobro es el/.test(t), true);
   ver('muestra el plan', /Pro mensual · \$21 al mes/.test(t), true);
   ver('lista los dos pagos', await page.evaluate(() => [...document.querySelectorAll('.mpTabla tbody tr')].map(r => r.cells[1].textContent + ' ' + r.cells[3].textContent)), ['$21.00 USD pagado', '$21.00 USD pagado']);
-  ver('botones de cambiar y cancelar', await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp)), ['cambiar', 'cancelar']);
+  ver('botones de cambiar y cancelar', await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp)), ['cambiar', 'cancelar', 'invitar']);
 
   // Cancelar pide confirmación dentro de la ventana; "No" no cancela
   await page.click('[data-mp="cancelar"]');
@@ -66,7 +66,7 @@ const DIA = 86400000;
   await page.waitForFunction(() => /está cancelada/.test(document.getElementById('mcrPanelBody').innerText));
   ver('manda cancelar con el motivo', pedidos[1], { idToken: 'token-de-prueba', accion: 'cancelar', motivo: 'Es muy caro' });
   t = await texto();
-  ver('después: cancelada, sigue con Pro hasta la fecha y ofrece suscribirse', [/Seguís con Pro hasta el .* y después no se cobra nada más/.test(t), await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp))], [true, ['pagar']]);
+  ver('después: cancelada, sigue con Pro hasta la fecha y ofrece suscribirse', [/Seguís con Pro hasta el .* y después no se cobra nada más/.test(t), await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp))], [true, ['pagar', 'invitar']]);
 
   // Para siempre: sin cobros ni botones
   respuesta = { siempre: true, pagadoHasta: '2999-12-31T23:59:00Z', suscripcion: null, pagos: [] };
@@ -84,7 +84,7 @@ const DIA = 86400000;
   respuesta = { siempre: false, pagadoHasta: iso(2), suscripcion: { id: 'I-AAA', estado: 'SUSPENDED', nombre: 'Pro mensual', precio: '$21 al mes' }, pagos: [{ fecha: iso(-1), monto: '$21.00 USD', medio: 'PayPal', estado: 'no se cobró' }] };
   await page.evaluate(() => abrirMisPagos());
   await page.waitForFunction(() => /no pudo cobrar/.test(document.getElementById('mcrPanelBody').innerText));
-  ver('en pausa: lo explica y deja suscribirse o cancelar', await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp)), ['pagar', 'cancelar']);
+  ver('en pausa: lo explica y deja suscribirse o cancelar', await page.evaluate(() => [...document.querySelectorAll('.mpAcciones [data-mp]')].map(x => x.dataset.mp)), ['pagar', 'cancelar', 'invitar']);
   ver('el cobro fallido sale en rojo', await page.evaluate(() => document.querySelector('.mpTabla tbody td:last-child').className), 'mal');
 
   // Error del servidor

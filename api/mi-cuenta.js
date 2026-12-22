@@ -7,11 +7,14 @@
  *   POST { accion: 'pagos', idToken }              → plan, próximo cobro y pagos hechos
  *   POST { accion: 'cancelar', idToken, motivo }   → cancela su suscripción de PayPal
  *                                                     (el Pro sigue hasta lo que ya pagó)
+ *   POST { accion: 'invitacion', idToken }         → su código para invitar colegas y cuántos van
+ *   POST { accion: 'usarInvitacion', idToken, codigo } → anota quién invitó a esta cuenta nueva
  *
  * Variables de Vercel que ya existen: FIREBASE_SERVICE_ACCOUNT y las de PayPal.
  */
 import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle } from './_paypal.js'
 import { verificarToken } from './_token-firebase.js'
+import { miInvitacion, usarInvitacion } from './_invitaciones.js'
 
 const PROYECTO = 'matriz-contable-cr-app'
 const BASE_FS = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO + '/databases/(default)/documents'
@@ -77,6 +80,7 @@ export async function resumenDeCuenta(uid) {
     pagadoHasta: plan.pagadoHasta || null,
     inicioPrueba: plan.inicioPrueba || null,
     tipoPlan: plan.tipoPlan || 'pro',
+    mesesGratis: Number(plan.mesesGratis) || 0,
     suscripcion: null,
     pagos: [],
   }
@@ -148,6 +152,10 @@ export default async function handler(req, res) {
   try {
     if (body.accion === 'pagos') {
       res.status(200).json(await resumenDeCuenta(quien.uid))
+    } else if (body.accion === 'invitacion') {
+      res.status(200).json(await miInvitacion(quien.uid))
+    } else if (body.accion === 'usarInvitacion') {
+      res.status(200).json(await usarInvitacion(quien.uid, quien.email, String(body.codigo || '').toUpperCase().trim()))
     } else if (body.accion === 'cancelar') {
       res.status(200).json(await cancelarMiSuscripcion(quien.uid, String(body.motivo || '').slice(0, 80)))
     } else {

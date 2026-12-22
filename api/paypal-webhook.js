@@ -17,10 +17,32 @@
  * cada cliente nuevo, renovación cobrada, cancelación o cobro fallido.
  */
 import { tokenPaypal, baseApiPaypal, procesarSuscripcion, leerSuscripcion } from './_paypal.js'
-import { avisarPago } from './_avisos-pagos.js'
+import { avisarPago, ciclosCobrados } from './_avisos-pagos.js'
+import { premiarSiInvitado, devolverSiTieneMesGratis } from './_invitaciones.js'
 
 // Vercel tiene que entregar el cuerpo tal cual llegó para revisar la firma
 export const config = { api: { bodyParser: false } }
+
+const COMO = { 'proximo-cobro': 'se le devuelve su próximo cobro', '30-dias': '30 días más de Pro', siempre: 'ya tiene Pro para siempre', tope: 'ya tiene 12 meses gratis guardados' }
+async function invitaciones(evento, s, r) {
+  try {
+    if (!s || !s.custom_id) return []
+    const tipo = evento.event_type
+    const ciclos = ciclosCobrados(s)
+    if ((tipo === 'BILLING.SUBSCRIPTION.ACTIVATED' || (tipo === 'PAYMENT.SALE.COMPLETED' && ciclos <= 1)) && r && r.activo) {
+      const p = await premiarSiInvitado(s.custom_id)
+      if (p) return [['Invitación', 'Lo invitó un colega: mes gratis para los dos (al invitado: ' + COMO[p.comoInvitado] + '; a quien invitó: ' + COMO[p.comoReferente] + ')']]
+    } else if (tipo === 'PAYMENT.SALE.COMPLETED' && ciclos > 1) {
+      const rec = evento.resource || {}
+      const d = await devolverSiTieneMesGratis(s.custom_id, rec.id, rec.amount && rec.amount.total)
+      if (d && d.devuelto) return [['Mes gratis', 'Se le devolvió este cobro por invitar a un colega']]
+      if (d && !d.devuelto) return [['Mes gratis', '⚠ PayPal no dejó devolver este cobro (' + d.error + '). El mes gratis sigue guardado y se devuelve el próximo cobro.']]
+    }
+  } catch (e) {
+    return [['Invitación', '⚠ No se pudo revisar la invitación: ' + String((e && e.message) || e)]]
+  }
+  return []
+}
 
 async function cuerpoCrudo(req) {
   const partes = []
@@ -75,7 +97,9 @@ export default async function handler(req, res) {
     const r = await procesarSuscripcion(idSus)
     // Aviso por correo al administrador (si falla, igual se responde 200 para que PayPal no reintente)
     const s = await leerSuscripcion(idSus, token).catch(() => null)
-    const aviso = await avisarPago(evento, s)
+    // "Invitá a un colega": primer pago → mes gratis para los dos; cobros siguientes → se devuelve si tiene un mes gratis
+    const extra = await invitaciones(evento, s, r)
+    const aviso = await avisarPago(evento, s, extra)
     res.status(200).json({ ok: true, evento: evento.event_type, resultado: r, aviso: aviso.enviado })
   } catch (err) {
     // 500 hace que PayPal reintente más tarde

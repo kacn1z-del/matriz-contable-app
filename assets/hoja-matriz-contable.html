@@ -2073,6 +2073,14 @@ body.modoLectura #editBar, body.modoLectura .cresize, body.modoLectura .ftools {
 .mpAcciones button.peligro { border-color: #fecaca; color: #b91c1c; }
 .mpAcciones button.ok { background: #2d7a0c; border-color: #2d7a0c; color: #fff; }
 .mpConfirmar { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; }
+.plInvitar { display: flex; align-items: center; gap: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 9px 12px; margin: 10px 0; font-size: 13.5px; }
+.plInvitar span { flex: 1; }
+.plInvitar button { border: none; background: #2d7a0c; color: #fff; border-radius: 999px; padding: 7px 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.invEnlace { display: flex; gap: 6px; margin: 8px 0; }
+.invEnlace input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #f9fafb; }
+.invNumeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; text-align: center; }
+.invNumeros div { background: #f8fafc; border-radius: 10px; padding: 8px 4px; font-size: 12px; color: #6b7280; }
+.invNumeros b { display: block; font-size: 20px; color: #14532d; }
 .mpConfirmar select { width: 100%; margin: 6px 0 8px; padding: 6px; border-radius: 8px; border: 1px solid #d1d5db; }
 .plEstado.basico { background: #eef2ff; color: #312e81; }
 .plTit { font-weight: 800; font-size: 16px; margin: 6px 0 4px; }
@@ -67545,6 +67553,13 @@ function rangoNumericoVecino(id) {
     var t = setInterval(function () { if (!linkCeldaPendiente) { clearInterval(t); return; } if (currentUser && firestoreDB) { clearInterval(t); abrirLinkACeldaPendiente(); } }, 700);
     setTimeout(function () { if (linkCeldaPendiente && !currentUser) aviso('🔗 Iniciá sesión (👤) para abrir la matriz del link'); }, 4000);
   }
+  // ?invita=CÓDIGO (enlace de un colega): se guarda hasta que la persona tenga cuenta
+  var mInv = /[?&]invita=([A-Za-z0-9]{6})(?:&|$)/.exec(location.search || '');
+  if (mInv) {
+    try { localStorage.setItem('kcn_invita', mInv[1].toUpperCase()); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])invita=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
+    setTimeout(function () { if (!currentUser) aviso('🎁 Te invitó un colega. Creá tu cuenta gratis (👤): tenés 1 mes de Pro y, si te suscribís, los dos reciben un mes gratis.'); else aplicarInvitacionPendiente(); }, 2500);
+  }
   // ?planes=1 (lo trae el correo "tu prueba Pro termina"): abre la ventana de planes
   if (/[?&]planes=1/.test(location.search || '')) {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])planes=1&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
@@ -68585,6 +68600,7 @@ function cargarPlan() {
     if (!d.inicioPrueba) return; // la hora del servidor todavía viene en camino
     planDoc = { inicioPrueba: fechaDeCampo(d.inicioPrueba).toISOString(), pagadoHasta: d.pagadoHasta ? fechaDeCampo(d.pagadoHasta).toISOString() : null, tipoPlan: d.tipoPlan || 'pro' };
     try { localStorage.setItem('mcr_plan_' + uid, JSON.stringify(planDoc)); } catch (e) {}
+    if (!d.invitadoPor) aplicarInvitacionPendiente();
     var antes = planActual.estado;
     planActual = calcularPlan(planDoc);
     pintarChipPlan();
@@ -68653,6 +68669,7 @@ function abrirPlanes(motivo) {
         (x.tipo === 'contador' ? '<small>Todo Pro + modo contador sin límite de empresas</small>' : '<small>Todas las funciones Pro</small>') + '</button>';
     }).join('') + '</div>');
   if (p.estado === 'basico' && enTienda) html += '<div class="mcrNota">Las funciones Pro no están activas en esta cuenta.</div>';
+  if (currentUser && !enTienda && !p.admin) html += '<div class="plInvitar"><span>🎁 <b>Invitá a un colega:</b> cuando pague Pro, los dos reciben un mes gratis.</span><button type="button" data-pl="invitar">Invitar</button></div>';
   var botones = [{ texto: 'Cerrar' }];
   if (p.estado === 'sinCuenta') botones.push({ texto: '🎁 Crear cuenta gratis', ok: true, accion: function () { cerrarPanel(); document.getElementById('btnAccount').click(); } });
   else if (!enTienda && p.estado !== 'pro') botones.push({ texto: '💳 Suscribirme ($21/mes)', ok: true, accion: function () { irAPagarPlan(); return false; } });
@@ -68661,6 +68678,7 @@ function abrirPlanes(motivo) {
   if (currentUser && !enTienda && !p.admin) botones.splice(1, 0, { texto: '💳 Mis pagos', accion: function () { abrirMisPagos(); return false; } });
   abrirPanel('⭐ Planes de Matriz Contable CR', html, botones);
   document.querySelectorAll('#mcrPanelBody .plOpcion').forEach(function (b) { b.onclick = function () { irAPagarPlanClave(b.dataset.plan); }; });
+  var bInv = document.querySelector('#mcrPanelBody [data-pl="invitar"]'); if (bInv) bInv.onclick = function () { abrirInvitar(); };
 }
 
 // ══════════════════════════════════════════════
@@ -68706,6 +68724,7 @@ function htmlMisPagos(d) {
     h += '<div class="plEstado basico">No tenés una suscripción activa. No se te está cobrando nada.</div>';
   }
   if (d.errorPaypal) h += '<div class="mcrNota">⚠ ' + escHtml(d.errorPaypal) + '</div>';
+  if (d.mesesGratis > 0) h += '<div class="plEstado prueba">🎁 Tenés <b>' + d.mesesGratis + (d.mesesGratis === 1 ? ' mes gratis' : ' meses gratis') + '</b> por invitar colegas: ' + (d.mesesGratis === 1 ? 'tu próximo cobro se te devuelve' : 'tus próximos ' + d.mesesGratis + ' cobros se te devuelven') + ' solos.</div>';
   var pagos = d.pagos || [];
   h += '<div class="plTit">Pagos</div>';
   if (!pagos.length) h += '<div class="mcrNota">Todavía no hay pagos en esta cuenta.</div>';
@@ -68716,6 +68735,7 @@ function htmlMisPagos(d) {
   if (s && (s.estado === 'ACTIVE' || s.estado === 'APPROVED')) h += '<button type="button" data-mp="cambiar">🔁 Cambiar de plan</button><button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
   else if (!d.siempre) h += '<button type="button" class="ok" data-mp="pagar">⭐ Suscribirme</button>';
   if (s && s.estado === 'SUSPENDED') h += '<button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
+  if (!d.siempre) h += '<button type="button" data-mp="invitar">🎁 Invitá a un colega</button>';
   h += '</div><div id="mpConfirmar"></div>';
   if (s) h += '<div class="mcrNota">También la ves en PayPal → Configuración → Pagos automáticos. Código: ' + escHtml(s.id) + '</div>';
   return h;
@@ -68732,6 +68752,7 @@ function abrirMisPagos() {
         var que = b.dataset.mp;
         if (que === 'pagar' || que === 'cambiar') irAPagarPlan();
         else if (que === 'cancelar') pedirConfirmarCancelacion(d);
+        else if (que === 'invitar') abrirInvitar();
       };
     });
   }).catch(function (e) {
@@ -68755,6 +68776,54 @@ function pedirConfirmarCancelacion(d) {
       caja.insertAdjacentHTML('beforeend', '<div class="mcrNota" style="color:#b91c1c">' + escHtml(e.message || String(e)) + '</div>');
     });
   };
+}
+
+// ══════════════════════════════════════════════
+// 🎁 Invitá a un colega: cuando la persona invitada paga, las dos reciben un mes gratis
+// ══════════════════════════════════════════════
+var URL_APP_PUBLICA = 'https://kacn1z-del.github.io/matriz-contable-app/assets/hoja-matriz-contable.html';
+function textoInvitacion(enlace) {
+  return 'Te recomiendo Matriz Contable CR: hoja de cálculo como Excel con factura electrónica, planilla, IVA y D-101 para Costa Rica. Tenés 1 mes de Pro gratis y, si te suscribís con mi enlace, los dos recibimos un mes gratis: ' + enlace;
+}
+function abrirInvitar() {
+  if (!currentUser) { document.getElementById('btnAccount').click(); return; }
+  abrirPanel('🎁 Invitá a un colega', '<div class="mcrNota">Preparando tu enlace…</div>', [{ texto: 'Cerrar' }]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  llamarMiCuenta({ accion: 'invitacion' }).then(function (d) {
+    if (document.getElementById('mcrPanelTitulo').textContent !== '🎁 Invitá a un colega') return;
+    var enlace = URL_APP_PUBLICA + '?invita=' + encodeURIComponent(d.codigo);
+    cuerpo.innerHTML = '<div class="plEstado prueba">Mandale tu enlace a un colega. Tiene <b>1 mes de Pro gratis</b> y, cuando se suscriba, <b>los dos reciben un mes gratis</b>.</div>' +
+      '<div class="invEnlace"><input id="invEnlace" readonly value="' + escHtml(enlace) + '"><button type="button" class="ok" id="invCopiar">Copiar</button></div>' +
+      '<div class="mpAcciones"><button type="button" id="invWhatsapp">💬 WhatsApp</button><button type="button" id="invCorreo">✉ Correo</button>' + (navigator.share ? '<button type="button" id="invCompartir">📤 Compartir</button>' : '') + '</div>' +
+      '<div class="invNumeros"><div><b>' + (d.invitados || 0) + '</b>invitados</div><div><b>' + (d.pagaron || 0) + '</b>se suscribieron</div><div><b>' + (d.mesesGratis || 0) + '</b>meses gratis guardados</div></div>' +
+      '<div class="mcrNota">Tu código: <b>' + escHtml(d.codigo) + '</b>. Si pagás con PayPal, el mes gratis es tu próximo cobro devuelto; si no tenés suscripción, son 30 días más de Pro. Vale para cuentas nuevas.</div>';
+    document.getElementById('invCopiar').onclick = function () {
+      var inp = document.getElementById('invEnlace');
+      var listo = function () { aviso('📋 Enlace copiado'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(enlace).then(listo, function () { inp.select(); document.execCommand('copy'); listo(); });
+      else { inp.select(); document.execCommand('copy'); listo(); }
+    };
+    document.getElementById('invWhatsapp').onclick = function () { window.open('https://wa.me/?text=' + encodeURIComponent(textoInvitacion(enlace)), '_blank'); };
+    document.getElementById('invCorreo').onclick = function () { location.href = 'mailto:?subject=' + encodeURIComponent('Te invito a Matriz Contable CR') + '&body=' + encodeURIComponent(textoInvitacion(enlace)); };
+    var bc = document.getElementById('invCompartir');
+    if (bc) bc.onclick = function () { navigator.share({ title: 'Matriz Contable CR', text: textoInvitacion(''), url: enlace }).catch(function () {}); };
+  }).catch(function (e) {
+    cuerpo.innerHTML = '<div class="plEstado basico">No se pudo preparar el enlace: ' + escHtml(e.message || String(e)) + '</div>';
+  });
+}
+// La persona abrió el enlace de un colega: se guarda el código hasta que tenga cuenta
+var invitacionEnCurso = false;
+function aplicarInvitacionPendiente() {
+  var codigo = '';
+  try { codigo = localStorage.getItem('kcn_invita') || ''; } catch (e) {}
+  if (!codigo || !currentUser || invitacionEnCurso) return;
+  invitacionEnCurso = true;
+  llamarMiCuenta({ accion: 'usarInvitacion', codigo: codigo }).then(function (r) {
+    invitacionEnCurso = false;
+    if (r && r.reintentar) return;
+    try { localStorage.removeItem('kcn_invita'); } catch (e) {}
+    if (r && r.ok) aviso('🎁 Listo: cuando te suscribás a Pro, vos y quien te invitó reciben un mes gratis.');
+  }).catch(function () { invitacionEnCurso = false; });
 }
 
 // Abre la página de pago (solo en la web; en la app de la tienda no se cobra)

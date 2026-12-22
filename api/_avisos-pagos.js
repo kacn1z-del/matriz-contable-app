@@ -22,7 +22,7 @@ function fecha(iso) {
   if (isNaN(d)) return ''
   return d.toLocaleDateString('es-CR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA })
 }
-function ciclosCobrados(s) {
+export function ciclosCobrados(s) {
   const c = ((s && s.billing_info && s.billing_info.cycle_executions) || []).find((x) => x.tenure_type === 'REGULAR')
   return c ? Number(c.cycles_completed) || 0 : 0
 }
@@ -42,7 +42,7 @@ export async function primeraVez(idEvento) {
 }
 
 // Arma el correo según el evento. Devuelve null si ese evento no merece aviso.
-export function armarAviso(tipo, s, cuenta, recurso) {
+export function armarAviso(tipo, s, cuenta, recurso, extra) {
   const plan = planesConfigurados().find((p) => p.id === (s && s.plan_id))
   const nombrePlan = plan ? plan.nombre + ' (' + plan.precio + ' ' + plan.periodo + ')' : 'plan ' + ((s && s.plan_id) || '')
   const sub = (s && s.subscriber) || {}
@@ -85,7 +85,7 @@ export function armarAviso(tipo, s, cuenta, recurso) {
   } else {
     return null
   }
-  lineas = lineas.filter((l) => l[1])
+  lineas = lineas.concat(extra || []).filter((l) => l[1])
   const id = (s && s.id) || ''
   const texto = titulo + '\n\n' + lineas.map((l) => l[0] + ': ' + l[1]).join('\n') + (id ? '\n\nSuscripción de PayPal: ' + id : '') +
     '\n\nLo ves también en Matriz Contable → ⭐ Planes → 👑 Clientes.'
@@ -101,12 +101,12 @@ export function armarAviso(tipo, s, cuenta, recurso) {
 
 // Manda el aviso de un evento del webhook. Nunca tira error: un correo que falla
 // no debe hacer que PayPal reintente el evento.
-export async function avisarPago(evento, s) {
+export async function avisarPago(evento, s, extra) {
   try {
     const para = String(process.env.AVISO_PAGOS_CORREO || '').split(',').map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))
     if (!para.length || !process.env.RESEND_API_KEY || !process.env.RESEND_FROM || !s) return { enviado: false, motivo: 'sin-configurar' }
     const cuenta = await leerPlanGuardado(s.custom_id).catch(() => null)
-    const aviso = armarAviso(evento.event_type, s, cuenta, evento.resource || {})
+    const aviso = armarAviso(evento.event_type, s, cuenta, evento.resource || {}, extra)
     if (!aviso) return { enviado: false, motivo: 'no-aplica' }
     if (!(await primeraVez(evento.id))) return { enviado: false, motivo: 'repetido' }
     const r = await fetch('https://api.resend.com/emails', {
