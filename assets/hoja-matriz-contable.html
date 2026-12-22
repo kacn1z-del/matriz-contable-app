@@ -68672,7 +68672,7 @@ function abrirPlanes(motivo) {
   html += '<div class="plTit">⭐ Plan Pro' + (enTienda ? '' : ' · ' + PLAN_PRECIO) + '</div><ul class="plLista">' +
     PLAN_FUNCIONES.map(function (f) { return '<li>' + escHtml(f.nombre) + '</li>'; }).join('') + '</ul>' +
     '<div class="mcrNota">Siempre gratis: hoja de cálculo completa, más de 750 fórmulas, gráficos, plantillas contables, planilla, IVA, D-101 y guardar en la nube.</div>' +
-    (enTienda ? '' : '<div class="plTit">Elegí tu plan</div><div class="plOpciones">' + PLANES_VENTA.map(function (x) {
+    (enTienda ? '' : '<div class="plTit">Elegí tu plan</div><div class="plOpciones">' + planesEnVenta().map(function (x) {
       return '<button type="button" class="plOpcion' + (x.tipo === 'contador' ? ' contador' : '') + '" data-plan="' + x.clave + '"><b>' + escHtml(x.nombre) + '</b><span>' + escHtml(x.precio) + '</span>' +
         (x.tipo === 'contador' ? '<small>Todo Pro + modo contador sin límite de empresas</small>' : '<small>Todas las funciones Pro</small>') + '</button>';
     }).join('') + '</div>');
@@ -68687,6 +68687,10 @@ function abrirPlanes(motivo) {
   if (currentUser && !enTienda && !p.admin) botones.splice(1, 0, { texto: '💳 Mis pagos', accion: function () { abrirMisPagos(); return false; } });
   abrirPanel('⭐ Planes de Matriz Contable CR', html, botones);
   document.querySelectorAll('#mcrPanelBody .plOpcion').forEach(function (b) { b.onclick = function () { irAPagarPlanClave(b.dataset.plan); }; });
+  if (!planesPaypal && !enTienda) pedirPlanesPaypal(function () {
+    // Si la ventana de planes sigue abierta y cambió lo que se vende, se vuelve a pintar
+    if (document.getElementById('mcrPanelOv').classList.contains('show') && document.getElementById('mcrPanelTitulo').textContent === '⭐ Planes de Matriz Contable CR' && planesEnVenta().length !== document.querySelectorAll('#mcrPanelBody .plOpcion').length) abrirPlanes(motivo);
+  });
   var bInv = document.querySelector('#mcrPanelBody [data-pl="invitar"]'); if (bInv) bInv.onclick = function () { abrirInvitar(); };
   var bSn = document.querySelector('#mcrPanelBody [data-pl="sinpe"]'); if (bSn) bSn.onclick = function () { abrirPagoSinpe(); };
 }
@@ -70879,6 +70883,25 @@ function agregarEmpresaContador() {
       };
     });
   }).catch(function (e) { var c = document.getElementById('ctLibros'); if (c) c.innerHTML = '<div class="fpError">No se pudo leer: ' + escHtml(e && e.message) + '</div>'; });
+}
+// Solo se ofrecen los planes que ya están creados en PayPal (los dice el servidor).
+// Mientras no se sabe, o si no hay internet, se muestra el mensual.
+var PAYPAL_CONFIG_URL = 'https://matriz-contable-app.vercel.app/api/paypal-config';
+var planesPaypal = null, pidiendoPlanesPaypal = false;
+function planesEnVenta() {
+  if (!planesPaypal) return PLANES_VENTA.filter(function (x) { return x.clave === 'mensual'; });
+  var hay = PLANES_VENTA.filter(function (x) { return planesPaypal.indexOf(x.clave) !== -1; });
+  return hay.length ? hay : PLANES_VENTA.filter(function (x) { return x.clave === 'mensual'; });
+}
+function pedirPlanesPaypal(listo) {
+  if (planesPaypal || pidiendoPlanesPaypal) return;
+  pidiendoPlanesPaypal = true;
+  fetch(PAYPAL_CONFIG_URL, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
+    pidiendoPlanesPaypal = false;
+    if (!cfg || !Array.isArray(cfg.planes)) return;
+    planesPaypal = cfg.planes.map(function (x) { return x.clave; });
+    if (listo) listo();
+  }).catch(function () { pidiendoPlanesPaypal = false; });
 }
 function irAPagarPlanClave(clave) {
   if (!currentUser) { document.getElementById('btnAccount').click(); return; }
