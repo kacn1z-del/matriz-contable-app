@@ -40183,6 +40183,8 @@ function lbCargarEstado(obj) {
   cargarEstadoDesdeObjeto(obj || {});
   try { if (typeof x26Reiniciar === 'function') x26Reiniciar(); else { undoStack.length = 0; redoStack.length = 0; } } catch (e) { undoStack.length = 0; redoStack.length = 0; }
   try { renderTabs(); } catch (e) {}
+  // tareas automáticas del libro que se acaba de abrir ("al abrir" y las que quedaron pendientes)
+  if (typeof autoAlAbrir === 'function') setTimeout(function () { try { autoAlAbrir(); } catch (e) {} }, 600);
 }
 function lbFijar(a) {
   libroAbierto = a;
@@ -40250,6 +40252,11 @@ function lbSubirPendiente() {
 
 // ── Guardar ──
 function lbGuardar(automatico) {
+  var p = lbGuardarBase(automatico);
+  if (!automatico && typeof autoAlGuardar === 'function') Promise.resolve(p).then(function (ok) { if (ok) { try { autoAlGuardar(); } catch (e) {} } });
+  return p;
+}
+function lbGuardarBase(automatico) {
   var a = libroAbierto;
   if (a.tipo === 'nube') return lbSubirPendiente().then(function () { lbEstado('☁️ Guardado en la nube'); return true; });
   if (a.tipo === 'dispositivo' && a.id) {
@@ -59539,6 +59546,7 @@ function guardarMatrizEnNubeV1() {
 function autoSave() {
   try { lbTrasCambio(); lbProgramarAuto(); } catch (eLb) {}
   if (typeof vbaDetectarCambiosUsuario === 'function') { try { vbaDetectarCambiosUsuario(); } catch (eDet) {} }
+  if (typeof autoTrasCambio === 'function') { try { autoTrasCambio(); } catch (eAuto) {} }
   try { if (typeof propagarCambiosGrupo === 'function') propagarCambiosGrupo(); } catch (eGr) {}
   try { programarHistorialLocal(); } catch (eHist) {}
   try { localStorage.setItem('mcr_ultima_edicion', String(Date.now())); } catch (eUlt) {}
@@ -69123,7 +69131,7 @@ var XL_CINTA = [
       { t: 'Colores para daltonismo', chk: function () { return a11yVisual.daltonismo; }, f: function () { a11yAlternar('daltonismo'); } }]],
     ['Macros', ['#btnMacros!', { t: 'Grabar macro', i: '⏺', g: 1, f: function () { if (grabandoMacro) detenerGrabacionMacro(); else abrirGrabarMacro(); } },
       { t: 'Usar referencias relativas', chk: function () { return grabVBA ? grabVBA.rel : grabRelPref; }, f: function () { grabRelPref = !(grabVBA ? grabVBA.rel : grabRelPref); if (grabVBA) { grabVBA.rel = grabRelPref; grabPintarRel(); } } },
-      { t: 'Visual Basic', i: '📜', g: 1, f: function () { vbaAbrir('codigo'); } }, { t: 'Macros VBA', i: '▶', g: 1, f: function () { vbaAbrir('macros'); } }, { t: 'Scripts', i: '⚙', g: 1, m: scriptsMenu }]],
+      { t: 'Visual Basic', i: '📜', g: 1, f: function () { vbaAbrir('codigo'); } }, { t: 'Macros VBA', i: '▶', g: 1, f: function () { vbaAbrir('macros'); } }, { t: 'Scripts', i: '⚙', g: 1, m: scriptsMenu }, { t: 'Tareas automáticas', i: '⏰', g: 1, f: function () { abrirAutomatizaciones(); } }]],
     ['Opciones', ['#btnTecladoPro', '#btnTeclasIndFisico', { t: 'Dirección de Enter', i: '↵', g: 1, m: function () { var d = x15DirEnter(); return [['↓ Hacia abajo', 'abajo'], ['→ A la derecha', 'derecha'], ['↑ Hacia arriba', 'arriba'], ['← A la izquierda', 'izquierda'], ['• Quedarse en la celda', 'quedarse']].map(function (x) { return [x[0], function () { x15PonerDirEnter(x[1]); }, '', d === x[1]]; }); } }]]
   ]],
   ['ayuda', [
@@ -71094,7 +71102,7 @@ function editarScript(i, nuevo) {
 }
 function scriptsMenu() {
   var l = scriptsLibro();
-  return l.map(function (s, i) { return ['▶ ' + s.nombre, function () { correrScript(i); }]; }).concat(l.length ? ['-'] : []).concat([['⚙ Administrar scripts…', abrirScripts]]);
+  return l.map(function (s, i) { return ['▶ ' + s.nombre, function () { correrScript(i); }]; }).concat(l.length ? ['-'] : []).concat([['⚙ Administrar scripts…', abrirScripts], ['⏰ Tareas automáticas…', abrirAutomatizaciones]]);
 }
 
 // ── TypeScript → JavaScript: quita los tipos de un script de Office (no compila nada, solo borra lo que es TS) ──
@@ -72438,6 +72446,317 @@ function ejecutarOfficeJs(codigo) {
     if (!corridas.length && typeof Office.initialize === 'function') corridas.push(Promise.resolve().then(function () { return Office.initialize(); }));
     return esperar(0);
   }).then(function (r) { fin(); return { salida: salida, resultado: r }; }, falla);
+}
+
+// ══════════════════════════════════════════════
+// TAREAS AUTOMÁTICAS (como Power Automate / scripts programados de Excel)
+// Cuándo → qué: al abrir, cada día, cada semana, cada mes, cada N minutos, al cambiar un rango o al
+// guardar → correr un script, una macro VBA, una macro grabada o mostrar un aviso. Se guardan con el
+// libro y corren mientras la matriz está abierta con ese libro; lo que tocaba mientras estaba cerrada
+// corre una vez al abrirla.
+// ══════════════════════════════════════════════
+var autoEstado = { reloj: null, cola: Promise.resolve(), corriendo: false, sombra: {}, cambioTimer: null };
+var AUTO_DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function autoLista() { opcionesLibro = opcionesLibro || {}; if (!Array.isArray(opcionesLibro.automatizaciones)) opcionesLibro.automatizaciones = []; return opcionesLibro.automatizaciones; }
+function autoAhora() { return Date.now(); }
+function autoHora(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m ? [Math.min(23, +m[1]), Math.min(59, +m[2])] : [8, 0]; }
+function autoEsMia(t) { return !t.autor || !currentUser || t.autor === currentUser.email; }
+// El momento programado más reciente que ya pasó (o null si la tarea no es por horario)
+function autoUltimoMomento(t, ahora) {
+  var d = t.cuando || {}, hm = autoHora(d.hora), f = new Date(ahora), i;
+  if (d.tipo === 'diario' || d.tipo === 'semanal') {
+    var dias = d.tipo === 'semanal' ? (d.dias && d.dias.length ? d.dias : [1]) : (d.dias && d.dias.length ? d.dias : [0, 1, 2, 3, 4, 5, 6]);
+    for (i = 0; i <= 7; i++) {
+      var c = new Date(f.getFullYear(), f.getMonth(), f.getDate() - i, hm[0], hm[1], 0, 0);
+      if (c.getTime() <= ahora && dias.indexOf(c.getDay()) !== -1) return c.getTime();
+    }
+    return null;
+  }
+  if (d.tipo === 'mensual') {
+    for (i = 0; i <= 2; i++) {
+      var y = f.getFullYear(), m = f.getMonth() - i, ultimo = new Date(y, m + 1, 0).getDate();
+      var dia = d.dia === 'ultimo' ? ultimo : Math.min(ultimo, Math.max(1, +d.dia || 1));
+      var cm = new Date(y, m, dia, hm[0], hm[1], 0, 0);
+      if (cm.getTime() <= ahora) return cm.getTime();
+    }
+    return null;
+  }
+  if (d.tipo === 'cada') {
+    var paso = Math.max(1, +d.minutos || 60) * 60000, base = t.ultima || t.creada || ahora;
+    return ahora - base >= paso ? ahora : null;
+  }
+  return null;
+}
+// La próxima vez que va a correr (para mostrarla en la lista)
+function autoProxima(t, ahora) {
+  var d = t.cuando || {}, hm = autoHora(d.hora), f = new Date(ahora), i;
+  if (d.tipo === 'cada') return (t.ultima || t.creada || ahora) + Math.max(1, +d.minutos || 60) * 60000;
+  if (d.tipo === 'diario' || d.tipo === 'semanal') {
+    var dias = d.dias && d.dias.length ? d.dias : (d.tipo === 'semanal' ? [1] : [0, 1, 2, 3, 4, 5, 6]);
+    for (i = 0; i <= 8; i++) { var c = new Date(f.getFullYear(), f.getMonth(), f.getDate() + i, hm[0], hm[1], 0, 0); if (c.getTime() > ahora && dias.indexOf(c.getDay()) !== -1) return c.getTime(); }
+  }
+  if (d.tipo === 'mensual') {
+    for (i = 0; i <= 2; i++) { var y = f.getFullYear(), m = f.getMonth() + i, ultimo = new Date(y, m + 1, 0).getDate(), dia = d.dia === 'ultimo' ? ultimo : Math.min(ultimo, Math.max(1, +d.dia || 1)); var cm = new Date(y, m, dia, hm[0], hm[1], 0, 0); if (cm.getTime() > ahora) return cm.getTime(); }
+  }
+  return null;
+}
+function autoDescribirCuando(t) {
+  var d = t.cuando || {}, h = d.hora || '08:00';
+  if (d.tipo === 'abrir') return 'Al abrir el libro';
+  if (d.tipo === 'guardar') return 'Al guardar el libro';
+  if (d.tipo === 'cambio') return 'Al cambiar ' + (d.rango || 'la hoja');
+  if (d.tipo === 'cada') return 'Cada ' + (+d.minutos || 60) + ' minutos';
+  if (d.tipo === 'diario') return (d.dias && d.dias.length && d.dias.length < 7 ? AUTO_DIAS.filter(function (x, i) { return d.dias.indexOf(i) !== -1; }).join(', ') : 'Todos los días') + ' a las ' + h;
+  if (d.tipo === 'semanal') return 'Cada ' + AUTO_DIAS.filter(function (x, i) { return (d.dias || [1]).indexOf(i) !== -1; }).join(', ') + ' a las ' + h;
+  if (d.tipo === 'mensual') return (d.dia === 'ultimo' ? 'El último día' : 'El día ' + (+d.dia || 1)) + ' de cada mes a las ' + h;
+  return '—';
+}
+function autoDescribirQue(t) {
+  var q = t.que || {};
+  if (q.tipo === 'script') return '⚙ Script «' + q.nombre + '»';
+  if (q.tipo === 'vba') return '📜 Macro VBA «' + q.nombre + '»';
+  if (q.tipo === 'macro') return '⏺ Macro grabada «' + q.nombre + '»';
+  if (q.tipo === 'aviso') return '🔔 Aviso: ' + (q.mensaje || '');
+  return '—';
+}
+function autoFechaCorta(ms) {
+  if (!ms) return '—';
+  var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+// Notificación del sistema si se dio permiso (sirve con la app en segundo plano); si no, el aviso de siempre
+function autoNotificar(titulo, texto) {
+  try { if (window.Notification && Notification.permission === 'granted' && document.hidden) { new Notification(titulo, { body: texto, tag: 'mcr-auto' }); return; } } catch (e) {}
+  aviso(texto.length > 90 ? texto.slice(0, 87) + '…' : texto);
+}
+// Corre la acción de una tarea → promesa de {ok, detalle}
+function autoHacer(t) {
+  var q = t.que || {};
+  if (q.tipo === 'aviso') { autoNotificar('🔔 ' + (t.nombre || 'Recordatorio'), q.mensaje || t.nombre || ''); return Promise.resolve({ ok: true, detalle: 'Aviso mostrado' }); }
+  if (q.tipo === 'script') {
+    var s = scriptsLibro().filter(function (x) { return x.nombre === q.nombre; })[0];
+    if (!s) return Promise.resolve({ ok: false, detalle: 'No existe el script «' + q.nombre + '»' });
+    if (esScriptExcel(s.codigo)) return ejecutarScriptExcel(s.codigo).then(function (r) {
+      return { ok: true, detalle: (r.salida || []).join('\n').slice(0, 300) || 'Listo' };
+    }, function (e) { return { ok: false, detalle: xsMensajeError(e) }; });
+    try { snapshot(); ejecutarScript(s); return Promise.resolve({ ok: true, detalle: 'Listo' }); } catch (e) { return Promise.resolve({ ok: false, detalle: e.message || String(e) }); }
+  }
+  if (q.tipo === 'vba') {
+    if (typeof vbaEjecutarMacro !== 'function' || !vbaDatos()) return Promise.resolve({ ok: false, detalle: 'El libro no tiene macros VBA' });
+    return vbaEjecutarMacro(q.nombre, { programada: true }).then(function (ok) { return { ok: !!ok, detalle: ok ? 'Listo' : 'La macro no terminó (revisá el mensaje de error)' }; });
+  }
+  if (q.tipo === 'macro') {
+    if (!macros[q.nombre]) return Promise.resolve({ ok: false, detalle: 'No existe la macro grabada «' + q.nombre + '»' });
+    try { ejecutarMacro(q.nombre); return Promise.resolve({ ok: true, detalle: 'Listo' }); } catch (e) { return Promise.resolve({ ok: false, detalle: e.message || String(e) }); }
+  }
+  return Promise.resolve({ ok: false, detalle: 'La tarea no dice qué hacer' });
+}
+// Pone la corrida en fila (una a la vez) y la anota en el historial de la tarea
+function autoCorrer(t, motivo) {
+  var p = autoEstado.cola.then(function () {
+    if (autoLista().indexOf(t) === -1) return null;
+    if (vbaRun && vbaRun.corriendo) return { ok: false, detalle: 'Había una macro corriendo; se intenta en la próxima vuelta' };
+    autoEstado.corriendo = true;
+    var t0 = autoAhora();
+    return autoHacer(t).then(function (r) { return r; }, function (e) { return { ok: false, detalle: (e && e.message) || String(e) }; }).then(function (r) {
+      autoEstado.corriendo = false;
+      t.historial = [{ t: t0, ok: r.ok, motivo: motivo, detalle: String(r.detalle || '').slice(0, 300) }].concat(t.historial || []).slice(0, 20);
+      if (!r.ok) autoNotificar('⚠ ' + (t.nombre || 'Tarea automática'), '⚠ «' + (t.nombre || 'Tarea') + '» no se pudo correr: ' + r.detalle);
+      else if (t.avisarAlTerminar && (t.que || {}).tipo !== 'aviso') autoNotificar('✅ ' + (t.nombre || 'Tarea automática'), '✅ «' + (t.nombre || 'Tarea') + '» lista');
+      autoTomarSombra();
+      try { autoSave(); } catch (e) {}
+      return r;
+    });
+  });
+  autoEstado.cola = p.then(function () {}, function () {});
+  return p;
+}
+// Revisa las tareas por horario (se llama cada 30 segundos y al abrir el libro)
+function autoRevisar(alAbrir) {
+  var ahora = autoAhora(), lanzadas = [];
+  autoLista().forEach(function (t) {
+    if (!t.activa || !autoEsMia(t)) return;
+    var d = t.cuando || {};
+    if (!/^(diario|semanal|mensual|cada)$/.test(d.tipo)) return;
+    var m = autoUltimoMomento(t, ahora);
+    if (m === null) return;
+    var desde = Math.max(t.ultima || 0, t.creada || 0);
+    if (d.tipo !== 'cada' && m <= desde) return;
+    // pasó mientras la matriz estaba cerrada (más de 2 minutos tarde)
+    var atrasada = d.tipo !== 'cada' && ahora - m > 120000;
+    t.ultima = ahora;
+    if (atrasada && t.siFalto === 'saltar') { t.historial = [{ t: ahora, ok: true, motivo: 'saltada', detalle: 'No se corrió la de ' + autoFechaCorta(m) + ' (la matriz estaba cerrada)' }].concat(t.historial || []).slice(0, 20); return; }
+    lanzadas.push(autoCorrer(t, atrasada ? 'pendiente de ' + autoFechaCorta(m) : (d.tipo === 'cada' ? 'cada ' + (+d.minutos || 60) + ' min' : 'a la hora')));
+  });
+  return Promise.all(lanzadas);
+}
+function autoIniciarReloj() {
+  if (autoEstado.reloj) clearInterval(autoEstado.reloj);
+  autoEstado.reloj = setInterval(function () { try { autoRevisar(false); } catch (e) {} }, 30000);
+}
+// Al abrir el libro (al cargar la página o al cambiar de libro)
+function autoAlAbrir() {
+  autoTomarSombra();
+  // la carga de la página y la apertura del libro pueden llegar juntas: una sola vez
+  var firma = JSON.stringify(autoLista().map(function (t) { return t.id; }));
+  if (autoEstado.abierto && autoEstado.abierto.firma === firma && autoAhora() - autoEstado.abierto.t < 5000) return Promise.resolve([]);
+  autoEstado.abierto = { firma: firma, t: autoAhora() };
+  var lanzadas = [];
+  autoLista().forEach(function (t) { if (t.activa && autoEsMia(t) && (t.cuando || {}).tipo === 'abrir') { t.ultima = autoAhora(); lanzadas.push(autoCorrer(t, 'al abrir')); } });
+  return Promise.all(lanzadas.concat([autoRevisar(true)]));
+}
+function autoAlGuardar() {
+  if (autoEstado.corriendo) return Promise.resolve([]);
+  var lanzadas = [];
+  autoLista().forEach(function (t) { if (t.activa && autoEsMia(t) && (t.cuando || {}).tipo === 'guardar') { t.ultima = autoAhora(); lanzadas.push(autoCorrer(t, 'al guardar')); } });
+  return Promise.all(lanzadas);
+}
+// ── "Al cambiar un rango": se compara una huella de los valores del rango ──
+function autoLimitesDe(rango) {
+  var r = String(rango || '').trim();
+  if (!r) return { hoja: activeSheet, r1: 0, c1: 0, r2: Infinity, c2: Infinity };
+  if (sheets.indexOf(r) !== -1) return { hoja: r, r1: 0, c1: 0, r2: Infinity, c2: Infinity };
+  return xsParsearDireccion(r, activeSheet);
+}
+function autoHuella(rango) {
+  var b; try { b = autoLimitesDe(rango); } catch (e) { return null; }
+  var d = sheetData[b.hoja] || {}, partes = [];
+  Object.keys(d).forEach(function (id) {
+    var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return;
+    var r = +m[2] - 1, c = colIndex(m[1]);
+    if (r < b.r1 || r > b.r2 || c < b.c1 || c > b.c2) return;
+    var v = d[id]; if (v === '' || v === null || v === undefined) return;
+    partes.push(id + '=' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+  });
+  return partes.sort().join('\u0001');
+}
+function autoTomarSombra() {
+  autoEstado.sombra = {};
+  autoLista().forEach(function (t, i) { if ((t.cuando || {}).tipo === 'cambio') autoEstado.sombra[t.id || i] = autoHuella(t.cuando.rango); });
+}
+// Se llama desde autoSave (después de cada cambio del usuario)
+function autoTrasCambio() {
+  if (autoEstado.corriendo) return;
+  if (!autoLista().some(function (t) { return t.activa && (t.cuando || {}).tipo === 'cambio'; })) return;
+  clearTimeout(autoEstado.cambioTimer);
+  autoEstado.cambioTimer = setTimeout(function () {
+    if (autoEstado.corriendo || (vbaRun && vbaRun.corriendo)) return;
+    autoLista().forEach(function (t, i) {
+      if ((t.cuando || {}).tipo !== 'cambio') return;
+      var k = t.id || i, h = autoHuella(t.cuando.rango), antes = autoEstado.sombra[k];
+      autoEstado.sombra[k] = h;
+      if (!t.activa || !autoEsMia(t) || antes === undefined || h === null || h === antes) return;
+      t.ultima = autoAhora();
+      autoCorrer(t, 'cambió ' + (t.cuando.rango || 'la hoja'));
+    });
+  }, 400);
+}
+
+// ── Panel ──
+function autoOpcionesQue() {
+  var ops = scriptsLibro().map(function (s) { return ['script', s.nombre, '⚙ Script: ' + s.nombre]; });
+  try { var pV = typeof vbaAsegurarProyecto === 'function' && vbaDatos() ? vbaAsegurarProyecto() : null; if (pV) ops = ops.concat(pV.macros().map(function (m) { return ['vba', m.completo, '📜 Macro VBA: ' + m.completo]; })); } catch (e) {}
+  ops = ops.concat(Object.keys(macros || {}).map(function (m) { return ['macro', m, '⏺ Macro grabada: ' + m]; }));
+  return ops.concat([['aviso', '', '🔔 Mostrar un aviso (recordatorio)']]);
+}
+function abrirAutomatizaciones() {
+  var lista = autoLista(), ahora = autoAhora();
+  var permiso = window.Notification ? Notification.permission : 'no';
+  abrirPanel('⏰ Tareas automáticas',
+    '<div class="mcrNota">Como Power Automate en Excel: elegís <b>cuándo</b> (al abrir, a una hora, cada mes, al cambiar un rango, al guardar…) y <b>qué</b> (un script, una macro o un aviso). ' +
+    'Corren mientras la matriz está abierta con este libro, aunque sea en otra pestaña; si estaba cerrada, la que tocaba corre una vez al abrirla.</div>' +
+    (lista.length ? lista.map(function (t, i) {
+      var ult = (t.historial || [])[0], prox = t.activa ? autoProxima(t, ahora) : null;
+      return '<div class="fpItem"><div><b>' + (t.activa ? '🟢' : '⚪') + ' ' + escHtml(t.nombre || 'Tarea') + '</b><br><small>' + escHtml(autoDescribirCuando(t)) + ' → ' + escHtml(autoDescribirQue(t)) + '</small>' +
+        (!autoEsMia(t) ? '<br><small style="color:#b45309">⏸ La creó ' + escHtml(t.autor) + ': para que corra en tu equipo, editala y guardala vos.</small>' : '') +
+        '<br><small style="color:#6b7280">' + (ult ? (ult.ok ? '✔ ' : '⚠ ') + 'Última: ' + autoFechaCorta(ult.t) + ' (' + escHtml(ult.motivo || '') + ')' : 'Todavía no ha corrido') + (prox ? ' · Próxima: ' + autoFechaCorta(prox) : '') + '</small></div>' +
+        '<div class="fpBotones"><button type="button" data-a="correr" data-i="' + i + '" title="Correr ahora">▶</button><button type="button" data-a="activa" data-i="' + i + '" title="' + (t.activa ? 'Pausar' : 'Activar') + '">' + (t.activa ? '⏸' : '⏵') + '</button>' +
+        '<button type="button" data-a="historial" data-i="' + i + '" title="Historial">🕘</button><button type="button" data-a="editar" data-i="' + i + '" title="Editar">✎</button><button type="button" data-a="borrar" data-i="' + i + '" title="Borrar">🗑</button></div></div>';
+    }).join('') : '<div class="mcrNota">Todavía no hay tareas automáticas en este libro.</div>') +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="mcrBtnSec" id="autoNueva">➕ Nueva tarea automática</button>' +
+    (permiso === 'default' ? '<button type="button" class="mcrBtnSec" id="autoPermiso">🔔 Permitir notificaciones</button>' : '') + '</div>',
+    [{ texto: 'Cerrar' }]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  cuerpo.querySelectorAll('button[data-a]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = +b.getAttribute('data-i'), t = lista[i], a = b.getAttribute('data-a');
+      if (!t) return;
+      if (a === 'correr') { autoCorrer(t, 'a mano').then(function () { abrirAutomatizaciones(); }); }
+      else if (a === 'activa') { t.activa = !t.activa; if (t.activa) { t.autor = (currentUser && currentUser.email) || t.autor || ''; t.creada = Math.max(t.creada || 0, autoAhora() - 1); } autoTomarSombra(); autoSave(); abrirAutomatizaciones(); }
+      else if (a === 'editar') editarAutomatizacion(i);
+      else if (a === 'historial') verHistorialAutomatizacion(i);
+      else if (a === 'borrar') confirmarPro('¿Borrar la tarea «' + (t.nombre || '') + '»?').then(function (ok) { if (ok) { lista.splice(i, 1); autoTomarSombra(); autoSave(); abrirAutomatizaciones(); } });
+    });
+  });
+  var n = document.getElementById('autoNueva'); if (n) n.addEventListener('click', function () { editarAutomatizacion(-1); });
+  var pm = document.getElementById('autoPermiso'); if (pm) pm.addEventListener('click', function () { try { Notification.requestPermission().then(function () { abrirAutomatizaciones(); }); } catch (e) {} });
+}
+function verHistorialAutomatizacion(i) {
+  var t = autoLista()[i]; if (!t) return;
+  var h = t.historial || [];
+  abrirPanel('🕘 ' + (t.nombre || 'Tarea'), h.length ? h.map(function (x) {
+    return '<div class="fpItem"><div><b>' + (x.ok ? '✔' : '⚠') + ' ' + autoFechaCorta(x.t) + '</b> <small>(' + escHtml(x.motivo || '') + ')</small><br><small style="white-space:pre-wrap">' + escHtml(x.detalle || '') + '</small></div></div>';
+  }).join('') : '<div class="mcrNota">Todavía no ha corrido.</div>', [{ texto: 'Volver', accion: function () { setTimeout(abrirAutomatizaciones, 0); } }]);
+}
+function editarAutomatizacion(i, nueva) {
+  var lista = autoLista(), t = nueva || (i >= 0 ? lista[i] : null) || { nombre: '', activa: true, cuando: { tipo: 'diario', hora: '08:00' }, que: {}, siFalto: 'correr' };
+  var d = t.cuando || {}, q = t.que || {}, ops = autoOpcionesQue();
+  var selQue = ops.map(function (o, k) { var v = o[0] + ':' + o[1]; return '<option value="' + k + '"' + (q.tipo === o[0] && (q.nombre || '') === o[1] ? ' selected' : '') + '>' + escHtml(o[2]) + '</option>'; }).join('');
+  var tipos = [['abrir', 'Al abrir el libro'], ['diario', 'Todos los días (o los días que elijás)'], ['semanal', 'Cada semana'], ['mensual', 'Cada mes'], ['cada', 'Cada cierta cantidad de minutos'], ['cambio', 'Cuando cambia un rango'], ['guardar', 'Al guardar el libro']];
+  var dias = d.dias || (d.tipo === 'semanal' ? [1] : []);
+  abrirPanel(i >= 0 ? '✎ Tarea automática' : '➕ Nueva tarea automática',
+    '<label class="mcrF">Nombre</label><input id="auNombre" class="mcrI" value="' + escHtml(t.nombre || '') + '" placeholder="Ej.: Cierre de caja diario">' +
+    '<label class="mcrF">Cuándo</label><select id="auTipo" class="mcrI">' + tipos.map(function (x) { return '<option value="' + x[0] + '"' + (d.tipo === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+    '<div id="auHoraFila"><label class="mcrF">Hora</label><input id="auHora" type="time" class="mcrI" value="' + escHtml(d.hora || '08:00') + '"></div>' +
+    '<div id="auDiasFila"><label class="mcrF">Días</label><div style="display:flex;gap:6px;flex-wrap:wrap;">' + AUTO_DIAS.map(function (n, k) { return '<label style="font-size:13px;"><input type="checkbox" class="auDia" value="' + k + '"' + (dias.indexOf(k) !== -1 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '</div><small style="color:#6b7280">Sin marcar ninguno: todos los días.</small></div>' +
+    '<div id="auDiaFila"><label class="mcrF">Día del mes</label><select id="auDia" class="mcrI">' + (function () { var s = ''; for (var k = 1; k <= 31; k++) s += '<option value="' + k + '"' + (+d.dia === k ? ' selected' : '') + '>' + k + '</option>'; return s + '<option value="ultimo"' + (d.dia === 'ultimo' ? ' selected' : '') + '>Último día del mes</option>'; })() + '</select></div>' +
+    '<div id="auMinFila"><label class="mcrF">Cada cuántos minutos</label><input id="auMin" type="number" min="1" class="mcrI" value="' + (+d.minutos || 60) + '"></div>' +
+    '<div id="auRangoFila"><label class="mcrF">Rango que se vigila</label><input id="auRango" class="mcrI" value="' + escHtml(d.rango || '') + '" placeholder="Ej.: Diario!A:G, Ventas (una tabla) o el nombre de una hoja"></div>' +
+    '<label class="mcrF">Qué hace</label><select id="auQue" class="mcrI">' + selQue + '</select>' +
+    '<div id="auMsjFila"><label class="mcrF">Mensaje del aviso</label><input id="auMsj" class="mcrI" value="' + escHtml(q.mensaje || '') + '" placeholder="Ej.: Hoy vence la declaración del IVA"></div>' +
+    '<div id="auFaltoFila"><label class="mcrF">Si la matriz estaba cerrada a esa hora</label><select id="auFalto" class="mcrI"><option value="correr"' + (t.siFalto !== 'saltar' ? ' selected' : '') + '>Correrla al abrir</option><option value="saltar"' + (t.siFalto === 'saltar' ? ' selected' : '') + '>Saltarla</option></select></div>' +
+    '<label style="display:block;margin-top:8px;font-size:13px;"><input type="checkbox" id="auAvisar"' + (t.avisarAlTerminar ? ' checked' : '') + '> Avisarme cuando termine</label>' +
+    '<label style="display:block;margin-top:4px;font-size:13px;"><input type="checkbox" id="auActiva"' + (t.activa !== false ? ' checked' : '') + '> Activa</label>',
+    [{ texto: 'Volver', accion: function () { setTimeout(abrirAutomatizaciones, 0); } }, { texto: 'Guardar', ok: true, accion: function () {
+      var tipo = document.getElementById('auTipo').value, o = ops[+document.getElementById('auQue').value] || ops[ops.length - 1];
+      var c = { tipo: tipo };
+      if (/^(diario|semanal|mensual)$/.test(tipo)) c.hora = document.getElementById('auHora').value || '08:00';
+      if (tipo === 'diario' || tipo === 'semanal') { c.dias = [].slice.call(document.querySelectorAll('.auDia:checked')).map(function (x) { return +x.value; }); if (tipo === 'semanal' && !c.dias.length) c.dias = [1]; }
+      if (tipo === 'mensual') { var dv = document.getElementById('auDia').value; c.dia = dv === 'ultimo' ? 'ultimo' : +dv; }
+      if (tipo === 'cada') c.minutos = Math.max(1, Math.round(+document.getElementById('auMin').value || 60));
+      if (tipo === 'cambio') {
+        c.rango = document.getElementById('auRango').value.trim();
+        try { autoLimitesDe(c.rango); } catch (e) { aviso('⚠ ' + xsMensajeError(e)); return false; }
+      }
+      var nuevoQue = { tipo: o[0] };
+      if (o[0] === 'aviso') { nuevoQue.mensaje = document.getElementById('auMsj').value.trim(); if (!nuevoQue.mensaje) { aviso('⚠ Escribí el mensaje del aviso'); return false; } }
+      else nuevoQue.nombre = o[1];
+      var nombre = document.getElementById('auNombre').value.trim() || (o[0] === 'aviso' ? nuevoQue.mensaje.slice(0, 40) : o[1]);
+      var obj = i >= 0 ? lista[i] : { id: 'au' + autoAhora().toString(36) + Math.random().toString(36).slice(2, 6), historial: [] };
+      var cambioHorario = JSON.stringify(obj.cuando || {}) !== JSON.stringify(c);
+      obj.nombre = nombre; obj.cuando = c; obj.que = nuevoQue;
+      obj.siFalto = document.getElementById('auFalto').value;
+      obj.avisarAlTerminar = document.getElementById('auAvisar').checked;
+      obj.activa = document.getElementById('auActiva').checked;
+      obj.autor = (currentUser && currentUser.email) || '';
+      // una tarea nueva (o con otro horario) arranca desde ahora: no corre lo que "tocaba" antes de crearla
+      if (i < 0 || cambioHorario) { obj.creada = autoAhora(); obj.ultima = null; }
+      if (i < 0) lista.push(obj);
+      autoTomarSombra(); autoSave();
+      setTimeout(abrirAutomatizaciones, 0);
+    } }]);
+  var mostrar = function () {
+    var tipo = document.getElementById('auTipo').value, o = ops[+document.getElementById('auQue').value] || [];
+    var ver = function (id, si) { document.getElementById(id).style.display = si ? '' : 'none'; };
+    ver('auHoraFila', /^(diario|semanal|mensual)$/.test(tipo)); ver('auDiasFila', tipo === 'diario' || tipo === 'semanal'); ver('auDiaFila', tipo === 'mensual');
+    ver('auMinFila', tipo === 'cada'); ver('auRangoFila', tipo === 'cambio'); ver('auFaltoFila', /^(diario|semanal|mensual)$/.test(tipo)); ver('auMsjFila', o[0] === 'aviso');
+  };
+  document.getElementById('auTipo').addEventListener('change', mostrar);
+  document.getElementById('auQue').addEventListener('change', mostrar);
+  mostrar();
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('load', function () { setTimeout(function () { try { autoIniciarReloj(); autoAlAbrir(); } catch (e) { console.error('Tareas automáticas:', e); } }, 1500); });
 }
 
 // ══════════════════════════════════════════════
