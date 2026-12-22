@@ -147,6 +147,80 @@ export async function activarPlanPro(uid, hasta, datosSuscripcion, tipoPlan) {
   return hasta
 }
 
+// Cancela una suscripción en PayPal (si ya estaba cancelada, PayPal responde 422 y no pasa nada)
+export async function cancelarSuscripcion(id, token, motivo) {
+  if (!/^I-[A-Z0-9]+$/.test(String(id || ''))) return
+  const r = await fetch(baseApiPaypal() + '/v1/billing/subscriptions/' + encodeURIComponent(id) + '/cancel', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + (token || (await tokenPaypal())), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason: String(motivo || 'Suscripción repetida').slice(0, 120) }),
+  })
+  if (!r.ok && r.status !== 422) throw new Error('PayPal no dejó cancelar la suscripción repetida (' + r.status + ')')
+}
+
+// Lee planes/{uid} con la cuenta de servicio: hasta cuándo está pagado y qué suscripción tiene guardada
+export async function leerPlanGuardado(uid) {
+  if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ''))) return null
+  const token = await tokenGoogle()
+  const url = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO_FIREBASE + '/databases/(default)/documents/planes/' + uid
+  const d = await fetch(url, { headers: { Authorization: 'Bearer ' + token } }).then((r) => (r.ok ? r.json() : null))
+  const f = (d && d.fields) || {}
+  return {
+    pagadoHasta: (f.pagadoHasta && f.pagadoHasta.timestampValue) || null,
+    paypalSuscripcion: (f.paypalSuscripcion && f.paypalSuscripcion.stringValue) || '',
+  }
+}
+
+const ESTADOS_VIGENTES = ['ACTIVE', 'APPROVED']
+function momentoDe(s) {
+  return Date.parse((s && (s.create_time || s.start_time)) || '') || 0
+}
+
+// Una cuenta solo puede tener una suscripción. Si aparece otra (pagó dos veces, o cambió de plan),
+// se queda la más nueva y la otra se cancela en PayPal para que no le cobren doble.
+// Una suspendida (PayPal no pudo cobrarla) siempre se cancela frente a una activa.
+export async function resolverRepetida(s, token) {
+  const guardado = await leerPlanGuardado(s.custom_id)
+  const otraId = guardado && guardado.paypalSuscripcion
+  if (!otraId || otraId === s.id) return null
+  let otra = null
+  try {
+    otra = await leerSuscripcion(otraId, token)
+  } catch (e) {
+    return null
+  }
+  if (!otra || otra.custom_id !== s.custom_id) return null
+  if (otra.status === 'SUSPENDED' || (ESTADOS_VIGENTES.indexOf(otra.status) !== -1 && momentoDe(s) >= momentoDe(otra))) {
+    await cancelarSuscripcion(otra.id, token, 'Reemplazada por una suscripción nueva de la misma cuenta')
+    return { cancelada: otra.id }
+  }
+  if (ESTADOS_VIGENTES.indexOf(otra.status) !== -1) {
+    await cancelarSuscripcion(s.id, token, 'Repetida: la cuenta ya tiene una suscripción más nueva')
+    return { cancelarEsta: true, vigente: otra.id }
+  }
+  return null
+}
+
+// Lo que necesita la página de pago antes de mostrar los botones: ¿esta cuenta ya paga?
+export async function estadoDeCuenta(uid) {
+  if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ''))) throw new Error('Cuenta inválida')
+  const g = await leerPlanGuardado(uid)
+  if (g && g.pagadoHasta && new Date(g.pagadoHasta).getFullYear() >= 2999) return { activa: false, siempre: true }
+  if (!g || !g.paypalSuscripcion) return { activa: false }
+  let s = null
+  try {
+    s = await leerSuscripcion(g.paypalSuscripcion)
+  } catch (e) {
+    return { activa: false }
+  }
+  if (s.custom_id !== uid) return { activa: false }
+  const plan = planesConfigurados().find((p) => p.id === s.plan_id)
+  const base = { plan: plan ? plan.clave : '', nombre: plan ? plan.nombre : '', proximoCobro: (s.billing_info && s.billing_info.next_billing_time) || null }
+  if (ESTADOS_VIGENTES.indexOf(s.status) !== -1) return Object.assign({ activa: true }, base)
+  if (s.status === 'SUSPENDED') return Object.assign({ activa: false, suspendida: true }, base)
+  return { activa: false }
+}
+
 // Revisa la suscripción en PayPal y, si está activa, le da el Pro a su cuenta
 export async function procesarSuscripcion(id) {
   const token = await tokenPaypal()
@@ -156,6 +230,8 @@ export async function procesarSuscripcion(id) {
   if (s.status !== 'ACTIVE') return { activo: false, estado: s.status }
   const hasta = pagadoHastaDeSuscripcion(s)
   if (!hasta) return { activo: false, estado: 'SIN_FECHA' }
+  const repetida = await resolverRepetida(s, token)
+  if (repetida && repetida.cancelarEsta) return { activo: false, estado: 'REPETIDA_CANCELADA', vigente: repetida.vigente }
   const final = await activarPlanPro(s.custom_id, hasta, s, plan.tipo)
-  return { activo: true, hasta: final.toISOString(), uid: s.custom_id, plan: plan.clave, tipo: plan.tipo }
+  return { activo: true, hasta: final.toISOString(), uid: s.custom_id, plan: plan.clave, tipo: plan.tipo, canceladaAnterior: (repetida && repetida.cancelada) || null }
 }

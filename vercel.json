@@ -33,6 +33,10 @@
       "destination": "/api/servicios?__ruta=paypal-suscripcion"
     },
     {
+      "source": "/api/paypal-estado",
+      "destination": "/api/servicios?__ruta=paypal-estado"
+    },
+    {
       "source": "/api/revisar-pendientes",
       "destination": "/api/servicios?__ruta=revisar-pendientes"
     },
