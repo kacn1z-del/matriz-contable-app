@@ -2081,6 +2081,14 @@ body.modoLectura #editBar, body.modoLectura .cresize, body.modoLectura .ftools {
 .invNumeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; text-align: center; }
 .invNumeros div { background: #f8fafc; border-radius: 10px; padding: 8px 4px; font-size: 12px; color: #6b7280; }
 .invNumeros b { display: block; font-size: 20px; color: #14532d; }
+.snForm label { display: block; font-size: 12.5px; color: #4b5563; margin: 9px 0 3px; font-weight: 600; }
+.snForm select, .snForm input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+.snPasos { margin: 4px 0 6px; padding-left: 20px; font-size: 13.5px; line-height: 1.5; }
+.snNumero { font-size: 20px; font-weight: 800; color: #14532d; letter-spacing: .5px; }
+.snFoto { max-width: 100%; max-height: 260px; border-radius: 10px; border: 1px solid #e5e7eb; margin-top: 8px; display: block; }
+.snAdmin { border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 13.5px; }
+.snAdmin .snDatos { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+.snAdmin .snDatos span { color: #6b7280; }
 .mpConfirmar select { width: 100%; margin: 6px 0 8px; padding: 6px; border-radius: 8px; border: 1px solid #d1d5db; }
 .plEstado.basico { background: #eef2ff; color: #312e81; }
 .plTit { font-weight: 800; font-size: 16px; margin: 6px 0 4px; }
@@ -68669,6 +68677,7 @@ function abrirPlanes(motivo) {
         (x.tipo === 'contador' ? '<small>Todo Pro + modo contador sin límite de empresas</small>' : '<small>Todas las funciones Pro</small>') + '</button>';
     }).join('') + '</div>');
   if (p.estado === 'basico' && enTienda) html += '<div class="mcrNota">Las funciones Pro no están activas en esta cuenta.</div>';
+  if (currentUser && !enTienda && !p.admin && !p.siempre) html += '<div class="plInvitar"><span>📱 <b>¿Preferís SINPE Móvil?</b> Pagás y subís el comprobante aquí.</span><button type="button" data-pl="sinpe">SINPE</button></div>';
   if (currentUser && !enTienda && !p.admin) html += '<div class="plInvitar"><span>🎁 <b>Invitá a un colega:</b> cuando pague Pro, los dos reciben un mes gratis.</span><button type="button" data-pl="invitar">Invitar</button></div>';
   var botones = [{ texto: 'Cerrar' }];
   if (p.estado === 'sinCuenta') botones.push({ texto: '🎁 Crear cuenta gratis', ok: true, accion: function () { cerrarPanel(); document.getElementById('btnAccount').click(); } });
@@ -68679,6 +68688,7 @@ function abrirPlanes(motivo) {
   abrirPanel('⭐ Planes de Matriz Contable CR', html, botones);
   document.querySelectorAll('#mcrPanelBody .plOpcion').forEach(function (b) { b.onclick = function () { irAPagarPlanClave(b.dataset.plan); }; });
   var bInv = document.querySelector('#mcrPanelBody [data-pl="invitar"]'); if (bInv) bInv.onclick = function () { abrirInvitar(); };
+  var bSn = document.querySelector('#mcrPanelBody [data-pl="sinpe"]'); if (bSn) bSn.onclick = function () { abrirPagoSinpe(); };
 }
 
 // ══════════════════════════════════════════════
@@ -68729,12 +68739,14 @@ function htmlMisPagos(d) {
   h += '<div class="plTit">Pagos</div>';
   if (!pagos.length) h += '<div class="mcrNota">Todavía no hay pagos en esta cuenta.</div>';
   else h += '<table class="mpTabla"><thead><tr><th>Fecha</th><th>Monto</th><th>Medio</th><th>Estado</th></tr></thead><tbody>' + pagos.map(function (x) {
-    return '<tr><td>' + escHtml(fechaCorta(x.fecha)) + '</td><td>' + escHtml(x.monto) + '</td><td>' + escHtml(x.medio) + '</td><td class="' + (x.estado === 'pagado' || x.estado === 'aprobado' ? 'ok' : x.estado === 'pendiente' ? '' : 'mal') + '">' + escHtml(x.estado) + '</td></tr>';
+    return '<tr><td>' + escHtml(fechaCorta(x.fecha)) + '</td><td>' + escHtml(x.monto) + '</td><td>' + escHtml(x.medio) + '</td><td class="' + (x.estado === 'pagado' || x.estado === 'aprobado' ? 'ok' : x.estado === 'pendiente' || x.estado === 'en revisión' ? '' : 'mal') + '">' + escHtml(x.estado) + (x.motivo ? '<br><small>' + escHtml(x.motivo) + '</small>' : '') + '</td></tr>';
   }).join('') + '</tbody></table>';
   h += '<div class="mpAcciones">';
   if (s && (s.estado === 'ACTIVE' || s.estado === 'APPROVED')) h += '<button type="button" data-mp="cambiar">🔁 Cambiar de plan</button><button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
   else if (!d.siempre) h += '<button type="button" class="ok" data-mp="pagar">⭐ Suscribirme</button>';
   if (s && s.estado === 'SUSPENDED') h += '<button type="button" class="peligro" data-mp="cancelar">Cancelar suscripción</button>';
+  var activaPaypal = s && (s.estado === 'ACTIVE' || s.estado === 'APPROVED');
+  if (!d.siempre && !activaPaypal) h += '<button type="button" data-mp="sinpe">📱 Pagar por SINPE</button>';
   if (!d.siempre) h += '<button type="button" data-mp="invitar">🎁 Invitá a un colega</button>';
   h += '</div><div id="mpConfirmar"></div>';
   if (s) h += '<div class="mcrNota">También la ves en PayPal → Configuración → Pagos automáticos. Código: ' + escHtml(s.id) + '</div>';
@@ -68753,6 +68765,7 @@ function abrirMisPagos() {
         if (que === 'pagar' || que === 'cambiar') irAPagarPlan();
         else if (que === 'cancelar') pedirConfirmarCancelacion(d);
         else if (que === 'invitar') abrirInvitar();
+        else if (que === 'sinpe') abrirPagoSinpe();
       };
     });
   }).catch(function (e) {
@@ -68824,6 +68837,116 @@ function aplicarInvitacionPendiente() {
     try { localStorage.removeItem('kcn_invita'); } catch (e) {}
     if (r && r.ok) aviso('🎁 Listo: cuando te suscribás a Pro, vos y quien te invitó reciben un mes gratis.');
   }).catch(function () { invitacionEnCurso = false; });
+}
+
+// ══════════════════════════════════════════════
+// 📱 Pagar por SINPE Móvil: la persona sube el comprobante y el administrador lo aprueba
+// ══════════════════════════════════════════════
+var SINPE_NUMERO = '8735-9034';
+var SINPE_OPCIONES = [
+  { clave: 'mes', texto: 'Pro · 1 mes · $21' }, { clave: 'anio', texto: 'Pro · 12 meses · $210 (2 meses gratis)' },
+  { clave: 'contadorMes', texto: 'Contador · 1 mes · $49' }, { clave: 'contadorAnio', texto: 'Contador · 12 meses · $490 (2 meses gratis)' }
+];
+// Achica la foto del comprobante para mandarla (sigue legible)
+function achicarComprobante(archivo) {
+  return new Promise(function (ok, mal) {
+    if (!archivo || !/^image\//.test(archivo.type)) { mal(new Error('Elegí una foto o captura del comprobante.')); return; }
+    var lector = new FileReader();
+    lector.onerror = function () { mal(new Error('No se pudo leer la foto.')); };
+    lector.onload = function () {
+      var img = new Image();
+      img.onerror = function () { mal(new Error('No se pudo leer la foto.')); };
+      img.onload = function () {
+        var lado = 1400, url = '';
+        for (var i = 0; i < 4; i++) {
+          var e = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+          var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * e)); cv.height = Math.max(1, Math.round(img.naturalHeight * e));
+          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+          url = cv.toDataURL('image/jpeg', 0.78);
+          if (url.length < 850000) break;
+          lado = Math.round(lado * 0.72);
+        }
+        if (url.length >= 850000) { mal(new Error('La foto es muy grande; probá con una captura de pantalla.')); return; }
+        ok(url);
+      };
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(archivo);
+  });
+}
+var fotoSinpeLista = '';
+function abrirPagoSinpe() {
+  if (!currentUser) { document.getElementById('btnAccount').click(); return; }
+  fotoSinpeLista = '';
+  var html = '<ol class="snPasos"><li>Pasá el monto por <b>SINPE Móvil</b> al <span class="snNumero">' + SINPE_NUMERO + '</span><br><small>En dólares o su equivalente en colones al tipo de cambio del día.</small></li>' +
+    '<li>Llená esto y subí la foto o captura del comprobante.</li><li>Lo revisamos y te llega un correo cuando tu Pro esté activo.</li></ol>' +
+    '<div class="snForm"><label for="snPlan">¿Qué pagaste?</label><select id="snPlan">' + SINPE_OPCIONES.map(function (o) { return '<option value="' + o.clave + '">' + escHtml(o.texto) + '</option>'; }).join('') + '</select>' +
+    '<label for="snMonto">Monto que pasaste</label><input type="text" id="snMonto" placeholder="Ej.: ₡10 800 o $21" maxlength="30">' +
+    '<label for="snComprobante">Número de comprobante</label><input type="text" id="snComprobante" placeholder="Sale en el mensaje del banco" maxlength="40">' +
+    '<label for="snArchivo">Foto o captura del comprobante</label><input type="file" id="snArchivo" accept="image/*"><img id="snVista" class="snFoto" alt="" style="display:none"></div>' +
+    '<div id="snMensaje"></div>';
+  abrirPanel('📱 Pagar por SINPE Móvil', html, [{ texto: 'Cerrar' }, { texto: 'Enviar comprobante', ok: true, accion: function () { enviarComprobanteSinpe(); return false; } }]);
+  document.getElementById('snArchivo').onchange = function () {
+    var vista = document.getElementById('snVista'), msj = document.getElementById('snMensaje');
+    fotoSinpeLista = ''; vista.style.display = 'none'; msj.innerHTML = '';
+    achicarComprobante(this.files && this.files[0]).then(function (url) { fotoSinpeLista = url; vista.src = url; vista.style.display = 'block'; })
+      .catch(function (e) { msj.innerHTML = '<div class="mcrNota" style="color:#b91c1c">' + escHtml(e.message) + '</div>'; });
+  };
+}
+var enviandoSinpe = false;
+function enviarComprobanteSinpe() {
+  if (enviandoSinpe) return;
+  var msj = document.getElementById('snMensaje'); if (!msj) return;
+  var comprobante = document.getElementById('snComprobante').value.trim();
+  var error = function (t) { msj.innerHTML = '<div class="mcrNota" style="color:#b91c1c">' + escHtml(t) + '</div>'; };
+  if (!/^[A-Za-z0-9 .-]{4,40}$/.test(comprobante)) { error('Escribí el número de comprobante que sale en el SINPE.'); return; }
+  if (!fotoSinpeLista) { error('Subí la foto o captura del comprobante.'); return; }
+  enviandoSinpe = true; msj.innerHTML = '<div class="mcrNota">Enviando…</div>';
+  llamarMiCuenta({ accion: 'sinpe', plan: document.getElementById('snPlan').value, monto: document.getElementById('snMonto').value.trim(), comprobante: comprobante, foto: fotoSinpeLista }).then(function () {
+    enviandoSinpe = false; fotoSinpeLista = '';
+    abrirPanel('📱 Pagar por SINPE Móvil', '<div class="plEstado pro">✅ ¡Recibimos tu comprobante! Lo revisamos y te llega un correo cuando tu Pro esté activo.</div><div class="mcrNota">Lo ves en 💳 Mis pagos como «en revisión».</div>', [{ texto: 'Cerrar' }, { texto: '💳 Mis pagos', accion: function () { abrirMisPagos(); return false; } }]);
+  }).catch(function (e) { enviandoSinpe = false; error(e.message || String(e)); });
+}
+// Administrador: comprobantes por revisar
+function abrirSinpeAdmin() {
+  if (!esAdminPlanes()) return;
+  abrirPanel('📱 SINPE por revisar', '<div class="mcrNota">Cargando…</div>', [{ texto: 'Cerrar' }, { texto: '👑 Clientes', accion: function () { abrirAdminPlanes(); return false; } }]);
+  var cuerpo = document.getElementById('mcrPanelBody');
+  llamarMiCuenta({ accion: 'sinpePendientes' }).then(function (d) {
+    if (document.getElementById('mcrPanelTitulo').textContent !== '📱 SINPE por revisar') return;
+    var pagos = d.pagos || [];
+    if (!pagos.length) { cuerpo.innerHTML = '<div class="plEstado pro">No hay comprobantes por revisar. 🎉</div>'; return; }
+    cuerpo.innerHTML = '<div class="mcrNota">Revisá en tu banco que llegó el SINPE antes de aprobar. Al aprobar se le suma el Pro y le llega un correo.</div>' + pagos.map(function (p) {
+      return '<div class="snAdmin" data-id="' + escHtml(p.id) + '"><div class="snDatos"><span>Cuenta</span><b>' + escHtml(p.email) + '</b><span>Plan</span><b>' + escHtml(p.planNombre + (p.precio ? ' · ' + p.precio : '')) + '</b>' +
+        (p.monto ? '<span>Monto</span><b>' + escHtml(p.monto) + '</b>' : '') + '<span>Comprobante</span><b>' + escHtml(p.comprobante) + '</b><span>Enviado</span><b>' + escHtml(fechaCorta(p.creado)) + '</b></div>' +
+        '<div class="mpAcciones">' + (p.conFoto ? '<button type="button" data-sn="foto">🖼 Ver foto</button>' : '') + '<button type="button" class="ok" data-sn="aprobar">✔ Aprobar</button><button type="button" class="peligro" data-sn="rechazar">✖ Rechazar</button></div><div class="snMas"></div></div>';
+    }).join('');
+    cuerpo.querySelectorAll('.snAdmin').forEach(function (caja) {
+      var id = caja.dataset.id, mas = caja.querySelector('.snMas');
+      var resolver = function (aprobar, motivo, boton) {
+        boton.disabled = true;
+        llamarMiCuenta({ accion: 'sinpeResolver', id: id, aprobar: aprobar, motivo: motivo || '' }).then(function (r) {
+          caja.innerHTML = '<div class="mcrNota">' + (r.aprobado ? '✔ Aprobado' + (r.hasta ? ': Pro hasta el ' + escHtml(fechaCorta(r.hasta)) : '') + (r.premio ? ' · también se le dio el mes gratis a quien lo invitó' : '') : r.rechazado ? '✖ Rechazado; le avisamos por correo.' : 'Ya estaba ' + escHtml(r.yaEstaba || 'resuelto') + '.') + '</div>';
+        }).catch(function (e) { boton.disabled = false; mas.innerHTML = '<div class="mcrNota" style="color:#b91c1c">' + escHtml(e.message || String(e)) + '</div>'; });
+      };
+      caja.querySelectorAll('[data-sn]').forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.sn === 'foto') {
+            mas.innerHTML = '<div class="mcrNota">Cargando la foto…</div>';
+            llamarMiCuenta({ accion: 'sinpeFoto', id: id }).then(function (r) {
+              mas.innerHTML = /^data:image\/(jpeg|png|webp);base64,/.test(r.foto || '') ? '<img class="snFoto" alt="Comprobante">' : '<div class="mcrNota">No tiene foto.</div>';
+              var im = mas.querySelector('img'); if (im) im.src = r.foto;
+            }).catch(function (e) { mas.innerHTML = '<div class="mcrNota" style="color:#b91c1c">' + escHtml(e.message || String(e)) + '</div>'; });
+          } else if (b.dataset.sn === 'aprobar') resolver(true, '', b);
+          else {
+            mas.innerHTML = '<div class="mpConfirmar"><b>¿Por qué lo rechazás?</b> (le llega en el correo)<select class="snMotivo"><option>No encontramos el SINPE en la cuenta</option><option>El monto no alcanza para ese plan</option><option>El comprobante no se lee</option><option>Ese comprobante ya se usó</option></select><div class="mpAcciones" style="margin:0"><button type="button" class="peligro" data-snr="si">Rechazar</button><button type="button" data-snr="no">Volver</button></div></div>';
+            mas.querySelector('[data-snr="no"]').onclick = function () { mas.innerHTML = ''; };
+            mas.querySelector('[data-snr="si"]').onclick = function () { resolver(false, mas.querySelector('.snMotivo').value, this); };
+          }
+        };
+      });
+    });
+  }).catch(function (e) { cuerpo.innerHTML = '<div class="plEstado basico">No se pudo cargar: ' + escHtml(e.message || String(e)) + '</div>'; });
 }
 
 // Abre la página de pago (solo en la web; en la app de la tienda no se cobra)
@@ -68914,7 +69037,7 @@ function exigirPro(nombre) {
 function abrirAdminPlanes(filtro) {
   if (!esAdminPlanes() || !firestoreDB) return;
   apFiltroEstado = '';
-  abrirPanel('👑 Clientes y planes', '<div id="apResumen"></div><input id="apBuscar" class="mcrI" placeholder="Buscar por correo…" value="' + escHtml(filtro || '') + '"><div id="apLista"><div class="ctsCargando">Cargando…</div></div>', [{ texto: 'Cerrar' }]);
+  abrirPanel('👑 Clientes y planes', '<div id="apResumen"></div><input id="apBuscar" class="mcrI" placeholder="Buscar por correo…" value="' + escHtml(filtro || '') + '"><div id="apLista"><div class="ctsCargando">Cargando…</div></div>', [{ texto: 'Cerrar' }, { texto: '📱 SINPE por revisar', accion: function () { abrirSinpeAdmin(); return false; } }]);
   var pintar = function (docs) {
     var q = String(document.getElementById('apBuscar').value || '').toLowerCase().trim();
     var filas = docs.filter(function (d) { return (!q || String(d.data().email || '').indexOf(q) !== -1) && apCumpleFiltro(d); }).slice(0, 150);

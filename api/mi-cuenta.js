@@ -9,12 +9,18 @@
  *                                                     (el Pro sigue hasta lo que ya pagó)
  *   POST { accion: 'invitacion', idToken }         → su código para invitar colegas y cuántos van
  *   POST { accion: 'usarInvitacion', idToken, codigo } → anota quién invitó a esta cuenta nueva
+ *   POST { accion: 'sinpe', idToken, plan, monto, comprobante, foto } → manda un comprobante de SINPE
+ *   Solo administrador (lo deciden las reglas de Firestore, ver api/_sinpe.js):
+ *   POST { accion: 'sinpePendientes', idToken }    → comprobantes por revisar
+ *   POST { accion: 'sinpeFoto', idToken, id }      → la foto de un comprobante
+ *   POST { accion: 'sinpeResolver', idToken, id, aprobar, motivo } → aprobar o rechazar
  *
  * Variables de Vercel que ya existen: FIREBASE_SERVICE_ACCOUNT y las de PayPal.
  */
 import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle } from './_paypal.js'
 import { verificarToken } from './_token-firebase.js'
 import { miInvitacion, usarInvitacion } from './_invitaciones.js'
+import { registrarSinpe, pagosSinpeDeCuenta, sinpePendientes, fotoSinpe, resolverSinpe } from './_sinpe.js'
 
 const PROYECTO = 'matriz-contable-cr-app'
 const BASE_FS = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO + '/databases/(default)/documents'
@@ -106,6 +112,11 @@ export async function resumenDeCuenta(uid) {
       r.errorPaypal = 'No se pudo leer PayPal ahora; probá en un rato.'
     }
   }
+  try {
+    r.pagos = r.pagos.concat(await pagosSinpeDeCuenta(uid))
+  } catch (e) {
+    r.errorSinpe = 'No se pudieron leer los pagos por SINPE ahora.'
+  }
   r.pagos.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
   return r
 }
@@ -156,12 +167,20 @@ export default async function handler(req, res) {
       res.status(200).json(await miInvitacion(quien.uid))
     } else if (body.accion === 'usarInvitacion') {
       res.status(200).json(await usarInvitacion(quien.uid, quien.email, String(body.codigo || '').toUpperCase().trim()))
+    } else if (body.accion === 'sinpe') {
+      res.status(200).json(await registrarSinpe(quien, { plan: body.plan, monto: body.monto, comprobante: body.comprobante, foto: body.foto }))
+    } else if (body.accion === 'sinpePendientes') {
+      res.status(200).json(await sinpePendientes(body.idToken, quien.uid))
+    } else if (body.accion === 'sinpeFoto') {
+      res.status(200).json(await fotoSinpe(body.idToken, quien.uid, String(body.id || '')))
+    } else if (body.accion === 'sinpeResolver') {
+      res.status(200).json(await resolverSinpe(body.idToken, quien.uid, String(body.id || ''), body.aprobar === true, body.motivo))
     } else if (body.accion === 'cancelar') {
       res.status(200).json(await cancelarMiSuscripcion(quien.uid, String(body.motivo || '').slice(0, 80)))
     } else {
       res.status(400).json({ error: 'Acción desconocida' })
     }
   } catch (e) {
-    res.status(500).json({ error: String((e && e.message) || e) })
+    res.status(e && e.codigo === 403 ? 403 : 500).json({ error: String((e && e.message) || e) })
   }
 }
