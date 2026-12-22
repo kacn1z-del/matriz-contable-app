@@ -67533,6 +67533,19 @@ function rangoNumericoVecino(id) {
     var t = setInterval(function () { if (!linkCeldaPendiente) { clearInterval(t); return; } if (currentUser && firestoreDB) { clearInterval(t); abrirLinkACeldaPendiente(); } }, 700);
     setTimeout(function () { if (linkCeldaPendiente && !currentUser) aviso('🔗 Iniciá sesión (👤) para abrir la matriz del link'); }, 4000);
   }
+  // ?planes=1 (lo trae el correo "tu prueba Pro termina"): abre la ventana de planes
+  if (/[?&]planes=1/.test(location.search || '')) {
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])planes=1&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
+    // Espera a saber el plan de la cuenta (hasta 10 s) para mostrar los días que quedan
+    var abrirPlanesLink = function () {
+      var intentos = 0, t = setInterval(function () {
+        intentos++;
+        if (typeof abrirPlanes !== 'function') return;
+        if (planActual.estado !== 'cargando' || intentos >= 20) { clearInterval(t); abrirPlanes(); }
+      }, 500);
+    };
+    if (document.readyState === 'complete') abrirPlanesLink(); else window.addEventListener('load', abrirPlanesLink);
+  }
 })();
 
 Object.assign(I18N_EN, {"✨ Crear tabla con Sibö":"✨ Create table with Sibö","👥 Personas y permisos":"👥 People and permissions","🔔 Avisos con condición":"🔔 Conditional alerts","🔄 Volver a preguntar a la IA":"🔄 Ask the AI again","☑ Valores de la casilla":"☑ Checkbox values","Permitir elegir varias opciones (selección múltiple)":"Allow multiple selections","👁 Lector":"👁 Viewer","💬 Comentarista":"💬 Commenter","✏️ Editor":"✏️ Editor","Pensando…":"Thinking…"});

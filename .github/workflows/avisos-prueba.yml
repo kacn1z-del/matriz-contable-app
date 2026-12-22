@@ -1,0 +1,20 @@
+name: Avisos de fin de prueba
+
+on:
+  schedule:
+    # Todos los días a las 15:40 UTC = 9:40 a. m. en Costa Rica.
+    # (GitHub puede atrasarlo unos minutos si hay mucha carga.)
+    - cron: '40 15 * * *'
+  workflow_dispatch: {} # también se puede correr a mano desde la pestaña Actions
+
+jobs:
+  avisar:
+    name: Avisar a quien le termina la prueba Pro
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a api/avisos-prueba
+        run: |
+          curl -s -X POST "https://matriz-contable-app.vercel.app/api/avisos-prueba" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            --fail-with-body
