@@ -70998,7 +70998,7 @@ function correrScript(i) {
   var s = scriptsLibro()[i]; if (!s) return;
   var mio = !s.autor || (currentUser && s.autor === currentUser.email) || !currentUser;
   var hacer = function () {
-    if (esScriptDeOffice(s.codigo)) { ejecutarScriptOffice(s.codigo).then(function (res) { mostrarResultadoScript(s.nombre, res); }, function (e) { mostrarResultadoScript(s.nombre, null, e); }); return; }
+    if (esScriptExcel(s.codigo)) { ejecutarScriptExcel(s.codigo).then(function (res) { mostrarResultadoScript(s.nombre, res); }, function (e) { mostrarResultadoScript(s.nombre, null, e); }); return; }
     try { ejecutarScript(s); aviso('▶ "' + s.nombre + '" listo'); } catch (e) { aviso('⚠ Error en el script: ' + e.message); }
   };
   if (mio) hacer();
@@ -71009,8 +71009,8 @@ function abrirScripts() {
   abrirPanel('⚙ Scripts del libro',
     '<div class="mcrNota">Rutinas que repetís seguido, en JavaScript. Ejemplo: <code>hoja.activa().formato("A1:D1", {bold: true})</code>. Ver la ayuda abajo.</div>' +
     (lista.length ? lista.map(function (s, i) { return '<div class="fpItem"><div><b>⚙ ' + escHtml(s.nombre) + '</b><br><small>' + escHtml(s.autor || '') + '</small></div><div class="fpBotones"><button type="button" data-a="correr" data-i="' + i + '">▶ Ejecutar</button><button type="button" data-a="editar" data-i="' + i + '">✏️</button>' + (esScriptDeOffice(s.codigo) ? '<button type="button" data-a="osts" data-i="' + i + '" title="Bajar como script de Excel (.osts)">⬇</button>' : '') + '<button type="button" data-a="borrar" data-i="' + i + '">🗑</button></div></div>'; }).join('') : '<p class="mcrNota">Todavía no hay scripts en este libro.</p>') +
-    '<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="mcrBtnSec" id="scNuevoOffice">➕ Script de Office (como Excel)</button><button type="button" class="mcrBtnSec" id="scAbrirOsts">📂 Abrir script de Excel (.osts)</button></div>' +
-    '<div class="mcrNota">Los <b>scripts de Office</b> de Excel (Automatizar → <code>function main(workbook: ExcelScript.Workbook)</code>) se pegan tal cual y corren aquí; lo que escriben con <code>console.log</code> sale al terminar.</div>' +
+    '<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="mcrBtnSec" id="scNuevoOffice">➕ Script de Office (como Excel)</button><button type="button" class="mcrBtnSec" id="scAbrirOsts">📂 Abrir script de Excel (.osts, .js, Script Lab)</button></div>' +
+    '<div class="mcrNota">Los <b>scripts de Office</b> de Excel (Automatizar → <code>function main(workbook: ExcelScript.Workbook)</code>) se pegan tal cual y corren aquí; lo que escriben con <code>console.log</code> sale al terminar. También el código de los complementos (<code>Excel.run(async (context) =&gt; …)</code>).</div>' +
     '<details class="scAyuda"><summary>Ayuda de la API</summary><pre>const h = hoja.activa()        // o hoja.llamada("Diario")\nh.valor("A1")  h.formula("A1")  h.poner("A1", 100)\nh.valores("A1:C5")  h.ponerValores("A1", [[1,2],[3,4]])\nh.formato("A1:C1", {bold:true, fondo:"#e2efda", color:"#b91c1c", moneda:true, decimales:2})\nh.borrar("A1:C5")  h.ultimaFila()  h.ultimaColumna()\nlibro.hojas()  libro.crearHoja("Nueva")  libro.irA("Hoja1")\naviso("Listo")  hoy()</pre></details>',
     [{ texto: 'Cerrar' }, { texto: '➕ Nuevo script', ok: true, accion: function () { setTimeout(function () { editarScript(-1); }, 0); } }]);
   document.querySelectorAll('#mcrPanelBody .fpBotones button').forEach(function (b) {
@@ -71032,7 +71032,7 @@ var SCRIPT_EJEMPLO_OFFICE = 'function main(workbook: ExcelScript.Workbook) {\n  
   '  total.getOffsetRange(0, 1).setFormula(`=SUM(B2:B${filas})`);\n  total.getResizedRange(0, 1).getFormat().getFont().setBold(true);\n  console.log(`Filas con datos: ${filas - 1}`);\n}';
 // Archivo .osts de Excel (JSON con el código en "body")
 function abrirScriptOsts() {
-  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.osts,.ts,.js,.txt,application/json,text/plain';
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.osts,.ts,.js,.txt,.yaml,.yml,application/json,text/plain';
   inp.onchange = function () { var f = inp.files && inp.files[0]; if (f) agregarScriptDeArchivo(f); };
   inp.click();
 }
@@ -71041,9 +71041,19 @@ function agregarScriptDeArchivo(f) {
   lector.onload = function () {
     var txt = String(lector.result || ''), codigo = txt, desc = '';
     try { var j = JSON.parse(txt); if (j && typeof j.body === 'string') { codigo = j.body; desc = j.description || ''; } } catch (e) {}
-    if (!/function\s+main\s*\(/.test(codigo)) { aviso('⚠ Ese archivo no trae un script de Office (falta function main).'); return; }
+    // Fragmento de Script Lab (.yaml): el código está en script → content
+    var y = /(?:^|\n)script:[ \t]*\n([ \t]+)content:[ \t]*[|>][-+]?[ \t]*\n/.exec(txt);
+    if (y && !/function\s+main\s*\(/.test(codigo.slice(0, 200))) {
+      var base = y[1].length, lineas = [];
+      txt.slice(y.index + y[0].length).split('\n').some(function (l) { if (l.trim() && /^[ \t]*/.exec(l)[0].length <= base) return true; lineas.push(l); });
+      while (lineas.length && !lineas[lineas.length - 1].trim()) lineas.pop();
+      var sangria = Math.min.apply(null, lineas.filter(function (l) { return l.trim(); }).map(function (l) { return /^[ \t]*/.exec(l)[0].length; }));
+      codigo = lineas.map(function (l) { return l.slice(sangria); }).join('\n');
+      var nm = /(?:^|\n)name:\s*([^\n]+)/.exec(txt); if (nm) desc = nm[1].trim();
+    }
+    if (!/function\s+main\s*\(/.test(codigo) && !esCodigoOfficeJs(codigo)) { aviso('⚠ Ese archivo no trae un script de Excel (falta function main o Excel.run).'); return; }
     var lista = scriptsLibro();
-    lista.push({ nombre: f.name.replace(/\.(osts|ts|js|txt)$/i, '') || 'Script de Excel', codigo: codigo, descripcion: desc || undefined, autor: (currentUser && currentUser.email) || '', editado: Date.now() });
+    lista.push({ nombre: f.name.replace(/\.(osts|ts|js|txt|ya?ml)$/i, '') || 'Script de Excel', codigo: codigo, descripcion: desc || undefined, autor: (currentUser && currentUser.email) || '', editado: Date.now() });
     autoSave(); abrirScripts(); aviso('📂 Script "' + lista[lista.length - 1].nombre + '" agregado');
   };
   lector.readAsText(f);
@@ -71064,9 +71074,9 @@ function editarScript(i, nuevo) {
     '<pre id="scSalida" style="display:none;max-height:30vh;overflow:auto;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap;margin-top:6px;"></pre>',
     [{ texto: 'Volver', accion: function () { setTimeout(abrirScripts, 0); } }, { texto: '▶ Probar', accion: function () {
       var cod = document.getElementById('scCod').value, sal = document.getElementById('scSalida');
-      if (esScriptDeOffice(cod)) {
+      if (esScriptExcel(cod)) {
         sal.style.display = 'block'; sal.style.color = '#374151'; sal.textContent = 'Ejecutando…';
-        ejecutarScriptOffice(cod).then(function (res) {
+        ejecutarScriptExcel(cod).then(function (res) {
           var l = res.salida.slice(); if (res.resultado !== undefined) l.push('↩ ' + xsTextoSalida([res.resultado]));
           sal.textContent = '✅ Listo' + (l.length ? '\n' + l.join('\n') : '');
         }, function (e) { sal.style.color = '#b91c1c'; sal.textContent = '⚠ ' + xsMensajeError(e) + ((e && e.salida && e.salida.length) ? '\n' + e.salida.join('\n') : ''); });
@@ -72088,6 +72098,346 @@ function mostrarResultadoScript(nombre, res, err) {
     (err ? '<div class="mcrNota" style="color:#b91c1c;"><b>' + escHtml(xsMensajeError(err)) + '</b></div>' : '<div class="mcrNota">Listo. Esto escribió el script (console.log):</div>') +
     (lineas.length ? '<pre class="scSalida" style="max-height:50vh;overflow:auto;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap;">' + escHtml(lineas.join('\n')) + '</pre>' : ''),
     [{ texto: 'Cerrar', ok: true }]);
+}
+
+// ── Código de complementos de Excel (Office.js): Excel.run(async (context) => { … await context.sync(); }) ──
+// Las propiedades (range.values, range.format.font.bold…) se leen y se escriben al momento, así que load() y
+// context.sync() no hacen falta pero se aceptan, igual que en Excel.
+function ojDef(o, nombre, leer, escribir) {
+  Object.defineProperty(o, nombre, { enumerable: true, configurable: true, get: leer, set: escribir || function () { throw xsError('La propiedad "' + nombre + '" es de solo lectura.'); } });
+}
+function ojBase(o, tipo, props) {
+  var p = null;
+  o.load = function () { return p || o; };
+  o.track = function () { return p || o; }; o.untrack = function () { return p || o; };
+  o.set = function (vals) {
+    Object.keys(vals || {}).forEach(function (k) {
+      var v = vals[k];
+      if (v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && typeof o[k].set === 'function') o[k].set(v);
+      else o[k] = v;
+    });
+  };
+  o.toJSON = function () { var j = {}; (props || []).forEach(function (k) { try { j[k] = o[k]; } catch (e) {} }); return j; };
+  o.isNullObject = false;
+  p = xsEnvolver(o, tipo);
+  return p;
+}
+function ojNulo() { return { isNullObject: true, load: function () { return this; }, toJSON: function () { return null; } }; }
+function ojNoEncontrado(que) { var e = xsError(que + ' no existe.'); e.code = 'ItemNotFound'; return e; }
+function ojColeccion(lista, tipo, buscar, extra) {
+  var o = {};
+  ojDef(o, 'items', function () { return lista(); });
+  ojDef(o, 'count', function () { return lista().length; });
+  o.getCount = function () { return { value: lista().length }; };
+  o.getItemAt = function (i) { var l = lista(); if (i < 0 || i >= l.length) throw ojNoEncontrado('El elemento ' + i); return l[i]; };
+  if (buscar) {
+    o.getItem = function (k) { var x = buscar(k); if (!x) throw ojNoEncontrado('"' + k + '"'); return x; };
+    o.getItemOrNullObject = function (k) { return buscar(k) || ojNulo(); };
+  }
+  Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+  return ojBase(o, tipo, ['items']);
+}
+function ojEvento() { return { add: function () { return { remove: function () {} }; }, remove: function () {} }; }
+function ojX(r) { return r && r._x ? r._x : r; } // de envoltorio Office.js al rango interno
+function ojRangoX(r, h) { var x = ojX(r); return x && x._h ? x : xsRangoDe(xsParsearDireccion(x, h)); }
+
+function ojRango(x) {
+  var o = { _x: x };
+  var ponerMatriz = function (v, nombre, uno, todos) {
+    if (!Array.isArray(v)) return uno(v);
+    if (v.length === 1 && v[0].length === 1 && x.getCellCount() > 1) return uno(v[0][0]);
+    if (v.length !== x.getRowCount() || !Array.isArray(v[0]) || v[0].length !== x.getColumnCount())
+      throw xsError('range.' + nombre + ': el rango ' + x.getAddress() + ' tiene ' + x.getRowCount() + ' × ' + x.getColumnCount() + ' celdas y los datos ' + v.length + ' × ' + (Array.isArray(v[0]) ? v[0].length : 1) + '.');
+    return todos(v);
+  };
+  ojDef(o, 'address', function () { return x.getAddress(); });
+  ojDef(o, 'addressLocal', function () { return x.getAddress(); });
+  ojDef(o, 'values', function () { return x.getValues(); }, function (v) { ponerMatriz(v, 'values', function (u) { x.setValue(u); }, function (m) { x.setValues(m); }); });
+  ojDef(o, 'formulas', function () { return x.getFormulas(); }, function (v) { ponerMatriz(v, 'formulas', function (u) { x.setFormula(u); }, function (m) { x.setFormulas(m); }); });
+  ojDef(o, 'formulasLocal', function () { return x.getFormulasLocal(); }, function (v) { ponerMatriz(v, 'formulasLocal', function (u) { x.setFormulaLocal(u); }, function (m) { x.setFormulasLocal(m); }); });
+  ojDef(o, 'formulasR1C1', function () { return x.getFormulasR1C1(); }, function (v) { ponerMatriz(v, 'formulasR1C1', function (u) { x.setFormulaR1C1(u); }, function (m) { x.setFormulasR1C1(m); }); });
+  ojDef(o, 'numberFormat', function () { return x.getNumberFormats(); }, function (v) { ponerMatriz(v, 'numberFormat', function (u) { x.setNumberFormat(u); }, function (m) { x.setNumberFormats(m); }); });
+  ojDef(o, 'numberFormatLocal', function () { return x.getNumberFormats(); }, function (v) { o.numberFormat = v; });
+  ojDef(o, 'text', function () { return x.getTexts(); });
+  ojDef(o, 'valueTypes', function () { return x.getValueTypes(); });
+  ojDef(o, 'rowCount', function () { return x.getRowCount(); });
+  ojDef(o, 'columnCount', function () { return x.getColumnCount(); });
+  ojDef(o, 'cellCount', function () { return x.getCellCount(); });
+  ojDef(o, 'rowIndex', function () { return x.getRowIndex(); });
+  ojDef(o, 'columnIndex', function () { return x.getColumnIndex(); });
+  ojDef(o, 'isEntireRow', function () { return x.getIsEntireRow(); });
+  ojDef(o, 'isEntireColumn', function () { return x.getIsEntireColumn(); });
+  ojDef(o, 'hasSpill', function () { return false; });
+  ojDef(o, 'rowHidden', function () { return x.getRowHidden(); }, function (s) { x.setRowHidden(s); });
+  ojDef(o, 'columnHidden', function () { return x.getColumnHidden(); }, function (s) { x.setColumnHidden(s); });
+  ojDef(o, 'hidden', function () { return x.getHidden(); });
+  ojDef(o, 'worksheet', function () { return ojHoja(x._h); });
+  ojDef(o, 'format', function () { return ojFormato(x); });
+  ojDef(o, 'dataValidation', function () { var dv = x.getDataValidation(); var w = { clear: function () { dv.clear(); } }; ojDef(w, 'rule', function () { return {}; }, function (r) { dv.setRule(r); }); return ojBase(w, 'DataValidation'); });
+  ojDef(o, 'sort', function () { return ojBase({ apply: function (campos, mayus, encabezados) { x.getSort().apply(campos, mayus, encabezados); } }, 'RangeSort'); });
+  ojDef(o, 'conditionalFormats', function () { return ojBase({ add: function () { throw xsError('range.conditionalFormats.add() todavía no está disponible en la matriz.'); }, clearAll: function () {} }, 'ConditionalFormatCollection'); });
+  var nav = { getCell: 1, getRow: 1, getColumn: 1, getRowsAbove: 1, getRowsBelow: 1, getColumnsBefore: 1, getColumnsAfter: 1, getOffsetRange: 1, getResizedRange: 1, getAbsoluteResizedRange: 1,
+    getLastCell: 1, getLastRow: 1, getLastColumn: 1, getEntireRow: 1, getEntireColumn: 1, getSurroundingRegion: 1, getCurrentRegion: 1, getRangeEdge: 1, getExtendedRange: 1 };
+  Object.keys(nav).forEach(function (k) { o[k] = function () { return ojRango(x[k].apply(x, arguments)); }; });
+  o.getUsedRange = function () { return ojRango(x.getUsedRange()); };
+  o.getUsedRangeOrNullObject = function () { var u = x.getUsedRange(); return u.getCellCount() === 1 && u.getValueType() === 'Empty' ? ojNulo() : ojRango(u); };
+  o.getRange = function (d) { return ojRango(x.getRange(d)); };
+  o.getIntersection = function (r) { var i = x.getIntersection(ojX(r)); if (!i) throw xsError('Los rangos no se cruzan'); return ojRango(i); };
+  o.getIntersectionOrNullObject = function (r) { var i = x.getIntersection(ojX(r)); return i ? ojRango(i) : ojNulo(); };
+  o.getBoundingRect = function (r) { return ojRango(x.getBoundingRect(ojX(r))); };
+  o.find = function (t, c) { var r = x.find(t, c); if (!r) throw ojNoEncontrado('"' + t + '"'); return ojRango(r); };
+  o.findOrNullObject = function (t, c) { var r = x.find(t, c); return r ? ojRango(r) : ojNulo(); };
+  o.clear = function (q) { x.clear(q); };
+  o.delete = function (s) { x.delete(s); };
+  o.insert = function (s) { return ojRango(x.insert(s)); };
+  o.merge = function (a) { x.merge(a); };
+  o.unmerge = function () { x.unmerge(); };
+  o.select = function () { x.select(); };
+  o.activate = function () { x.select(); };
+  o.calculate = function () { x.calculate(); };
+  o.copyFrom = function (src, tipo, saltar, transp) { x.copyFrom(ojX(src), tipo, saltar, transp); };
+  o.getMergedAreasOrNullObject = function () { var m = x.getMergedAreas(); return m ? ojRango(m) : ojNulo(); };
+  o.getTables = function () { var l = x.getTables(); return ojColeccion(function () { return l.map(ojTabla); }, 'TableScopedCollection'); };
+  o.getImage = function () { throw xsError('range.getImage() todavía no está disponible en la matriz.'); };
+  return ojBase(o, 'Range', ['address', 'values', 'formulas', 'numberFormat', 'text', 'rowCount', 'columnCount', 'rowIndex', 'columnIndex']);
+}
+function ojFormato(x) {
+  var F = x.getFormat(), o = {};
+  ojDef(o, 'fill', function () {
+    var f = F.getFill(), w = { clear: function () { f.clear(); } };
+    ojDef(w, 'color', function () { return f.getColor(); }, function (c) { if (c === null || c === '') f.clear(); else f.setColor(c); });
+    ojDef(w, 'pattern', function () { return 'Solid'; }, function () {});
+    return ojBase(w, 'RangeFill', ['color']);
+  });
+  ojDef(o, 'font', function () {
+    var f = F.getFont(), w = {};
+    [['bold', 'Bold'], ['italic', 'Italic'], ['color', 'Color'], ['size', 'Size'], ['name', 'Name'], ['underline', 'Underline'], ['strikethrough', 'Strikethrough']].forEach(function (p) {
+      ojDef(w, p[0], function () { return f['get' + p[1]](); }, function (v) { f['set' + p[1]](v); });
+    });
+    ojDef(w, 'superscript', function () { return false; }, function (v) { f.setSuperscript(v); });
+    ojDef(w, 'subscript', function () { return false; }, function (v) { f.setSubscript(v); });
+    ojDef(w, 'tintAndShade', function () { return 0; }, function () {});
+    return ojBase(w, 'RangeFont', ['bold', 'italic', 'color', 'size', 'name', 'underline']);
+  });
+  [['horizontalAlignment', 'HorizontalAlignment'], ['verticalAlignment', 'VerticalAlignment'], ['wrapText', 'WrapText'], ['indentLevel', 'IndentLevel'], ['textOrientation', 'TextOrientation'], ['columnWidth', 'ColumnWidth'], ['rowHeight', 'RowHeight']].forEach(function (p) {
+    ojDef(o, p[0], function () { return F['get' + p[1]](); }, function (v) { F['set' + p[1]](v); });
+  });
+  ojDef(o, 'useStandardWidth', function () { return false; }, function () {});
+  ojDef(o, 'useStandardHeight', function () { return false; }, function () {});
+  ojDef(o, 'shrinkToFit', function () { return false; }, function () {});
+  ojDef(o, 'borders', function () {
+    var nombres = ['EdgeTop', 'EdgeBottom', 'EdgeLeft', 'EdgeRight', 'InsideHorizontal', 'InsideVertical'];
+    var borde = function (k) { var b = F.getRangeBorder(k), w = {}; ojDef(w, 'style', function () { return b.getStyle(); }, function (s) { b.setStyle(s); }); ojDef(w, 'color', function () { return b.getColor(); }, function () {}); ojDef(w, 'weight', function () { return b.getWeight(); }, function () {}); ojDef(w, 'sideIndex', function () { return k; }); return ojBase(w, 'RangeBorder', ['style', 'sideIndex']); };
+    return ojColeccion(function () { return nombres.map(borde); }, 'RangeBorderCollection', function (k) { return borde(k); });
+  });
+  ojDef(o, 'protection', function () { var w = {}; ojDef(w, 'locked', function () { return true; }, function () {}); ojDef(w, 'formulaHidden', function () { return false; }, function () {}); return ojBase(w, 'FormatProtection'); });
+  o.autofitColumns = function () { F.autofitColumns(); };
+  o.autofitRows = function () { F.autofitRows(); };
+  return ojBase(o, 'RangeFormat', ['horizontalAlignment', 'verticalAlignment', 'wrapText', 'columnWidth', 'rowHeight']);
+}
+function ojTabla(t) {
+  if (!t) return ojNulo();
+  var o = { _t: t };
+  ojDef(o, 'name', function () { return t.getName(); }, function (n) { t.setName(n); });
+  ojDef(o, 'id', function () { return t.getId(); });
+  ojDef(o, 'showTotals', function () { return t.getShowTotals(); }, function (s) { t.setShowTotals(s); });
+  ojDef(o, 'showHeaders', function () { return true; }, function () {});
+  ojDef(o, 'showBandedRows', function () { return true; }, function () {});
+  ojDef(o, 'showBandedColumns', function () { return false; }, function () {});
+  ojDef(o, 'showFilterButton', function () { return true; }, function () {});
+  ojDef(o, 'style', function () { return t.getPredefinedTableStyle(); }, function (s) { t.setPredefinedTableStyle(s); });
+  ojDef(o, 'worksheet', function () { return ojHoja(t.getWorksheet().getName()); });
+  o.getRange = function () { return ojRango(t.getRange()); };
+  o.getHeaderRowRange = function () { return ojRango(t.getHeaderRowRange()); };
+  o.getDataBodyRange = function () { return ojRango(t.getRangeBetweenHeaderAndTotal()); };
+  o.getTotalRowRange = function () { var r = t.getTotalRowRange(); if (!r) throw xsError('La tabla no tiene fila de totales'); return ojRango(r); };
+  ojDef(o, 'rows', function () {
+    var fila = function (i) {
+      var w = {}, rg = function () { return t.getRangeBetweenHeaderAndTotal().getRow(i); };
+      ojDef(w, 'index', function () { return i; });
+      ojDef(w, 'values', function () { return rg().getValues(); }, function (v) { rg().setValues(v); });
+      w.getRange = function () { return ojRango(rg()); };
+      w.delete = function () { t.deleteRowsAt(i, 1); };
+      return ojBase(w, 'TableRow', ['index', 'values']);
+    };
+    return ojColeccion(function () { var n = t.getRowCount(), l = []; for (var i = 0; i < n; i++) l.push(fila(i)); return l; }, 'TableRowCollection', null, {
+      add: function (indice, valores) { var v = valores === undefined || valores === null ? null : (Array.isArray(valores[0]) ? valores : [valores]); t.addRows(indice === null ? -1 : indice, v || undefined); return fila(indice === null || indice === undefined || indice < 0 ? t.getRowCount() - 1 : indice); },
+      deleteRows: function (filas) { (filas || []).map(function (f) { return typeof f === 'number' ? f : f.index; }).sort(function (a, b) { return b - a; }).forEach(function (i) { t.deleteRowsAt(i, 1); }); },
+      deleteRowsAt: function (i, n) { t.deleteRowsAt(i, n); }
+    });
+  });
+  ojDef(o, 'columns', function () {
+    var col = function (c) {
+      if (!c) return null;
+      var w = {};
+      ojDef(w, 'name', function () { return c.getName(); }, function (n) { c.setName(n); });
+      ojDef(w, 'index', function () { return c.getIndex(); });
+      ojDef(w, 'id', function () { return c.getId(); });
+      ojDef(w, 'values', function () { return c.getRange().getValues(); });
+      w.getRange = function () { return ojRango(c.getRange()); };
+      w.getDataBodyRange = function () { return ojRango(c.getRangeBetweenHeaderAndTotal()); };
+      w.getHeaderRowRange = function () { return ojRango(c.getHeaderRowRange()); };
+      w.getTotalRowRange = function () { var r = c.getTotalRowRange(); if (!r) throw xsError('La tabla no tiene fila de totales'); return ojRango(r); };
+      ojDef(w, 'filter', function () { var f = c.getFilter(); return ojBase({ applyValuesFilter: function (v) { f.applyValuesFilter(v); }, applyCustomFilter: function (a, b, op) { f.applyCustomFilter(a, b, op); }, apply: function (cr) { f.apply(cr); }, clear: function () { f.clear(); } }, 'Filter'); });
+      w.delete = function () { c.delete(); };
+      return ojBase(w, 'TableColumn', ['name', 'index', 'values']);
+    };
+    return ojColeccion(function () { return t.getColumns().map(col); }, 'TableColumnCollection', function (k) { var c = typeof k === 'number' ? t.getColumnById(k) : t.getColumnByName(k); return c ? col(c) : null; }, {
+      add: function (indice, valores, nombre) { return col(t.addColumn(indice === null ? -1 : indice, valores, nombre)); }
+    });
+  });
+  ojDef(o, 'sort', function () { return ojBase({ apply: function (campos) { t.getSort().apply(campos); }, clear: function () {}, reapply: function () {} }, 'TableSort'); });
+  ojDef(o, 'autoFilter', function () { var a = t.getAutoFilter(); return ojBase({ clearCriteria: function () { a.clearCriteria(); }, apply: function (r, c, cr) { a.apply(r, c, cr); }, remove: function () { a.remove(); } }, 'AutoFilter'); });
+  o.clearFilters = function () { t.clearFilters(); };
+  o.reapplyFilters = function () {};
+  o.convertToRange = function () { return ojRango(t.convertToRange()); };
+  o.delete = function () { t.delete(); };
+  o.onChanged = ojEvento(); o.onSelectionChanged = ojEvento();
+  return ojBase(o, 'Table', ['name', 'showTotals', 'style']);
+}
+function ojTablas(hoja) {
+  return ojColeccion(function () { return (hoja ? xsTablas(hoja) : xsTablas()).map(ojTabla); }, 'TableCollection', function (n) {
+    var d = xsTablaDef(n); if (!d || (hoja && d.def.hoja !== hoja)) return null; return ojTabla(xsTabla(d.clave));
+  }, { add: function (dir, enc) { return ojTabla(xsCrearTabla(ojX(dir), enc, hoja || activeSheet)); }, onChanged: ojEvento() });
+}
+function ojGrafico(g) {
+  var o = { _g: g };
+  ojDef(o, 'name', function () { return g.getName(); }, function (n) { g.setName(n); });
+  ojDef(o, 'id', function () { return g.getId(); });
+  ojDef(o, 'chartType', function () { return g.getChartType(); }, function (t) { g.setChartType(t); });
+  ojDef(o, 'title', function () { var ti = g.getTitle(), w = {}; ojDef(w, 'text', function () { return ti.getText(); }, function (t) { ti.setText(t); }); ojDef(w, 'visible', function () { return !!ti.getText(); }, function (s) { ti.setVisible(s); }); ojDef(w, 'format', function () { return xsNoop('ChartTitleFormat'); }); return ojBase(w, 'ChartTitle', ['text']); });
+  [['top', 'Top'], ['left', 'Left'], ['width', 'Width'], ['height', 'Height']].forEach(function (p) { ojDef(o, p[0], function () { return g['get' + p[1]](); }, function (v) { g['set' + p[1]](v); }); });
+  ['legend', 'axes', 'dataLabels', 'format', 'plotArea', 'series'].forEach(function (k) { ojDef(o, k, function () { return xsNoop('Chart'); }); });
+  ojDef(o, 'worksheet', function () { return ojHoja(g.getWorksheet().getName()); });
+  o.setPosition = function (a, b) { g.setPosition(ojX(a), b === undefined ? undefined : ojX(b)); };
+  o.setData = function (r, s) { g.setData(ojX(r), s); };
+  o.delete = function () { g.delete(); };
+  o.activate = function () {};
+  return ojBase(o, 'Chart', ['name', 'chartType', 'top', 'left', 'width', 'height']);
+}
+function ojHoja(nombre) {
+  var x = xsHoja(nombre), o = { _ws: x };
+  ojDef(o, 'name', function () { return x.getName(); }, function (n) { x.setName(n); });
+  ojDef(o, 'id', function () { return x.getId(); });
+  ojDef(o, 'position', function () { return x.getPosition(); }, function (p) { x.setPosition(p); });
+  ojDef(o, 'visibility', function () { return x.getVisibility(); }, function (v) { x.setVisibility(v); });
+  ojDef(o, 'tabColor', function () { return x.getTabColor(); }, function (c) { x.setTabColor(c); });
+  ojDef(o, 'showGridlines', function () { return x.getShowGridlines(); }, function (s) { x.setShowGridlines(s); });
+  ojDef(o, 'showHeadings', function () { return x.getShowHeadings(); }, function (s) { x.setShowHeadings(s); });
+  ojDef(o, 'standardWidth', function () { return 8.43; }, function () {});
+  ojDef(o, 'tables', function () { return ojTablas(x.getName()); });
+  ojDef(o, 'charts', function () {
+    return ojColeccion(function () { return x.getCharts().map(ojGrafico); }, 'ChartCollection', function (n) { var g = x.getChart(n); return g ? ojGrafico(g) : null; }, {
+      add: function (tipo, datos, porFilas) { return ojGrafico(x.addChart(tipo, ojX(datos), porFilas)); }, onActivated: ojEvento()
+    });
+  });
+  ojDef(o, 'freezePanes', function () {
+    var f = x.getFreezePanes();
+    return ojBase({ freezeRows: function (n) { f.freezeRows(n); }, freezeColumns: function (n) { f.freezeColumns(n); }, freezeAt: function (r) { f.freezeAt(ojX(r)); }, unfreeze: function () { f.unfreeze(); },
+      getLocationOrNullObject: function () { var l = f.getLocation(); return l ? ojRango(l) : ojNulo(); } }, 'WorksheetFreezePanes');
+  });
+  ojDef(o, 'protection', function () {
+    var p = x.getProtection(), w = { protect: function (op, clave) { p.protect(op, clave); }, unprotect: function (clave) { p.unprotect(clave); } };
+    ojDef(w, 'protected', function () { return p.getProtected(); });
+    return ojBase(w, 'WorksheetProtection', ['protected']);
+  });
+  ojDef(o, 'autoFilter', function () { var a = x.getAutoFilter(); return ojBase({ apply: function (r, c, cr) { a.apply(ojX(r), c, cr); }, clearCriteria: function () { a.clearCriteria(); }, remove: function () { a.remove(); } }, 'AutoFilter'); });
+  o.getRange = function (d) { return ojRango(x.getRange(d)); };
+  o.getRangeByIndexes = function (r, c, nf, nc) { return ojRango(x.getRangeByIndexes(r, c, nf, nc)); };
+  o.getCell = function (r, c) { return ojRango(x.getCell(r, c)); };
+  o.getUsedRange = function () { return ojRango(x.getUsedRange()); };
+  o.getUsedRangeOrNullObject = function () { var u = x.getUsedRangeOrNullObject(); return u ? ojRango(u) : ojNulo(); };
+  o.activate = function () { x.activate(); };
+  o.delete = function () { x.delete(); };
+  o.copy = function (tipo, rel) { return ojHoja(x.copy(tipo, rel && rel._ws ? rel._ws : rel).getName()); };
+  o.calculate = function () { x.calculate(); };
+  o.getNext = function () { var n = x.getNext(); if (!n) throw ojNoEncontrado('La hoja siguiente'); return ojHoja(n.getName()); };
+  o.getNextOrNullObject = function () { var n = x.getNext(); return n ? ojHoja(n.getName()) : ojNulo(); };
+  o.getPrevious = function () { var n = x.getPrevious(); if (!n) throw ojNoEncontrado('La hoja anterior'); return ojHoja(n.getName()); };
+  o.getPreviousOrNullObject = function () { var n = x.getPrevious(); return n ? ojHoja(n.getName()) : ojNulo(); };
+  o.findAll = function (t, c) { var a = x.findAll(t, c), l = a.getAreas(); var w = {}; ojDef(w, 'areas', function () { return ojColeccion(function () { return l.map(ojRango); }, 'RangeCollection'); }); ojDef(w, 'address', function () { return a.getAddress(); }); ojDef(w, 'areaCount', function () { return l.length; }); return ojBase(w, 'RangeAreas', ['address', 'areaCount']); };
+  o.onChanged = ojEvento(); o.onSelectionChanged = ojEvento(); o.onActivated = ojEvento(); o.onCalculated = ojEvento();
+  return ojBase(o, 'Worksheet', ['name', 'position', 'visibility', 'tabColor']);
+}
+function ojLibro() {
+  var L = xsLibro(), o = {};
+  ojDef(o, 'name', function () { return L.getName(); });
+  ojDef(o, 'worksheets', function () {
+    return ojColeccion(function () { return sheets.map(ojHoja); }, 'WorksheetCollection', function (n) { var h = xsHojaReal(n); return h ? ojHoja(h) : null; }, {
+      getActiveWorksheet: function () { return ojHoja(activeSheet); },
+      add: function (n) { return ojHoja(L.addWorksheet(n).getName()); },
+      getFirst: function (v) { return ojHoja(L.getFirstWorksheet(v).getName()); },
+      getLast: function (v) { return ojHoja(L.getLastWorksheet(v).getName()); },
+      onAdded: ojEvento(), onActivated: ojEvento(), onChanged: ojEvento(), onDeleted: ojEvento(), onSelectionChanged: ojEvento()
+    });
+  });
+  ojDef(o, 'tables', function () { return ojTablas(null); });
+  ojDef(o, 'names', function () {
+    var nom = function (n) { if (!n) return null; var w = {}; ojDef(w, 'name', function () { return n.getName(); }); ojDef(w, 'formula', function () { return n.getFormula(); }); ojDef(w, 'type', function () { return n.getType(); }); ojDef(w, 'visible', function () { return true; }); w.getRange = function () { return ojRango(n.getRange()); }; w.delete = function () { n.delete(); }; return ojBase(w, 'NamedItem', ['name', 'formula']); };
+    return ojColeccion(function () { return L.getNamedItems().map(nom); }, 'NamedItemCollection', function (k) { return nom(L.getNamedItem(k)); }, {
+      add: function (n, ref) { return nom(L.addNamedItem(n, ojX(ref))); }
+    });
+  });
+  ojDef(o, 'application', function () {
+    var a = L.getApplication(), w = { calculate: function () { a.calculate(); }, suspendApiCalculationUntilNextSync: function () {}, suspendScreenUpdatingUntilNextSync: function () {} };
+    ojDef(w, 'calculationMode', function () { return a.getCalculationMode(); }, function (m) { a.setCalculationMode(m); });
+    return ojBase(w, 'Application', ['calculationMode']);
+  });
+  ojDef(o, 'comments', function () { return ojBase({ add: function (celda, texto) { L.addComment(ojX(celda), texto); } }, 'CommentCollection'); });
+  ojDef(o, 'properties', function () { var p = L.getProperties(), w = {}; ojDef(w, 'author', function () { return p.getAuthor(); }, function () {}); ojDef(w, 'title', function () { return p.getTitle(); }, function () {}); return ojBase(w, 'DocumentProperties', ['author', 'title']); });
+  o.getSelectedRange = function () { return ojRango(L.getSelectedRange()); };
+  o.getActiveCell = function () { return ojRango(L.getActiveCell()); };
+  o.onSelectionChanged = ojEvento();
+  return ojBase(o, 'Workbook', ['name']);
+}
+function esCodigoOfficeJs(codigo) { return /\bExcel\s*\.\s*run\s*\(/.test(codigo); }
+function esScriptExcel(codigo) { return esScriptDeOffice(codigo) || esCodigoOfficeJs(codigo); }
+function ejecutarScriptExcel(codigo) { return esCodigoOfficeJs(codigo) ? ejecutarOfficeJs(codigo) : ejecutarScriptOffice(codigo); }
+// Corre código de un complemento (o de Script Lab): Excel.run, Office.onReady, función run()/main()
+function ejecutarOfficeJs(codigo) {
+  var salida = [], corridas = [], js;
+  var consola = { log: function () { salida.push(xsTextoSalida(arguments)); }, info: function () { salida.push(xsTextoSalida(arguments)); }, warn: function () { salida.push('⚠ ' + xsTextoSalida(arguments)); }, error: function () { salida.push('⛔ ' + xsTextoSalida(arguments)); }, table: function (x) { salida.push(xsTextoSalida([x])); } };
+  var enums = ExcelScriptEnum;
+  var Excel = typeof Proxy === 'function' ? new Proxy({}, { get: function (t, k) {
+    if (k === 'run') return function (a, b) {
+      var cb = typeof a === 'function' ? a : b;
+      if (typeof cb !== 'function') return Promise.reject(xsError('Excel.run necesita una función (context) => { … }'));
+      var libro = ojLibro(), ctx = { workbook: libro, application: libro.application, sync: function () { return Promise.resolve(); }, trackedObjects: { add: function () {}, remove: function () {} }, runtime: { enableEvents: true } };
+      var p = Promise.resolve().then(function () { return cb(ctx); });
+      corridas.push(p); return p;
+    };
+    if (k === 'createWorkbook') return function () { return Promise.reject(xsError('Excel.createWorkbook() todavía no está disponible en la matriz.')); };
+    return typeof k === 'string' ? enums[k] : undefined;
+  } }) : {};
+  var listo = { host: 'Excel', platform: 'OfficeOnline' };
+  // Office.onReady: el código de los botones del panel del complemento no aplica aquí (no hay panel)
+  var Office = { onReady: function (cb) { if (typeof cb === 'function') { try { cb(listo); } catch (e) { salida.push('(se omitió lo que el complemento hace con su panel: ' + xsMensajeError(e) + ')'); } } return Promise.resolve(listo); },
+    HostType: { Excel: 'Excel' }, PlatformType: { OfficeOnline: 'OfficeOnline' }, context: { requirements: { isSetSupported: function () { return true; } }, document: {} }, EventType: enums.EventType, initialize: null };
+  function ErrorOffice(m) { this.message = m; this.code = 'GeneralException'; }
+  ErrorOffice.prototype = Object.create(Error.prototype);
+  var OfficeExtension = { Error: ErrorOffice, config: { extendedErrorLogging: false }, ClientResult: function () {} };
+  // Script Lab: $("#run").on("click", () => tryCatch(run)) → no hay botones; se corre run() directo
+  var jq = function () { var o = { on: function () { return o; }, click: function () { return o; }, text: function () { return o; }, html: function () { return o; }, val: function () { return ''; }, show: function () { return o; }, hide: function () { return o; } }; return o; };
+  try { js = xsQuitarTipos(codigo); } catch (e) { return Promise.reject(xsError('No se pudo leer el código: ' + e.message)); }
+  // como función async: el código puede usar await arriba de todo (await Excel.run(…), igual que en Script Lab)
+  var Asinc = Object.getPrototypeOf(async function () {}).constructor, fabrica;
+  try { fabrica = new Asinc('Excel', 'Office', 'OfficeExtension', 'console', '$', 'jQuery', '"use strict";\n' + js + '\n;return { run: typeof run === "function" ? run : null, main: typeof main === "function" ? main : null };'); }
+  catch (e) { return Promise.reject(xsError('El código tiene un error de escritura: ' + e.message)); }
+  vbaInicioMacro();
+  var fin = function () { try { vbaFinMacro(); } catch (e) {} };
+  var falla = function (e) { fin(); if (e && typeof e === 'object') e.salida = salida; return Promise.reject(e); };
+  // espera todas las Excel.run (también las que se lanzan adentro de otras)
+  function esperar(n) {
+    if (corridas.length <= n) return Promise.resolve(undefined);
+    return Promise.all(corridas.slice(n)).then(function (r) { return corridas.length > n + r.length ? esperar(n + r.length) : r[r.length - 1]; });
+  }
+  var cuerpo;
+  try { cuerpo = fabrica(Excel, Office, OfficeExtension, consola, jq, jq); } catch (e) { return falla(e); }
+  return cuerpo.then(function (arriba) {
+    if (!corridas.length && (arriba.run || arriba.main)) corridas.push(Promise.resolve().then(function () { return (arriba.run || arriba.main)(); }));
+    if (!corridas.length && typeof Office.initialize === 'function') corridas.push(Promise.resolve().then(function () { return Office.initialize(); }));
+    return esperar(0);
+  }).then(function (r) { fin(); return { salida: salida, resultado: r }; }, falla);
 }
 
 // ══════════════════════════════════════════════
