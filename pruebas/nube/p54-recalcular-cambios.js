@@ -130,6 +130,8 @@ function exacto() {
   console.log('   (fórmulas vueltas a calcular al editar Ene!B5: ' + ev1 + ')');
   ver('editar un monto recalcula pocas fórmulas (antes eran más de 120 000)', ev1 > 0 && ev1 < 5000, ev1);
   comparar(await leer(), 'editar Ene!B5');
+  // (el historial junta lo que pasa en menos de 0,6 s: se espera como entre dos ediciones de una persona)
+  await page.waitForTimeout(800);
   const ev2 = await editar('Ene!B5', '99.99');
   modelo.Ene[3].b = 9999;
   ver('editar otra vez también (' + ev2 + ')', ev2 > 0 && ev2 < 5000, ev2);
