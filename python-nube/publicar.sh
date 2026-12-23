@@ -25,18 +25,43 @@ cd "$DIR"
 echo "▶ 1/4 · Proyecto $PROYECTO"
 gcloud config set project "$PROYECTO" >/dev/null
 
-# Sin facturación, Google no deja usar Cloud Run (aunque el uso quede dentro de lo gratis)
+# Sin facturación, Google no deja usar Cloud Run (aunque el uso quede dentro de lo gratis).
+# Si la facturación no está conectada al proyecto y hay una sola cuenta de facturación abierta,
+# la conecta sola; si hay varias o ninguna, explica qué hacer.
 FACT="$(gcloud billing projects describe "$PROYECTO" --format='value(billingEnabled)' 2>/dev/null || true)"
 if [ "$(echo "$FACT" | tr 'A-Z' 'a-z')" = "false" ]; then
-  echo
-  echo "⚠ El proyecto no tiene la facturación activa."
-  echo "  Activala aquí y después volvé a correr:  bash publicar.sh"
-  echo "  https://console.cloud.google.com/billing/linkedaccount?project=$PROYECTO"
-  exit 1
+  CUENTAS="$(gcloud billing accounts list --filter='open=true' --format='value(name.basename())' 2>/dev/null || true)"
+  if [ -n "$CUENTAS" ] && [ "$(echo "$CUENTAS" | wc -l)" -eq 1 ]; then
+    echo "  Conectando la cuenta de facturación $CUENTAS al proyecto"
+    if ! gcloud billing projects link "$PROYECTO" --billing-account="$CUENTAS" >/dev/null; then
+      echo "⚠ No se pudo conectar la facturación. Conectala aquí y volvé a pegar la misma línea:"
+      echo "  https://console.cloud.google.com/billing/linkedaccount?project=$PROYECTO"
+      exit 1
+    fi
+  else
+    echo
+    echo "⚠ El proyecto no tiene la facturación activa."
+    if [ -z "$CUENTAS" ]; then echo "  Primero creá una cuenta de facturación en https://console.cloud.google.com/billing"
+    else echo "  Tenés varias cuentas de facturación: elegí cuál usar."; fi
+    echo "  Conectala aquí y después volvé a pegar la misma línea:"
+    echo "  https://console.cloud.google.com/billing/linkedaccount?project=$PROYECTO"
+    exit 1
+  fi
 fi
 
-echo "▶ 2/4 · Activando Cloud Run, Cloud Build y Artifact Registry (la primera vez tarda un poco)"
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --quiet
+echo "▶ 2/4 · Activando Cloud Run, Cloud Build y Artifact Registry, y dando los permisos (la primera vez tarda un poco)"
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com compute.googleapis.com --quiet
+
+# En los proyectos nuevos, Cloud Build construye con la cuenta de servicio de Compute Engine, que viene
+# sin permiso para leer el código subido ni para publicar en Cloud Run. Se los da (si ya los tiene, no cambia nada).
+NUMERO="$(gcloud projects describe "$PROYECTO" --format='value(projectNumber)')"
+CUENTA_SERVICIO="$NUMERO-compute@developer.gserviceaccount.com"
+for ROL in roles/cloudbuild.builds.builder roles/run.admin; do
+  if ! gcloud projects add-iam-policy-binding "$PROYECTO" --member="serviceAccount:$CUENTA_SERVICIO" \
+       --role="$ROL" --condition=None --quiet >/dev/null 2>&1; then
+    echo "  (no se pudo dar el permiso $ROL a $CUENTA_SERVICIO; si la publicación falla por permisos, pedile a quien administra el proyecto que lo dé)"
+  fi
+done
 
 echo "▶ 3/4 · Construyendo y publicando el servidor (de 5 a 10 minutos la primera vez)"
 gcloud run deploy "$SERVICIO" \
@@ -49,7 +74,6 @@ gcloud run deploy "$SERVICIO" \
   --quiet
 
 echo "▶ 4/4 · Revisando que responda"
-NUMERO="$(gcloud projects describe "$PROYECTO" --format='value(projectNumber)')"
 URL="https://$SERVICIO-$NUMERO.$REGION.run.app"
 for i in 1 2 3 4 5 6; do
   if curl -fsS "$URL/salud" 2>/dev/null | grep -q '"ok"'; then

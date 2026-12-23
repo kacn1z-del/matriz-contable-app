@@ -55,7 +55,9 @@ Cloud Run, aunque el uso quede dentro de lo gratis.
    curl -fsSL https://raw.githubusercontent.com/kacn1z-del/matriz-contable-app/main/python-nube/publicar.sh | bash
    ```
 
-   El script elige el proyecto, revisa la facturación, activa Cloud Run, construye y publica el
+   El script elige el proyecto, revisa la facturación (si no está conectada al proyecto y tenés una
+   sola cuenta de facturación, la conecta sola), activa Cloud Run, da los permisos que la
+   construcción necesita, construye y publica el
    servidor (de 5 a 10 minutos la primera vez) y revisa que responda. Al final dice **✅ Listo**.
 3. Abrí la app → Fórmulas → Python: aparece «Dónde corre» con **☁️ En la nube**. No hay que
    copiar ninguna dirección ni publicar la app de nuevo.
