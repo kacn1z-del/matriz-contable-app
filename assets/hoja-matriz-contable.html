@@ -25843,9 +25843,24 @@ function compararValoresOrdenables(va, vb) {
 // ── Ordenar un rango (hasta 3 niveles, por valores o color) ──
 // Las fórmulas se conservan vivas: al mover cada fila se ajustan sus referencias relativas.
 // Región actual (como Ctrl+E de Excel): si solo hay una celda seleccionada, se expande a los datos contiguos.
+// La hoja guardada por columnas (EXCEL 25) de una hoja vigilada, si la tiene
+function rgStoreDe(d) {
+  try { var rec = d && x21PorProxy.get(d); if (rec && rec.st && x25PorVista.get(rec.t) === rec.st) return rec.st; } catch (e) {}
+  return null;
+}
 function regionActualDeDatos(r, c) {
   var d = sheetData[activeSheet] || {};
   function lleno(rr, cc) { if (rr < 0 || cc < 0 || rr >= ROWS || cc >= COLS) return false; var v = d[cellId(rr, cc)]; return v !== undefined && v !== null && String(v) !== ''; }
+  // En una hoja grande guardada por columnas se mira directo la columna (sin armar "B25"
+  // ni pasar por el Proxy): con un millón de filas, revisar la columna entera tardaba ~1,5 s
+  var st = rgStoreDe(d);
+  if (st) lleno = function (rr, cc) {
+    if (rr < 0 || cc < 0 || rr >= ROWS || cc >= COLS) return false;
+    var col = st.cols[cc]; if (!col || rr >= col.cap) return false;
+    var t = col.tipos[rr];
+    if (t === 0) return false; if (t === 1 || t === 2) return true;
+    var v = col.vals[rr]; return v !== undefined && v !== null && String(v) !== '';
+  };
   var r1 = r, r2 = r, c1 = c, c2 = c, cambio = true;
   function filaTiene(rr) { for (var cc = c1 - 1; cc <= c2 + 1; cc++) if (lleno(rr, cc)) return true; return false; }
   function colTiene(cc) { for (var rr = r1 - 1; rr <= r2 + 1; rr++) if (lleno(rr, cc)) return true; return false; }
@@ -26034,7 +26049,7 @@ function ogMoverMatrices(rec, o, adelante) {
 function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
   var h = activeSheet, st = rec.st, n = bounds.maxR - r0 + 1, c1 = bounds.minC, c2 = bounds.maxC, L = niveles.length, i, l, c;
   // 1) Lo que se ve en la celda de cada nivel, y los formatos que viajan con cada fila
-  var K = [], F = {}, colsFmt = [];
+  var K = [], F = {}, colsFmt = [], idsL = x36Plano(ids); // (leer no anota nada: EXCEL 36)
   for (l = 0; l < L; l++) K.push(new Array(n));
   for (c = c1; c <= c2; c++) if (!conFmt || conFmt[c - c1]) colsFmt.push(c);
   for (i = 0; i < n; i++) {
@@ -26045,7 +26060,7 @@ function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
       K[l][i] = nv.modo === 'valor' ? claveOrdenable(computeValue(idk)) : (nv.modo === 'lista' ? posicionEnLista(nv.lista, computeValue(idk)) : colorDeCeldaOrden(idk, nv.modo));
     }
     for (var j = 0; j < colsFmt.length; j++) {
-      var fo = ids[letrasO[colsFmt[j] - c1] + (r + 1)];
+      var fo = idsL[letrasO[colsFmt[j] - c1] + (r + 1)];
       if (fo) (F[colsFmt[j]] || (F[colsFmt[j]] = new Array(n)))[i] = fo;
     }
   }
@@ -40469,6 +40484,8 @@ function lbEstado(t) { var s = document.getElementById('saveStatus'); if (s) s.t
 // No cuenta el zoom ni los objetos vacíos que la hoja crea sola al dibujarse.
 function lbFirma() {
   var o = Object.assign({}, estadoActualComoObjeto());
+  // Las hojas grandes van resumidas (con un millón de filas, pasar todo a texto tardaba ~30 s)
+  try { if (typeof x36ParaFirma === 'function') o = x36ParaFirma(o); } catch (e) {}
   delete o.zoomLevel;
   // La fecha y el autor de "última modificación" se anotan solos cada rato: no cuentan
   if (o.opcionesLibro && o.opcionesLibro.propiedades) {
@@ -60284,7 +60301,7 @@ function autoSave() {
   try {
     localStorage.setItem('mcr_sheets_v6', JSON.stringify(sheets));
     localStorage.setItem('mcr_data_v6', x21DatosParaLocalStorage());
-    localStorage.setItem('mcr_formats_v6', JSON.stringify(sheetFormats));
+    localStorage.setItem('mcr_formats_v6', x36FormatosParaLocalStorage());
     localStorage.setItem('mcr_notes_v6', JSON.stringify(sheetNotes));
     localStorage.setItem('mcr_attachments_v6', JSON.stringify(sheetAttachments));
     localStorage.setItem('mcr_protegida_v6', JSON.stringify(sheetProtegida));
@@ -60365,7 +60382,7 @@ function restore() {
     if (s) sheets = JSON.parse(s);
     if (d) { sheetData = JSON.parse(d); x21RestaurarHojasGrandes(); }
     else x21Rescatar(); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
-    if (f) sheetFormats = JSON.parse(f);
+    if (f) { sheetFormats = JSON.parse(f); x36Restaurar(); }
     if (no) sheetNotes = JSON.parse(no);
     if (at) sheetAttachments = JSON.parse(at);
     if (pr) sheetProtegida = JSON.parse(pr);
@@ -80766,9 +80783,10 @@ function abrirGaleriaFuentes() {
 // La primera vez se repasa toda la hoja; después, con la hoja virtualizada, solo lo dibujado
 var x14HojasRepasadas = new WeakSet();
 function x14CargarUsadas() {
-  var F = sheetFormats[activeSheet] || {}, vistas = {};
-  var ids = x14HojasRepasadas.has(F) ? idsParaPintar(F) : Object.keys(F);
-  x14HojasRepasadas.add(F);
+  var F0 = sheetFormats[activeSheet] || {}, vistas = {};
+  var F = x36Plano(F0); // (solo se lee: en una hoja grande no se anota ni se copia nada, EXCEL 36)
+  var ids = x14HojasRepasadas.has(F0) ? idsParaPintar(F0) : Object.keys(F);
+  x14HojasRepasadas.add(F0);
   ids.forEach(function (id) { var n = F[id] && F[id].fontFamily; if (n && !vistas[n]) { vistas[n] = 1; x14Cargar(n); } });
 }
 (function () {
@@ -84805,6 +84823,7 @@ function x26EsPlano(v) { return !!v && typeof v === 'object' && !Array.isArray(v
 function x26C(v) {
   if (v === null || typeof v !== 'object') return v;
   if (x26EsGrande(v)) return x21PlanoReal(v);
+  if (x36Hay) { var r36 = x36PorProxy.get(v); if (r36) v = r36.t; }
   if (Array.isArray(v)) { var a = new Array(v.length); for (var i = 0; i < v.length; i++) a[i] = x26C(v[i]); return a; }
   if (typeof v.toJSON === 'function') return v.toJSON();
   var o = {};
@@ -84833,6 +84852,7 @@ function x26CopiaRem() { var o = {}; for (var k in x26.remH) o[k] = x26.remH[k];
 function x26Reiniciar() {
   var S = {};
   X26_CLAVES.forEach(function (K) {
+    if (K === 'sheetFormats') { S[K] = x36SombraFormatos(window[K]); return; }
     if (K !== 'sheetData') { S[K] = x26C(window[K]); return; }
     var sd = {}, live = window.sheetData || {};
     for (var h in live) { var v = live[h]; if (v && x21PorProxy.has(v)) { sd[h] = x26Marca(v); var rec = x21PorProxy.get(v); rec.undo = new Map(); } else if (v !== undefined) sd[h] = x26C(v); }
@@ -84860,6 +84880,15 @@ function x26DifObj(S, l, ruta, out) {
     sv = S[k];
     if (sv !== undefined) vistas++;
     if (lv === sv) continue;
+    if (ruta.length === 1 && ruta[0] === 'sheetFormats' && x26EsPlano(sv)) {
+      // Formatos de una hoja grande: solo las celdas anotadas (EXCEL 36)
+      var r36 = x36Rec(lv);
+      if (r36) { x36Dif(sv, r36, ruta.concat([k]), out); continue; }
+      if (x26EsPlano(lv)) {
+        if (x26DifObj(sv, lv, ruta.concat([k]), out) >= X36_UMBRAL) { l[k] = x36Envolver(lv); x36PorProxy.get(l[k]).todoU = false; }
+        continue;
+      }
+    }
     if (ruta.length < 2 && x26EsPlano(lv) && x26EsPlano(sv)) { x26DifObj(sv, lv, ruta.concat([k]), out); continue; }
     if (sv !== undefined && x26Eq(sv, lv)) continue;
     out.push({ r: ruta.concat([k]), a: sv, d: x26C(lv) });
@@ -85368,6 +85397,357 @@ var x21NoMatriz = null;
     return rec ? x21OrdenFormulas(rec) : oCola.apply(this, arguments);
   };
 })();
+
+// ── EXCEL (36) · Formatos de hojas grandes ──
+// Con un millón de celdas con formato (p. ej. la fecha en toda la columna A), cada cambio
+// comparaba el millón de formatos para poder deshacer (~1,2 s), el autoguardado los pasaba
+// a texto (~1 s) y ni siquiera cabían en localStorage: el guardado fallaba callado, se
+// perdían al volver a abrir y tampoco se guardaba lo que venía después (anchos, notas…).
+// Los formatos de una hoja grande pasan por un Proxy que anota qué celdas se leyeron o se
+// cambiaron: deshacer compara solo esas, y se guardan en IndexedDB por pedazos de filas.
+var X36_UMBRAL = 20000, X36_PEDAZO = 20000, X36_MAX_TOC = 200000;
+var x36PorProxy = new WeakMap(), x36Hay = false, x36Leyendo = 0, x36Cargando = {}, x36Compartidos = new WeakSet();
+function x36Rec(o) { return o && typeof o === 'object' ? x36PorProxy.get(o) : undefined; }
+function x36Plano(o) { var r = x36Rec(o); return r ? r.t : o; }
+// ¿Tiene al menos X36_UMBRAL formatos? (se deja de contar al llegar)
+function x36EsGrande(o) { var n = 0; for (var k in o) if (++n >= X36_UMBRAL) return true; return false; }
+function x36Envolver(t, idx) {
+  var rec = { t: t, toc: new Set(), todoU: true, pz: new Set(), todoP: !idx, cols: idx ? idx.cols : null, otros: idx ? idx.otros : null, h: idx ? idx.h : null, ver: 0 };
+  function marcar(k) {
+    if (typeof k !== 'string') return;
+    rec.ver++;
+    if (!rec.todoU) { rec.toc.add(k); if (rec.toc.size > X36_MAX_TOC) { rec.toc.clear(); rec.todoU = true; } }
+    if (!rec.todoP) {
+      if (x25Partir(k)) { rec.pz.add(Math.floor(X25_F / X36_PEDAZO)); rec.cols.add(X25_C); }
+      else { rec.pz.add(-1); rec.otros.add(k); }
+    }
+  }
+  var p = new Proxy(t, {
+    // Lo que se lee puede cambiarse por dentro (f.bold = true): se anota también
+    // y si era un formato compartido por muchas celdas (al abrir), esta recibe su propia copia
+    get: function (o, k) {
+      var v = o[k];
+      if (v !== null && typeof v === 'object' && !x36Leyendo) { if (x36Compartidos.has(v)) { v = x26C(v); o[k] = v; } marcar(k); }
+      return v;
+    },
+    set: function (o, k, v) { o[k] = v; marcar(k); return true; },
+    deleteProperty: function (o, k) { if (Object.prototype.hasOwnProperty.call(o, k)) { delete o[k]; marcar(k); } return true; },
+    defineProperty: function (o, k, d) { Object.defineProperty(o, k, d); marcar(k); return true; }
+  });
+  x36PorProxy.set(p, rec); x36Hay = true;
+  return p;
+}
+// La sombra de los formatos: como x26C, pero los formatos compartidos de una hoja grande
+// (EXCEL 36) no se copian: la sombra nunca se cambia por dentro y la hoja los copia antes
+// de dejar cambiarlos (con un millón de fechas eran un millón de copias y ~1 s más)
+function x36SombraFormatos(sf) {
+  if (!x36Hay || !sf || typeof sf !== 'object' || Array.isArray(sf)) return x26C(sf);
+  var o = {};
+  for (var h in sf) {
+    var v = sf[h], r = x36PorProxy.get(v);
+    if (v === undefined || typeof v === 'function') continue;
+    if (!r) { o[h] = x26C(v); continue; }
+    var t = r.t, c = {};
+    for (var k in t) { var x = t[k]; if (x === undefined || typeof x === 'function') continue; c[k] = x && typeof x === 'object' && !x36Compartidos.has(x) ? x26C(x) : x; }
+    o[h] = c; r.toc.clear(); r.todoU = false;
+  }
+  return o;
+}
+// Deshacer: compara con la sombra solo las celdas anotadas
+function x36Dif(sv, rec, ruta, out) {
+  var t = rec.t;
+  if (rec.todoU) { rec.toc.clear(); rec.todoU = false; x26DifObj(sv, t, ruta, out); return; }
+  if (!rec.toc.size) return;
+  x26.cuenta.delete(sv);
+  rec.toc.forEach(function (k) {
+    var lv = t[k], s = sv[k];
+    if (lv === undefined || typeof lv === 'function') { if (s !== undefined) { out.push({ r: ruta.concat([k]), a: s, d: undefined }); delete sv[k]; } return; }
+    if (s !== undefined && x26Eq(s, lv)) return;
+    out.push({ r: ruta.concat([k]), a: s, d: x26C(lv) }); sv[k] = x26C(lv);
+  });
+  rec.toc.clear();
+}
+var x36JSONCrudo = JSON.stringify;
+(function () {
+  var oJ = JSON.stringify, oK = Object.keys;
+  x36JSONCrudo = oJ;
+  // Pasar a texto lee el objeto de verdad (por el Proxy era ~2,5 veces más lento) y no anota nada
+  JSON.stringify = function (v, r, sp) {
+    if (!x36Hay) return oJ.apply(this, arguments);
+    var sf = window.sheetFormats, cambiadas = null;
+    x36Leyendo++;
+    try {
+      if (sf && typeof sf === 'object' && !x36PorProxy.has(sf)) for (var h in sf) { var rc = x36PorProxy.get(sf[h]); if (rc) { (cambiadas = cambiadas || []).push([h, sf[h]]); sf[h] = rc.t; } }
+      var rv = x36PorProxy.get(v);
+      return oJ.call(this, rv ? rv.t : v, r, sp);
+    } finally {
+      x36Leyendo--;
+      if (cambiadas) for (var i = 0; i < cambiadas.length; i++) sf[cambiadas[i][0]] = cambiadas[i][1];
+    }
+  };
+  Object.keys = function (o) { var rc = x36Hay && o && typeof o === 'object' ? x36PorProxy.get(o) : null; return oK(rc ? rc.t : o); };
+})();
+// ── La firma de un libro grande (¿hay cambios sin guardar?) ──
+// lbFirma pasaba todo el libro a texto tres veces: con un millón de filas eran ~30 s y
+// ~1,4 GB más, y como corre al cerrar o recargar la pestaña, la página se caía. Las hojas
+// grandes se resumen con una suma de cada celda (sin armar textos gigantes), que se guarda
+// mientras la hoja no cambie. Da lo mismo si la hoja está por columnas o como objeto común.
+var X36_F64 = new Float64Array(1), X36_U32 = new Uint32Array(X36_F64.buffer), x36FirmaMemo = new WeakMap(), x36FirmaObj = new WeakMap();
+function x36HashTexto(t, h) { for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
+function x36HashNum(n, h) { X36_F64[0] = n; h = Math.imul(h ^ X36_U32[0], 16777619); h = Math.imul(h ^ X36_U32[1], 16777619); return h >>> 0; }
+function x36HashPos(c, r) { return (Math.imul(c + 1, 0x9E3779B1) ^ Math.imul(r + 1, 0x85EBCA77)) >>> 0; }
+// Una celda de datos, con la misma idea que X25Store: número escrito como texto, número, texto u otra cosa
+function x36HashValor(v, h) {
+  if (typeof v === 'string') { if (v !== '' && v.length < 22 && String(+v) === v) return x36HashNum(+v, h ^ 1); return x36HashTexto(v, h ^ 3); }
+  if (typeof v === 'number') return x36HashNum(v, h ^ 2);
+  return x36HashTexto(String(x36JSONCrudo(v)), h ^ 4);
+}
+function X36Suma() { this.a = 0; this.b = 0; this.n = 0; }
+X36Suma.prototype.mas = function (x) { this.a = (this.a + x) >>> 0; this.b = (this.b + Math.imul(x, x | 1)) >>> 0; this.n++; };
+X36Suma.prototype.texto = function () { return this.a.toString(36) + '.' + this.b.toString(36) + '.' + this.n; };
+function x36FirmaDatos(v) {
+  var rc = x21PorProxy.get(v), st = rc && rc.st && x25PorVista.get(rc.t) === rc.st ? rc.st : (x25PorVista.get(x21Plano(v)) || null);
+  var clave = rc ? rc.ver + ':' + (st ? st.n : -1) : null, m = rc && x36FirmaMemo.get(rc);
+  if (m && m.clave === clave) return m.f;
+  var S = new X36Suma(), k;
+  if (st) {
+    for (var c = 0; c < st.cols.length; c++) {
+      var col = st.cols[c]; if (!col) continue;
+      for (var r = 0; r < col.cap; r++) {
+        var ti = col.tipos[r]; if (ti === 0) continue;
+        var h = x36HashPos(c, r);
+        S.mas(ti === 1 ? x36HashNum(col.nums[r], h ^ 1) : ti === 2 ? x36HashNum(col.nums[r], h ^ 2) : x36HashValor(col.vals[r], h));
+      }
+    }
+    for (k in st.base) S.mas(x36HashValor(st.base[k], x36HashTexto(k, 7)));
+  } else {
+    var o = x21Plano(v);
+    for (k in o) { var x = o[k]; if (x === undefined || typeof x === 'function') continue; S.mas(x36HashValor(x, x25Partir(k) ? x36HashPos(X25_C, X25_F) : x36HashTexto(k, 7))); }
+  }
+  var f = '#grande:' + S.texto();
+  if (rc) x36FirmaMemo.set(rc, { clave: clave, f: f });
+  return f;
+}
+function x36FirmaFormatos(r36) {
+  var m = x36FirmaMemo.get(r36);
+  if (m && m.clave === r36.ver) return m.f;
+  var S = new X36Suma(), t = r36.t;
+  for (var k in t) {
+    var v = t[k]; if (v === undefined || typeof v === 'function') continue;
+    // (los formatos compartidos se pasan a texto una sola vez)
+    var hv = v && typeof v === 'object' ? x36FirmaObj.get(v) : undefined;
+    if (hv === undefined) { hv = x36HashTexto(String(x36JSONCrudo(v)), 2166136261); if (v && typeof v === 'object' && x36Compartidos.has(v)) x36FirmaObj.set(v, hv); }
+    S.mas(Math.imul((x25Partir(k) ? x36HashPos(X25_C, X25_F) : x36HashTexto(k, 7)) ^ hv, 16777619) >>> 0);
+  }
+  var f = '#grande:' + S.texto();
+  x36FirmaMemo.set(r36, { clave: r36.ver, f: f });
+  return f;
+}
+// El libro para la firma: las hojas grandes (datos y formatos) van resumidas
+function x36ParaFirma(o) {
+  var sd = o.sheetData, sf = o.sheetFormats, h;
+  if (sd && typeof sd === 'object') {
+    var nd = null;
+    for (h in sd) {
+      var v = sd[h], grande = v && typeof v === 'object' && (x21PorProxy.has(v) || x25PorVista.has(v) || (!Array.isArray(v) && x36ContarHasta(v, X21_UMBRAL) >= X21_UMBRAL));
+      if (grande) { nd = nd || Object.assign({}, sd); nd[h] = x36FirmaDatos(v); }
+    }
+    if (nd) o.sheetData = nd;
+  }
+  if (sf && typeof sf === 'object') {
+    var nf = null;
+    for (h in sf) {
+      var f = sf[h], r36 = x36Rec(f);
+      if (!r36 && f && typeof f === 'object' && !Array.isArray(f) && x36EsGrande(f)) { sf[h] = x36Envolver(f); r36 = x36Rec(sf[h]); }
+      if (r36) { nf = nf || Object.assign({}, sf); nf[h] = x36FirmaFormatos(r36); }
+    }
+    if (nf) o.sheetFormats = nf;
+  }
+  return o;
+}
+function x36ContarHasta(o, n) { var i = 0; for (var k in o) if (++i >= n) break; return i; }
+// Lo que va a localStorage: los formatos de las hojas chicas y una marca para las grandes
+function x36FormatosParaLocalStorage() {
+  var sf = window.sheetFormats || {}, o = {}, grandes = [];
+  for (var h in sf) {
+    var v = sf[h], rec = x36PorProxy.get(v);
+    if (!rec && x36Cargando[h]) { grandes.push(h); o[h] = {}; continue; }
+    if (!rec && v && typeof v === 'object' && !Array.isArray(v) && x36EsGrande(v)) { sf[h] = x36Envolver(v); rec = x36PorProxy.get(sf[h]); }
+    if (rec) { grandes.push(h); o[h] = {}; if (rec.h !== h) { rec.h = h; rec.todoP = true; } }
+    else o[h] = v;
+  }
+  if (grandes.length) o.__x36idb__ = grandes;
+  if (grandes.length || x36HabiaGuardadas) x36ProgramarGuardado();
+  x36HabiaGuardadas = grandes.length > 0;
+  return JSON.stringify(o);
+}
+var X36_DB = { db: null }, x36Guardando = false, x36Prog = null, x36HabiaGuardadas = false;
+function x36Db() {
+  return new Promise(function (ok, no) {
+    if (X36_DB.db) return ok(X36_DB.db);
+    if (!window.indexedDB) return no(new Error('sin IndexedDB'));
+    var rq = indexedDB.open('mcr_formatos_grandes', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('pedazos'); };
+    rq.onsuccess = function () { X36_DB.db = rq.result; ok(X36_DB.db); };
+    rq.onerror = function () { no(rq.error); };
+  });
+}
+function x36Tx(modo, fn) {
+  return x36Db().then(function (db) {
+    return new Promise(function (ok, no) {
+      var tx = db.transaction('pedazos', modo), r = fn(tx.objectStore('pedazos'));
+      tx.oncomplete = function () { ok(r && r.result !== undefined ? r.result : r); };
+      tx.onerror = function () { no(tx.error); }; tx.onabort = function () { no(tx.error); };
+    });
+  });
+}
+function x36HojaDeClave(k) { var p = String(k).split('|'); return { n: p.pop(), h: p.join('|') }; }
+function x36ProgramarGuardado() { if (x36Prog) return; x36Prog = setTimeout(function () { x36Prog = null; x36Guardar(); }, 300); }
+// Arma los pedazos de una hoja: todos (la primera vez, por tandas) o solo los que cambiaron.
+// Lee el objeto de verdad (sin pasar por el Proxy: no anota ni copia nada).
+function x36Pedazos(rec, todos, fin, pz) {
+  var t = rec.t, res = {};
+  if (todos) {
+    var ks = Object.keys(t), i = 0;
+    rec.cols = new Set(); rec.otros = new Set();
+    (function tanda() {
+      var hasta = Math.min(ks.length, i + 50000);
+      for (; i < hasta; i++) {
+        var k = ks[i], v = t[k], n;
+        if (v === undefined) continue;
+        if (x25Partir(k)) { n = Math.floor(X25_F / X36_PEDAZO); rec.cols.add(X25_C); } else { n = -1; rec.otros.add(k); }
+        (res[n] = res[n] || {})[k] = v;
+      }
+      if (i < ks.length) setTimeout(tanda, 0); else fin(res);
+    })();
+    return;
+  }
+  var letras = []; rec.cols.forEach(function (c) { letras.push(colLetter(c)); });
+  pz.forEach(function (n) {
+    var o = {};
+    if (n < 0) rec.otros.forEach(function (k) { if (t[k] !== undefined) o[k] = t[k]; });
+    else for (var j = 0; j < letras.length; j++) { var L = letras[j]; for (var r = n * X36_PEDAZO + 1, r2 = r + X36_PEDAZO; r < r2; r++) { var v2 = t[L + r]; if (v2 !== undefined) o[L + r] = v2; } }
+    res[n] = o;
+  });
+  fin(res);
+}
+function x36Guardar() {
+  if (x36Guardando) { x36ProgramarGuardado(); return; }
+  var sf = window.sheetFormats || {}, trabajos = [], vivas = {};
+  for (var h in sf) {
+    var rec = x36PorProxy.get(sf[h]);
+    if (x36Cargando[h]) { vivas[h] = true; continue; }
+    if (!rec) continue;
+    vivas[h] = true;
+    if (rec.h !== h) { rec.h = h; rec.todoP = true; }
+    if (!rec.todoP && !rec.pz.size) continue;
+    trabajos.push({ h: h, rec: rec, todos: rec.todoP });
+  }
+  x36Guardando = true;
+  var i = 0;
+  (function sig() {
+    if (i >= trabajos.length) { x36Limpiar(vivas, trabajos); return; }
+    var tb = trabajos[i++], rec = tb.rec, pz = rec.pz;
+    // Desde ahora lo que cambie se anota para el próximo guardado
+    rec.todoP = false; rec.pz = new Set();
+    if (tb.todos) { rec.cols = new Set(); rec.otros = new Set(); }
+    try { x36Pedazos(rec, tb.todos, escribir, pz); } catch (e) { rec.todoP = true; setTimeout(sig, 0); }
+    // Un pedazo por transacción: copiar 20 000 formatos para guardarlos es una tarea corta
+    function escribir(pedazos) {
+      tb.escritos = Object.keys(pedazos);
+      var q = 0;
+      (function otro() {
+        if (q >= tb.escritos.length) {
+          x36Tx('readwrite', function (st) { st.put({ v: 1 }, tb.h + '|meta'); }).then(function () { setTimeout(sig, 0); }).catch(function () { rec.todoP = true; setTimeout(sig, 0); });
+          return;
+        }
+        var n = tb.escritos[q++], o = pedazos[n], vacio = true; for (var k in o) { vacio = false; break; }
+        x36Tx('readwrite', function (st) { if (vacio) st.delete(tb.h + '|' + n); else st.put(o, tb.h + '|' + n); })
+          .then(function () { setTimeout(otro, 0); }).catch(function () { rec.todoP = true; setTimeout(sig, 0); });
+      })();
+    }
+  })();
+}
+// Se borra lo de hojas que ya no están (o ya no son grandes) y, tras guardar una hoja
+// entera, los pedazos viejos que ya no tiene
+function x36Limpiar(vivas, trabajos) {
+  var enteras = {};
+  trabajos.forEach(function (tb) { if (tb.todos && tb.escritos) { var s = {}; tb.escritos.forEach(function (n) { s[n] = 1; }); enteras[tb.h] = s; } });
+  x36Tx('readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
+    var borrar = (keys || []).filter(function (k) {
+      var x = x36HojaDeClave(k);
+      if (!vivas[x.h]) return true;
+      return x.n !== 'meta' && enteras[x.h] && !enteras[x.h][x.n];
+    });
+    if (borrar.length) return x36Tx('readwrite', function (st) { borrar.forEach(function (k) { st.delete(k); }); });
+  }).catch(function () {}).then(function () { x36Guardando = false; });
+}
+// Al abrir: los formatos de las hojas grandes se traen de IndexedDB
+function x36Restaurar() {
+  var sf = window.sheetFormats, lista = sf && sf.__x36idb__;
+  if (sf) delete sf.__x36idb__;
+  if (!Array.isArray(lista) || !lista.length) return;
+  x36HabiaGuardadas = true;
+  lista.forEach(function (h) { x36Cargando[h] = true; if (!sf[h] || typeof sf[h] !== 'object') sf[h] = {}; });
+  var hechas = 0;
+  x36Tx('readonly', function (st) { return st.getAllKeys(); }).then(function (keys) {
+    var porHoja = {};
+    (keys || []).forEach(function (k) { var x = x36HojaDeClave(k); if (lista.indexOf(x.h) !== -1 && x.n !== 'meta') (porHoja[x.h] = porHoja[x.h] || []).push(k); });
+    var j = 0;
+    return new Promise(function (ok) {
+      (function sig() {
+        if (j >= lista.length) return ok();
+        var h = lista[j++], ks = porHoja[h] || [];
+        var t = {}, idx = { cols: new Set(), otros: new Set(), h: h }, comunes = new Map(), q = 0;
+        // Un pedazo por vez (cada uno es una tarea corta). Los formatos iguales (un millón de
+        // fechas con el mismo formato) quedan como uno solo compartido: se copia recién al leerlo
+        // por la hoja (x36Envolver), así que cambiar una celda no cambia las otras.
+        (function otro() {
+          if (window.sheetFormats !== sf) { delete x36Cargando[h]; setTimeout(sig, 0); return; } // se abrió otro libro mientras tanto
+          if (q >= ks.length) return listo();
+          var kq = ks[q++];
+          x36Tx('readonly', function (st) { return st.get(kq); }).then(function (pz) {
+            var vistos = new Map();
+            for (var k in pz) {
+              var v = pz[k];
+              if (v && typeof v === 'object') {
+                var u = vistos.get(v);
+                if (u === undefined) { var firma = JSON.stringify(v); u = comunes.get(firma); if (u === undefined) { u = v; comunes.set(firma, v); x36Compartidos.add(v); } vistos.set(v, u); }
+                v = u;
+              }
+              t[k] = v;
+              if (x25Partir(k)) idx.cols.add(X25_C); else idx.otros.add(k);
+            }
+            setTimeout(otro, 0);
+          }).catch(function () { delete x36Cargando[h]; setTimeout(sig, 0); });
+        })();
+        function listo() {
+          var actual = x36Plano(sf[h]) || {};
+          // Lo que se haya cambiado mientras cargaba queda encima (y se guarda en el próximo pedazo)
+          var nuevos = [];
+          for (var k2 in actual) { t[k2] = actual[k2]; nuevos.push(k2); }
+          var p = x36Envolver(t, idx), rec = x36PorProxy.get(p);
+          nuevos.forEach(function (k3) { if (x25Partir(k3)) { rec.pz.add(Math.floor(X25_F / X36_PEDAZO)); idx.cols.add(X25_C); } else { rec.pz.add(-1); idx.otros.add(k3); } });
+          sf[h] = p;
+          // La sombra de deshacer queda igual que lo cargado (cargar no es un cambio)
+          // (comparte los formatos con la hoja: nadie los cambia por dentro, la hoja los copia antes)
+          try {
+            if (x26.listo && x26.S && x26.S.sheetFormats && typeof x26.S.sheetFormats === 'object') {
+              var so = {}; so[h] = p;
+              x26.S.sheetFormats[h] = x36SombraFormatos(so)[h]; x26.cuenta.delete(x26.S.sheetFormats);
+            }
+          } catch (e) {}
+          delete x36Cargando[h]; hechas++;
+          setTimeout(sig, 0);
+        }
+      })();
+    });
+  }).catch(function () { lista.forEach(function (h) { delete x36Cargando[h]; }); }).then(function () {
+    if (!hechas) return;
+    cacheCalculo = null;
+    try { buildTable(); } catch (e) {}
+  });
+}
 
 // ── Guardar las hojas grandes en IndexedDB por pedazos de filas ──
 var X21_DB = { db: null };
