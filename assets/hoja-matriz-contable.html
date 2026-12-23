@@ -51902,20 +51902,26 @@ function rgDeflateNativo(u8) {
   return new Response(cs.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
 }
 // Mismo .zip que arma la librería (mismas rutas, sin las que no tienen contenido), comprimido con deflate
-function rgZipNativo(cfb) {
+function rgZipNativo(cfb, alAvance) {
   var raiz = cfb.FullPaths[0], items = [];
   for (var i = 1; i < cfb.FullPaths.length; i++) {
     var ruta = cfb.FullPaths[i].slice(raiz.length), fi = cfb.FileIndex[i];
     if (!fi || !fi.size || !fi.content || ruta === 'Sh33tJ5' || ruta === '\u0001Sh33tJ5') continue;
     var c = fi.content; if (!(c instanceof Uint8Array)) c = new Uint8Array(c);
     if (!c.length) continue;
-    items.push({ ruta: ruta, datos: c });
+    items.push({ ruta: ruta, datos: c, flujo: rgFlujoHojas && rgFlujoHojas[ruta.replace(/^\//, '')] || null });
   }
+  var nFlujo = items.filter(function (it) { return it.flujo; }).length, hechosFlujo = 0;
+  if (rgFlujoHojas && nFlujo < Object.keys(rgFlujoHojas).length) return Promise.reject(new Error('no se encontró la hoja que se escribe por partes'));
   var enc = new TextEncoder(), hechos = [];
   // De a uno, para no tener en memoria todas las copias a la vez
   var cadena = Promise.resolve();
   items.forEach(function (it) {
     cadena = cadena.then(function () {
+      if (it.flujo) return rgDeflateFlujo(it.datos, it.flujo, function (fr) { if (alAvance) alAvance((hechosFlujo + fr) / nFlujo); }).then(function (res) {
+        hechosFlujo++; it.datos = null;
+        hechos.push({ nombre: enc.encode(it.ruta), crc: res.crc, tam: res.tam, z: res.z, utf8: /[^\x00-\x7f]/.test(it.ruta) });
+      });
       return rgDeflateNativo(it.datos).then(function (z) { hechos.push({ nombre: enc.encode(it.ruta), crc: rgCrc32(it.datos), tam: it.datos.length, z: z, utf8: /[^\x00-\x7f]/.test(it.ruta) }); });
     });
   });
@@ -51948,6 +51954,137 @@ function rgZipNativo(cfb) {
     return o === out.length ? out : out.subarray(0, o);
   });
 }
+// ── Hojas enormes: las filas se escriben por tandas al comprimir ──
+// La librería arma cada hoja de una sola vez en memoria; con un millón de filas eso no cabe y falla
+// ("Invalid array length"). En esas hojas la librería arma solo el esqueleto (estilos, anchos,
+// combinadas, notas, vínculos…) y aquí se escriben las filas en tandas, comprimiendo cada tanda al
+// salir: nunca está la hoja entera en memoria y la pantalla sigue viva mientras tanto.
+var RG_FLUJO_CELDAS = 1500000, rgFlujoHojas = null, rgEnSync = false;
+function rgFlujoPuede(stX, maxRow, maxCol) {
+  // (solo al exportar por tandas: de una sola vez no hay quién escriba las filas)
+  return !rgEnSync && !!stX && (maxRow + 1) * (maxCol + 1) >= RG_FLUJO_CELDAS && rgZipNativoPuede() && typeof TextEncoder === 'function' && typeof WeakMap === 'function';
+}
+// Filas cuyas celdas lee otra parte de la exportación (encabezados de tablas, autofiltro, segmentadores)
+function rgFilasEspeciales(h) {
+  var S = new Set();
+  try { Object.keys(rangosNombrados || {}).forEach(function (k) { var d = rangosNombrados[k]; if (d && d.esTabla && d.hoja === h) { var m = /^[A-Z]+(\d+)$/.exec(d.from || ''); if (m) S.add(+m[1] - 1); } }); } catch (e) {}
+  try { var af = sheetAutoFiltro[h]; if (af && af.fila >= 0) S.add(af.fila); } catch (e) {}
+  try { (sheetSlicers[h] || []).forEach(function (sl) { if (sl.filaInicio >= 1) S.add(sl.filaInicio - 1); }); } catch (e) {}
+  return S;
+}
+function rgFlujoClave(E, cel) {
+  var j = '';
+  if (cel.s) { j = E.json.get(cel.s); if (j === undefined) { j = JSON.stringify(cel.s); E.json.set(cel.s, j); } }
+  return (cel.z || '') + '|' + j;
+}
+function rgFlujoEstilo(E, cel) {
+  var k = rgFlujoClave(E, cel);
+  if (!(k in E.claves)) { E.claves[k] = E.lista.length; E.lista.push({ s: cel.s, z: cel.z }); }
+}
+// Una celda tal como la escribe la librería (mismas reglas de texto, tipos y espacios)
+var RG_ERRX = { 0: '#NULL!', 7: '#DIV/0!', 15: '#VALUE!', 23: '#REF!', 29: '#NAME?', 36: '#NUM!', 42: '#N/A', 43: '#GETTING_DATA', 255: '#WTF?' };
+var RG_ENTX = { '"': '&quot;', "'": '&apos;', '>': '&gt;', '<': '&lt;', '&': '&amp;' };
+function rgEscX(t) {
+  return String(t).replace(/[&<>'"]/g, function (y) { return RG_ENTX[y]; }).replace(/[\u0000-\u0008\u000b-\u001f]/g, function (y) { return '_x' + ('000' + y.charCodeAt(0).toString(16)).slice(-4) + '_'; });
+}
+function rgPresX(g) { return /(^\s|\s$|\n)/.test(g) ? ' xml:space="preserve"' : ''; }
+function rgCeldaXml(ref, c, sIdx) {
+  if ((c.v === undefined && typeof c.f !== 'string') || (c.t === 'z' && !c.f)) return '';
+  var vv, t = '';
+  switch (c.t) {
+    case 'b': vv = c.v ? '1' : '0'; t = 'b'; break;
+    case 'n': vv = '' + c.v; break;
+    case 'e': vv = RG_ERRX[c.v]; t = 'e'; break;
+    case 'z': vv = c.v; break;
+    default: vv = c.v; if (c.v != null) { if (String(c.v).length > 32767) throw new Error('un texto pasa de 32 767 caracteres (' + ref + ')'); t = 'str'; }
+  }
+  var ex = rgEscX(vv), o = '<v' + rgPresX(ex) + '>' + ex + '</v>';
+  if (typeof c.f === 'string' && c.f) {
+    var fx = rgEscX(c.f), arr = c.F && c.F.slice(0, ref.length) === ref;
+    o = '<f' + (arr ? ' t="array" ref="' + c.F + '"' : '') + rgPresX(fx) + '>' + fx + '</f>' + (c.v != null ? o : '');
+  }
+  return '<c r="' + ref + '"' + (sIdx && sIdx !== '0' ? ' s="' + sIdx + '"' : '') + (t ? ' t="' + t + '"' : '') + (c.D ? ' cm="1"' : '') + rgPresX(o) + '>' + o + '</c>';
+}
+function rgCrc32Mas(crc, u8) {
+  var T = rgTablaCrc;
+  if (!T) { rgCrc32(new Uint8Array(0)); T = rgTablaCrc; }
+  for (var i = 0, L = u8.length; i < L; i++) crc = T[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return crc;
+}
+// Escribe la hoja enorme d a partir de su esqueleto (bytes del XML que armó la librería) y la
+// comprime por tandas. Devuelve { z, crc, tam } como rgDeflateNativo + rgCrc32.
+function rgDeflateFlujo(esqueleto, d, alAvance) {
+  var xml = new TextDecoder('utf-8').decode(esqueleto);
+  var iA = xml.indexOf('<sheetData'), iA2 = xml.indexOf('>', iA);
+  if (iA < 0 || iA2 < 0) return Promise.reject(new Error('la hoja ' + d.hoja + ' no tiene filas en el esqueleto'));
+  var vacia = xml.charAt(iA2 - 1) === '/', iB = vacia ? iA2 + 1 : xml.indexOf('</sheetData>', iA2);
+  var pre = xml.slice(0, iA) + '<sheetData>', post = '</sheetData>' + xml.slice(vacia ? iA2 + 1 : iB + 12), cuerpo = vacia ? '' : xml.slice(iA2 + 1, iB);
+  xml = null;
+  pre = pre.replace(/<dimension ref="[^"]*"\/>/, '<dimension ref="' + d.refReal + '"/>');
+  if (d.refExt !== d.refReal) post = post.split('sqref="' + d.refExt + '"').join('sqref="' + d.refReal + '"');
+  // Filas del esqueleto: sus celdas (ya con todo lo que les agregó la exportación) y sus atributos
+  var filasE = new Map(), estiloDe = [], ultFila = -1;
+  cuerpo.replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, function (todo, at, cont) {
+    var rr = +((/\sr="(\d+)"/.exec(at) || [])[1]) - 1; if (!(rr >= 0)) return '';
+    if (rr >= d.base) {
+      (cont || '').replace(/<c\b([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g, function (t2, at2) { var m = /\sr="[A-Z]+(\d+)"/.exec(at2), sm = /\ss="(\d+)"/.exec(at2); if (m) estiloDe[+m[1] - 1 - d.base] = sm ? sm[1] : '0'; return ''; });
+      return '';
+    }
+    var celdas = [];
+    (cont || '').replace(/<c\b([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g, function (t2, at2) { var m = /\sr="([A-Z]+)\d+"/.exec(at2); if (m) celdas.push([colIndex(m[1]), t2]); return ''; });
+    celdas.sort(function (x, y) { return x[0] - y[0]; });
+    filasE.set(rr, { at: at.replace(/\sxml:space="preserve"/, ''), celdas: celdas });
+    if (rr > ultFila) ultFila = rr;
+    return '';
+  });
+  cuerpo = null;
+  var E = d.estilos, sinPrevio = 0;
+  function sDe(cel) {
+    var k = E.claves[rgFlujoClave(E, cel)];
+    if (k === undefined || estiloDe[k] === undefined) { sinPrevio++; k = E.claves['|']; }
+    return k === undefined ? '0' : (estiloDe[k] || '0');
+  }
+  var hasta = Math.max(d.maxRow, ultFila), enc = new TextEncoder(), crc = -1, tam = 0;
+  var cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(), salida = new Response(cs.readable).arrayBuffer();
+  function mandar(texto) {
+    var u8 = enc.encode(texto); crc = rgCrc32Mas(crc, u8); tam += u8.length;
+    if (tam > 0xFFFFFFFF) throw new Error('la hoja ' + d.hoja + ' pasa de 4 GB sin comprimir');
+    return w.ready.then(function () { return w.write(u8); });
+  }
+  var r = 0, celT = {}, prefT = {};
+  function fila(r) {
+    var e = filasE.get(r), partes = [], j = 0, ce = e ? e.celdas : null;
+    if (r <= d.maxRow) for (var c = 0; c <= d.maxCol; c++) {
+      while (ce && j < ce.length && ce[j][0] < c) partes.push(ce[j++][1]);
+      if (ce && j < ce.length && ce[j][0] === c) { partes.push(ce[j++][1]); continue; }
+      var ref = d.armar(r, c, celT, prefT), cel = celT[ref];
+      if (!cel) continue;
+      delete celT[ref];
+      if (d.especiales[ref]) continue; // (la exportación la cambió o la quitó del esqueleto)
+      var x = rgCeldaXml(ref, cel, sDe(cel)); if (x) partes.push(x);
+    }
+    while (ce && j < ce.length) partes.push(ce[j++][1]);
+    if (!partes.length && !e) return '';
+    var cont = partes.join('');
+    return '<row' + (e ? e.at : ' r="' + (r + 1) + '"') + rgPresX(cont) + '>' + cont + '</row>';
+  }
+  return mandar(pre).then(function tanda() {
+    if (r > hasta) return null;
+    var t0 = performance.now(), trozos = [], largo = 0, antes = activeSheet;
+    activeSheet = d.hoja; prefT = {};
+    try {
+      while (r <= hasta && largo < 1048576 && performance.now() - t0 < 40) { var x = fila(r++); if (x) { trozos.push(x); largo += x.length; } }
+    } finally { activeSheet = antes; }
+    try { if (alAvance) alAvance(Math.min(1, r / (hasta + 1))); } catch (eA) {}
+    return mandar(trozos.join('')).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); }).then(tanda);
+  }).then(function () { return mandar(post); }).then(function () {
+    if (sinPrevio) console.warn('Exportar por partes: ' + sinPrevio + ' celdas con un estilo no previsto (van con el estilo base)');
+    return w.close();
+  }).then(function () { return salida; }).then(function (b) { return { z: new Uint8Array(b), crc: (crc ^ -1) >>> 0, tam: tam }; }, function (err) {
+    try { w.abort(err); } catch (eW) {}
+    throw err;
+  });
+}
 // ── Quién maneja la exportación pausable ──
 var rgPlazo = 0;
 function rgDebeCeder() { return rgPlazo > 0 && performance.now() > rgPlazo; }
@@ -51958,12 +52095,12 @@ function rgHacerAqui(p) {
   return undefined;
 }
 function rgCorrerSync(g) {
-  var antes = rgPlazo; rgPlazo = 0;
+  var antes = rgPlazo, antesSync = rgEnSync; rgPlazo = 0; rgEnSync = true;
   try {
     var r = g.next();
     while (!r.done) r = g.next(rgHacerAqui(r.value || {}));
     return r.value;
-  } finally { rgPlazo = antes; }
+  } finally { rgPlazo = antes; rgEnSync = antesSync; }
 }
 // Proceso en segundo plano (Web Worker) con la misma librería de Excel que usa la página.
 // Si no se puede crear (sin internet, el sistema no lo permite…), se trabaja aquí mismo.
@@ -52598,7 +52735,9 @@ function rgCorrerAsync(g, alAvance, fin) {
       if (p.op === 'zip' && rgZipNativoPuede()) {
         var cfbZ = p.cfb;
         setTimeout(function () {
-          rgZipNativo(cfbZ).then(function (u8) { seguir(rgBase64(u8)); }, function (eZ) {
+          rgZipNativo(cfbZ, function (fr) { try { alAvance({ etapa: 'filas', frac: fr }); } catch (eF) {} }).then(function (u8) { seguir(rgBase64(u8)); }, function (eZ) {
+            // (con una hoja escrita por partes no hay otro camino: la librería no tiene esas filas)
+            if (rgFlujoHojas) { seguir(undefined, eZ); return; }
             console.warn('Comprimir con el navegador no funcionó, se usa la librería:', eZ && eZ.message);
             rgZipNativoOk = false;
             var res; try { res = rgHacerAqui(p); } catch (e4) { seguir(undefined, e4); return; } seguir(res);
@@ -52615,7 +52754,7 @@ function rgCorrerAsync(g, alAvance, fin) {
       // Un libro enorme se escribe aquí: en Chrome la página y el trabajador comparten un límite de
       // memoria (unos 4 GB) y la página puede tener mucha basura sin recoger; si los dos crecen a la
       // vez, la pestaña se cae. Aquí la pantalla se queda quieta un rato, pero el archivo sale.
-      if (p.op === 'write' && rgCeldasDelLibro(p.wb) >= RG_ESCRIBIR_AQUI_CELDAS) {
+      if (p.op === 'write' && !p.wb.__flujo && rgCeldasDelLibro(p.wb) >= RG_ESCRIBIR_AQUI_CELDAS) {
         rgReciclarTrabajador();
         try { alAvance({ etapa: 'writeAqui' }); } catch (eA) {}
         aqui(); return;
@@ -52652,7 +52791,7 @@ function rgExportarConProgreso() {
   rgProgreso('📤 Exportando a Excel', lista.length ? 'Calculando fórmulas…' : 'Armando el archivo de Excel…', 0);
   iniciarCacheCalculo();
   var i = 0, terminado = false;
-  function cerrar() { if (terminado) return; terminado = true; terminarCacheCalculo(); rgExportando = false; rgCerrarProgreso(); }
+  function cerrar() { if (terminado) return; terminado = true; rgFlujoHojas = null; terminarCacheCalculo(); rgExportando = false; rgCerrarProgreso(); }
   function falla(eE) { console.error('Exportar', eE); try { document.getElementById('saveStatus').textContent = '⚠️ No se pudo exportar: ' + (eE && eE.message || eE); } catch (eS) {} }
   function armar() {
     rgProgreso(null, 'Armando las celdas…', 0.5);
@@ -52669,6 +52808,7 @@ function rgExportarConProgreso() {
       else if (p.etapa === 'post') rgProgreso(null, 'Preparando el archivo…', 0.75);
       else if (p.etapa === 'enviar') rgProgreso(null, p.frac < 1 ? 'Preparando el archivo… ' + Math.round(p.frac * 100) + ' %' : 'Escribiendo el archivo de Excel (en segundo plano)…', 0.76 + 0.12 * p.frac);
       else if (p.etapa === 'zip') rgProgreso(null, 'Comprimiendo…', 0.93);
+      else if (p.etapa === 'filas') rgProgreso(null, 'Escribiendo las filas en el archivo… ' + Math.round(p.frac * 100) + ' %', 0.8 + 0.18 * p.frac);
     }, function (err) {
       activeSheet = hojaAntes;
       if (err) falla(err);
@@ -52845,7 +52985,7 @@ function* exportarExcelGen() {
   var huboDatos = false;
   var usedNames = {};
   var ordenExport = [], nombresExport = {};
-  hilosExcelExport = {}; estilosNombradosExport = {}; nombresSinExportarX = null; x27PrefijosExport = {};
+  hilosExcelExport = {}; estilosNombradosExport = {}; nombresSinExportarX = null; x27PrefijosExport = {}; rgFlujoHojas = null;
   for (var iHojaX = 0; iHojaX < sheets.length; iHojaX++) {
     var sheetName = sheets[iHojaX];
     var data = sheetData[sheetName] || {};
@@ -52877,6 +53017,98 @@ function* exportarExcelGen() {
     // celdas combinadas tal como están en la hoja.
     var ws = {};
     var x27ConPrefijo = {};
+    // Arma una celda de Excel (r, c) en ws. Se usa al armar la hoja y, en hojas enormes, otra vez al
+    // escribir el archivo por tandas (por eso guarda su propia hoja, datos y formatos).
+    var armarCeldaX = (function (data, stX, formatosHoja, fbHojaX, sheetName, indiceHoja) {
+      return function (r, c, ws, x27ConPrefijo) {
+          var idCelda = cellId(r, c);
+          var crudo = stX ? stX.get(c, r) : data[idCelda];
+          var fmtCelda = formatosHoja[idCelda];
+          var estiloPropio = estiloCeldaExcel(fmtCelda), estiloCelda = x27ConFuenteBase(estiloPropio, fbHojaX);
+          var refExcel = XLSX.utils.encode_cell({ r: r, c: c });
+          if (crudo === undefined || crudo === null || crudo === '') {
+            // Celda vacía pero con color/borde: se exporta igual para no perder tablas dibujadas.
+            if (estiloPropio || (fmtCelda && ((fmtCelda.esTexto && !fmtCelda.txImp) || fmtCelda.numFormat || fmtCelda.fechaZ))) { // (la fuente base sola no vuelve "usada" una celda vacía)
+              ws[refExcel] = { t: 's', v: '', s: estiloCelda || {} }; notarEstiloNombradoExcel(indiceHoja, refExcel, fmtCelda);
+              var zVacia = fmtCelda && (fmtCelda.esTexto && !fmtCelda.txImp ? '@' : (formatoNumeroExcel(fmtCelda) || fmtCelda.fechaZ)); if (zVacia) ws[refExcel].z = zVacia;
+            }
+            notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, indiceHoja);
+            return refExcel;
+          }
+          crudo = String(crudo);
+          // Vínculo fijo (=HIPERVINCULO("dirección";"texto")): vuelve a Excel como vínculo de verdad, con su texto
+          var vincX = /^=\s*HIPERVINCULO\s*\(\s*"/i.test(crudo) ? datosVinculo(crudo) : null;
+          if (vincX && vincX.destino && /^"(?:[^"]|"")*"\s*(;\s*"(?:[^"]|"")*"\s*)?\)$/.test(crudo.slice(crudo.indexOf('(') + 1).trim())) {
+            var txV = vincX.texto || vincX.destino;
+            // Un vínculo cuyo texto es un número (19551) vuelve como número, igual que en el original
+            ws[refExcel] = /^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(txV) ? { t: 'n', v: Number(txV), l: { Target: vincX.destino } } : { t: 's', v: txV, l: { Target: vincX.destino } };
+            if (vincX.destino.charAt(0) === '#') ws[refExcel].l = { Target: vincX.destino, Location: vincX.destino.slice(1) };
+            if (estiloCelda) ws[refExcel].s = estiloCelda;
+            notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, indiceHoja);
+            notarEstiloNombradoExcel(indiceHoja, refExcel, fmtCelda);
+            return refExcel;
+          }
+          if (crudo.charAt(0) === '=' && crudo.length > 1) {
+            var mostrado = computeValue(idCelda);
+            var numCache = textoANumeroExcel(mostrado);
+            // Los nombres que viajan como nombres definidos de Excel se dejan como nombre (=E3*TasaIVA)
+            var todosNombres = rangosNombrados;
+            if (nombresSinExportarX === null || nombresSinExportarX.de !== todosNombres) {
+              var sinExp0 = {};
+              Object.keys(todosNombres || {}).forEach(function (k) { if (!nombreExportableExcel(k)) sinExp0[k] = todosNombres[k]; });
+              nombresSinExportarX = { de: todosNombres, v: sinExp0 };
+            }
+            var sinExportar = nombresSinExportarX.v;
+            var fxSinNombres;
+            rangosNombrados = sinExportar; pilaEvaluacionFormulas.push(sheetName + '!' + idCelda); x27SinNombresXl = true; // (para Tabla[[#Esta fila],[Col]])
+            try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; pilaEvaluacionFormulas.pop(); x27SinNombresXl = false; }
+            var celdaF = { f: formulaParaExcel(expandirFuncionesPropias(fxSinNombres)) };
+            var serialFx = numCache === null ? serialExcelDeTexto(String(mostrado)) : null;
+            if ((numCache !== null || serialFx !== null) && typeof mostrado === 'string' && x27FormulaDaTexto(crudo.substring(1))) { numCache = null; serialFx = null; }
+            if (mostrado === true || mostrado === false || (numCache === null && /^(VERDADERO|FALSO)$/.test(String(mostrado)))) { celdaF.t = 'b'; celdaF.v = mostrado === true || String(mostrado) === 'VERDADERO'; }
+            else if (numCache !== null) { celdaF.t = 'n'; celdaF.v = numCache; }
+            else if (serialFx !== null) { celdaF.t = 'n'; celdaF.v = serialFx; celdaF.z = /:\d{2}:\d{2}/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm:ss' : /:/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy'; }
+            else if (x27CodigoErrorExcel(mostrado) !== null) { celdaF.t = 'e'; celdaF.v = x27CodigoErrorExcel(mostrado); } // #VALOR! → error #VALUE! de Excel
+            else { celdaF.t = 's'; celdaF.v = x27TextoXmlValido(String(mostrado === undefined || mostrado === null ? '' : mostrado)); }
+            errorTablaPendiente = false;
+            if (/\bMEDIDA\s*\(/i.test(crudo)) delete celdaF.f;
+            // Fórmula matricial ({=...} en Excel): mismo tamaño, con la esquina en esta celda
+            if (celdaF.f && fmtCelda && fmtCelda.fMat) {
+              try {
+                var rMat = XLSX.utils.decode_range(fmtCelda.fMat);
+                celdaF.F = XLSX.utils.encode_range({ s: { r: r, c: c }, e: { r: r + rMat.e.r - rMat.s.r, c: c + rMat.e.c - rMat.s.c } });
+              } catch (eMat) {}
+            }
+            ws[refExcel] = celdaF;
+          } else {
+            var numCrudo = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(crudo.trim()) ? parseFloat(crudo) : null;
+            // Se queda como texto: lo que venía como texto de Excel, ceros adelante (00123) y números
+            // de más de 15 cifras (cédulas jurídicas, cuentas IBAN), que Excel redondearía
+            if (numCrudo !== null && ((fmtCelda && fmtCelda.esTexto && !fmtCelda.numTx) || /^-?0\d/.test(crudo.trim()) || crudo.trim().replace(/^-/, '').split('.')[0].length > 15)) numCrudo = null;
+            var serialF = numCrudo === null ? serialExcelDeTexto(crudo) : null;
+            if (serialF !== null) ws[refExcel] = { t: 'n', v: serialF, z: /:\d{2}:\d{2}/.test(crudo) ? 'dd/mm/yyyy hh:mm:ss' : /:/.test(crudo) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy' };
+            else if (numCrudo === null && !(fmtCelda && fmtCelda.esTexto) && /^(VERDADERO|FALSO|TRUE|FALSE)$/i.test(crudo.trim())) ws[refExcel] = { t: 'b', v: /^(VERDADERO|TRUE)$/i.test(crudo.trim()) }; // lógico (casillas vinculadas)
+            else if (crudo.charAt(0) === "'" && crudo.length > 1) { ws[refExcel] = { t: 's', v: crudo.slice(1) }; x27ConPrefijo[refExcel] = 1; } // 'texto: el apóstrofo es la marca de texto de Excel (quotePrefix)
+            // (\r\n → \n: Excel muestra igual el salto, y así no viaja un _x000d_ que otros programas dejan a la vista)
+            else ws[refExcel] = numCrudo !== null ? { t: 'n', v: numCrudo } : { t: 's', v: x27TextoXmlValido(crudo.indexOf('\r') !== -1 ? crudo.replace(/\r\n?/g, '\n') : crudo) };
+          }
+          var zExcel = formatoNumeroExcel(fmtCelda);
+          // (también en fórmulas que hoy dan texto o vacío y en texto: el formato es de la celda, no del valor)
+          if (zExcel && ws[refExcel].t !== 'b') ws[refExcel].z = zExcel;
+          else if (fmtCelda && fmtCelda.fechaZ && (ws[refExcel].t === 'n' || ws[refExcel].t === 's')) ws[refExcel].z = fmtCelda.fechaZ; // fecha con su formato original
+          if ((ws[refExcel].t === 's' || fmtCelda && fmtCelda.numTx) && fmtCelda && fmtCelda.esTexto && !fmtCelda.txImp) ws[refExcel].z = '@';
+          notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, indiceHoja);
+          if (estiloCelda) ws[refExcel].s = estiloCelda;
+          notarEstiloNombradoExcel(indiceHoja, refExcel, fmtCelda);
+        return refExcel;
+      };
+    })(data, stX, formatosHoja, fbHojaX, sheetName, ordenExport.length + 1);
+    // Hoja enorme: las filas no se guardan aquí, se escriben por tandas al comprimir el archivo
+    // (la librería no alcanza a armar de una vez una hoja de un millón de filas). En la hoja quedan
+    // solo las celdas que otras partes del archivo necesitan (notas, vínculos, encabezados de tabla…)
+    // y un ejemplo de cada estilo, para saber qué número de estilo le tocó.
+    var flujoX = rgFlujoPuede(stX, maxRow, maxCol), filasEspX = flujoX ? rgFilasEspeciales(sheetName) : null;
+    var estilosX = flujoX ? { claves: {}, lista: [], json: new WeakMap() } : null, especialesX = flujoX ? {} : null;
     for (var r = 0; r <= maxRow; r++) {
       if ((r & 127) === 0 && rgDebeCeder()) {
         // Pausa: la hoja activa vuelve a la de siempre mientras la pantalla respira
@@ -52884,86 +53116,14 @@ function* exportarExcelGen() {
         yield { op: 'ceder', etapa: 'celdas', hoja: sheetName, frac: r / (maxRow + 1), nHoja: iHojaX, nHojas: sheets.length };
         activeSheet = sheetName;
       }
-      for (var c = 0; c <= maxCol; c++) {
-        var idCelda = cellId(r, c);
-        var crudo = stX ? stX.get(c, r) : data[idCelda];
-        var fmtCelda = formatosHoja[idCelda];
-        var estiloPropio = estiloCeldaExcel(fmtCelda), estiloCelda = x27ConFuenteBase(estiloPropio, fbHojaX);
-        var refExcel = XLSX.utils.encode_cell({ r: r, c: c });
-        if (crudo === undefined || crudo === null || crudo === '') {
-          // Celda vacía pero con color/borde: se exporta igual para no perder tablas dibujadas.
-          if (estiloPropio || (fmtCelda && ((fmtCelda.esTexto && !fmtCelda.txImp) || fmtCelda.numFormat || fmtCelda.fechaZ))) { // (la fuente base sola no vuelve "usada" una celda vacía)
-            ws[refExcel] = { t: 's', v: '', s: estiloCelda || {} }; notarEstiloNombradoExcel(ordenExport.length + 1, refExcel, fmtCelda);
-            var zVacia = fmtCelda && (fmtCelda.esTexto && !fmtCelda.txImp ? '@' : (formatoNumeroExcel(fmtCelda) || fmtCelda.fechaZ)); if (zVacia) ws[refExcel].z = zVacia;
-          }
-          notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
-          continue;
-        }
-        crudo = String(crudo);
-        // Vínculo fijo (=HIPERVINCULO("dirección";"texto")): vuelve a Excel como vínculo de verdad, con su texto
-        var vincX = /^=\s*HIPERVINCULO\s*\(\s*"/i.test(crudo) ? datosVinculo(crudo) : null;
-        if (vincX && vincX.destino && /^"(?:[^"]|"")*"\s*(;\s*"(?:[^"]|"")*"\s*)?\)$/.test(crudo.slice(crudo.indexOf('(') + 1).trim())) {
-          var txV = vincX.texto || vincX.destino;
-          // Un vínculo cuyo texto es un número (19551) vuelve como número, igual que en el original
-          ws[refExcel] = /^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(txV) ? { t: 'n', v: Number(txV), l: { Target: vincX.destino } } : { t: 's', v: txV, l: { Target: vincX.destino } };
-          if (vincX.destino.charAt(0) === '#') ws[refExcel].l = { Target: vincX.destino, Location: vincX.destino.slice(1) };
-          if (estiloCelda) ws[refExcel].s = estiloCelda;
-          notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
-          notarEstiloNombradoExcel(ordenExport.length + 1, refExcel, fmtCelda);
-          continue;
-        }
-        if (crudo.charAt(0) === '=' && crudo.length > 1) {
-          var mostrado = computeValue(idCelda);
-          var numCache = textoANumeroExcel(mostrado);
-          // Los nombres que viajan como nombres definidos de Excel se dejan como nombre (=E3*TasaIVA)
-          var todosNombres = rangosNombrados;
-          if (nombresSinExportarX === null || nombresSinExportarX.de !== todosNombres) {
-            var sinExp0 = {};
-            Object.keys(todosNombres || {}).forEach(function (k) { if (!nombreExportableExcel(k)) sinExp0[k] = todosNombres[k]; });
-            nombresSinExportarX = { de: todosNombres, v: sinExp0 };
-          }
-          var sinExportar = nombresSinExportarX.v;
-          var fxSinNombres;
-          rangosNombrados = sinExportar; pilaEvaluacionFormulas.push(sheetName + '!' + idCelda); x27SinNombresXl = true; // (para Tabla[[#Esta fila],[Col]])
-          try { fxSinNombres = sustituirRangosNombrados(crudo.substring(1)); } finally { rangosNombrados = todosNombres; pilaEvaluacionFormulas.pop(); x27SinNombresXl = false; }
-          var celdaF = { f: formulaParaExcel(expandirFuncionesPropias(fxSinNombres)) };
-          var serialFx = numCache === null ? serialExcelDeTexto(String(mostrado)) : null;
-          if ((numCache !== null || serialFx !== null) && typeof mostrado === 'string' && x27FormulaDaTexto(crudo.substring(1))) { numCache = null; serialFx = null; }
-          if (mostrado === true || mostrado === false || (numCache === null && /^(VERDADERO|FALSO)$/.test(String(mostrado)))) { celdaF.t = 'b'; celdaF.v = mostrado === true || String(mostrado) === 'VERDADERO'; }
-          else if (numCache !== null) { celdaF.t = 'n'; celdaF.v = numCache; }
-          else if (serialFx !== null) { celdaF.t = 'n'; celdaF.v = serialFx; celdaF.z = /:\d{2}:\d{2}/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm:ss' : /:/.test(String(mostrado)) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy'; }
-          else if (x27CodigoErrorExcel(mostrado) !== null) { celdaF.t = 'e'; celdaF.v = x27CodigoErrorExcel(mostrado); } // #VALOR! → error #VALUE! de Excel
-          else { celdaF.t = 's'; celdaF.v = x27TextoXmlValido(String(mostrado === undefined || mostrado === null ? '' : mostrado)); }
-          errorTablaPendiente = false;
-          if (/\bMEDIDA\s*\(/i.test(crudo)) delete celdaF.f;
-          // Fórmula matricial ({=...} en Excel): mismo tamaño, con la esquina en esta celda
-          if (celdaF.f && fmtCelda && fmtCelda.fMat) {
-            try {
-              var rMat = XLSX.utils.decode_range(fmtCelda.fMat);
-              celdaF.F = XLSX.utils.encode_range({ s: { r: r, c: c }, e: { r: r + rMat.e.r - rMat.s.r, c: c + rMat.e.c - rMat.s.c } });
-            } catch (eMat) {}
-          }
-          ws[refExcel] = celdaF;
-        } else {
-          var numCrudo = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(crudo.trim()) ? parseFloat(crudo) : null;
-          // Se queda como texto: lo que venía como texto de Excel, ceros adelante (00123) y números
-          // de más de 15 cifras (cédulas jurídicas, cuentas IBAN), que Excel redondearía
-          if (numCrudo !== null && ((fmtCelda && fmtCelda.esTexto && !fmtCelda.numTx) || /^-?0\d/.test(crudo.trim()) || crudo.trim().replace(/^-/, '').split('.')[0].length > 15)) numCrudo = null;
-          var serialF = numCrudo === null ? serialExcelDeTexto(crudo) : null;
-          if (serialF !== null) ws[refExcel] = { t: 'n', v: serialF, z: /:\d{2}:\d{2}/.test(crudo) ? 'dd/mm/yyyy hh:mm:ss' : /:/.test(crudo) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy' };
-          else if (numCrudo === null && !(fmtCelda && fmtCelda.esTexto) && /^(VERDADERO|FALSO|TRUE|FALSE)$/i.test(crudo.trim())) ws[refExcel] = { t: 'b', v: /^(VERDADERO|TRUE)$/i.test(crudo.trim()) }; // lógico (casillas vinculadas)
-          else if (crudo.charAt(0) === "'" && crudo.length > 1) { ws[refExcel] = { t: 's', v: crudo.slice(1) }; x27ConPrefijo[refExcel] = 1; } // 'texto: el apóstrofo es la marca de texto de Excel (quotePrefix)
-          // (\r\n → \n: Excel muestra igual el salto, y así no viaja un _x000d_ que otros programas dejan a la vista)
-          else ws[refExcel] = numCrudo !== null ? { t: 'n', v: numCrudo } : { t: 's', v: x27TextoXmlValido(crudo.indexOf('\r') !== -1 ? crudo.replace(/\r\n?/g, '\n') : crudo) };
-        }
-        var zExcel = formatoNumeroExcel(fmtCelda);
-        // (también en fórmulas que hoy dan texto o vacío y en texto: el formato es de la celda, no del valor)
-        if (zExcel && ws[refExcel].t !== 'b') ws[refExcel].z = zExcel;
-        else if (fmtCelda && fmtCelda.fechaZ && (ws[refExcel].t === 'n' || ws[refExcel].t === 's')) ws[refExcel].z = fmtCelda.fechaZ; // fecha con su formato original
-        if ((ws[refExcel].t === 's' || fmtCelda && fmtCelda.numTx) && fmtCelda && fmtCelda.esTexto && !fmtCelda.txImp) ws[refExcel].z = '@';
-        notaCeldaParaExcel(ws, refExcel, sheetName, idCelda, ordenExport.length + 1);
-        if (estiloCelda) ws[refExcel].s = estiloCelda;
-        notarEstiloNombradoExcel(ordenExport.length + 1, refExcel, fmtCelda);
+      if (!flujoX) { for (var c = 0; c <= maxCol; c++) armarCeldaX(r, c, ws, x27ConPrefijo); continue; }
+      var filaT = {}, prefT = {}, filaEspX = filasEspX.has(r);
+      for (var cF = 0; cF <= maxCol; cF++) {
+        var refT = armarCeldaX(r, cF, filaT, prefT), cT = filaT[refT]; if (!cT) continue;
+        var fT = formatosHoja[refT], crT = stX.get(cF, r);
+        if (filaEspX || cT.c || cT.l || cT.F || prefT[refT] || (fT && fT.estilo && fT.estilo !== 'Normal') || (typeof crT === 'string' && /^=\s*(SPARKLINE|MINIGRAFICO)\s*\(/i.test(crT))) {
+          ws[refT] = cT; if (prefT[refT]) x27ConPrefijo[refT] = 1; especialesX[refT] = 1;
+        } else if (cT.t !== 'z') rgFlujoEstilo(estilosX, cT);
       }
     }
     // Fórmulas matriciales de varias celdas: el resto del rango lleva el valor calculado (como lo guarda Excel)
@@ -53015,6 +53175,16 @@ function* exportarExcelGen() {
       ws['!merges'] = combinadas.map(function (m) {
         return { s: { r: m.r1, c: m.c1 }, e: { r: m.r2, c: m.c2 } };
       });
+    }
+    if (flujoX) {
+      // Un ejemplo de cada estilo, debajo de todo: al escribir se ve qué número de estilo le tocó a
+      // cada uno y después se quitan (también se corrige el tamaño de la hoja)
+      var refRealX = ws['!ref'], baseX = XLSX.utils.decode_range(refRealX).e.r + 2;
+      estilosX.lista.forEach(function (e, k) { var pc = { t: 'n', v: 0 }; if (e.s) pc.s = e.s; if (e.z) pc.z = e.z; ws[XLSX.utils.encode_cell({ r: baseX + k, c: 0 })] = pc; });
+      if (estilosX.lista.length) ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: baseX + estilosX.lista.length - 1, c: Math.max(maxCol, XLSX.utils.decode_range(refRealX).e.c) } });
+      rgFlujoHojas = rgFlujoHojas || {};
+      rgFlujoHojas['xl/worksheets/sheet' + (ordenExport.length + 1) + '.xml'] = { hoja: sheetName, armar: armarCeldaX, maxRow: maxRow, maxCol: maxCol, base: baseX, refReal: refRealX, refExt: ws['!ref'], especiales: especialesX, estilos: estilosX };
+      wb.__flujo = true;
     }
     var safeName = limpiarNombreHojaExcel(sheetName);
     var uniqueName = safeName, n2 = 1;
@@ -53098,11 +53268,12 @@ function* exportarExcelGen() {
       wbout = yield* xlsxBase64ConImagenesGen(wb, imgHojas, alCerrarZip);
       imgHojas.forEach(function (h) { h.imagenes.forEach(function (im) { if (im.chartXml || im.chartExXml) nNativos++; else conImagenes++; }); nControlesX += (h.controles || []).length; });
     }
-  } catch (eImg) { if (wb.__celdasEnviadas) throw eImg; wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; vbaXlsm = null; vbaFallo = ''; vbaEnZipHecho = false; }
+  } catch (eImg) { if (wb.__celdasEnviadas || wb.__flujo) throw eImg; wbout = null; conImagenes = 0; nNativos = 0; nCond = 0; nControlesX = 0; vbaXlsm = null; vbaFallo = ''; vbaEnZipHecho = false; }
   var nPiv = wbout && x17PivExport ? x17PivExport.length : 0, avisosPiv = x17PivExport && x17PivExport.avisos ? x17PivExport.avisos : [];
   var nSpark = wbout && x18ExtrasExport ? x18ExtrasExport.nSpark : 0, nSeg = wbout && x18ExtrasExport ? x18ExtrasExport.nSeg : 0;
   if (x18ExtrasExport) avisosPiv = avisosPiv.concat(x18ExtrasExport.avisos);
   x17PivExport = null; x18ExtrasExport = null; hilosExcelExport = null; estilosNombradosExport = null;
+  if (!wbout && wb.__flujo) throw new Error('no se pudo armar el archivo por partes');
   if (!wbout) wbout = rgBase64(yield { op: 'write', wb: wb });
   // Con código VBA: .xlsm con las macros adentro (si no se armó ya sobre el zip)
   var extraVba = planCtlExport ? { modulos: planCtlExport.modulo ? [planCtlExport.modulo] : [], eventos: planCtlExport.eventos, msforms: planCtlExport.usaActiveX } : null;
