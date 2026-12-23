@@ -24971,6 +24971,10 @@ function desplazarAltosFila(indice, delta) {
 // ══════════════════════════════════════════════
 var VENT_MIN_FILAS = 200;
 var VENT_COLCHON = 40;
+// Posición de la barra mientras se cambian las filas dibujadas. Al quitar las viejas antes de poner
+// las nuevas la hoja queda un instante más corta y, al final de la hoja, el navegador sube la barra
+// para que quepa: las cuentas usan la posición de antes y después se devuelve la barra a su lugar.
+var ventanaTopFijo = null;
 var ventana = { activa: false, ini: 0, fin: 0, alto: 27, calibrado: false, congeladas: 0, ocultas: {}, nCols: 19, construirFila: null, forzarCompleta: false, combinadas: [] };
 // Celdas que hay que repasar al pintar: con la hoja virtualizada solo las que están dibujadas
 // (las pasadas de pintura buscan cada una en pantalla; recorrer el formato de un millón de
@@ -25137,12 +25141,16 @@ function revisarCrecimientoPorScroll() {
     var wrap = document.getElementById('gridWrap'); if (!wrap || ROWS >= MAX_FILAS_HOJA) return;
     var ae = document.activeElement;
     if (ae && ae.classList && ae.classList.contains('cell') && ae.dataset.editado === '1') return;
-    if (wrap.scrollTop + wrap.clientHeight * 2.5 >= wrap.scrollHeight) crecerFilas();
+    // Solo al bajar: con la barra comprimida (hojas enormes) agregar filas no la aleja del fondo y,
+    // sin esto, cada acomodo de la barra agregaba otras 500 hasta el tope
+    var t = wrap.scrollTop, bajando = t > _crecerUltTop; _crecerUltTop = t;
+    if (bajando && t + wrap.clientHeight * 2.5 >= wrap.scrollHeight) crecerFilas();
   });
 }
+var _crecerUltTop = -1;
 function ventanaRangoVisible() {
   var wrap = document.getElementById('gridWrap');
-  var top = wrap ? wrap.scrollTop : 0, vh = wrap ? (wrap.clientHeight || 600) : 600;
+  var top = ventanaTopFijo !== null ? ventanaTopFijo : (wrap ? wrap.scrollTop : 0), vh = wrap ? (wrap.clientHeight || 600) : 600;
   var th = document.querySelector('#sheetTable thead');
   var headH = th ? th.offsetHeight : 31;
   var congelado = ventanaAlto(0, ventana.congeladas - 1);
@@ -25173,7 +25181,7 @@ function x19Espacios() {
   if (k <= 1) return sinEscala;
   var wrap = document.getElementById('gridWrap'), th = document.querySelector('#sheetTable thead');
   var headH = th ? th.offsetHeight : 31, C = ventanaAlto(0, ventana.congeladas - 1);
-  var y0 = Math.max(0, (wrap ? wrap.scrollTop : 0) - headH), yL = y0 * x19KK(k) + C;
+  var y0 = Math.max(0, (ventanaTopFijo !== null ? ventanaTopFijo : (wrap ? wrap.scrollTop : 0)) - headH), yL = y0 * x19KK(k) + C;
   var p = ventanaFilaEnY(yL), f = Math.max(0, yL - ventanaAlto(0, p - 1));
   var dibujado = ventanaAlto(ventana.ini, ventana.fin), h1;
   if (p >= ventana.ini && p <= ventana.fin) h1 = y0 - f - ventanaAlto(ventana.ini, p - 1);
@@ -25220,6 +25228,9 @@ function ventanaAplicar(nIni, nFin) {
   var tabla = document.getElementById('sheetTable'), tbody = tabla.tBodies[0];
   var bot = tbody.querySelector('tr.vBot');
   if (!bot) return;
+  var wrapA = document.getElementById('gridWrap'), topAntes = wrapA ? wrapA.scrollTop : null, fijoAntes = ventanaTopFijo;
+  if (topAntes !== null && fijoAntes === null) ventanaTopFijo = topAntes;
+  try {
   var viejoIni = ventana.ini, viejoFin = ventana.fin;
   Array.prototype.slice.call(tbody.querySelectorAll('tr[data-r]')).forEach(function (tr) {
     var r = vP(parseInt(tr.getAttribute('data-r'), 10));
@@ -25238,6 +25249,10 @@ function ventanaAplicar(nIni, nFin) {
   }
   ventana.ini = nIni; ventana.fin = nFin;
   ventanaPonerEspaciadores();
+  } finally {
+    ventanaTopFijo = fijoAntes;
+    if (fijoAntes === null && topAntes !== null && wrapA.scrollTop < topAntes - 1) wrapA.scrollTop = topAntes;
+  }
   nuevos.forEach(function (rg) {
     for (var r = rg[0]; r <= rg[1]; r++) {
       var td = tbody.querySelector('tr[data-r="' + vR(r) + '"] td.rowhead');

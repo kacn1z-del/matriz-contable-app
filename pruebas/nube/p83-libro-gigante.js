@@ -202,7 +202,7 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   await page.evaluate(() => autoSave());
   await page.waitForTimeout(1500);
   await medir('volver a abrir la app', async () => {
-    await page.reload();
+    await page.reload({ timeout: 300000 }); // (con un millón de filas tarda más de 30 s en cargar)
     await page.waitForFunction(() => typeof buildTable === 'function' && document.getElementById('cell_A1') && typeof sheets !== 'undefined' && sheets.indexOf('Movimientos') >= 0, null, { timeout: 300000 });
     await ocioso();
   });
