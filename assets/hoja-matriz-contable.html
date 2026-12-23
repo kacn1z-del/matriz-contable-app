@@ -119399,22 +119399,47 @@ function kcnTexto(hoja, id) {
   } catch (e) {}
   return val === undefined || val === null ? '' : String(val);
 }
-// Una celda para WC Legal: texto, o [texto, negrita, alineación, color de fondo] si tiene formato
-function kcnCelda(hoja, id) {
-  var t = kcnTexto(hoja, id).slice(0, 2000), f = (sheetFormats[hoja] || {})[id] || {}, a = /^(center|right)$/.test(f.align) ? f.align : '', bg = /^#[0-9a-f]{6}$/i.test(f.bgColor || '') ? f.bgColor.slice(1).toLowerCase() : '';
-  return f.bold || a || bg ? [t, f.bold ? 1 : 0, a, bg] : t;
+// Colores del formato condicional de una hoja: { celda: { bg, fg, b } }, con la misma prioridad que en pantalla
+function kcnCondicional(hoja, b) {
+  var r = {}, det = {}, reglas = sheetCondFormats[hoja] || [], antes = activeSheet, n = 0;
+  if (!reglas.length) return r;
+  activeSheet = hoja; // las reglas se evalúan sobre la hoja activa
+  try {
+    for (var i = reglas.length - 1; i >= 0; i--) condRangeToIds(reglas[i].range).forEach(function (id) {
+      var m = /^([A-Z]+)(\d+)$/.exec(id), f = m[2] - 1, c = colIndex(m[1]);
+      if (det[id] || f < b.minR || f > b.maxR || c < b.minC || c > b.maxC || ++n > 20000 || !evalCondRule(reglas[i], id)) return;
+      var a = r[id] || (r[id] = {});
+      if (!a.bg && reglas[i].bgColor) a.bg = reglas[i].bgColor;
+      if (!a.fg && reglas[i].textColor) a.fg = reglas[i].textColor;
+      if (reglas[i].bold) a.b = 1;
+      if (reglas[i].detener) det[id] = true;
+    });
+  } catch (e) {} finally { activeSheet = antes; }
+  return r;
 }
-function kcnRango(hoja, b) {
-  var ocF = {}, ocC = {}, filas = [];
-  (sheetHiddenRows[hoja] || []).forEach(function (r) { ocF[r] = 1; });
-  (sheetHiddenCols[hoja] || []).forEach(function (c) { ocC[c] = 1; });
-  for (var r = b.minR; r <= b.maxR; r++) {
-    if (ocF[r]) continue;
-    var fila = [];
-    for (var c = b.minC; c <= b.maxC; c++) if (!ocC[c]) fila.push(kcnCelda(hoja, cellId(r, c)));
-    filas.push(fila);
-  }
-  return filas;
+// Lee muchas celdas con la memoria de cálculo de la hoja: sin ella, cada celda recalcula toda su cadena de fórmulas
+function kcnConMemoria(fn) {
+  var dueno = cacheCalculo === null;
+  if (dueno) { iniciarCacheCalculo(); calcIncIniciarPasada(); }
+  try { return fn(); } finally { if (dueno) { terminarCacheCalculo(); calcIncTerminarPasada(); } }
+}
+function kcnColor(c) {
+  c = String(c || '').trim().toLowerCase();
+  if (/^#[0-9a-f]{3}$/.test(c)) c = '#' + c.slice(1).replace(/./g, '$&$&');
+  return /^#[0-9a-f]{6}$/.test(c) ? c.slice(1) : '';
+}
+// Una celda para WC Legal: el texto, o [texto, negrita, alineación, fondo, color, tamaño, cursiva, vertical, ajustar, bordes]
+function kcnCelda(hoja, id, cond) {
+  var t = kcnTexto(hoja, id).slice(0, 2000), f = (sheetFormats[hoja] || {})[id], k = cond && cond[id];
+  if (!f && !k) return t;
+  f = f || {}; k = k || {};
+  if (t.charAt(0) === "'" && String((sheetData[hoja] || {})[id]).charAt(0) === "'") t = t.slice(1);
+  var a = f.align === 'csel' ? 'center' : /^(left|center|right)$/.test(f.align) ? f.align : '', col = '', bo = f.borders || (f.border ? { top: 1, bottom: 1, left: 1, right: 1, width: 1, color: '#5f6368' } : null), B = 0;
+  if (t !== '' && f.numFormat && f.numFormat.type === 'custom') try { col = aplicarFormatoPersonalizado(computeValueEnHoja(hoja, id), f.numFormat.codigo).color; } catch (e) {}
+  if (bo) { var L = ['top', 'right', 'bottom', 'left'].map(function (x) { return bo[x] ? x27LadoBorde(bo, x) : null; }); if (L.some(Boolean)) B = L.map(function (x) { return x ? [Math.min(4, x.w || 1), kcnColor(x.c) || '5f6368'] : 0; }); }
+  var r = [t, f.bold || k.b ? 1 : 0, a, kcnColor(k.bg || f.bgColor), kcnColor(k.fg || col || f.fontColor), Math.round(f.fontSize) || 0, f.italic ? 1 : 0, f.valign === 'top' ? 't' : f.valign === 'bottom' ? 'b' : '', f.wrap ? 1 : 0, B];
+  while (r.length > 1 && !r[r.length - 1]) r.pop();
+  return r.length > 1 ? r : t;
 }
 function kcnUsado(hoja) {
   var R = -1, C = -1, d = sheetData[hoja] || {};
@@ -119423,18 +119448,31 @@ function kcnUsado(hoja) {
     var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return;
     R = Math.max(R, parseInt(m[2], 10) - 1); C = Math.max(C, colIndex(m[1]));
   });
+  if (R >= 0) (sheetMerges[hoja] || []).forEach(function (m) { if (m.r1 <= R && m.c1 <= C) { R = Math.max(R, m.r2); C = Math.max(C, m.c2); } });
   return { R: R, C: C };
 }
-var KCN_FILAS = 1000, KCN_COLS = 30, KCN_CELDAS = 12000;
-function kcnValoresLibro(id, nombre) {
+// Un pedazo de hoja con todo lo que hace falta para verlo igual: celdas, anchos, altos, celdas unidas y lo oculto.
+// Las posiciones cuentan desde la esquina del pedazo.
+function kcnPedazo(hoja, b) { return kcnConMemoria(function () { return kcnPedazoBase(hoja, b); }); }
+function kcnPedazoBase(hoja, b) {
+  var cw = colWidths[hoja] || {}, cond = kcnCondicional(hoja, b), f = [], w = [], h = [];
+  for (var r = b.minR; r <= b.maxR; r++) { var fila = []; for (var c = b.minC; c <= b.maxC; c++) fila.push(kcnCelda(hoja, cellId(r, c), cond)); f.push(fila); h.push(typeof cw['r' + r] === 'number' ? cw['r' + r] : 24); }
+  for (var c2 = b.minC; c2 <= b.maxC; c2++) w.push(typeof cw[c2] === 'number' ? cw[c2] : cw.anchoEstandar || 78);
+  var dentro = function (a, z) { return function (x) { return x >= a && x <= z; }; };
+  return { f: f, w: w, h: h, m: (sheetMerges[hoja] || []).filter(function (m) { return m.r1 >= b.minR && m.r2 <= b.maxR && m.c1 >= b.minC && m.c2 <= b.maxC; }).map(function (m) { return [m.r1 - b.minR, m.c1 - b.minC, m.r2 - b.minR, m.c2 - b.minC]; }),
+    of: (sheetHiddenRows[hoja] || []).filter(dentro(b.minR, b.maxR)).map(function (x) { return x - b.minR; }), oc: (sheetHiddenCols[hoja] || []).filter(dentro(b.minC, b.maxC)).map(function (x) { return x - b.minC; }), cu: vistaDeHoja(hoja).sinCuadricula ? 0 : 1 };
+}
+var KCN_FILAS = 1000, KCN_COLS = 60, KCN_CELDAS = 12000;
+function kcnValoresLibro(id, nombre) { return kcnConMemoria(function () { return kcnValoresBase(id, nombre); }); }
+function kcnValoresBase(id, nombre) {
   var quedan = KCN_CELDAS;
-  return { id: id, nombre: nombre, fecha: Date.now(), hojas: sheets.map(function (h) {
+  return { id: id, nombre: nombre, fecha: Date.now(), v: 2, activa: activeSheet, hojas: sheets.map(function (h) {
     var u = kcnUsado(h), nc = Math.min(u.C + 1, KCN_COLS), nf = nc ? Math.min(u.R + 1, KCN_FILAS, Math.floor(quedan / nc)) : 0;
     quedan -= nf * nc;
-    var filas = [];
-    // aquí van todas las filas y columnas, también las ocultas, para que A1 siga siendo A1
-    for (var r = 0; r < nf; r++) { var fila = []; for (var c = 0; c < nc; c++) fila.push(kcnCelda(h, cellId(r, c))); filas.push(fila); }
-    return { n: h, f: filas, corto: nf < u.R + 1 || nc < u.C + 1 };
+    // van todas las filas y columnas desde A1, también las ocultas, para que A1 siga siendo A1
+    var o = nf ? kcnPedazo(h, { minR: 0, minC: 0, maxR: nf - 1, maxC: nc - 1 }) : { f: [] };
+    o.n = h; o.corto = nf < u.R + 1 || nc < u.C + 1;
+    return o;
   }) };
 }
 function kcnPublicarValores(id, nombre) {
@@ -119462,10 +119500,10 @@ function kcnPasarTabla() {
   var b = currentRangeBounds(), h = activeSheet;
   if (!b || !b.isMulti) { var u = kcnUsado(h); if (u.R < 0) { aviso('Esta hoja está vacía.'); return; } b = { minR: 0, minC: 0, maxR: u.R, maxC: u.C }; }
   var nf = b.maxR - b.minR + 1, nc = b.maxC - b.minC + 1;
-  if (nc > 20 || nf > 500) { aviso('Para un documento, elegí como máximo 20 columnas y 500 filas. Ahora hay ' + nc + ' columnas y ' + nf + ' filas.'); return; }
+  if (nc > 60 || nf > 500) { aviso('Para un documento, elegí como máximo 60 columnas y 500 filas. Ahora hay ' + nc + ' columnas y ' + nf + ' filas.'); return; }
   var pasar = function () {
     var enDisp = libroAbierto && libroAbierto.tipo === 'dispositivo' && libroAbierto.id;
-    var env = { id: 'a-wc', fecha: Date.now(), libro: enDisp ? libroAbierto.id : '', nombre: lbNombreVisible(), hoja: h, rango: cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC), filas: kcnRango(h, b) };
+    var env = { id: 'a-wc', fecha: Date.now(), libro: enDisp ? libroAbierto.id : '', nombre: lbNombreVisible(), hoja: h, rango: cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC), pedazo: kcnPedazo(h, b) };
     kcnTx('envios', 'readwrite', function (st) { return st.put(env); }).then(function () { location.href = KCN_WC_URL + '#matriz'; })
       .catch(function () { aviso('No se pudo pasar la tabla: este navegador no deja compartir datos entre las dos páginas.'); });
   };
