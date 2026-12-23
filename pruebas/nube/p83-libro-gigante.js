@@ -152,10 +152,13 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   }, 'Movimiento ' + (N - 5)));
 
   // ── 7) Ordenar por monto, de mayor a menor ──
-  const ord = await medir('ordenar por monto (Z→A)', async () => page.evaluate((U) => {
-    ordenarFilasRango({ minR: 0, maxR: U - 1, minC: 0, maxC: 5 }, [{ col: 3, modo: 'valor', desc: true }], true);
-    return { d2: String(computeValue('D2')), f2: sheetData.Movimientos.F2 };
-  }, U));
+  // (como el botón Ordenar: en un rango enorme, por tandas y con la ventanita de avance)
+  const ord = await medir('ordenar por monto (Z→A)', async () => page.evaluate((U) => new Promise((res) => {
+    const rango = { minR: 0, maxR: U - 1, minC: 0, maxC: 5 }, niveles = [{ col: 3, modo: 'valor', desc: true }];
+    const listo = () => res({ d2: String(computeValue('D2')), f2: sheetData.Movimientos.F2 });
+    if (typeof ordenarFilasRangoConAvance === 'function') ordenarFilasRangoConAvance(rango, niveles, true, listo);
+    else { ordenarFilasRango(rango, niveles, true); listo(); }
+  }), U));
   await ocioso();
   let mayor = -Infinity; for (let i = 0; i < N; i++) { const v = i === 3 ? 1000000 : i === 6 ? 5 : ws['D' + (i + 2)].v; if (v > mayor) mayor = v; }
   ver('después de ordenar, la primera fila tiene el monto mayor', Math.abs(num(ord.d2) - mayor) < 0.005, ord);
@@ -164,7 +167,8 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   await revisar('después de ordenar', esperado);
   await page.evaluate(() => { activeSheet = 'Movimientos'; buildTable(); }); await ocioso();
   // Deshacer el orden: cada fila vuelve a su lugar, con su fórmula y su monto
-  await medir('deshacer el orden', async () => { await page.evaluate(() => { undo(); }); await ocioso(); });
+  // (un orden enorme se deshace por partes: se espera a que termine)
+  await medir('deshacer el orden', async () => { await page.evaluate(() => { undo(); }); await page.waitForFunction(() => typeof ogOcupado === 'undefined' || !ogOcupado, null, { timeout: 120000, polling: 100 }); await ocioso(); });
   const des = await page.evaluate((filas) => filas.map(r => [sheetData.Movimientos['C' + r], String(sheetData.Movimientos['D' + r]), sheetData.Movimientos['F' + r]]), [2, 9, 777, N + 1]);
   const desOk = [2, 9, 777, N + 1].every((r, i) => des[i][0] === 'Movimiento ' + r && des[i][2] === '=D' + r + '+E' + r && Math.abs(+des[i][1] - (r === 5 ? 1000000 : r === 8 ? 5 : ws['D' + r].v)) < 1e-9);
   ver('deshacer el orden devuelve cada fila a su lugar', desOk, des);
