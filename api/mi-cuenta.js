@@ -10,6 +10,7 @@
  *   POST { accion: 'invitacion', idToken }         → su código para invitar colegas y cuántos van
  *   POST { accion: 'usarInvitacion', idToken, codigo } → anota quién invitó a esta cuenta nueva
  *   POST { accion: 'sinpe', idToken, plan, monto, comprobante, foto } → manda un comprobante de SINPE
+ *   Con app: 'legal', 'pagos' y 'cancelar' son los de WC Legal.
  *   Solo administrador (lo deciden las reglas de Firestore, ver api/_sinpe.js):
  *   POST { accion: 'sinpePendientes', idToken }    → comprobantes por revisar
  *   POST { accion: 'sinpeFoto', idToken, id }      → la foto de un comprobante
@@ -17,7 +18,7 @@
  *
  * Variables de Vercel que ya existen: FIREBASE_SERVICE_ACCOUNT y las de PayPal.
  */
-import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle } from './_paypal.js'
+import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle, CAMPOS_PRODUCTO } from './_paypal.js'
 import { verificarToken } from './_token-firebase.js'
 import { miInvitacion, usarInvitacion } from './_invitaciones.js'
 import { registrarSinpe, pagosSinpeDeCuenta, sinpePendientes, fotoSinpe, resolverSinpe } from './_sinpe.js'
@@ -77,20 +78,21 @@ async function pagosPaypal(id, desde, token) {
 }
 
 // Arma lo que se muestra en "Mis pagos"
-export async function resumenDeCuenta(uid) {
+export async function resumenDeCuenta(uid, app) {
+  const c = CAMPOS_PRODUCTO[app === 'legal' ? 'legal' : 'mx']
   const token = await tokenGoogle()
   const plan = (await leerDoc('planes/' + uid, token)) || {}
-  const siempre = !!(plan.pagadoHasta && new Date(plan.pagadoHasta).getFullYear() >= 2999)
+  const siempre = !!(plan[c.hasta] && new Date(plan[c.hasta]).getFullYear() >= 2999)
   const r = {
     siempre,
-    pagadoHasta: plan.pagadoHasta || null,
+    pagadoHasta: plan[c.hasta] || null,
     inicioPrueba: plan.inicioPrueba || null,
     tipoPlan: plan.tipoPlan || 'pro',
     mesesGratis: Number(plan.mesesGratis) || 0,
     suscripcion: null,
     pagos: [],
   }
-  const id = plan.paypalSuscripcion
+  const id = plan[c.sus]
   if (id && /^I-[A-Z0-9]+$/.test(id) && process.env.PAYPAL_CLIENT_ID) {
     try {
       const tp = await tokenPaypal()
@@ -121,15 +123,16 @@ export async function resumenDeCuenta(uid) {
   return r
 }
 
-export async function cancelarMiSuscripcion(uid, motivo) {
+export async function cancelarMiSuscripcion(uid, motivo, app) {
+  const c = CAMPOS_PRODUCTO[app === 'legal' ? 'legal' : 'mx']
   const token = await tokenGoogle()
   const plan = (await leerDoc('planes/' + uid, token)) || {}
-  const id = plan.paypalSuscripcion
+  const id = plan[c.sus]
   if (!id || !/^I-[A-Z0-9]+$/.test(id)) throw new Error('Esta cuenta no tiene una suscripción de PayPal.')
   const tp = await tokenPaypal()
   const s = await leerSuscripcion(id, tp)
   if (s.custom_id !== uid) throw new Error('Esa suscripción no es de esta cuenta.')
-  if (s.status === 'CANCELLED' || s.status === 'EXPIRED') return { yaEstaba: true, pagadoHasta: plan.pagadoHasta || null }
+  if (s.status === 'CANCELLED' || s.status === 'EXPIRED') return { yaEstaba: true, pagadoHasta: plan[c.hasta] || null }
   const nota = ('Cancelada por la persona desde la app' + (motivo ? ': ' + String(motivo).replace(/[\r\n]+/g, ' ') : '')).slice(0, 120)
   const r = await fetch(baseApiPaypal() + '/v1/billing/subscriptions/' + encodeURIComponent(id) + '/cancel', {
     method: 'POST',
@@ -137,8 +140,11 @@ export async function cancelarMiSuscripcion(uid, motivo) {
     body: JSON.stringify({ reason: nota }),
   })
   if (!r.ok && r.status !== 422) throw new Error('PayPal no dejó cancelar (' + r.status + '). Probá de nuevo en un rato.')
-  await cambiarCampos('planes/' + uid, { paypalEstado: 'CANCELLED', actualizado: new Date() }, token)
-  return { cancelada: true, pagadoHasta: plan.pagadoHasta || null }
+  // El plan de las dos apps está anotado en los dos lugares
+  const cambios = { actualizado: new Date() }
+  for (const q of Object.values(CAMPOS_PRODUCTO)) if (plan[q.sus] === id) cambios[q.estado] = 'CANCELLED'
+  await cambiarCampos('planes/' + uid, cambios, token)
+  return { cancelada: true, pagadoHasta: plan[c.hasta] || null }
 }
 
 export default async function handler(req, res) {
@@ -162,7 +168,7 @@ export default async function handler(req, res) {
   }
   try {
     if (body.accion === 'pagos') {
-      res.status(200).json(await resumenDeCuenta(quien.uid))
+      res.status(200).json(await resumenDeCuenta(quien.uid, body.app))
     } else if (body.accion === 'invitacion') {
       res.status(200).json(await miInvitacion(quien.uid))
     } else if (body.accion === 'usarInvitacion') {
@@ -176,7 +182,7 @@ export default async function handler(req, res) {
     } else if (body.accion === 'sinpeResolver') {
       res.status(200).json(await resolverSinpe(body.idToken, quien.uid, String(body.id || ''), body.aprobar === true, body.motivo))
     } else if (body.accion === 'cancelar') {
-      res.status(200).json(await cancelarMiSuscripcion(quien.uid, String(body.motivo || '').slice(0, 80)))
+      res.status(200).json(await cancelarMiSuscripcion(quien.uid, String(body.motivo || '').slice(0, 80), body.app))
     } else {
       res.status(400).json({ error: 'Acción desconocida' })
     }

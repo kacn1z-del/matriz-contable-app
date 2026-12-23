@@ -16,7 +16,7 @@
  * Además manda un correo al administrador (variable AVISO_PAGOS_CORREO) con
  * cada cliente nuevo, renovación cobrada, cancelación o cobro fallido.
  */
-import { tokenPaypal, baseApiPaypal, procesarSuscripcion, leerSuscripcion } from './_paypal.js'
+import { tokenPaypal, baseApiPaypal, procesarSuscripcion, leerSuscripcion, planesConfigurados, productosDe } from './_paypal.js'
 import { avisarPago, ciclosCobrados } from './_avisos-pagos.js'
 import { premiarSiInvitado, devolverSiTieneMesGratis } from './_invitaciones.js'
 
@@ -27,6 +27,9 @@ const COMO = { 'proximo-cobro': 'se le devuelve su próximo cobro', '30-dias': '
 async function invitaciones(evento, s, r) {
   try {
     if (!s || !s.custom_id) return []
+    // Las invitaciones y los meses gratis son de Matriz: un plan solo de WC Legal no los usa
+    const da = productosDe(planesConfigurados().find((p) => p.id === s.plan_id))
+    if (!da.includes('mx')) return []
     const tipo = evento.event_type
     const ciclos = ciclosCobrados(s)
     if ((tipo === 'BILLING.SUBSCRIPTION.ACTIVATED' || (tipo === 'PAYMENT.SALE.COMPLETED' && ciclos <= 1)) && r && r.activo) {
@@ -34,7 +37,7 @@ async function invitaciones(evento, s, r) {
       if (p) return [['Invitación', 'Lo invitó un colega: mes gratis para los dos (al invitado: ' + COMO[p.comoInvitado] + '; a quien invitó: ' + COMO[p.comoReferente] + ')']]
     } else if (tipo === 'PAYMENT.SALE.COMPLETED' && ciclos > 1) {
       const rec = evento.resource || {}
-      const d = await devolverSiTieneMesGratis(s.custom_id, rec.id, rec.amount && rec.amount.total)
+      const d = await devolverSiTieneMesGratis(s.custom_id, rec.id, rec.amount && rec.amount.total, da.length > 1 ? '21.00' : '')
       if (d && d.devuelto) return [['Mes gratis', 'Se le devolvió este cobro por invitar a un colega']]
       if (d && !d.devuelto) return [['Mes gratis', '⚠ PayPal no dejó devolver este cobro (' + d.error + '). El mes gratis sigue guardado y se devuelve el próximo cobro.']]
     }

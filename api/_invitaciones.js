@@ -175,7 +175,8 @@ export async function premiarSiInvitado(uidPagador) {
 }
 
 // Llega un cobro mensual de PayPal: si la cuenta tiene un mes gratis, se le devuelve ese cobro.
-export async function devolverSiTieneMesGratis(uid, idCobro, montoTexto) {
+// soloMonto: en el plan de las dos apps se devuelve la parte de Matriz, no todo el cobro.
+export async function devolverSiTieneMesGratis(uid, idCobro, montoTexto, soloMonto) {
   if (!uidValido(uid) || !/^[A-Z0-9]{8,30}$/.test(String(idCobro || ''))) return null
   const token = await tokenGoogle()
   const p = (await leer('planes/' + uid, token)) || {}
@@ -186,7 +187,7 @@ export async function devolverSiTieneMesGratis(uid, idCobro, montoTexto) {
   const r = await fetch(baseApiPaypal() + '/v1/payments/sale/' + encodeURIComponent(idCobro) + '/refund', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + (await tokenPaypal()), 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(soloMonto ? { amount: { total: soloMonto, currency: 'USD' } } : {}),
   })
   if (!r.ok) {
     await parchar('devoluciones/' + idCobro, { estado: 'fallo-' + r.status }, token).catch(() => {})

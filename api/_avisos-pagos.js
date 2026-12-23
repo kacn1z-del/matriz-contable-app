@@ -8,7 +8,7 @@
  *                       Si no está, no se manda nada.
  *   RESEND_API_KEY, RESEND_FROM  Las mismas que ya usan los otros correos de la app.
  */
-import { tokenGoogle, leerPlanGuardado, planesConfigurados } from './_paypal.js'
+import { tokenGoogle, leerPlanGuardado, planesConfigurados, productosDe } from './_paypal.js'
 
 const PROYECTO = 'matriz-contable-cr-app'
 const ZONA = 'America/Costa_Rica'
@@ -49,7 +49,7 @@ export function armarAviso(tipo, s, cuenta, recurso, extra) {
   const quien = (cuenta && cuenta.email) || sub.email_address || (s && s.custom_id) || 'Una cuenta'
   const nombre = [sub.name && sub.name.given_name, sub.name && sub.name.surname].filter(Boolean).join(' ')
   const proximo = fecha(s && s.billing_info && s.billing_info.next_billing_time)
-  const hasta = fecha(cuenta && cuenta.pagadoHasta)
+  const hasta = fecha(cuenta && (plan && !productosDe(plan).includes('mx') ? cuenta.legalHasta : cuenta.pagadoHasta))
   const nota = String((s && s.status_change_note) || '')
   let asunto, titulo, lineas
   if (tipo === 'BILLING.SUBSCRIPTION.ACTIVATED' || tipo === 'BILLING.SUBSCRIPTION.RE-ACTIVATED') {

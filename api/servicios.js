@@ -729,11 +729,28 @@ async function handler6(req, res) {
 import crypto3 from "crypto";
 var PROYECTO_FIREBASE = "matriz-contable-cr-app";
 var PLANES = [
-  { clave: "mensual", env: "PAYPAL_PLAN_ID", tipo: "pro", nombre: "Pro mensual", precio: "$21", periodo: "al mes", nota: "Todas las funciones Pro" },
-  { clave: "anual", env: "PAYPAL_PLAN_ID_ANUAL", tipo: "pro", nombre: "Pro anual", precio: "$210", periodo: "al a\xF1o", nota: "2 meses gratis" },
-  { clave: "contador", env: "PAYPAL_PLAN_ID_CONTADOR", tipo: "contador", nombre: "Contador mensual", precio: "$49", periodo: "al mes", nota: "Todo Pro + empresas sin l\xEDmite" },
-  { clave: "contadorAnual", env: "PAYPAL_PLAN_ID_CONTADOR_ANUAL", tipo: "contador", nombre: "Contador anual", precio: "$490", periodo: "al a\xF1o", nota: "Contador con 2 meses gratis" }
-];
+  { clave: 'mensual', env: 'PAYPAL_PLAN_ID', tipo: 'pro', nombre: 'Pro mensual', precio: '$21', periodo: 'al mes', nota: 'Todas las funciones Pro' },
+  { clave: 'anual', env: 'PAYPAL_PLAN_ID_ANUAL', tipo: 'pro', nombre: 'Pro anual', precio: '$210', periodo: 'al año', nota: '2 meses gratis' },
+  { clave: 'contador', env: 'PAYPAL_PLAN_ID_CONTADOR', tipo: 'contador', nombre: 'Contador mensual', precio: '$49', periodo: 'al mes', nota: 'Todo Pro + empresas sin límite' },
+  { clave: 'contadorAnual', env: 'PAYPAL_PLAN_ID_CONTADOR_ANUAL', tipo: 'contador', nombre: 'Contador anual', precio: '$490', periodo: 'al año', nota: 'Contador con 2 meses gratis' },
+  { clave: 'legal', env: 'PAYPAL_PLAN_ID_LEGAL', tipo: 'pro', da: ['legal'], nombre: 'WC Legal mensual', precio: '$21', periodo: 'al mes', nota: 'Todas las funciones Pro de WC Legal' },
+  { clave: 'legalAnual', env: 'PAYPAL_PLAN_ID_LEGAL_ANUAL', tipo: 'pro', da: ['legal'], nombre: 'WC Legal anual', precio: '$210', periodo: 'al año', nota: '2 meses gratis' },
+  { clave: 'ambas', env: 'PAYPAL_PLAN_ID_AMBAS', tipo: 'pro', da: ['mx', 'legal'], nombre: 'Matriz + WC Legal mensual', precio: '$35', periodo: 'al mes', nota: 'Las dos apps, con Pro' },
+  { clave: 'ambasAnual', env: 'PAYPAL_PLAN_ID_AMBAS_ANUAL', tipo: 'pro', da: ['mx', 'legal'], nombre: 'Matriz + WC Legal anual', precio: '$350', periodo: 'al año', nota: 'Las dos apps, con 2 meses gratis' },
+]
+// Qué productos da un plan. Los de siempre son de Matriz ('mx'); 'legal' es WC Legal.
+function productosDe(plan) {
+  return (plan && plan.da) || ['mx']
+}
+// Dónde se anota cada producto en planes/{uid}
+const CAMPOS_PRODUCTO = {
+  mx: { hasta: 'pagadoHasta', sus: 'paypalSuscripcion', estado: 'paypalEstado' },
+  legal: { hasta: 'legalHasta', sus: 'legalSuscripcion', estado: 'legalEstado' },
+}
+// Los planes que ofrece cada página: Matriz sigue viendo solo los suyos
+function planesDeApp(app) {
+  return planesConfigurados().filter((p) => (app === 'legal' ? productosDe(p).includes('legal') : !productosDe(p).includes('legal')))
+}
 function planesConfigurados() {
   return PLANES.filter((p) => process.env[p.env]).map((p) => Object.assign({ id: process.env[p.env] }, p));
 }
@@ -816,29 +833,37 @@ async function tokenGoogle2() {
   tokenGoogleCache2 = { token: d.access_token, vence: Date.now() + 50 * 6e4 };
   return d.access_token;
 }
-async function activarPlanPro(uid, hasta, datosSuscripcion, tipoPlan) {
-  if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ""))) throw new Error("La suscripci\xF3n no trae una cuenta v\xE1lida");
-  const token = await tokenGoogle2();
-  const url = "https://firestore.googleapis.com/v1/projects/" + PROYECTO_FIREBASE + "/databases/(default)/documents/planes/" + uid;
-  const actual = await fetch(url, { headers: { Authorization: "Bearer " + token } }).then((r2) => r2.ok ? r2.json() : null);
-  const anterior = actual && actual.fields && actual.fields.pagadoHasta && actual.fields.pagadoHasta.timestampValue;
-  if (anterior && new Date(anterior) > hasta) hasta = new Date(anterior);
+async function activarPlanPro(uid, hasta, datosSuscripcion, tipoPlan, productos, ocupados) {
+  if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ''))) throw new Error('La suscripción no trae una cuenta válida')
+  const da = productos || ['mx']
+  const token = await tokenGoogle2()
+  const url = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO_FIREBASE + '/databases/(default)/documents/planes/' + uid
+  const actual = await fetch(url, { headers: { Authorization: 'Bearer ' + token } }).then((r) => (r.ok ? r.json() : null))
   const campos = {
-    pagadoHasta: { timestampValue: hasta.toISOString() },
-    paypalSuscripcion: { stringValue: datosSuscripcion.id || "" },
-    paypalEstado: { stringValue: datosSuscripcion.status || "" },
-    tipoPlan: { stringValue: tipoPlan || "pro" },
-    actualizadoPor: { stringValue: "paypal" },
-    actualizado: { timestampValue: (/* @__PURE__ */ new Date()).toISOString() }
-  };
-  const mascara = Object.keys(campos).map((k) => "updateMask.fieldPaths=" + k).join("&");
-  const r = await fetch(url + "?" + mascara, {
-    method: "PATCH",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: campos })
-  });
-  if (!r.ok) throw new Error("No se pudo guardar el plan en Firebase (" + r.status + ")");
-  return hasta;
+    actualizadoPor: { stringValue: 'paypal' },
+    actualizado: { timestampValue: new Date().toISOString() },
+  }
+  let final = null
+  for (const q of da) {
+    const c = CAMPOS_PRODUCTO[q]
+    const anterior = actual && actual.fields && actual.fields[c.hasta] && actual.fields[c.hasta].timestampValue
+    const h = anterior && new Date(anterior) > hasta ? new Date(anterior) : hasta
+    campos[c.hasta] = { timestampValue: h.toISOString() }
+    if (!final) final = h
+    // Si otra suscripción vigente ya lleva este producto, no se le quita el lugar
+    if (ocupados && ocupados.includes(q)) continue
+    campos[c.sus] = { stringValue: datosSuscripcion.id || '' }
+    campos[c.estado] = { stringValue: datosSuscripcion.status || '' }
+    if (q === 'mx') campos.tipoPlan = { stringValue: tipoPlan || 'pro' }
+  }
+  const mascara = Object.keys(campos).map((k) => 'updateMask.fieldPaths=' + k).join('&')
+  const r = await fetch(url + '?' + mascara, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: campos }),
+  })
+  if (!r.ok) throw new Error('No se pudo guardar el plan en Firebase (' + r.status + ')')
+  return final
 }
 // Cancela una suscripción en PayPal (si ya estaba cancelada, PayPal responde 422 y no pasa nada)
 async function cancelarSuscripcion(id, token, motivo) {
@@ -861,6 +886,8 @@ async function leerPlanGuardado(uid) {
   return {
     pagadoHasta: (f.pagadoHasta && f.pagadoHasta.timestampValue) || null,
     paypalSuscripcion: (f.paypalSuscripcion && f.paypalSuscripcion.stringValue) || '',
+    legalHasta: (f.legalHasta && f.legalHasta.timestampValue) || null,
+    legalSuscripcion: (f.legalSuscripcion && f.legalSuscripcion.stringValue) || '',
     email: (f.email && f.email.stringValue) || '',
   }
 }
@@ -873,37 +900,64 @@ function momentoDe(s) {
 // Una cuenta solo puede tener una suscripción. Si aparece otra (pagó dos veces, o cambió de plan),
 // se queda la más nueva y la otra se cancela en PayPal para que no le cobren doble.
 // Una suspendida (PayPal no pudo cobrarla) siempre se cancela frente a una activa.
-async function resolverRepetida(s, token) {
+async function resolverRepetida(s, token, plan) {
   const guardado = await leerPlanGuardado(s.custom_id)
-  const otraId = guardado && guardado.paypalSuscripcion
-  if (!otraId || otraId === s.id) return null
-  let otra = null
-  try {
-    otra = await leerSuscripcion(otraId, token)
-  } catch (e) {
-    return null
+  if (!guardado) return null
+  const da = productosDe(plan)
+  const canceladas = []
+  const ocupados = []
+  const vistas = {}
+  for (const q of da) {
+    const otraId = guardado[CAMPOS_PRODUCTO[q].sus]
+    if (!otraId || otraId === s.id) continue
+    if (vistas[otraId]) {
+      if (vistas[otraId] === 'queda') ocupados.push(q)
+      continue
+    }
+    vistas[otraId] = 'nada'
+    let otra = null
+    try {
+      otra = await leerSuscripcion(otraId, token)
+    } catch (e) {
+      continue
+    }
+    if (!otra || otra.custom_id !== s.custom_id) continue
+    const suspendida = otra.status === 'SUSPENDED'
+    const vigente = ESTADOS_VIGENTES.indexOf(otra.status) !== -1
+    if (!suspendida && !vigente) continue
+    const planOtra = planesConfigurados().find((p) => p.id === otra.plan_id)
+    const daOtra = planOtra ? productosDe(planOtra) : [q]
+    const iguales = daOtra.length === da.length && da.every((x) => daOtra.includes(x))
+    const laCubre = daOtra.every((x) => da.includes(x)) && !(planOtra && planOtra.tipo === 'contador')
+    if (iguales || laCubre) {
+      if (suspendida || momentoDe(s) >= momentoDe(otra)) {
+        await cancelarSuscripcion(otra.id, token, 'Reemplazada por una suscripción nueva de la misma cuenta')
+        canceladas.push(otra.id)
+        continue
+      }
+      if (iguales) {
+        await cancelarSuscripcion(s.id, token, 'Repetida: la cuenta ya tiene una suscripción más nueva')
+        return { cancelarEsta: true, vigente: otra.id }
+      }
+    }
+    if (vigente) {
+      vistas[otraId] = 'queda'
+      ocupados.push(q)
+    }
   }
-  if (!otra || otra.custom_id !== s.custom_id) return null
-  if (otra.status === 'SUSPENDED' || (ESTADOS_VIGENTES.indexOf(otra.status) !== -1 && momentoDe(s) >= momentoDe(otra))) {
-    await cancelarSuscripcion(otra.id, token, 'Reemplazada por una suscripción nueva de la misma cuenta')
-    return { cancelada: otra.id }
-  }
-  if (ESTADOS_VIGENTES.indexOf(otra.status) !== -1) {
-    await cancelarSuscripcion(s.id, token, 'Repetida: la cuenta ya tiene una suscripción más nueva')
-    return { cancelarEsta: true, vigente: otra.id }
-  }
-  return null
+  return canceladas.length || ocupados.length ? { cancelada: canceladas[0] || null, canceladas, ocupados } : null
 }
 
 // Lo que necesita la página de pago antes de mostrar los botones: ¿esta cuenta ya paga?
-async function estadoDeCuenta(uid) {
+async function estadoDeCuenta(uid, app) {
   if (!/^[A-Za-z0-9]{10,64}$/.test(String(uid || ''))) throw new Error('Cuenta inválida')
+  const c = CAMPOS_PRODUCTO[app === 'legal' ? 'legal' : 'mx']
   const g = await leerPlanGuardado(uid)
-  if (g && g.pagadoHasta && new Date(g.pagadoHasta).getFullYear() >= 2999) return { activa: false, siempre: true }
-  if (!g || !g.paypalSuscripcion) return { activa: false }
+  if (g && g[c.hasta] && new Date(g[c.hasta]).getFullYear() >= 2999) return { activa: false, siempre: true }
+  if (!g || !g[c.sus]) return { activa: false }
   let s = null
   try {
-    s = await leerSuscripcion(g.paypalSuscripcion)
+    s = await leerSuscripcion(g[c.sus])
   } catch (e) {
     return { activa: false }
   }
@@ -916,17 +970,17 @@ async function estadoDeCuenta(uid) {
 }
 
 async function procesarSuscripcion(id) {
-  const token = await tokenPaypal();
-  const s = await leerSuscripcion(id, token);
-  const plan = planesConfigurados().find((p) => p.id === s.plan_id);
-  if (!plan) throw new Error("Esa suscripci\xF3n no es de un plan de Matriz Contable");
-  if (s.status !== "ACTIVE") return { activo: false, estado: s.status };
-  const hasta = pagadoHastaDeSuscripcion(s);
-  if (!hasta) return { activo: false, estado: "SIN_FECHA" };
-  const repetida = await resolverRepetida(s, token);
-  if (repetida && repetida.cancelarEsta) return { activo: false, estado: "REPETIDA_CANCELADA", vigente: repetida.vigente };
-  const final = await activarPlanPro(s.custom_id, hasta, s, plan.tipo);
-  return { activo: true, hasta: final.toISOString(), uid: s.custom_id, plan: plan.clave, tipo: plan.tipo, canceladaAnterior: repetida && repetida.cancelada || null };
+  const token = await tokenPaypal()
+  const s = await leerSuscripcion(id, token)
+  const plan = planesConfigurados().find((p) => p.id === s.plan_id)
+  if (!plan) throw new Error('Esa suscripción no es de un plan de Matriz Contable')
+  if (s.status !== 'ACTIVE') return { activo: false, estado: s.status }
+  const hasta = pagadoHastaDeSuscripcion(s)
+  if (!hasta) return { activo: false, estado: 'SIN_FECHA' }
+  const repetida = await resolverRepetida(s, token, plan)
+  if (repetida && repetida.cancelarEsta) return { activo: false, estado: 'REPETIDA_CANCELADA', vigente: repetida.vigente }
+  const final = await activarPlanPro(s.custom_id, hasta, s, plan.tipo, productosDe(plan), repetida && repetida.ocupados)
+  return { activo: true, hasta: final.toISOString(), uid: s.custom_id, plan: plan.clave, tipo: plan.tipo, canceladaAnterior: (repetida && repetida.cancelada) || null }
 }
 
 // api/paypal-config.js
@@ -940,7 +994,7 @@ function handler7(req, res) {
   res.status(200).json({
     clientId: process.env.PAYPAL_CLIENT_ID || "",
     planId: process.env.PAYPAL_PLAN_ID || "",
-    planes: planesConfigurados().map((p) => ({ clave: p.clave, id: p.id, tipo: p.tipo, nombre: p.nombre, precio: p.precio, periodo: p.periodo, nota: p.nota })),
+    planes: planesDeApp(String(req.query && req.query.app || "")).map((p) => ({ clave: p.clave, id: p.id, tipo: p.tipo, nombre: p.nombre, precio: p.precio, periodo: p.periodo, nota: p.nota })),
     entorno: process.env.PAYPAL_ENTORNO === "sandbox" ? "sandbox" : "live"
   });
 }
@@ -979,7 +1033,7 @@ async function handlerEstado(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
     const uid = String(req.query && req.query.uid || "");
-    res.status(200).json(await estadoDeCuenta(uid));
+    res.status(200).json(await estadoDeCuenta(uid, String(req.query && req.query.app || "")));
   } catch (err) {
     res.status(400).json({ error: String(err && err.message || err) });
   }

@@ -12,6 +12,16 @@ La app y la página de pago ya los manejan. Cada plan **aparece solo cuando su I
 | Pro anual | $210 | Cada 12 meses (1 año) | `PAYPAL_PLAN_ID_ANUAL` |
 | Contador mensual | $49 | Cada mes | `PAYPAL_PLAN_ID_CONTADOR` |
 | Contador anual | $490 | Cada 12 meses (1 año) | `PAYPAL_PLAN_ID_CONTADOR_ANUAL` |
+| WC Legal mensual | $21 | Cada mes | `PAYPAL_PLAN_ID_LEGAL` |
+| WC Legal anual | $210 | Cada 12 meses (1 año) | `PAYPAL_PLAN_ID_LEGAL_ANUAL` |
+| Matriz + WC Legal mensual | $35 | Cada mes | `PAYPAL_PLAN_ID_AMBAS` |
+| Matriz + WC Legal anual | $350 | Cada 12 meses (1 año) | `PAYPAL_PLAN_ID_AMBAS_ANUAL` |
+
+Los de WC Legal **no salen en Matriz**: los ofrece WC Legal. Se revisan en `https://matriz-contable-app.vercel.app/api/paypal-config?app=legal`.
+
+- Comprar WC Legal nunca cancela lo que la persona paga en Matriz.
+- El plan de las dos reemplaza solo a Matriz Pro y a WC Legal sueltos. No reemplaza al Contador.
+- En `planes/{uid}`, Matriz usa `pagadoHasta` y WC Legal usa `legalHasta`.
 
 ### En PayPal (igual que hiciste con el mensual)
 

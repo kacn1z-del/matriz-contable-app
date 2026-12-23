@@ -4,6 +4,8 @@
  *
  * GET /api/paypal-estado?uid=XXXX → { activa, siempre?, suspendida?, plan, nombre, proximoCobro }
  *
+ * Con &app=legal responde por WC Legal.
+ *
  * No devuelve el correo ni datos de pago: solo si hay una suscripción vigente y de qué plan.
  */
 import { ponerCors, estadoDeCuenta } from './_paypal.js'
@@ -17,7 +19,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   try {
     const uid = String((req.query && req.query.uid) || '')
-    res.status(200).json(await estadoDeCuenta(uid))
+    res.status(200).json(await estadoDeCuenta(uid, String((req.query && req.query.app) || '')))
   } catch (err) {
     res.status(400).json({ error: String((err && err.message) || err) })
   }

@@ -14,7 +14,7 @@
  * cuenta con la sesión de quien llama, y las reglas de Firestore solo dejan
  * hacer eso a los administradores (esAdminPlanes en firestore.rules).
  */
-import { tokenGoogle } from './_paypal.js'
+import { tokenGoogle, CAMPOS_PRODUCTO } from './_paypal.js'
 import { premiarSiInvitado } from './_invitaciones.js'
 
 const PROYECTO = 'matriz-contable-cr-app'
@@ -25,6 +25,10 @@ export const SINPE_PLANES = {
   anio: { nombre: 'Pro · 12 meses', meses: 12, tipo: 'pro', precio: '$210' },
   contadorMes: { nombre: 'Contador · 1 mes', meses: 1, tipo: 'contador', precio: '$49' },
   contadorAnio: { nombre: 'Contador · 12 meses', meses: 12, tipo: 'contador', precio: '$490' },
+  legalMes: { nombre: 'WC Legal · 1 mes', meses: 1, tipo: 'pro', da: ['legal'], precio: '$21' },
+  legalAnio: { nombre: 'WC Legal · 12 meses', meses: 12, tipo: 'pro', da: ['legal'], precio: '$210' },
+  ambasMes: { nombre: 'Matriz + WC Legal · 1 mes', meses: 1, tipo: 'pro', da: ['mx', 'legal'], precio: '$35' },
+  ambasAnio: { nombre: 'Matriz + WC Legal · 12 meses', meses: 12, tipo: 'pro', da: ['mx', 'legal'], precio: '$350' },
 }
 const MAX_FOTO = 900 * 1024 // caracteres del data URL (la app la achica antes)
 const MAX_PENDIENTES = 3
@@ -200,24 +204,37 @@ export async function resolverSinpe(idToken, quienUid, id, aprobar, motivo) {
   }
   // Suma los meses desde hoy o desde donde termine lo que ya tiene
   const actual = await fetch(BASE_FS + '/planes/' + p.uid, { headers: { Authorization: 'Bearer ' + token } }).then((r) => (r.ok ? r.json() : null))
-  const antes = actual && actual.fields && actual.fields.pagadoHasta ? Date.parse(actual.fields.pagadoHasta.timestampValue) : NaN
-  if (!isNaN(antes) && new Date(antes).getUTCFullYear() >= 2999) {
+  const da = plan.da || ['mx']
+  const viejo = (actual && actual.fields) || {}
+  const cambios = { actualizadoPor: 'sinpe', actualizado: new Date() }
+  let hasta = null
+  for (const q of da) {
+    const c = CAMPOS_PRODUCTO[q].hasta
+    const antes = viejo[c] ? Date.parse(viejo[c].timestampValue) : NaN
+    if (!isNaN(antes) && new Date(antes).getUTCFullYear() >= 2999) continue // ya lo tiene para siempre
+    const h = new Date(Math.max(Date.now(), isNaN(antes) ? 0 : antes))
+    h.setUTCMonth(h.getUTCMonth() + plan.meses)
+    cambios[c] = h
+    if (!hasta || h < hasta) hasta = h
+    // Pagar "las dos" no le baja el plan a quien tiene Contador vigente
+    if (q === 'mx' && !(da.length > 1 && !isNaN(antes) && antes > Date.now() && viejo.tipoPlan && viejo.tipoPlan.stringValue === 'contador')) cambios.tipoPlan = plan.tipo
+  }
+  if (!hasta) {
     await parchar('pagosSinpe/' + id, { estado: 'aprobado', resuelto: new Date(), motivo: 'La cuenta ya tenía Pro para siempre' }, token)
     return { aprobado: true, siempre: true }
   }
-  const hasta = new Date(Math.max(Date.now(), isNaN(antes) ? 0 : antes))
-  hasta.setUTCMonth(hasta.getUTCMonth() + plan.meses)
-  await parchar('planes/' + p.uid, { pagadoHasta: hasta, tipoPlan: plan.tipo, actualizadoPor: 'sinpe', actualizado: new Date() }, token)
+  await parchar('planes/' + p.uid, cambios, token)
   await parchar('pagosSinpe/' + id, { estado: 'aprobado', resuelto: new Date(), hasta }, token)
   let premio = null
   try {
-    premio = await premiarSiInvitado(p.uid)
+    premio = da.includes('mx') ? await premiarSiInvitado(p.uid) : null
   } catch (e) {
     premio = null
   }
   const fecha = hasta.toLocaleDateString('es-CR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Costa_Rica' })
+  const enlace = da.includes('mx') ? URL_APP : 'https://kacn1z-del.github.io/wc-editorpro/'
   await mandarCorreo([p.email], '⭐ Tu pago por SINPE está aprobado',
-    '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937"><h2 style="color:#14532d;font-size:19px">¡Gracias! Tu Pro está activo</h2><p>Aprobamos tu comprobante <b>' + esc(p.comprobante) + '</b> (' + esc(plan.nombre) + ').</p><p>Tenés Pro hasta el <b>' + esc(fecha) + '</b>.</p><p><a href="' + URL_APP + '">Abrir Matriz Contable</a></p></div>',
-    '¡Gracias! Aprobamos tu comprobante ' + p.comprobante + ' (' + plan.nombre + ').\n\nTenés Pro hasta el ' + fecha + '.\n\n' + URL_APP)
+    '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1f2937"><h2 style="color:#14532d;font-size:19px">¡Gracias! Tu Pro está activo</h2><p>Aprobamos tu comprobante <b>' + esc(p.comprobante) + '</b> (' + esc(plan.nombre) + ').</p><p>Tenés Pro hasta el <b>' + esc(fecha) + '</b>.</p><p><a href="' + enlace + '">Abrir Matriz Contable</a></p></div>',
+    '¡Gracias! Aprobamos tu comprobante ' + p.comprobante + ' (' + plan.nombre + ').\n\nTenés Pro hasta el ' + fecha + '.\n\n' + enlace)
   return { aprobado: true, hasta: hasta.toISOString(), premio: !!premio }
 }
