@@ -203,15 +203,23 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   }
 
   // ── 10) Volver a abrir la app (lo guardado en el dispositivo) ──
+  // Al cerrar o recargar la pestaña la app revisa si hay cambios sin guardar (antes: ~30 s y 1,4 GB con un millón de filas)
+  await medir('revisar si hay cambios sin guardar', async () => { await page.evaluate(() => { try { lbHayCambios(); } catch (e) {} }); });
   await page.evaluate(() => autoSave());
   await page.waitForTimeout(1500);
+  // Lo de las hojas grandes se guarda en IndexedDB al rato: se espera a que termine
+  await page.waitForFunction(() => typeof x36Guardando === 'undefined' || (!x36Guardando && !x36Prog), null, { timeout: 300000, polling: 200 });
+  const fmtAntes = await page.evaluate(() => JSON.stringify(((sheetFormats || {}).Movimientos || {}).A2 || null));
   await medir('volver a abrir la app', async () => {
     await page.reload({ timeout: 300000 }); // (con un millón de filas tarda más de 30 s en cargar)
     await page.waitForFunction(() => typeof buildTable === 'function' && document.getElementById('cell_A1') && typeof sheets !== 'undefined' && sheets.indexOf('Movimientos') >= 0, null, { timeout: 300000 });
+    await page.waitForFunction(() => typeof x36Cargando === 'undefined' || !Object.keys(x36Cargando).length, null, { timeout: 300000, polling: 200 });
     await ocioso();
   });
   await page.evaluate(() => { document.querySelectorAll('[role=dialog].show').forEach(x => x.classList.remove('show')); });
   await revisar('al volver a abrir', esperado);
+  ver('al volver a abrir, las fechas conservan su formato', await page.evaluate(() => JSON.stringify(((sheetFormats || {}).Movimientos || {}).A2 || null)), fmtAntes);
+  ver('al volver a abrir sigue en la hoja Movimientos', await page.evaluate(() => activeSheet), 'Movimientos');
 
   ver('errores de la página', errores.length === 0, errores.slice(0, 5));
   fs.writeFileSync(path.join(DIR, 'tiempos.json'), JSON.stringify(tiempos, null, 1));
