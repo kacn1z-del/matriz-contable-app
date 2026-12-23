@@ -119353,6 +119353,193 @@ habilitarGestos();
 9800000000000|Servicios domésticos|a|281
 9900000000000|Servicios prestados por organizaciones y órganos extraterritoriales|a|293
 </script>
+<script>
+// ══════════════════════════════════════════════
+// MATRIZ CONTABLE + WC LEGAL: trabajan juntas
+// ══════════════════════════════════════════════
+// Las dos páginas están en la misma dirección web, así que se ven los archivos dentro del
+// mismo aparato, sin servidor. La base "kcn_office" es el puente:
+// · "valores": lo que MUESTRA cada hoja (resultados, no fórmulas) la última vez que se guardó
+//   el libro. WC Legal lo usa para poner tablas en un documento y para combinar cartas.
+// · "envios": lo que una le manda a la otra en ese momento (una tabla elegida).
+// En la app del teléfono (WebView) el almacenamiento es otro, y ahí esto no aparece.
+var KCN_WC_URL = '../../wc-editorpro/', kcnDbProm = null;
+function kcnHay() {
+  return !window.ReactNativeWebView && !!window.indexedDB && /^(kacn1z-del\.github\.io|localhost)$/.test(location.hostname);
+}
+function kcnDb() {
+  if (kcnDbProm) return kcnDbProm;
+  kcnDbProm = new Promise(function (ok, no) {
+    var r = indexedDB.open('kcn_office', 1);
+    r.onupgradeneeded = function () {
+      ['valores', 'envios'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); });
+    };
+    r.onsuccess = function () { ok(r.result); };
+    r.onerror = function () { kcnDbProm = null; no(r.error); };
+  });
+  return kcnDbProm;
+}
+function kcnTx(tienda, modo, fn) {
+  return kcnDb().then(function (db) {
+    return new Promise(function (ok, no) {
+      var tx = db.transaction([tienda], modo), p = fn(tx.objectStore(tienda));
+      tx.oncomplete = function () { ok(p ? p.result : undefined); };
+      tx.onerror = tx.onabort = function () { no(tx.error); };
+    });
+  });
+}
+// Texto que muestra una celda (₡1 500, 60 %, una fecha…), de cualquier hoja
+function kcnTexto(hoja, id) {
+  var fmt = (sheetFormats[hoja] || {})[id] || {}, val = computeValueEnHoja(hoja, id);
+  try {
+    if (fmt.numFormat && fmt.numFormat.type === 'custom') return String(aplicarFormatoPersonalizado(val, fmt.numFormat.codigo).texto);
+    if (fmt.numFormat) return String(applyNumberFormat(val, fmt.numFormat));
+    if (fmt.currency && val !== '' && !isNaN(parseFloat(limpiaNum(val)))) return '₡' + parseFloat(limpiaNum(val)).toLocaleString('es-CR', { minimumFractionDigits: 2 });
+    if (fmt.percent && val !== '' && !isNaN(parseFloat(val))) return (parseFloat(val) * 100).toFixed(1) + '%';
+  } catch (e) {}
+  return val === undefined || val === null ? '' : String(val);
+}
+// Una celda para WC Legal: texto, o [texto, negrita, alineación, color de fondo] si tiene formato
+function kcnCelda(hoja, id) {
+  var t = kcnTexto(hoja, id).slice(0, 2000), f = (sheetFormats[hoja] || {})[id] || {}, a = /^(center|right)$/.test(f.align) ? f.align : '', bg = /^#[0-9a-f]{6}$/i.test(f.bgColor || '') ? f.bgColor.slice(1).toLowerCase() : '';
+  return f.bold || a || bg ? [t, f.bold ? 1 : 0, a, bg] : t;
+}
+function kcnRango(hoja, b) {
+  var ocF = {}, ocC = {}, filas = [];
+  (sheetHiddenRows[hoja] || []).forEach(function (r) { ocF[r] = 1; });
+  (sheetHiddenCols[hoja] || []).forEach(function (c) { ocC[c] = 1; });
+  for (var r = b.minR; r <= b.maxR; r++) {
+    if (ocF[r]) continue;
+    var fila = [];
+    for (var c = b.minC; c <= b.maxC; c++) if (!ocC[c]) fila.push(kcnCelda(hoja, cellId(r, c)));
+    filas.push(fila);
+  }
+  return filas;
+}
+function kcnUsado(hoja) {
+  var R = -1, C = -1, d = sheetData[hoja] || {};
+  Object.keys(d).forEach(function (id) {
+    if (d[id] === '' || d[id] === null || d[id] === undefined) return;
+    var m = /^([A-Z]+)(\d+)$/.exec(id); if (!m) return;
+    R = Math.max(R, parseInt(m[2], 10) - 1); C = Math.max(C, colIndex(m[1]));
+  });
+  return { R: R, C: C };
+}
+var KCN_FILAS = 1000, KCN_COLS = 30, KCN_CELDAS = 12000;
+function kcnValoresLibro(id, nombre) {
+  var quedan = KCN_CELDAS;
+  return { id: id, nombre: nombre, fecha: Date.now(), hojas: sheets.map(function (h) {
+    var u = kcnUsado(h), nc = Math.min(u.C + 1, KCN_COLS), nf = nc ? Math.min(u.R + 1, KCN_FILAS, Math.floor(quedan / nc)) : 0;
+    quedan -= nf * nc;
+    var filas = [];
+    // aquí van todas las filas y columnas, también las ocultas, para que A1 siga siendo A1
+    for (var r = 0; r < nf; r++) { var fila = []; for (var c = 0; c < nc; c++) fila.push(kcnCelda(h, cellId(r, c))); filas.push(fila); }
+    return { n: h, f: filas, corto: nf < u.R + 1 || nc < u.C + 1 };
+  }) };
+}
+function kcnPublicarValores(id, nombre) {
+  if (!kcnHay()) return Promise.resolve();
+  // (lbGuardarDispositivo siempre guarda la hoja que está abierta, así que los valores se leen de ahí)
+  try { var v = kcnValoresLibro(id, nombre); return kcnTx('valores', 'readwrite', function (st) { return st.put(v); }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+}
+(function () {
+  var guardar = lbGuardarDispositivo, borrar = lbBorrarDispositivo;
+  lbGuardarDispositivo = function (id, nombre) {
+    return guardar.apply(this, arguments).then(function (info) { kcnPublicarValores(id, nombre); return info; });
+  };
+  lbBorrarDispositivo = function (id) {
+    if (kcnHay()) kcnTx('valores', 'readwrite', function (st) { return st.delete(id); }).catch(function () {});
+    return borrar.apply(this, arguments);
+  };
+})();
+function kcnAbrirWC(destino) {
+  var ir = function () { location.href = KCN_WC_URL + (destino || ''); };
+  if (typeof lbHayCambios === 'function' && lbHayCambios()) lbGuardar().then(function (ok) { if (ok) ir(); });
+  else ir();
+}
+// "Pasar a WC Legal": manda las celdas elegidas (o toda la hoja) como tabla para un documento
+function kcnPasarTabla() {
+  var b = currentRangeBounds(), h = activeSheet;
+  if (!b || !b.isMulti) { var u = kcnUsado(h); if (u.R < 0) { aviso('Esta hoja está vacía.'); return; } b = { minR: 0, minC: 0, maxR: u.R, maxC: u.C }; }
+  var nf = b.maxR - b.minR + 1, nc = b.maxC - b.minC + 1;
+  if (nc > 20 || nf > 500) { aviso('Para un documento, elegí como máximo 20 columnas y 500 filas. Ahora hay ' + nc + ' columnas y ' + nf + ' filas.'); return; }
+  var pasar = function () {
+    var enDisp = libroAbierto && libroAbierto.tipo === 'dispositivo' && libroAbierto.id;
+    var env = { id: 'a-wc', fecha: Date.now(), libro: enDisp ? libroAbierto.id : '', nombre: lbNombreVisible(), hoja: h, rango: cellId(b.minR, b.minC) + ':' + cellId(b.maxR, b.maxC), filas: kcnRango(h, b) };
+    kcnTx('envios', 'readwrite', function (st) { return st.put(env); }).then(function () { location.href = KCN_WC_URL + '#matriz'; })
+      .catch(function () { aviso('No se pudo pasar la tabla: este navegador no deja compartir datos entre las dos páginas.'); });
+  };
+  if (libroAbierto && libroAbierto.tipo !== 'nube' && lbHayCambios()) lbGuardar().then(function (ok) { if (ok) pasar(); });
+  else pasar();
+}
+// Una tabla que llega de un documento de WC Legal se abre como libro nuevo
+function kcnRecibir() {
+  return kcnTx('envios', 'readonly', function (st) { return st.get('a-mc'); }).then(function (e) {
+    if (!e || !Array.isArray(e.filas) || Date.now() - e.fecha > 600000) { aviso('No llegó ninguna tabla de WC Legal. Probá de nuevo desde el documento.'); return; }
+    kcnTx('envios', 'readwrite', function (st) { return st.delete('a-mc'); }).catch(function () {});
+    lbCerrar(function () {
+      var datos = {}, formatos = {};
+      e.filas.slice(0, 2000).forEach(function (f, r) {
+        (Array.isArray(f) ? f : []).slice(0, 50).forEach(function (x, c) {
+          var t = String(Array.isArray(x) ? x[0] : x === null || x === undefined ? '' : x).slice(0, 2000), id = cellId(r, c), n = kcnNumero(t), fm = {};
+          if (t === '') return;
+          // Un texto que empieza con = no se vuelve fórmula
+          datos[id] = n ? n.valor : /^[=+@]/.test(t) ? "'" + t : t;
+          if (n && n.moneda) fm.currency = n.moneda === '₡';
+          if (Array.isArray(x) && x[1]) fm.bold = true;
+          if (Object.keys(fm).length) formatos[id] = fm;
+        });
+      });
+      lbCargarEstado({ sheets: ['Hoja1'], sheetData: { Hoja1: datos }, sheetFormats: { Hoja1: formatos } });
+      lbFijar(lbLibroNuevo(String(e.nombre || 'De WC Legal').slice(0, 60), ''));
+      ehCerrar();
+      lbEstado('📄 Tabla traída de WC Legal. Guardala con 💾');
+    });
+  }).catch(function () { aviso('No se pudo leer la tabla de WC Legal.'); });
+}
+// "₡1.234,50" o "1 234,50" → número; los textos quedan como texto
+function kcnNumero(t) {
+  var m = /^\s*(-?)\s*([₡$€]?)\s*(-?)(\d{1,3}(?:[.  \u00a0]\d{3})+|\d+)(?:,(\d{1,6}))?\s*$/.exec(t);
+  if (!m || /^0\d/.test(m[4]) || (!m[2] && /^\d{8,}$/.test(m[4]))) return null; // cédulas y teléfonos quedan como texto
+  return { valor: (m[1] || m[3] ? '-' : '') + m[4].replace(/\D/g, '') + (m[5] ? '.' + m[5] : ''), moneda: m[2] };
+}
+(function () {
+  if (!kcnHay()) return;
+  var panel = document.getElementById('tbMasPanel'), ref = document.getElementById('btnGuardarPlantilla');
+  [['btnPasarWC', '📄 Pasar a WC Legal', 'Poner las celdas elegidas como tabla en un documento de WC Legal', kcnPasarTabla], ['btnAbrirWC', '⚖️ Abrir WC Legal', 'El editor de documentos', function () { kcnAbrirWC(); }]].forEach(function (x) {
+    var b = document.createElement('button');
+    b.id = x[0]; b.textContent = x[1]; b.title = x[2]; b.addEventListener('click', x[3]);
+    if (panel) panel.insertBefore(b, ref && ref.parentNode === panel ? ref : null);
+  });
+  // En el inicio, un botón para pasar a los documentos
+  var dibujar = ehRender;
+  ehRender = function () {
+    dibujar.apply(this, arguments);
+    var ac = document.querySelector('#excelHomeBody .ehAcciones'); if (!ac || document.getElementById('ehWC')) return;
+    var b = document.createElement('button');
+    b.id = 'ehWC'; b.className = 'ehAccion'; b.style.gridColumn = '1 / -1'; b.style.minHeight = '58px';
+    b.innerHTML = '<span>⚖️</span>WC Legal · Documentos';
+    b.addEventListener('click', function () { kcnAbrirWC(); });
+    ac.appendChild(b);
+  };
+  // ?libro=… abre ese libro; ?recibe=1 trae la tabla que mandó WC Legal
+  var ml = /[?&]libro=(dev_[A-Za-z0-9_-]{4,40})/.exec(location.search), rc = /[?&]recibe=1/.test(location.search);
+  if (ml || rc) {
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        ehCerrar();
+        if (rc) { kcnRecibir(); return; }
+        lbLeerInfo(ml[1]).then(function (i) {
+          if (!i) { aviso('Ese libro ya no está en este dispositivo.'); return; }
+          lbAbrirDispositivo(i.id, i.nombre, function () { ehCerrar(); });
+        }).catch(function () {});
+      }, 700);
+    });
+  }
+})();
+Object.assign(I18N_EN, { '📄 Pasar a WC Legal': '📄 Send to WC Legal', '⚖️ Abrir WC Legal': '⚖️ Open WC Legal' });
+</script>
 <script type="text/plain" id="dictBorucaDatos">
 a|ca; (hacia) í, íj
 abajo|diashí, naníshca
