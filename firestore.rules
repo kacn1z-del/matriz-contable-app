@@ -234,6 +234,24 @@ service cloud.firestore {
       allow delete: if conSesion() && resource.data.uid == request.auth.uid;
     }
 
+    // ── WC Legal: copia en la nube ────────────────────────────────
+    // Cada persona lee y escribe solo lo suyo. Todo llega cifrado desde su
+    // aparato: aquí no hay nada que se pueda leer.
+    match /nubeLegal/{uid} {
+      allow read, write: if conSesion() && request.auth.uid == uid;
+      match /cosas/{id} {
+        allow read, delete: if conSesion() && request.auth.uid == uid;
+        allow create, update: if conSesion() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['g', 'n', 'z', 'b', 'act']);
+      }
+      match /trozos/{id} {
+        allow read, delete: if conSesion() && request.auth.uid == uid;
+        allow create, update: if conSesion() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['d'])
+          && request.resource.data.d is bytes && request.resource.data.d.size() <= 800000;
+      }
+    }
+
     // Todo lo demás queda cerrado para la app. El servidor (carpeta api/)
     // usa una cuenta de servicio y no pasa por estas reglas
     // (avisosVencimientos, y los cambios de plan que hace PayPal).
