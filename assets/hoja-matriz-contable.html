@@ -121328,8 +121328,14 @@ function kcnPublicarValores(id, nombre) {
 })();
 function kcnAbrirWC(destino) {
   var ir = function () { location.href = KCN_WC_URL + (destino || ''); };
-  if (typeof lbHayCambios === 'function' && lbHayCambios()) lbGuardar().then(function (ok) { if (ok) ir(); });
-  else ir();
+  if (typeof lbHayCambios !== 'function' || !lbHayCambios()) { ir(); return; }
+  // Con el libro ya guardado aquí, o con autoguardado, no hace falta preguntar
+  if (libroAbierto.tipo === 'dispositivo' || lbAutoActivo()) { lbGuardar().then(function (ok) { if (ok) ir(); }); return; }
+  abrirPanel('Ir a WC Legal', '<div class="mcrNota" style="font-size:15px;">«<b data-no-i18n>' + escHtml(lbNombreVisible()) + '</b>» todavía no está guardado. Si seguís sin guardarlo, sus cambios se pueden perder.</div>', [
+    { texto: 'Cancelar' },
+    { texto: 'Ir sin guardar', accion: ir },
+    { texto: '💾 Guardar e ir', ok: true, accion: function () { setTimeout(function () { lbGuardar().then(function (ok) { if (ok) ir(); }); }, 0); } }
+  ]);
 }
 // "Pasar a WC Legal": manda las celdas elegidas (o toda la hoja) como tabla para un documento
 function kcnPasarTabla() {
