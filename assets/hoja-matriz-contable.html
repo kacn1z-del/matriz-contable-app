@@ -50812,6 +50812,14 @@ function textoANumeroExcel(v) {
 // cambian los números de fila. La forma se confirma traduciéndola de verdad en dos filas más; si alguna
 // no da lo esperado, esa forma se traduce siempre fórmula por fórmula.
 var x37CalcularColumna = null, x37ValorGuardado = null;
+// Al exportar: resultados de las columnas de =SI(comparación; valor; valor) calculadas enteras (por hoja y
+// columna). Solo duran lo que dura la exportación.
+var x37Tx = null;
+function x37Guardado(rec, c, r) {
+  var h = x37Tx && rec ? x37Tx.get(rec) : null, a = h && h[c];
+  if (!a || r >= a.length) return null;
+  var v = a[r]; return v === undefined ? null : v;
+}
 // El número que deja en el archivo una fórmula ya calculada de su columna: el mismo que da el valor que
 // se ve en la celda (15 cifras y como mucho 10 decimales), que es lo que se exporta de las demás
 function x37Num(v) {
@@ -50857,7 +50865,13 @@ function x37Traducir(hoja, crudo, r, traducir) {
 // columna con el mismo formato y la misma clase llevan el mismo estilo: la segunda ya no se arma.
 function x37Clase(v, rec, c, r) {
   if (typeof v !== 'string' || v === '') return null;
-  if (v.charAt(0) === '=') return v.length > 1 && x37ValorGuardado && x37ValorGuardado(rec, c, r) !== null && !/\bMEDIDA\s*\(/i.test(v) && !/^=\s*(SPARKLINE|MINIGRAFICO|HIPERVINCULO)\s*\(/i.test(v) ? 'f' : null;
+  if (v.charAt(0) === '=') {
+    if (v.length < 2 || /\bMEDIDA\s*\(/i.test(v) || /^=\s*(SPARKLINE|MINIGRAFICO|HIPERVINCULO)\s*\(/i.test(v)) return null;
+    if (x37ValorGuardado && x37ValorGuardado(rec, c, r) !== null) return 'f';
+    // (un =SI(...) que da un texto simple: "alto", "Pagado"…)
+    var g = x37Guardado(rec, c, r);
+    return typeof g === 'string' && g !== '' && g.charAt(0) !== '#' && x37Clase(g) === 's' ? 'g' : null;
+  }
   if (/^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(v)) return 'n';
   // (lo que al exportar podría volverse número, fecha, lógico o texto marcado, por el camino de siempre)
   if (v.charAt(0) === "'" || v.indexOf('/') !== -1 || /^\s|\s$/.test(v) || /^(VERDADERO|FALSO|TRUE|FALSE)$/i.test(v) || /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(v)) return null;
@@ -53190,7 +53204,7 @@ function rgExportarConProgreso() {
   rgProgreso('📤 Exportando a Excel', lista.length ? 'Calculando fórmulas…' : 'Armando el archivo de Excel…', 0);
   iniciarCacheCalculo();
   var i = 0, terminado = false;
-  function cerrar() { if (terminado) return; terminado = true; rgFlujoHojas = null; terminarCacheCalculo(); rgExportando = false; rgCerrarProgreso(); }
+  function cerrar() { if (terminado) return; terminado = true; rgFlujoHojas = null; x37Tx = null; terminarCacheCalculo(); rgExportando = false; rgCerrarProgreso(); }
   function falla(eE) { console.error('Exportar', eE); try { document.getElementById('saveStatus').textContent = '⚠️ No se pudo exportar: ' + (eE && eE.message || eE); } catch (eS) {} }
   function armar() {
     rgProgreso(null, 'Armando las celdas…', 0.5);
@@ -53216,6 +53230,7 @@ function rgExportarConProgreso() {
   }
   // Primero las columnas de fórmulas iguales de las hojas grandes, enteras (EXCEL 37)
   var colsX = [], jX = 0, rX = 0, esperasX = 0;
+  x37Tx = new Map();
   if (typeof x37CalcularColumna === 'function' && !hayNombresConFormaDeCelda()) sheets.forEach(function (h) {
     var rec = x21Rec(h); if (!rec || !rec.st || !rec.formulas || rec.formulas.size < X23_MIN) return;
     var cuenta = {};
@@ -53247,7 +53262,7 @@ function rgExportarConProgreso() {
         while (i < lista.length && performance.now() - t0 < 80) {
           var hL = lista[i][0], kL = lista[i][1], recL = colsX.length ? x21Rec(hL) : null;
           // (lo que ya calculó su columna no se vuelve a calcular)
-          if (!(recL && x25Partir(kL) && x37ValorGuardado(recL, X25_C, X25_F) !== null)) { try { computeValueEnHoja(hL, kL); } catch (eC) {} }
+          if (!(recL && x25Partir(kL) && (x37ValorGuardado(recL, X25_C, X25_F) !== null || x37Guardado(recL, X25_C, X25_F) !== null))) { try { computeValueEnHoja(hL, kL); } catch (eC) {} }
           i++;
         }
       } finally { calcInc.activo = incAnt; }
@@ -53485,6 +53500,7 @@ function* exportarExcelGen() {
                 if (pA) {
                   var oA;
                   if (clA === 'f') { oA = { f: soloEstilo ? crudo : traducirX(crudo, idCelda, r), t: 'n', v: x37Num(x37ValorGuardado(recA, c, r)) }; errorTablaPendiente = false; }
+                  else if (clA === 'g') { oA = { f: soloEstilo ? crudo : traducirX(crudo, idCelda, r), t: 's', v: x27TextoXmlValido(x37Guardado(recA, c, r)) }; errorTablaPendiente = false; }
                   else if (clA === 'n' && pA.t === 'n') oA = { t: 'n', v: parseFloat(crudo) };
                   else oA = { t: 's', v: x27TextoXmlValido(crudo.indexOf('\r') !== -1 ? crudo.replace(/\r\n?/g, '\n') : crudo) };
                   if (pA.z) oA.z = pA.z;
@@ -53523,8 +53539,11 @@ function* exportarExcelGen() {
           }
           if (crudo.charAt(0) === '=' && crudo.length > 1) {
             var rapX = stX && x37ValorGuardado ? x37ValorGuardado(x21Rec(sheetName), c, r) : null;
+            if (rapX === null && stX && x37Tx) rapX = x37Guardado(x21Rec(sheetName), c, r);
             var mostrado = rapX !== null ? rapX : computeValue(idCelda);
-            var numCache = rapX !== null ? x37Num(rapX) : textoANumeroExcel(mostrado);
+            // (si la fórmula da texto, el número va como se ve en la celda)
+            if (typeof rapX === 'number' && x27FormulaDaTexto(crudo.substring(1))) mostrado = fmtNum(rapX);
+            var numCache = typeof rapX === 'number' ? x37Num(rapX) : textoANumeroExcel(mostrado);
             // (al buscar solo los estilos de una hoja enorme no hace falta la fórmula en inglés: se arma al escribirla)
             var celdaF = { f: soloEstilo ? crudo : traducirX(crudo, idCelda, r) };
             var serialFx = numCache === null ? serialExcelDeTexto(String(mostrado)) : null;
@@ -53567,7 +53586,7 @@ function* exportarExcelGen() {
           if (anotarA) {
             var hA = ws[refExcel], okA = true;
             for (var kA in hA) if (kA !== 't' && kA !== 'v' && kA !== 'f' && kA !== 'z' && kA !== 's') { okA = false; break; }
-            if (okA && (anotarA.cl === 'f' ? hA.t === 'n' && typeof hA.v === 'number' && typeof hA.f === 'string' : anotarA.cl === 'n' ? (hA.t === 'n' || hA.t === 's') : hA.t === 's')) {
+            if (okA && (anotarA.cl === 'f' ? hA.t === 'n' && typeof hA.v === 'number' && typeof hA.f === 'string' : anotarA.cl === 'g' ? hA.t === 's' && typeof hA.f === 'string' : anotarA.cl === 'n' ? (hA.t === 'n' || hA.t === 's') : hA.t === 's' && hA.f === undefined)) {
               var eA2 = anotarA.m.get(anotarA.f); if (!eA2) anotarA.m.set(anotarA.f, eA2 = {});
               eA2[anotarA.cl] = { t: hA.t, z: hA.z, s: hA.s };
             }
@@ -86686,11 +86705,111 @@ function x23CompilarCrit(critOriginal) {
     R.hoja = hoja;
     var vs = R.cols[0].vals;
     for (; r <= rec.maxFila; r++) {
-      if (vs[r] === X23_F) rapidaEnColumna(R, r, 0); // (puede pedir esperar a los núcleos de fondo: X16Espera)
+      if (vs[r] === X23_F && rapidaEnColumna(R, r, 0) === null && x37Tx) x37SiEnFila(R, rec, c, L, r); // (puede pedir esperar a los núcleos de fondo: X16Espera)
       if ((r & 1023) === 1023 && performance.now() > tope) return r + 1;
     }
     return -1;
   };
+  // =SI(comparación; valor; valor) de toda una columna, para exportar: la forma se arma una vez (los lados
+  // y los valores pueden ser números, celdas, cuentas que entiende la plantilla rápida o textos entre
+  // comillas). Solo se compara número con número; si una fila no encaja (celda vacía o con texto, la
+  // comparación cambia al redondear a 15 cifras, error), esa fila se calcula por el camino de siempre.
+  var X37_SI = new Map();
+  function x37PartirArgs(t) {
+    var out = [], p = 0, q = false, ini = 0, sep = null;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t.charAt(i);
+      if (ch === '"') { q = !q; continue; } if (q) continue;
+      if (ch === '(') p++; else if (ch === ')') { if (--p < 0) return null; }
+      else if (p === 0 && (ch === ';' || ch === ',')) { if (sep && sep !== ch) return null; sep = ch; out.push(t.slice(ini, i)); ini = i + 1; }
+    }
+    if (q || p !== 0) return null;
+    out.push(t.slice(ini)); return out;
+  }
+  function x37Operando(t, refs, k, S, rama) {
+    t = t.trim(); if (!t) return null;
+    var ms = /^"((?:[^"]|"")*)"$/.exec(t);
+    if (ms) {
+      if (!rama) return null;
+      var lit = ms[1].replace(/""/g, '"');
+      if (lit.length > 200 || /^['=]/.test(lit) || /[\u0000-\u001f]/.test(lit)) return null;
+      S.push(lit); return 'S[' + (S.length - 1) + ']';
+    }
+    if (t.indexOf('"') !== -1) return null;
+    if (/^-?\d+(\.\d+)?$/.test(t)) return '(' + t + ')';
+    var rf = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(t);
+    if (rf) return refs[k.n] === rf[1].toUpperCase() + rf[2] ? 'v[' + (k.n++) + ']' : null;
+    var pr = plantillaRapida(t); if (!pr || !compilarPlantillaRapida(pr.tpl)) return null;
+    for (var i = 0; i < pr.refs.length; i++) if (refs[k.n + i] !== pr.refs[i]) return null;
+    var base = k.n; k.n += pr.refs.length;
+    return '(' + pr.tpl.replace(/v\[(\d+)\]/g, function (m0, d) { return 'v[' + (base + +d) + ']'; }) + ')';
+  }
+  function x37CompilarSi(raw, refs) {
+    var m = /^=\s*(?:SI|IF)\s*\(([\s\S]*)\)\s*$/i.exec(raw); if (!m) return null;
+    var a = x37PartirArgs(m[1]); if (!a || a.length !== 3) return null;
+    var cond = a[0], p = 0, pos = -1, op = null;
+    if (cond.indexOf('"') !== -1) return null;
+    for (var i = 0; i < cond.length; i++) {
+      var ch = cond.charAt(i);
+      if (ch === '(') p++; else if (ch === ')') p--;
+      else if (p === 0 && (ch === '<' || ch === '>' || ch === '=')) {
+        if (pos >= 0) return null;
+        var dos = cond.substr(i, 2); pos = i;
+        if (dos === '<=' || dos === '>=' || dos === '<>') { op = dos; i++; } else op = ch;
+      }
+    }
+    if (pos <= 0) return null;
+    var S = [], k = { n: 0 };
+    var L = x37Operando(cond.slice(0, pos), refs, k, S, false), R2 = L && x37Operando(cond.slice(pos + op.length), refs, k, S, false);
+    var A = R2 && x37Operando(a[1], refs, k, S, true), B = A && x37Operando(a[2], refs, k, S, true);
+    if (!B || k.n !== refs.length) return null;
+    try { return { fn: new Function('v', 'F', 'C', 'S', '"use strict";var c=C(' + L + ',' + R2 + ',"' + op + '");return c<0?C:(c?' + A + ':' + B + ');'), S: S }; }
+    catch (e) { return null; }
+  }
+  function x37Op(a, b, op) { return op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : op === '>=' ? a >= b : op === '=' ? a === b : a !== b; }
+  function x37Comparar(a, b, op) {
+    if (typeof a !== 'number' || typeof b !== 'number' || !isFinite(a) || !isFinite(b)) return -1;
+    var c1 = x37Op(a, b, op), c2 = x37Op(+a.toPrecision(15), +b.toPrecision(15), op);
+    return c1 === c2 ? (c1 ? 1 : 0) : -1;
+  }
+  function x37SiEnFila(R, rec, c, L, r) {
+    var raw = rec.t[L + (r + 1)];
+    if (typeof raw !== 'string' || raw.length > 400 || !/^=\s*(SI|IF)\s*\(/i.test(raw)) return;
+    var segs = raw.split('"'); if (!(segs.length & 1)) return;
+    var refs = [], clave = '';
+    for (var i = 0; i < segs.length; i++) {
+      if (i) clave += '"';
+      var sg = segs[i]; if (i & 1) { clave += sg; continue; }
+      var ult = 0, m; RX_REFS_FORMA.lastIndex = 0;
+      while ((m = RX_REFS_FORMA.exec(sg))) { clave += sg.slice(ult, m.index) + m[1] + m[2] + m[3] + '\u0001'; ult = m.index + m[0].length; refs.push(m[2].toUpperCase() + m[4]); }
+      clave += sg.slice(ult);
+    }
+    var sh = X37_SI.get(clave);
+    if (sh === undefined) { sh = x37CompilarSi(raw, refs); if (X37_SI.size > 2000) X37_SI.clear(); X37_SI.set(clave, sh); }
+    if (!sh) return;
+    var v = new Array(refs.length), cr = R.colsTx || (R.colsTx = {});
+    for (var j = 0; j < refs.length; j++) {
+      var mr = RX_REF_RAPIDA.exec(refs[j]); if (!mr) return;
+      var ci = colIndex(mr[1]), ri = +mr[2] - 1, col = cr[ci] || (cr[ci] = x23Columna(rec, ci));
+      var x = ri < col.vals.length ? col.vals[ri] : '';
+      if (x === X23_F) {
+        if (ci === c || (R.prof || 0) >= 6) return;
+        var xs = rapidaEnColumna(subRango(R, ci), ri, 0); if (xs === null) return;
+        v[j] = xs; continue;
+      }
+      if (typeof x === 'number') { if (!isFinite(x)) return; v[j] = x; continue; }
+      if (typeof x === 'string' && x !== '' && String(+x) === x) { v[j] = +x; continue; }
+      return; // (vacía, texto, fecha… : el camino de siempre)
+    }
+    var res;
+    try { res = sh.fn(v, RAPIDAS_FN, x37Comparar, sh.S); } catch (e) { return; }
+    if (res === x37Comparar) return;
+    if (typeof res === 'number') { if (!isFinite(res)) return; res = Math.abs(res) < 1e-15 ? 0 : +res.toPrecision(15); }
+    else if (typeof res !== 'string') return;
+    var h = x37Tx.get(rec); if (!h) x37Tx.set(rec, h = {});
+    var a = h[c] || (h[c] = new Array(rec.maxFila + 1));
+    a[r] = res;
+  }
   x37ValorGuardado = function (rec, c, r) {
     var cc = rec && rec.rap && rec.rap[c];
     if (!cc || r >= cc.ok.length || !cc.ok[r] || (cc.x32 && cc.x32.pend)) return null;
