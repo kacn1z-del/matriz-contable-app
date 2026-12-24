@@ -50897,9 +50897,18 @@ function x37Clase(v, rec, c, r) {
     return typeof g === 'string' && g !== '' && g.charAt(0) !== '#' && x37Clase(g) === 's' ? 'g' : null;
   }
   if (/^-?(?:0|[1-9]\d{0,14})(?:\.\d+)?$/.test(v)) return 'n';
+  // fecha simple escrita (15/03/2024): va como número de serie de Excel con el formato de la celda
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v)) return 'd';
   // (lo que al exportar podría volverse número, fecha, lógico o texto marcado, por el camino de siempre)
   if (v.charAt(0) === "'" || v.indexOf('/') !== -1 || /^\s|\s$/.test(v) || /^(VERDADERO|FALSO|TRUE|FALSE)$/i.test(v) || /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(v)) return null;
   return 's';
+}
+// Número de serie de una fecha escrita, recordado (en un millón de filas las fechas se repiten)
+var x37Fechas = new Map();
+function x37SerialFecha(t) {
+  var s = x37Fechas.get(t);
+  if (s === undefined) { s = serialExcelDeTexto(t); if (x37Fechas.size > 200000) x37Fechas.clear(); x37Fechas.set(t, s); }
+  return s;
 }
 var mapaFuncionesEsEn = null;
 function formulaParaExcel(f) {
@@ -52447,6 +52456,74 @@ function rgCrc32Mas(crc, u8) {
   for (var i = 0, L = u8.length; i < L; i++) crc = T[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
   return crc;
 }
+// Comprime en un trabajador aparte (deflate + CRC): la página arma las filas siguientes mientras
+// tanto. Si no se puede, se comprime aquí mismo como antes.
+function rgCodigoCompresor() {
+  var T = new Int32Array(256);
+  for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c; }
+  var w = null, salida = null, crc = -1, tam = 0, malo = null;
+  self.onmessage = function (e) {
+    var m = e.data;
+    try {
+      if (m.op === 'ini') { var cs = new CompressionStream('deflate-raw'); w = cs.writable.getWriter(); salida = new Response(cs.readable).arrayBuffer(); crc = -1; tam = 0; malo = null; self.postMessage({ op: 'ok' }); return; }
+      if (m.op === 'trozo') {
+        var u8 = m.u8, cc = crc; for (var i = 0, L = u8.length; i < L; i++) cc = T[(cc ^ u8[i]) & 0xFF] ^ (cc >>> 8); crc = cc; tam += u8.length;
+        w.write(u8).then(function () { self.postMessage({ op: 'ack' }); }, function (err) { malo = String(err && err.message || err); self.postMessage({ op: 'mal', error: malo }); });
+        return;
+      }
+      if (m.op === 'fin') {
+        w.close().then(function () { return salida; }).then(function (b) { self.postMessage({ op: 'listo', z: b, crc: (crc ^ -1) >>> 0, tam: tam }, [b]); },
+          function (err) { self.postMessage({ op: 'mal', error: String(err && err.message || err) }); });
+      }
+    } catch (err) { self.postMessage({ op: 'mal', error: String(err && err.message || err) }); }
+  };
+}
+var RG_COMP_EN_VUELO = 6; // trozos de ~1 MB que pueden esperar en el trabajador
+function rgCompresorTrabajador() {
+  if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof CompressionStream === 'undefined') return Promise.reject(new Error('sin trabajador'));
+  return new Promise(function (ok, mal) {
+    var url = URL.createObjectURL(new Blob(['(' + rgCodigoCompresor.toString() + ')();'], { type: 'text/javascript' })), wk;
+    try { wk = new Worker(url); } catch (e) { URL.revokeObjectURL(url); mal(e); return; }
+    var enVuelo = 0, esperando = [], fin = null, error = null, enc = new TextEncoder(), tam = 0, listo = false;
+    function soltar() { while (esperando.length && (error || enVuelo < RG_COMP_EN_VUELO)) esperando.shift()(); }
+    wk.onmessage = function (e) {
+      var d = e.data;
+      if (d.op === 'ok') { listo = true; ok(api); return; }
+      if (d.op === 'ack') { enVuelo--; soltar(); return; }
+      if (d.op === 'mal') { error = new Error(d.error); soltar(); if (fin) fin.mal(error); if (!listo) mal(error); return; }
+      if (d.op === 'listo') { cerrar(); if (fin) fin.ok({ z: new Uint8Array(d.z), crc: d.crc, tam: d.tam }); }
+    };
+    wk.onerror = function (ev) { error = new Error('falló el compresor'); soltar(); if (fin) fin.mal(error); if (!listo) mal(error); cerrar(); };
+    function cerrar() { try { wk.terminate(); } catch (e) {} URL.revokeObjectURL(url); }
+    var api = {
+      mandar: function (texto) {
+        if (error) return Promise.reject(error);
+        var u8 = enc.encode(texto); tam += u8.length;
+        if (tam > 0xFFFFFFFF) return Promise.reject(new Error('la hoja pasa de 4 GB sin comprimir'));
+        enVuelo++; wk.postMessage({ op: 'trozo', u8: u8 }, [u8.buffer]);
+        if (enVuelo < RG_COMP_EN_VUELO) return Promise.resolve();
+        return new Promise(function (res, rej) { esperando.push(function () { if (error) rej(error); else res(); }); });
+      },
+      terminar: function () { if (error) return Promise.reject(error); return new Promise(function (res, rej) { fin = { ok: res, mal: rej }; wk.postMessage({ op: 'fin' }); }); },
+      abortar: cerrar
+    };
+    setTimeout(function () { if (!listo) { cerrar(); mal(new Error('el compresor no respondió')); } }, 5000);
+    wk.postMessage({ op: 'ini' });
+  });
+}
+function rgCompresorAqui() {
+  var enc = new TextEncoder(), crc = -1, tam = 0;
+  var cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(), salida = new Response(cs.readable).arrayBuffer();
+  return {
+    mandar: function (texto) {
+      var u8 = enc.encode(texto); crc = rgCrc32Mas(crc, u8); tam += u8.length;
+      if (tam > 0xFFFFFFFF) return Promise.reject(new Error('la hoja pasa de 4 GB sin comprimir'));
+      return w.ready.then(function () { return w.write(u8); });
+    },
+    terminar: function () { return w.close().then(function () { return salida; }).then(function (b) { return { z: new Uint8Array(b), crc: (crc ^ -1) >>> 0, tam: tam }; }); },
+    abortar: function (err) { try { w.abort(err); } catch (e) {} }
+  };
+}
 // Escribe la hoja enorme d a partir de su esqueleto (bytes del XML que armó la librería) y la
 // comprime por tandas. Devuelve { z, crc, tam } como rgDeflateNativo + rgCrc32.
 function rgDeflateFlujo(esqueleto, d, alAvance) {
@@ -52480,13 +52557,8 @@ function rgDeflateFlujo(esqueleto, d, alAvance) {
     if (k === undefined || estiloDe[k] === undefined) { sinPrevio++; k = E.claves['|']; }
     return k === undefined ? '0' : (estiloDe[k] || '0');
   }
-  var hasta = Math.max(d.maxRow, ultFila), enc = new TextEncoder(), crc = -1, tam = 0;
-  var cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(), salida = new Response(cs.readable).arrayBuffer();
-  function mandar(texto) {
-    var u8 = enc.encode(texto); crc = rgCrc32Mas(crc, u8); tam += u8.length;
-    if (tam > 0xFFFFFFFF) throw new Error('la hoja ' + d.hoja + ' pasa de 4 GB sin comprimir');
-    return w.ready.then(function () { return w.write(u8); });
-  }
+  var hasta = Math.max(d.maxRow, ultFila), comp = null;
+  function mandar(texto) { return comp.mandar(texto); }
   var r = 0, celT = {}, prefT = {};
   function fila(r) {
     var e = filasE.get(r), partes = [], j = 0, ce = e ? e.celdas : null;
@@ -52508,7 +52580,8 @@ function rgDeflateFlujo(esqueleto, d, alAvance) {
     var cont = partes.join('');
     return '<row' + (e ? e.at : ' r="' + (r + 1) + '"') + rgPresX(cont) + '>' + cont + '</row>';
   }
-  return mandar(pre).then(function tanda() {
+  return rgCompresorTrabajador().catch(function (e) { console.warn('Exportar: se comprime en la página (' + (e && e.message || e) + ')'); return rgCompresorAqui(); })
+  .then(function (c) { comp = c; return mandar(pre); }).then(function tanda() {
     if (r > hasta) return null;
     var t0 = performance.now(), trozos = [], largo = 0, antes = activeSheet;
     activeSheet = d.hoja; prefT = {};
@@ -52519,9 +52592,9 @@ function rgDeflateFlujo(esqueleto, d, alAvance) {
     return mandar(trozos.join('')).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); }).then(tanda);
   }).then(function () { return mandar(post); }).then(function () {
     if (sinPrevio) console.warn('Exportar por partes: ' + sinPrevio + ' celdas con un estilo no previsto (van con el estilo base)');
-    return w.close();
-  }).then(function () { return salida; }).then(function (b) { return { z: new Uint8Array(b), crc: (crc ^ -1) >>> 0, tam: tam }; }, function (err) {
-    try { w.abort(err); } catch (eW) {}
+    return comp.terminar();
+  }).then(null, function (err) {
+    try { if (comp) comp.abortar(err); } catch (eW) {}
     throw err;
   });
 }
@@ -53478,7 +53551,8 @@ function* exportarExcelGen() {
     // Hojas grandes (guardadas por columnas): se leen directo del almacén, sin armar
     // una lista con el nombre de cada celda
     var stX = rgAlmacen(data);
-    var idsHoja = stX ? Object.keys(formatosHoja).concat(Object.keys(notasHoja), Object.keys(stX.base)) : Object.keys(data).concat(Object.keys(formatosHoja), Object.keys(notasHoja));
+    var clavesFmtX = Object.keys(formatosHoja);
+    var idsHoja = stX ? clavesFmtX.concat(Object.keys(notasHoja), Object.keys(stX.base)) : Object.keys(data).concat(clavesFmtX, Object.keys(notasHoja));
     if (stX) { var extX = rgExtension(stX); if (extX.r > maxRow) maxRow = extX.r; if (extX.c > maxCol) maxCol = extX.c; }
     idsHoja.forEach(function (key) {
       var m = key.match(/^([A-Z]+)(\d+)$/); if (!m) return;
@@ -53539,20 +53613,23 @@ function* exportarExcelGen() {
             if (clA && !armar.nota(c, r)) {
               var fmA = armar.formato(c, r);
               if (!(fmA && fmA.estilo)) {
-                var mA = memoA[c] || (memoA[c] = new Map()), eA = mA.get(fmA), pA = eA && eA[clA];
-                if (pA) {
-                  var oA;
+                var kfA = armar.claveFormato(fmA), mA = memoA[c] || (memoA[c] = new Map()), eA = mA.get(kfA), pA = eA && eA[clA];
+                var oA = null;
+                if (pA && clA === 'd') { var sD = x37SerialFecha(crudo); if (sD !== null) oA = { t: 'n', v: sD }; }
+                else if (pA) {
                   if (clA === 'f') { oA = { f: soloEstilo ? crudo : traducirX(crudo, idCelda, r, c), t: 'n', v: x37Num(x37ValorGuardado(recA, c, r)) }; errorTablaPendiente = false; }
                   else if (clA === 'g') { oA = { f: soloEstilo ? crudo : traducirX(crudo, idCelda, r, c), t: 's', v: x27TextoXmlValido(x37Guardado(recA, c, r)) }; errorTablaPendiente = false; }
                   else if (clA === 'n' && pA.t === 'n') oA = { t: 'n', v: parseFloat(crudo) };
                   else oA = { t: 's', v: x27TextoXmlValido(crudo.indexOf('\r') !== -1 ? crudo.replace(/\r\n?/g, '\n') : crudo) };
+                }
+                if (oA) {
                   if (pA.z) oA.z = pA.z;
                   if (pA.s) oA.s = pA.s;
                   // (al escribir el archivo la celda se entrega directo, sin guardarla en la fila)
                   if (directo) armar.celda = oA; else ws[idCelda] = oA;
                   return idCelda;
                 }
-                if (mA.size < 2000) anotarA = { m: mA, f: fmA, cl: clA };
+                if (mA.size < 2000) anotarA = { m: mA, f: kfA, cl: clA };
               }
             }
           }
@@ -53630,7 +53707,7 @@ function* exportarExcelGen() {
           if (anotarA) {
             var hA = ws[refExcel], okA = true;
             for (var kA in hA) if (kA !== 't' && kA !== 'v' && kA !== 'f' && kA !== 'z' && kA !== 's') { okA = false; break; }
-            if (okA && (anotarA.cl === 'f' ? hA.t === 'n' && typeof hA.v === 'number' && typeof hA.f === 'string' : anotarA.cl === 'g' ? hA.t === 's' && typeof hA.f === 'string' : anotarA.cl === 'n' ? (hA.t === 'n' || hA.t === 's') : hA.t === 's' && hA.f === undefined)) {
+            if (okA && (anotarA.cl === 'd' ? hA.t === 'n' && typeof hA.v === 'number' && hA.f === undefined && hA.v === x37SerialFecha(crudo) : anotarA.cl === 'f' ? hA.t === 'n' && typeof hA.v === 'number' && typeof hA.f === 'string' : anotarA.cl === 'g' ? hA.t === 's' && typeof hA.f === 'string' : anotarA.cl === 'n' ? (hA.t === 'n' || hA.t === 's') : hA.t === 's' && hA.f === undefined)) {
               var eA2 = anotarA.m.get(anotarA.f); if (!eA2) anotarA.m.set(anotarA.f, eA2 = {});
               eA2[anotarA.cl] = { t: hA.t, z: hA.z, s: hA.s };
             }
@@ -53643,6 +53720,28 @@ function* exportarExcelGen() {
         if (fmtCol === false) return formatosHoja[cellId(r, c)] || null;
         var fc = fmtCol[c]; return (fc && fc[r]) || null;
       };
+      // Índice de formatos por columna, por tramos (con un millón de formatos tarda ~0,6 s: sin él cada
+      // celda se buscaba por su nombre en la tabla y se iban ~8 s)
+      armar.indiceTrozos = function (ks) {
+        if (fmtCol !== null) return null;
+        if (ks.length <= 300000) { indicesX(); return null; }
+        var i = 0, cols = [];
+        return { paso: function (ms) {
+          var t0 = performance.now();
+          while (i < ks.length) {
+            var k = ks[i++]; if (x25Partir(k) && cellId(X25_F, X25_C) === k) (cols[X25_C] || (cols[X25_C] = []))[X25_F] = formatosHoja[k];
+            if ((i & 4095) === 0 && performance.now() - t0 > ms) return false;
+          }
+          fmtCol = cols; ks = null; return true;
+        } };
+      };
+      // Formatos iguales en objetos distintos (al importar se arman por tramos) cuentan como el mismo
+      var clavesFmt = new WeakMap();
+      armar.claveFormato = function (f) {
+        if (!f || typeof f !== 'object') return null;
+        var k = clavesFmt.get(f); if (k === undefined) { k = JSON.stringify(f); clavesFmt.set(f, k); }
+        return k;
+      };
       armar.nota = function (c, r) { var nh = sheetNotes[sheetName]; if (!nh) return false; if (notaCol === null || notaDe !== nh) notasX(nh); var nc = notaCol[c]; return !!(nc && nc[r]); };
       return armar;
     })(data, stX, formatosHoja, fbHojaX, sheetName, ordenExport.length + 1);
@@ -53654,6 +53753,12 @@ function* exportarExcelGen() {
     armarCeldaX.rapido = flujoX;
     var estilosX = flujoX ? { claves: {}, lista: [], json: new WeakMap() } : null, especialesX = flujoX ? {} : null;
     var memoX = {}, recX = flujoX ? x21Rec(sheetName) : null, nhX1 = sheetNotes[sheetName];
+    var ixX = flujoX ? armarCeldaX.indiceTrozos(clavesFmtX) : null; clavesFmtX = null;
+    while (ixX && !ixX.paso(rgPlazo > 0 ? 30 : 1e9)) {
+      activeSheet = originalSheet;
+      yield { op: 'ceder', etapa: 'celdas', hoja: sheetName, frac: 0, nHoja: iHojaX, nHojas: sheets.length };
+      activeSheet = sheetName;
+    }
     for (var r = 0; r <= maxRow; r++) {
       if ((r & 127) === 0 && rgDebeCeder()) {
         // Pausa: la hoja activa vuelve a la de siempre mientras la pantalla respira
@@ -53671,7 +53776,7 @@ function* exportarExcelGen() {
           if (armarCeldaX.nota(cF, r) || (fX && fX.estilo)) claseX = null;
           else {
             memoC = memoX[cF] || (memoX[cF] = new Map());
-            var vistoX = memoC.get(fX || null);
+            var vistoX = memoC.get(armarCeldaX.claveFormato(fX));
             if (vistoX && vistoX[claseX]) continue;
           }
         }
@@ -53682,7 +53787,7 @@ function* exportarExcelGen() {
           ws[refT] = cT; if (prefT[refT]) x27ConPrefijo[refT] = 1; especialesX[refT] = 1;
         } else {
           if (cT.t !== 'z') rgFlujoEstilo(estilosX, cT);
-          if (claseX && memoC && memoC.size < 2000) { var vm = memoC.get(fX || null); if (!vm) memoC.set(fX || null, vm = {}); vm[claseX] = 1; }
+          if (claseX && memoC && memoC.size < 2000) { var kfX = armarCeldaX.claveFormato(fX), vm = memoC.get(kfX); if (!vm) memoC.set(kfX, vm = {}); vm[claseX] = 1; }
         }
       }
     }
