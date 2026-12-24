@@ -152,7 +152,9 @@ function exacto(Bv, Cv, F1, cambiosD) {
   for (let i = 0; i < 1000; i++) C2[i] = 7;
   comparar(await leer(), exacto(B2, C2, 2), 'pegar 1000 cantidades');
   // Deshacer
-  const r3 = await page.evaluate(() => { snapshot(); sheetData.Datos.B9 = '50000'; return String(sheetData.Datos.B9); });
+  // (lo de arriba se escribió directo, sin pasar por un cambio de la app: se cierra en el paso anterior,
+  //  así deshacer solo devuelve B9, sin depender de cuándo se cerró el paso del importar)
+  const r3 = await page.evaluate(() => { x26Cerrar(true); snapshot(); sheetData.Datos.B9 = '50000'; return String(sheetData.Datos.B9); });
   const B3 = B2.slice(); B3[7] = 5000000;
   comparar(await leer(), exacto(B3, C2, 2), 'escribir B9 = 50000 (' + r3 + ')');
   await page.evaluate(() => { undo(); });
