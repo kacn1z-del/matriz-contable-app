@@ -123,7 +123,9 @@ function libroVentas(b2) {
   async function elegir(boton, archivo) {
     await page.evaluate(() => { cerrarPanel && cerrarPanel(); abrirEditarVinculos(); document.querySelectorAll('.x8VincChk').forEach(c => { c.checked = /Ventas\.xlsx/.test(c.closest('.x8VincFila').textContent); }); });
     await page.evaluate(() => { document.getElementById('saveStatus').textContent = ''; });
-    const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.click('.x8VincAcc button[data-a="' + boton + '"]')]);
+    await page.click('.x8VincAcc button[data-a="' + boton + '"]');
+    await page.waitForSelector('#x60Arch', { timeout: 10000 }); // elegir: un archivo o uno de mis libros de la app
+    const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.click('#x60Arch')]);
     await fc.setFiles(archivo);
     await page.waitForFunction(() => /valor(es)? traído/.test(document.getElementById('saveStatus').textContent), null, { timeout: 15000 });
   }

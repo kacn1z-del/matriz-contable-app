@@ -34321,6 +34321,7 @@ function copiarAClipboard(bounds) {
   }
   clipboard = {
     origenMinR: bounds.minR, origenMinC: bounds.minC, hoja: activeSheet,
+    libro: typeof lbNombreVisible === 'function' ? lbNombreVisible() : '', fuente: typeof x60FuenteActual === 'function' ? x60FuenteActual() : null,
     rangeRows: filasRaw, rangeValues: filasVal, rangeFormats: filasFmt,
     anchos: (function () { var a = []; for (var c = bounds.minC; c <= bounds.maxC; c++) { var w = colWidths[activeSheet] && colWidths[activeSheet][c]; a.push(typeof w === 'number' ? w : null); } return a; })(),
   };
@@ -34424,6 +34425,7 @@ function ejecutarPegado(modo) {
         if (modo === 'vinculo') {
           // Pegar vínculo (como Excel): cada celda queda como =Origen!Celda.
           var hojaO = clipboard.hoja || activeSheet, refO = cellId(clipboard.origenMinR + drFila, clipboard.origenMinC + dcCol);
+          if (typeof x60VinculoPegado === 'function' && (nuevoVal = x60VinculoPegado(clipboard, hojaO, refO, filasVal[drFila][dcCol]))) { sheetData[activeSheet][id] = nuevoVal; return; }
           nuevoVal = '=' + (hojaO !== activeSheet ? (/^[A-Za-z0-9_ÁÉÍÓÚÑáéíóúñ]+$/.test(hojaO) ? hojaO : "'" + hojaO + "'") + '!' : '') + refO;
           sheetData[activeSheet][id] = nuevoVal; return;
         }
@@ -76583,6 +76585,7 @@ function x60Instalar() {
     });
   });
   x60Inst = { sd: sd, L: L, v: x60Ver, nombres: nombres, idx: idx, libros: libros };
+  if (L && !x60EnOtro && x60Refrescados && !x60Refrescados.has(L)) { x60Refrescados.add(L); setTimeout(function () { x60RefrescarDeApp(L); }, 400); }
   return x60Inst;
 }
 function x60EsHoja(h) { if (typeof h !== 'string' || h.charCodeAt(0) !== 91) return false; return x60Instalar().nombres.indexOf(h) !== -1; }
@@ -76609,7 +76612,8 @@ var X60_RX = new RegExp(
   "|\\[([^\\]'\\[\\s]+)\\]([^\\s'!\\[\\](),;:+\\-*/^&=<>\"{}]+)!" + X60_RANGO +
   "|'((?:[^'\\[\\]]|'')*?)([^'\\\\/\\[\\]]+\\.xl[a-z]{1,2})'!([\\p{L}_\\\\][\\p{L}\\p{N}_.]*)" +
   "|\\[([^\\]'\\[\\s]+)\\]!([\\p{L}_\\\\][\\p{L}\\p{N}_.]*)" +
-  "|(^|[^\\p{L}\\p{N}_.'\\]\\\\])([\\p{L}\\p{N}_]+\\.xl[a-z]{1,2})!([\\p{L}_\\\\][\\p{L}\\p{N}_.]*)",
+  "|(^|[^\\p{L}\\p{N}_.'\\]\\\\])([\\p{L}\\p{N}_]+\\.xl[a-z]{1,2})!([\\p{L}_\\\\][\\p{L}\\p{N}_.]*)" +
+  "|'((?:[^'\\[]|'')*)\\[([^\\]'\\[]+)\\]'!([\\p{L}_\\\\][\\p{L}\\p{N}_.]*)",
   'gu');
 // Recorre las referencias a otros libros: alHoja(libro, ruta, hoja, rango) y alNombre(libro, ruta, nombre)
 // devuelven el texto que las reemplaza (undefined = se deja igual)
@@ -76617,13 +76621,14 @@ function x60Recorrer(expr, alHoja, alNombre) {
   return String(expr).split('"').map(function (p, i) {
     if (i % 2 || (p.indexOf('[') === -1 && p.indexOf('.xl') === -1)) return p;
     X60_RX.lastIndex = 0;
-    return p.replace(X60_RX, function (t, r1, l1, h1, g1, l2, h2, g2, r3, l3, n3, l4, n4, a5, l5, n5) {
+    return p.replace(X60_RX, function (t, r1, l1, h1, g1, l2, h2, g2, r3, l3, n3, l4, n4, a5, l5, n5, r6, l6, n6) {
       var v;
       if (l1 !== undefined) v = alHoja(x60SinComillas(l1), x60SinComillas(r1), x60SinComillas(h1), g1);
       else if (l2 !== undefined) v = alHoja(l2, '', h2, g2);
       else if (l3 !== undefined) v = alNombre(x60SinComillas(l3), x60SinComillas(r3), n3);
       else if (l4 !== undefined) v = alNombre(l4, '', n4);
       else if (l5 !== undefined) { if (sheets.indexOf(l5) !== -1) return t; v = alNombre(l5, '', n5); if (v !== undefined) v = a5 + v; }
+      else if (l6 !== undefined) v = alNombre(x60SinComillas(l6), x60SinComillas(r6), n6);
       return v === undefined ? t : v;
     });
   }).join('"');
@@ -76666,9 +76671,13 @@ function x60Canon(expr) {
   var m = x60Memo.get(expr); if (m !== undefined) return m;
   var out = x60Recorrer(expr, function (libro, ruta, hoja, g) {
     var nm = x60HojaMotor(libro, hoja);
-    if (!nm) return '#REF!';
+    if (!nm && !x60EnOtro && x60EsEsteLibro(libro)) { var hp = x60HojaPropia(hoja); if (hp) return x60Citar(hp) + '!' + g; }
+    if (!nm) { x60PedirDeApp(libro, hoja); return '#REF!'; }
     return x60Citar(nm) + '!' + x60RangoAcotado(sheetData[nm], g.replace(/\$/g, ''));
-  }, function (libro, ruta, nombre) { return x60DefNombre(libro, nombre); });
+  }, function (libro, ruta, nombre) {
+    if (!x60Libro(libro) && !x60EnOtro && x60EsEsteLibro(libro) && rangosNombrados[String(nombre).toUpperCase()]) return nombre;
+    var r = x60DefNombre(libro, nombre); if (r === '#REF!') x60PedirDeApp(libro, '!' + nombre); return r;
+  });
   if (x60Memo.size > 20000) { x60Memo = new Map(); x60Memo.__i = I; }
   x60Memo.set(expr, out);
   return out;
@@ -76761,7 +76770,7 @@ function x60Guardar(libros, origen) {
   var L = x60Libros(); if (!L) L = colWidths.__librosExt = {};
   libros.forEach(function (b) {
     var k = b.n.toLowerCase(), viejo = L[k];
-    L[k] = { n: b.n, ruta: b.ruta || (viejo && viejo.ruta) || '', destino: b.destino || (viejo && viejo.destino) || '', hojas: b.hojas || {}, nombres: b.nombres || (viejo && viejo.nombres) || {}, fecha: Date.now(), origen: origen };
+    L[k] = { n: b.n, ruta: b.ruta || (viejo && viejo.ruta) || '', destino: b.destino || (viejo && viejo.destino) || '', hojas: b.hojas || {}, nombres: b.nombres || (viejo && viejo.nombres) || {}, fecha: Date.now(), origen: origen, fuente: b.fuente || undefined };
   });
   x60Cambio();
 }
@@ -76781,12 +76790,13 @@ function x60DesdeArchivo(f) {
 // ── Al exportar: [1]Hoja1!A1 y las partes xl/externalLinks con los valores guardados ──
 function x60IndiceExport(libro) { var L = x60Libros(); if (!L) return 0; var ks = Object.keys(L), i = ks.indexOf(String(libro).toLowerCase()); return i + 1; }
 function x60AlArchivo(f) {
-  if (typeof f !== 'string' || (f.indexOf('[') === -1 && f.indexOf('.xl') === -1) || !x60Libros()) return f;
+  if (typeof f !== 'string' || (f.indexOf('[') === -1 && f.indexOf('.xl') === -1)) return f;
   return x60Recorrer(f, function (libro, ruta, hoja, g) {
+    if (!x60Libro(libro) && x60EsEsteLibro(libro)) { var hp = x60HojaPropia(hoja); return hp ? (/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(hp) ? hp : x60Citar(hp)) + '!' + g : '#REF!'; }
     var n = x60IndiceExport(libro); if (!n || !x60HojaMotor(libro, hoja)) return '#REF!';
     var h = '[' + n + ']' + hoja;
     return (/^\[\d+\][\p{L}_][\p{L}\p{N}_.]*$/u.test(h) ? h : x60Citar(h)) + '!' + g;
-  }, function (libro, ruta, nombre) { var n = x60IndiceExport(libro); return n ? '[' + n + ']!' + nombre : '#REF!'; });
+  }, function (libro, ruta, nombre) { if (!x60Libro(libro) && x60EsEsteLibro(libro)) return nombre; var n = x60IndiceExport(libro); return n ? '[' + n + ']!' + nombre : '#REF!'; });
 }
 (function () { var oP = formulaParaExcel; formulaParaExcel = function (f) { var r = oP.apply(this, arguments); return typeof r === 'string' ? x60AlArchivo(r) : r; }; })();
 function x60CeldaXml(id, v) {
@@ -76820,7 +76830,7 @@ function x60EscribirExport(leer, escribir) {
       (hojas.length ? '<sheetNames>' + hojas.map(function (h) { return '<sheetName val="' + escXml(h) + '"/>'; }).join('') + '</sheetNames>' : '') +
       (nombres ? '<definedNames>' + nombres + '</definedNames>' : '') +
       (hojas.length ? '<sheetDataSet>' + filasXml + '</sheetDataSet>' : '') + '</externalBook></externalLink>');
-    var destino = b.destino || ((b.ruta ? (/^[A-Za-z]:\\/.test(b.ruta) ? 'file:///' : '') + b.ruta : '') + b.n);
+    var destino = b.destino || ((b.ruta ? (/^[A-Za-z]:\\/.test(b.ruta) ? 'file:///' : '') + b.ruta : '') + (/\.[A-Za-z]{3,4}$/.test(b.n) ? b.n : b.n + '.xlsx')).replace(/ /g, '%20');
     escribir('xl/externalLinks/_rels/externalLink' + n + '.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + NS_R + '/externalLinkPath" Target="' + escXml(destino) + '" TargetMode="External"/></Relationships>');
     refs += '<externalReference r:id="rIdX60L' + n + '"/>';
     rel += '<Relationship Id="rIdX60L' + n + '" Type="' + NS_R + '/externalLink" Target="externalLinks/externalLink' + n + '.xml"/>';
@@ -76905,6 +76915,12 @@ function x60PedirArchivo(v, cambiar) {
   });
   inp.click();
 }
+function x60RefNombre(libro, n) {
+  if (/^[\p{L}\p{N}_]+\.xl[a-z]{1,2}$/u.test(libro)) return libro + '!' + n;
+  if (/\.xl[a-z]{1,2}$/i.test(libro) && libro.indexOf('[') === -1) return x60Citar(libro) + '!' + n;
+  if (/^[^\]'\[\s]+$/.test(libro)) return '[' + libro + ']!' + n;
+  return "'[" + String(libro).replace(/'/g, "''") + "]'!" + n;
+}
 function x60CambiarNombreEnFormulas(v, viejo, nuevo) {
   var lv = viejo.toLowerCase();
   v.celdas.forEach(function (c) {
@@ -76912,7 +76928,186 @@ function x60CambiarNombreEnFormulas(v, viejo, nuevo) {
     sheetData[c.hoja][c.id] = x60Recorrer(raw, function (l, r, h, g) {
       if (l.toLowerCase() !== lv) return undefined;
       var t = '[' + nuevo + ']' + h; return (/^\[[^\]\s']+\][\p{L}_][\p{L}\p{N}_.]*$/u.test(t) ? t : x60Citar(t)) + '!' + g;
-    }, function (l, r, n) { if (l.toLowerCase() !== lv) return undefined; return (/^[\p{L}\p{N}_]+\.xl[a-z]{1,2}$/u.test(nuevo) ? nuevo : x60Citar(nuevo)) + '!' + n; });
+    }, function (l, r, n) { if (l.toLowerCase() !== lv) return undefined; return x60RefNombre(nuevo, n); });
+  });
+}
+// ── Vínculos a los libros de la app: =[Presupuesto]Hoja1!B2 lee otro libro del dispositivo o de la nube ──
+// Si el libro nombrado está guardado en la app, sus valores se traen solos (sin elegir archivo) y se
+// vuelven a traer cada vez que se abre este libro. Con el nombre del libro abierto, la fórmula lee este mismo libro.
+var x60Pedidos = {}, x60Refrescados = typeof WeakSet === 'function' ? new WeakSet() : null, x60EnOtro = false;
+var x60RefrescoPorApertura = typeof WeakMap === 'function' ? new WeakMap() : null; // cada vez que se abre un libro, libroAbierto es otro objeto
+function x60NombreBase(n) { return String(n || '').replace(/\.(xlsx|xlsm|xlsb|xls|xltx|xltm|ods|csv|json)$/i, '').trim().toLowerCase(); }
+function x60EsEsteLibro(libro) { var a = typeof lbNombreVisible === 'function' ? x60NombreBase(lbNombreVisible()) : ''; return !!a && a === x60NombreBase(libro); }
+function x60HojaPropia(hoja) { var hl = String(hoja).toLowerCase(); for (var i = 0; i < sheets.length; i++) if (sheets[i].toLowerCase() === hl) return sheets[i]; return null; }
+// Libros guardados en la app (menos el abierto): [{ tipo: 'dispositivo'|'nube', id, nombre, fecha }]
+function x60ListarApp() {
+  var out = [];
+  var p1 = (typeof lbListarDispositivo === 'function' ? lbListarDispositivo() : Promise.resolve([])).then(function (l) {
+    (l || []).forEach(function (it) { if (libroAbierto && libroAbierto.tipo === 'dispositivo' && libroAbierto.id === it.id) return; out.push({ tipo: 'dispositivo', id: it.id, nombre: it.nombre, fecha: it.fecha }); });
+  }).catch(function () {});
+  var hayNube = typeof currentUser !== 'undefined' && currentUser && typeof firestoreDB !== 'undefined' && firestoreDB && typeof x12LibrosNube === 'function';
+  var p2 = hayNube ? x12LibrosNube().then(function (l) {
+    (l || []).forEach(function (it) { if (it.id === currentMatrizId) return; out.push({ tipo: 'nube', id: it.id, nombre: it.name, fecha: it.updatedAt }); });
+  }).catch(function () {}) : Promise.resolve();
+  return Promise.all([p1, p2]).then(function () { return out; });
+}
+function x60BuscarEnApp(libro) {
+  var k = x60NombreBase(libro);
+  return x60ListarApp().then(function (l) {
+    var m = l.filter(function (it) { return x60NombreBase(it.nombre) === k; });
+    m.sort(function (a, b) { return (a.tipo === 'dispositivo' ? 0 : 1) - (b.tipo === 'dispositivo' ? 0 : 1) || (b.fecha || 0) - (a.fecha || 0); });
+    return m[0] || null;
+  });
+}
+function x60LeerApp(it) {
+  if (it.tipo === 'dispositivo') return lbLeerDispositivo(it.id);
+  if (typeof firestoreDB === 'undefined' || !firestoreDB) return Promise.reject(new Error('iniciá sesión para leer libros de la nube'));
+  return firestoreDB.collection('matrices').doc(it.id).get().then(function (doc) {
+    if (!doc.exists) throw new Error('ese libro ya no existe en la nube');
+    return completarDocMatriz(it.id, doc.data());
+  });
+}
+// Calcula las celdas del otro libro que hacen falta (por un instante el motor trabaja con sus datos,
+// igual que IMPORTARRANGO). De cada hoja usada se guarda todo lo que tiene (si cabe) para que una
+// fórmula nueva a esa hoja ya encuentre sus valores.
+function x60ValoresDeEstado(est, libro) {
+  var U = x60Usos(libro), hojasEst = (est.sheets && est.sheets.length ? est.sheets : Object.keys(est.sheetData || {})), porMin = {};
+  hojasEst.forEach(function (h) { porMin[h.toLowerCase()] = h; });
+  var nombres = {}, rn = est.rangosNombrados || {};
+  Object.keys(rn).forEach(function (k) {
+    var d = rn[k]; if (!d || !d.hoja || !d.from || d.esTabla) return;
+    var g = d.from + (d.to && d.to !== d.from ? ':' + d.to : '');
+    nombres[k.toUpperCase()] = { f: x60Citar(d.hoja) + '!' + g, nombre: d.nombreXl || k };
+    if (U.nombres[k.toUpperCase()]) U.agregar(d.hoja, g);
+  });
+  var hojas = {}, total = 0, recortado = false;
+  var G = { sheets: sheets, sheetData: sheetData, sheetFormats: sheetFormats, colWidths: colWidths, rangosNombrados: rangosNombrados, sheetControles: sheetControles,
+    cacheCalculo: cacheCalculo, cacheLimitesHoja: cacheLimitesHoja, hojaFormulaActual: hojaFormulaActual, pila: pilaEvaluacionFormulas, activeSheet: activeSheet, crudo: modoNumeroCrudo };
+  try {
+    x60EnOtro = true;
+    sheets = hojasEst; sheetData = est.sheetData || {}; sheetFormats = est.sheetFormats || {}; colWidths = est.colWidths || {};
+    rangosNombrados = est.rangosNombrados || {}; sheetControles = est.sheetControles || {};
+    cacheCalculo = {}; cacheLimitesHoja = {}; pilaEvaluacionFormulas = []; hojaFormulaActual = null; modoNumeroCrudo = true;
+    Object.keys(U.rangos).forEach(function (hm) {
+      var h = porMin[hm], d = h && sheetData[h]; if (!d) return;
+      var out = hojas[h] = {}, R = U.rangos[hm], ids = Object.keys(d).filter(function (id) { var v = d[id]; return v !== '' && v !== null && v !== undefined && /^[A-Z]+\d+$/.test(id); });
+      var todo = ids.length <= X60_MAX_CELDAS - total;
+      activeSheet = h;
+      ids.forEach(function (id) {
+        if (!todo) { var m = /^([A-Z]+)(\d+)$/.exec(id), r = +m[2] - 1, c = colIndex(m[1]); if (!R.some(function (q) { return r >= q[0] && r <= q[2] && c >= q[1] && c <= q[3]; })) return; }
+        if (total >= X60_MAX_CELDAS) { recortado = true; return; }
+        var v; try { v = computeValueEnHoja(h, id); } catch (e) { v = '#VALOR!'; }
+        if (v === '' || v === null || v === undefined) return;
+        v = String(v); if (/^-?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(v)) v = x60NumApp(Number(v));
+        out[id] = v; total++;
+      });
+    });
+  } finally {
+    sheets = G.sheets; sheetData = G.sheetData; sheetFormats = G.sheetFormats; colWidths = G.colWidths; rangosNombrados = G.rangosNombrados; sheetControles = G.sheetControles;
+    cacheCalculo = G.cacheCalculo; cacheLimitesHoja = G.cacheLimitesHoja; hojaFormulaActual = G.hojaFormulaActual; pilaEvaluacionFormulas = G.pila; activeSheet = G.activeSheet; modoNumeroCrudo = G.crudo;
+    x60EnOtro = false;
+  }
+  return { hojas: hojas, nombres: nombres, total: total, recortado: recortado, faltan: Object.keys(U.rangos).filter(function (hm) { return !porMin[hm]; }) };
+}
+// Trae los valores del libro de la app «it» para el vínculo «libro». cambiar = las fórmulas pasan a nombrar ese libro.
+function x60TraerDeApp(libro, it, cambiar, v, callado) {
+  if (!callado) document.getElementById('saveStatus').textContent = '🔗 Trayendo valores de «' + it.nombre + '»…';
+  return x60LeerApp(it).then(function (est) {
+    var L = x60Libros() || {};
+    if (cambiar && v && x60NombreBase(it.nombre) !== x60NombreBase(libro)) {
+      snapshot(); x60CambiarNombreEnFormulas(v, libro, it.nombre);
+      delete L[libro.toLowerCase()]; libro = it.nombre;
+    }
+    var res = x60ValoresDeEstado(est, libro), antes = L[libro.toLowerCase()];
+    var fuente = { tipo: it.tipo, id: it.id, nombre: it.nombre };
+    var igual = antes && antes.fuente && antes.fuente.id === it.id && JSON.stringify(antes.hojas) === JSON.stringify(res.hojas) && JSON.stringify(antes.nombres || {}) === JSON.stringify(res.nombres);
+    if (!igual) {
+      x60Guardar([{ n: antes ? antes.n : libro, hojas: res.hojas, nombres: res.nombres, fuente: fuente }], 'app');
+      try { buildTable(); autoSave(); } catch (e) {}
+    }
+    if (!callado || !igual) {
+      var msg = '🔗 ' + (igual ? 'Valores al día' : res.total + ' valor' + (res.total === 1 ? '' : 'es') + ' traído' + (res.total === 1 ? '' : 's')) + ' de «' + it.nombre + '»';
+      if (res.faltan.length) msg += ' · No tiene la hoja ' + res.faltan.join(', ') + ' (esas fórmulas dan #REF!)';
+      if (res.recortado) msg += ' · Se guardaron solo ' + X60_MAX_CELDAS.toLocaleString('es-CR') + ' celdas';
+      document.getElementById('saveStatus').textContent = msg;
+    }
+    return res;
+  });
+}
+// Una fórmula nombra un libro sin valores (o una hoja que no se trajo): si está en la app, se trae solo
+function x60PedirDeApp(libro, que) {
+  if (x60EnOtro || x60ImpMapa) return;
+  var b = x60Libro(libro); if (b && !b.fuente) return; // vino de un archivo: se actualiza eligiéndolo
+  var k = x60NombreBase(libro) + '|' + String(que || '').toLowerCase(); if (!x60NombreBase(libro) || Date.now() - (x60Pedidos[k] || 0) < 20000) return;
+  x60Pedidos[k] = Date.now();
+  setTimeout(function () {
+    x60BuscarEnApp(libro).then(function (it) { if (it) return x60TraerDeApp(libro, it, false, null, true); })
+      .catch(function (e) { console.warn('Vínculo a ' + libro, e); });
+  }, 0);
+}
+// Al abrir un libro: los vínculos que vienen de libros de la app se ponen al día solos
+function x60RefrescarDeApp(L) {
+  if (L !== x60Libros()) return;
+  // la nube o deshacer también cambian el objeto: con el mismo libro abierto, a lo sumo una vez cada 30 s
+  var ap = typeof libroAbierto === 'object' && libroAbierto && x60RefrescoPorApertura ? (x60RefrescoPorApertura.get(libroAbierto) || {}) : {};
+  if (typeof libroAbierto === 'object' && libroAbierto && x60RefrescoPorApertura) x60RefrescoPorApertura.set(libroAbierto, ap);
+  var cola = Object.keys(L).filter(function (k) {
+    var b = L[k]; if (!b || !b.fuente || !b.fuente.id || Date.now() - (ap[b.fuente.id] || 0) < 30000) return false;
+    ap[b.fuente.id] = Date.now(); return true;
+  });
+  (function sig() {
+    if (!cola.length || L !== x60Libros()) return;
+    var b = L[cola.shift()];
+    if (b.fuente.tipo === 'nube' && !(typeof currentUser !== 'undefined' && currentUser)) { sig(); return; }
+    x60TraerDeApp(b.n, b.fuente, false, null, true).catch(function (e) { console.warn('Vínculo a ' + b.n, e); }).then(sig);
+  })();
+}
+// Pegar vínculo en OTRO libro (copiado en «Presupuesto», pegado aquí): ='[Presupuesto]Hoja1'!B4, con el valor ya puesto
+function x60FuenteActual() {
+  var n = lbNombreVisible();
+  if (libroAbierto && libroAbierto.tipo === 'dispositivo' && libroAbierto.id) return { tipo: 'dispositivo', id: libroAbierto.id, nombre: n };
+  if (typeof currentMatrizId !== 'undefined' && currentMatrizId) return { tipo: 'nube', id: currentMatrizId, nombre: n };
+  return null;
+}
+function x60VinculoPegado(cb, hoja, ref, valor) {
+  if (!cb.libro || x60NombreBase(cb.libro) === x60NombreBase(lbNombreVisible())) return null;
+  if (cb.fuente && x60FuenteActual() && cb.fuente.id === x60FuenteActual().id) return null;
+  var L = x60Libros(); if (!L) L = colWidths.__librosExt = {};
+  var k = cb.libro.toLowerCase(), b = L[k];
+  if (!b) b = L[k] = { n: cb.libro, ruta: '', destino: '', hojas: {}, nombres: {}, fecha: Date.now(), origen: 'app', fuente: cb.fuente || undefined };
+  var d = b.hojas[hoja] = b.hojas[hoja] || {};
+  if (valor !== '' && valor !== null && valor !== undefined) d[ref] = String(valor); else delete d[ref];
+  x60Cambio();
+  var t = '[' + cb.libro + ']' + hoja;
+  return '=' + (/^\[[^\]\s']+\][\p{L}_][\p{L}\p{N}_.]*$/u.test(t) ? t : x60Citar(t)) + '!' + ref;
+}
+if (typeof I18N_EN === 'object') Object.assign(I18N_EN, {
+  '📂 Un archivo de Excel…': '📂 An Excel file…', 'Mis libros en la app': 'My workbooks in the app', 'No hay otros libros guardados en la app.': 'There are no other workbooks saved in the app.',
+  '🔗 Actualizar valores': '🔗 Update values', '🔗 Cambiar origen': '🔗 Change source', '🔄 Actualizar valores': '🔄 Update values', '✏️ Cambiar origen…': '✏️ Change source…',
+  '⛓️‍💥 Romper vínculo': '⛓️‍💥 Break link', '🔎 Comprobar estado': '🔎 Check status', 'Marcá al menos un origen.': 'Select at least one source.', 'Buscando libros…': 'Looking for workbooks…'
+});
+// Editar vínculos ▸ Actualizar valores / Cambiar origen: un archivo o uno de mis libros de la app
+function x60ElegirOrigen(v, cambiar) {
+  var html = '<div class="mcrNota">' + (cambiar ? 'Elegí el libro que va a reemplazar a «' : 'Elegí de dónde traer los valores de «') + escHtml(v.origen) + '».</div>' +
+    '<button type="button" class="egAccion" id="x60Arch">📂 Un archivo de Excel…</button>' +
+    '<div class="x11FcSec">Mis libros en la app</div><div id="x60Apps"><div class="ctsCargando">Buscando libros…</div></div>';
+  cerrarPanel();
+  abrirPanel('🔗 ' + (cambiar ? 'Cambiar origen' : 'Actualizar valores'), html, [{ texto: 'Cancelar' }]);
+  document.getElementById('x60Arch').addEventListener('click', function () { cerrarPanel(); x60PedirArchivo(v, cambiar); });
+  x60ListarApp().then(function (l) {
+    var c = document.getElementById('x60Apps'); if (!c) return;
+    var k = x60NombreBase(v.origen);
+    l.sort(function (a, b) { return (x60NombreBase(b.nombre) === k ? 1 : 0) - (x60NombreBase(a.nombre) === k ? 1 : 0); });
+    c.innerHTML = l.length ? l.map(function (it, i) {
+      return '<button type="button" class="egAccion" data-x60i="' + i + '">' + (it.tipo === 'nube' ? '☁️ ' : '📱 ') + escHtml(it.nombre) + (x60NombreBase(it.nombre) === k ? ' <small>· mismo nombre</small>' : '') + '</button>';
+    }).join('') : '<div class="mcrNota">No hay otros libros guardados en la app.</div>';
+    c.querySelectorAll('[data-x60i]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var it = l[+b.getAttribute('data-x60i')]; cerrarPanel();
+        x60TraerDeApp(v.origen, it, cambiar, v).then(function () { abrirEditarVinculos(); })
+          .catch(function (e) { aviso('No se pudo leer «' + it.nombre + '»: ' + (e && e.message || e)); });
+      });
+    });
   });
 }
 // ════════════════════════════════════════════════════════════════
@@ -76938,6 +77133,7 @@ function x8BuscarVinculos() {
       // =[Ventas.xlsx]Hoja1!A1: otro libro de Excel
       x60LibrosDe(raw).forEach(function (lib) {
         var kL = 'libro|' + lib.toLowerCase(), bL = x60Libro(lib);
+        if (!bL && x60EsEsteLibro(lib)) return;
         var fL = fuentes[kL] || (fuentes[kL] = { tipo: 'libro', origen: bL ? bL.n : lib, literal: true, fns: { 'Libro de Excel': 1 }, celdas: [] });
         fL.celdas.push({ hoja: h, id: id });
       });
@@ -76948,7 +77144,8 @@ function x8BuscarVinculos() {
 function x8EstadoVinculo(v) {
   if (v.tipo === 'libro') {
     var bL = x60Libro(v.origen);
-    if (!bL) return { t: 'Sin valores: tocá Actualizar valores y elegí el archivo', c: 'rojo' };
+    if (!bL) return { t: 'Sin valores: tocá Actualizar valores y elegí el archivo o el libro', c: 'rojo' };
+    if (bL.fuente) return { t: (bL.fuente.tipo === 'nube' ? '☁️' : '📱') + ' Tu libro «' + bL.fuente.nombre + '» · se pone al día al abrir · ' + new Date(bL.fecha).toLocaleString('es-CR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }), c: 'verde' };
     return { t: (bL.origen === 'importado' ? 'Valores que traía el Excel' : 'Valores leídos del archivo') + ' · ' + new Date(bL.fecha).toLocaleDateString('es-CR') + (bL.ruta ? ' · ' + bL.ruta : ''), c: 'verde' };
   }
   if (v.tipo === 'matriz') {
@@ -77021,7 +77218,10 @@ function abrirEditarVinculos() {
     if (a === 'act' || a === 'est') {
       // Otro libro de Excel: se elige el archivo (de a uno)
       var librosSel = sel.filter(function (v) { return v.tipo === 'libro'; });
-      if (librosSel.length) { x60PedirArchivo(librosSel[0], false); sel = sel.filter(function (v) { return v.tipo !== 'libro'; }); if (!sel.length) return; }
+      var deApp = librosSel.filter(function (v) { var b = x60Libro(v.origen); return b && b.fuente; });
+      deApp.forEach(function (v) { x60TraerDeApp(v.origen, x60Libro(v.origen).fuente, false, v).catch(function (e) { aviso('No se pudo leer «' + v.origen + '»: ' + (e && e.message || e)); }); });
+      librosSel = librosSel.filter(function (v) { return deApp.indexOf(v) === -1; });
+      if (librosSel.length) { x60ElegirOrigen(librosSel[0], false); sel = sel.filter(function (v) { return v.tipo !== 'libro'; }); if (!sel.length) return; }
       sel.forEach(x8ActualizarVinculo);
       if (a === 'est') sel.forEach(function (v) { if (v.tipo === 'matriz' && typeof pedirMatrizImportar === 'function' && typeof currentUser !== 'undefined' && currentUser) pedirMatrizImportar(v.origen); });
       setTimeout(function () { cerrarPanel(); abrirEditarVinculos(); }, 900);
@@ -77031,7 +77231,7 @@ function abrirEditarVinculos() {
     if (a === 'cam') {
       if (sel.length !== 1) { aviso('Para cambiar el origen marcá uno solo.'); return; }
       var v = sel[0];
-      if (v.tipo === 'libro') { x60PedirArchivo(v, true); return; }
+      if (v.tipo === 'libro') { x60ElegirOrigen(v, true); return; }
       if (!v.literal) { aviso('Ese vínculo toma el origen de una celda: cambiá el texto de esa celda.'); return; }
       preguntarPro(v.tipo === 'matriz' ? 'Nombre o código de la otra matriz' : 'Nueva dirección (URL)', v.origen).then(function (nuevo) {
         nuevo = (nuevo || '').trim(); if (!nuevo || nuevo === v.origen) return;
