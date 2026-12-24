@@ -65,7 +65,8 @@ XLSX.writeFile(wb, ARCH, { compression: true });
     const extra = await fn();
     const ms = Date.now() - t0;
     if (PERFIL) { const { profile } = await cdp.send('Profiler.stop'); fs.writeFileSync(path.join(DIR, nombre.replace(/\W+/g, '_') + '.cpuprofile'), JSON.stringify(profile)); }
-    const l = await page.evaluate(() => { const a = window.__largas.filter(x => x[0] >= window.__t0); return { max: Math.round(Math.max(0, ...a.map(x => x[1]))), suma: Math.round(a.reduce((s, x) => s + x[1], 0)), mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 }; });
+    // (después de recargar la página es otra y no tiene __t0: cuentan todas sus tareas largas)
+    const l = await page.evaluate(() => { const a = window.__largas.filter(x => x[0] >= (window.__t0 || 0)); return { max: Math.round(Math.max(0, ...a.map(x => x[1]))), suma: Math.round(a.reduce((s, x) => s + x[1], 0)), mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 }; });
     tiempos[nombre] = { ms, congela: l.max, bloqueado: l.suma, ...(extra || {}) };
     console.log('      ' + nombre.padEnd(34) + String(ms).padStart(7) + ' ms   pantalla congelada máx ' + String(l.max).padStart(6) + ' ms   (en total ' + l.suma + ' ms, memoria ' + l.mb + ' MB)' + (extra ? '  ' + JSON.stringify(extra) : ''));
     return tiempos[nombre];
