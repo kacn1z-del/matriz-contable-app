@@ -138,6 +138,63 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   await page.waitForTimeout(1500);
   ver('al volver a abrir están los formatos', await page.evaluate(() => { var t = x36Plano(sheetFormats.Movimientos); return [!!(t.A2 && t.A2.numFormat), !!(t[sheets.length && 'A' + 50001] || {}).numFormat, !!(t.G2 && t.G2.esTexto), t.A5 && t.A5.bold]; }), [true, true, true, undefined]);
   ver('al volver a abrir, el Resumen da lo mismo', await resumen(), esperadoL);
+  const guardada = () => page.evaluate(() => x21Tx('readonly', function (s) { var o = { v3: 0, viejos: 0 }; var rq = s.openCursor(); rq.onsuccess = function () { var c = rq.result; if (!c) return; if (/\|Movimientos\||^Movimientos\|/.test(String(c.key)) && String(c.key).split('|').pop() !== 'meta') { if (c.value && c.value.v === 3) o.v3++; else o.viejos++; } c.continue(); }; return { result: o }; }));
+  const esperarGuardado = async () => { for (let i = 0; i < 2; i++) { await page.waitForFunction(() => !x36Guardando && !x36Prog && !x21Guardando && !x21GuardadoTimer, null, { timeout: 300000, polling: 300 }); await page.waitForTimeout(1500); } };
+  const nPedazos = Math.floor(N / 5000) + 1;
+  ver('la hoja grande se guarda por columnas (un pedazo cada 5000 filas)', await guardada(), { v3: nPedazos, viejos: 0 });
+  // El orden de cálculo y las fórmulas que pueden derramar quedan anotados al abrir (no se recorre la hoja otra vez)
+  ver('al abrir quedan anotados el orden de cálculo y las fórmulas que derraman', await page.evaluate(() => {
+    var rec = x21Rec('Movimientos'), o = rec.orden, a = rec.arr; rec.orden = null; rec.arr = null;
+    var b = x21OrdenFormulas(rec), m = x21Matrices(rec);
+    return [!!o && o.length === b.length && o.every((k, i) => k === b[i]), !!a && a.size === m.size, rec.formulas.size];
+  }), [true, true, 2 * N]);
+
+  // 5) Lo que se escribe mientras la hoja todavía se está abriendo no se pierde
+  // (un guion que corre al cargar la página escribe en cuanto la hoja empieza a abrirse)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('p85escribir') !== '1') return;
+    sessionStorage.removeItem('p85escribir');
+    var iv = setInterval(function () {
+      if (typeof x21Cargando !== 'undefined' && x21Cargando.Movimientos && sheetData && sheetData.Movimientos) { sheetData.Movimientos.D3 = '777'; window.__escribio = true; clearInterval(iv); }
+    }, 1);
+    setTimeout(function () { clearInterval(iv); }, 60000);
+  });
+  await page.evaluate(() => sessionStorage.setItem('p85escribir', '1'));
+  await abrir(true);
+  await page.waitForFunction(() => !Object.keys(x21Cargando).length && !Object.keys(x36Cargando).length, null, { timeout: 300000, polling: 200 });
+  await page.waitForTimeout(1500);
+  const escribio = await page.evaluate(() => !!window.__escribio);
+  if (escribio) {
+    ver('lo escrito mientras se abría la hoja quedó', await page.evaluate(() => [String(sheetData.Movimientos.D3), String(sheetData.Movimientos.D4), x21Rec('Movimientos').formulas.size]), ['777', '74', 2 * N]);
+  } else console.log('      (la hoja abrió antes de poder escribir: no se revisa lo escrito mientras se abre)');
+
+  // 6) Un libro guardado con la versión anterior (un objeto por pedazo) se abre igual y se pasa al formato nuevo
+  await page.evaluate(() => { sheetData.Movimientos.D3 = '37'; x21Rec('Movimientos').sucios[0] = 1; autoSave(); });
+  await esperarGuardado();
+  await page.evaluate(() => x21Tx('readwrite', function (s) {
+    var rq = s.openCursor();
+    rq.onsuccess = function () {
+      var c = rq.result; if (!c) return;
+      var v = c.value;
+      if (v && v.v === 3) {
+        var o = {};
+        v.cols.forEach(function (cc) {
+          var L = colLetter(cc[0]);
+          for (var i = 0; i < cc[1].length; i++) { var tp = cc[1][i]; if (!tp) continue; o[L + (v.r1 + i + 1)] = tp === 1 ? String(cc[2][i]) : tp === 2 ? cc[2][i] : cc[3][i]; }
+        });
+        c.update(o);
+      }
+      c.continue();
+    };
+  }));
+  ver('(la prueba dejó los pedazos en el formato anterior)', await guardada(), { v3: 0, viejos: nPedazos });
+  await abrir(true);
+  await page.waitForFunction(() => sheets.indexOf('Movimientos') !== -1 && !Object.keys(x21Cargando).length && !Object.keys(x36Cargando).length, null, { timeout: 300000, polling: 300 });
+  await page.waitForTimeout(1500);
+  ver('un libro guardado con la versión anterior abre igual', [await resumen(), await page.evaluate(() => [String(sheetData.Movimientos.D5), sheetData.Movimientos.E5, String(sheetData.Movimientos.G2), x21Rec('Movimientos').formulas.size])], [esperadoL, ['111', '=REDONDEAR(D5*0.13,2)', '002', 2 * N]]);
+  await page.evaluate(() => autoSave());
+  await esperarGuardado();
+  ver('y queda guardado en el formato nuevo', await guardada(), { v3: nPedazos, viejos: 0 });
   ver('errores de la página', errores, []);
   console.log('FALLOS ' + fallos);
   await b.close();

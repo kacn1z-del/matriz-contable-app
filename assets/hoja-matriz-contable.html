@@ -57597,7 +57597,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
         // vez al pasar cada celda, y los formatos iguales (un millón de fechas) quedan como uno solo
         // compartido (EXCEL 36: la hoja lo copia antes de dejar cambiar una celda)
         var fmPrevio = false; for (var kFm in fm) { fmPrevio = true; break; }
-        var preImp = seguir && stImp && lotesRg && !fmPrevio && typeof x36Envolver === 'function' ? { formulas: new Set(), maxCol: 0, maxFila: 0, nF: 0, zComun: new Map(), orden: [], enOrden: true, uR: -1, uC: -1 } : null;
+        var preImp = seguir && stImp && lotesRg && !fmPrevio && typeof x36Envolver === 'function' ? { formulas: new Set(), maxCol: 0, maxFila: 0, nF: 0, zComun: new Map(), orden: [], enOrden: true, uR: -1, uC: -1, arr: new Set() } : null;
         var ultFormula = false;
         // Hojas renombradas al importar: las expresiones se arman una vez por hoja
         var renomRx = Object.keys(renombradas).map(function (viejo) {
@@ -57627,6 +57627,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           if (preImp) {
             if (typeof valor === 'string' && x21EsFormula(valor)) {
               preImp.formulas.add(id = id || cellId(pos.r, pos.c)); ultFormula = true;
+              if (x21PuedeDerramar(valor)) preImp.arr.add(id);
               // (las fórmulas llegan por fila y columna: ya quedan en el orden en que se calculan)
               if (preImp.enOrden) { if (pos.r > preImp.uR || (pos.r === preImp.uR && pos.c > preImp.uC)) { preImp.orden.push(id); preImp.uR = pos.r; preImp.uC = pos.c; } else { preImp.enOrden = false; preImp.orden = null; } }
             }
@@ -57709,7 +57710,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
             if (mPrev) {
               var cPrev = colIndex(mPrev[1]), rPrev = +mPrev[2] - 1;
               stImp.set(cPrev, rPrev, d[kPrev]);
-              if (preImp) { if (x21EsFormula(d[kPrev])) { preImp.formulas.add(kPrev); preImp.enOrden = false; preImp.orden = null; } if (cPrev > preImp.maxCol) preImp.maxCol = cPrev; if (rPrev > preImp.maxFila) preImp.maxFila = rPrev; }
+              if (preImp) { if (x21EsFormula(d[kPrev])) { preImp.formulas.add(kPrev); preImp.enOrden = false; preImp.orden = null; if (x21PuedeDerramar(d[kPrev])) preImp.arr.add(kPrev); } if (cPrev > preImp.maxCol) preImp.maxCol = cPrev; if (rPrev > preImp.maxFila) preImp.maxFila = rPrev; }
             } else stImp.base[kPrev] = d[kPrev];
           }
           d = sheetData[it.nombre] = x25Vista(stImp);
@@ -83250,6 +83251,9 @@ function x16FondoArmarCola() {
 }
 function x16FondoPaso() {
   var ver = x16Fondo.version;
+  // Mientras se abre una hoja grande guardada, sus fórmulas y las que la leen esperan: calcular con la hoja
+  // a medio cargar daba resultados que después había que tirar (y congelaba la pantalla varios segundos)
+  if (typeof x21Cargando !== 'undefined') { for (var hC in x21Cargando) { x16Fondo.timer = setTimeout(x16FondoPaso, 300); return; } }
   if (!calcInc || calcInc.libro !== sheetData) { x16Fondo.ocupado = false; x16RedibujarGraficosEsperando(); return; } // todavía no hubo una pasada normal
   if (!x16Fondo.cola) { x16Fondo.cola = x16FondoArmarCola(); x16Fondo.i = 0; x16Fondo.total = x16Fondo.cola.n; x16Fondo.inicio = performance.now(); }
   if (!x16Fondo.total) { x16FondoChip(''); x16Fondo.cola = null; x16Fondo.ocupado = false; x16RedibujarGraficosEsperando(); return; }
@@ -84673,6 +84677,7 @@ function x21Activo() { for (var h in x21Hojas) return true; return x21Pendientes
 // Fórmulas de una hoja grande que podrían derramar (matriciales, o con A1#, que depende de otro derrame).
 // Saber si una fórmula es matricial depende solo de su texto: se revisa una vez y después solo lo que cambió.
 var RX_PUEDE_DERRAMAR = /[(:{]/;
+function x21PuedeDerramar(v) { return typeof v === 'string' && (v.indexOf('#') !== -1 || (RX_PUEDE_DERRAMAR.test(v) && !!formulaArrayInfo(v))); }
 function x21Matrices(rec) {
   if (!rec.arr) { rec.arr = new Set(); rec.arrPend = new Set(rec.formulas); }
   if (rec.arrPend.size) {
@@ -84721,6 +84726,14 @@ function x21OrdenFormulas(rec) {
   for (j = 0; j < raros.length; j++) out[n + j] = raros[j];
   rec.orden = out; rec.ordenVer = fv;
   return out;
+}
+// Un rango de una hoja grande que todavía se está abriendo: si quien calcula puede esperar (al pintar o
+// en el cálculo de fondo), la celda muestra "…" y se calcula cuando termine de cargar
+function x21EsperarCarga(a) {
+  var hay = false; for (var hC in x21Cargando) { hay = true; break; }
+  if (!hay || !(x16Pintando > 0 || (typeof x32 !== 'undefined' && x32.enFondo > 0))) return;
+  var info = partirRango(a);
+  if (info && x21Cargando[info.hoja]) { x16Pendiente = true; throw new X16Espera(); }
 }
 function x21Rec(h) { var o = sheetData && sheetData[h]; return o ? x21PorProxy.get(o) || null : null; }
 function x21FilaDe(k) { var m = /\d+$/.exec(k); return m ? +m[0] - 1 : -1; }
@@ -84791,6 +84804,36 @@ X25Store.prototype.set = function (c, r, v) {
   }
   if (antes === 0) { this.n++; this.ver++; }
 };
+// Un pedazo guardado por columnas (x21PedazoDe): mismo resultado que set() celda por celda
+X25Store.prototype.ponerTrozo = function (c, r1, tipos, nums, vals, pre) {
+  var n = tipos.length; if (!n) return;
+  var col = this._col(c, r1 + n - 1), letra = pre ? colLetter(c) : '', ult = -1;
+  for (var i = 0; i < n; i++) {
+    var tp = tipos[i]; if (!tp) continue;
+    var r = r1 + i, antes = col.tipos[r];
+    if (tp <= 2) {
+      if (!col.nums) col.nums = new Float64Array(col.cap);
+      col.nums[r] = nums[i]; col.tipos[r] = tp; if (col.vals) col.vals[r] = undefined;
+    } else {
+      if (!col.vals) col.vals = new Array(col.cap);
+      var v = vals[i];
+      if (tp === 3 && typeof v === 'string') {
+        if (!col.sinDic) { var u = col.dic.get(v); if (u === undefined) { if (col.dic.size >= 20000) { col.sinDic = true; col.dic = new Map(); } else col.dic.set(v, v); } else v = u; }
+        if (pre && x21EsFormula(v)) {
+          var kF = letra + (r + 1);
+          pre.formulas.add(kF);
+          if (pre.arr && x21PuedeDerramar(v)) pre.arr.add(kF);
+          if (pre.trozo) pre.trozo.push(r * 16384 + c, kF);
+        }
+      }
+      col.tipos[r] = tp; col.vals[r] = v;
+    }
+    if (antes === 0) this.n++;
+    ult = r;
+  }
+  if (pre && ult >= 0) { if (c > pre.maxCol) pre.maxCol = c; if (ult > pre.maxFila) pre.maxFila = ult; }
+  this.ver++;
+};
 X25Store.prototype.del = function (c, r) {
   var col = this.cols[c];
   if (!col || r >= col.cap || col.tipos[r] === 0) return;
@@ -84849,7 +84892,11 @@ function x21Envolver(h, pre) {
   var obj = x25DesdeObjeto(obj0), st = x25PorVista.get(obj);
   var rec = { h: h, t: obj, st: st, undo: new Map(), hist: new Map(), calc: new Set(), ver: 0, formulas: new Set(), sucios: {}, todoSucio: true, maxCol: 0, maxFila: 0, nubeSucias: new Set() };
   // (al importar por tandas ya se anotaron las fórmulas y hasta dónde llega la hoja)
-  if (pre) { rec.formulas = pre.formulas; rec.maxCol = pre.maxCol; rec.maxFila = pre.maxFila; }
+  if (pre) {
+    rec.formulas = pre.formulas; rec.maxCol = pre.maxCol; rec.maxFila = pre.maxFila;
+    if (pre.arr) { rec.arr = pre.arr; rec.arrPend = new Set(); }
+    if (pre.orden && pre.orden.length === pre.formulas.size) { rec.orden = pre.orden; rec.ordenVer = 0; }
+  }
   else st.cols.forEach(function (col, c) {
     if (!col) return;
     var letra = colLetter(c), ult = -1;
@@ -85849,8 +85896,16 @@ function x36HojaDeClave(k) { var p = String(k).split('|'); return { n: p.pop(), 
 function x36ProgramarGuardado() { if (x36Prog) return; x36Prog = setTimeout(function () { x36Prog = null; x36Guardar(); }, 300); }
 // Arma los pedazos de una hoja: todos (la primera vez, por tandas) o solo los que cambiaron.
 // Lee el objeto de verdad (sin pasar por el Proxy: no anota ni copia nada).
+// Los formatos iguales de un pedazo se guardan una sola vez (después de ordenar, un millón de fechas
+// con el mismo formato quedan como copias aparte: guardarlas y volver a leerlas así congelaba la pantalla)
+function x36Unico(v, mapa, firmas) {
+  if (!v || typeof v !== 'object') return v;
+  var f = firmas.get(v); if (f === undefined) { f = JSON.stringify(v); firmas.set(v, f); }
+  var u = mapa.get(f); if (u === undefined) { mapa.set(f, v); u = v; }
+  return u;
+}
 function x36Pedazos(rec, todos, fin, pz) {
-  var t = rec.t, res = {};
+  var t = rec.t, res = {}, firmas = new WeakMap(), mapas = {};
   if (todos) {
     var ks = Object.keys(t), i = 0;
     rec.cols = new Set(); rec.otros = new Set();
@@ -85860,7 +85915,7 @@ function x36Pedazos(rec, todos, fin, pz) {
         var k = ks[i], v = t[k], n;
         if (v === undefined) continue;
         if (x25Partir(k)) { n = Math.floor(X25_F / X36_PEDAZO); rec.cols.add(X25_C); } else { n = -1; rec.otros.add(k); }
-        (res[n] = res[n] || {})[k] = v;
+        (res[n] = res[n] || {})[k] = x36Unico(v, mapas[n] || (mapas[n] = new Map()), firmas);
       }
       if (i < ks.length) setTimeout(tanda, 0); else fin(res);
     })();
@@ -85869,9 +85924,9 @@ function x36Pedazos(rec, todos, fin, pz) {
   var letras = []; rec.cols.forEach(function (c) { letras.push(colLetter(c)); });
   var lista = []; pz.forEach(function (n) { lista.push(n); });
   function uno(n) {
-    var o = {};
-    if (n < 0) rec.otros.forEach(function (k) { if (t[k] !== undefined) o[k] = t[k]; });
-    else for (var j = 0; j < letras.length; j++) { var L = letras[j]; for (var r = n * X36_PEDAZO + 1, r2 = r + X36_PEDAZO; r < r2; r++) { var v2 = t[L + r]; if (v2 !== undefined) o[L + r] = v2; } }
+    var o = {}, mapa = new Map();
+    if (n < 0) rec.otros.forEach(function (k) { if (t[k] !== undefined) o[k] = x36Unico(t[k], mapa, firmas); });
+    else for (var j = 0; j < letras.length; j++) { var L = letras[j]; for (var r = n * X36_PEDAZO + 1, r2 = r + X36_PEDAZO; r < r2; r++) { var v2 = t[L + r]; if (v2 !== undefined) o[L + r] = x36Unico(v2, mapa, firmas); } }
     res[n] = o;
   }
   // Pocos pedazos: de una vez. Muchos (una hoja recién importada): por tandas cortas
@@ -86022,8 +86077,24 @@ function x21Db() {
 function x21Tx(modo, fn) {
   return x21Db().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('pedazos', modo), st = tx.objectStore('pedazos'), r = fn(st); tx.oncomplete = function () { ok(r && r.result !== undefined ? r.result : r); }; tx.onerror = function () { no(tx.error); }; tx.onabort = function () { no(tx.error); }; }); });
 }
+// Un pedazo se guarda por columnas: el tipo de cada celda, los números y los textos de esa columna
+// (leerlo al volver a abrir es mucho más rápido que un objeto con 35 000 claves "B1234")
 function x21PedazoDe(rec, n) {
-  var o = {}, t = rec.t, r1 = n * X21_PEDAZO, r2 = Math.min(rec.maxFila, r1 + X21_PEDAZO - 1), letras = [];
+  var st = rec.st, r1 = n * X21_PEDAZO, r2 = Math.min(rec.maxFila, r1 + X21_PEDAZO - 1);
+  if (st && st.cols && r2 >= r1) {
+    var cols = [];
+    for (var c = 0; c <= rec.maxCol && c < st.cols.length; c++) {
+      var col = st.cols[c]; if (!col || r1 >= col.cap) continue;
+      var hasta = Math.min(r2 + 1, col.cap), tipos = col.tipos.slice(r1, hasta), hay = false, hayN = false, hayV = false;
+      for (var i = 0; i < tipos.length; i++) { var tp = tipos[i]; if (tp) { hay = true; if (tp <= 2) hayN = true; else hayV = true; } }
+      if (!hay) continue;
+      var vals = null;
+      if (hayV) { vals = new Array(tipos.length); for (var j = 0; j < tipos.length; j++) if (tipos[j] >= 3) vals[j] = col.vals[r1 + j]; }
+      cols.push([c, tipos, hayN && col.nums ? col.nums.slice(r1, hasta) : null, vals]);
+    }
+    return { v: 3, r1: r1, cols: cols };
+  }
+  var o = {}, t = rec.t, letras = [];
   for (var c = 0; c <= rec.maxCol; c++) letras.push(colLetter(c));
   for (var r = r1; r <= r2; r++) for (var j = 0; j < letras.length; j++) { var id = letras[j] + (r + 1), v = t[id]; if (v !== undefined) o[id] = v; }
   return o;
@@ -86106,7 +86177,7 @@ function x21Rescatar() {
 function x21CargarLista(lista) {
   if (!lista.length) return;
   lista.forEach(function (h) { x21Cargando[h] = true; if (!sheetData[h]) sheetData[h] = {}; });
-  var st = document.getElementById('saveStatus');
+  var st = document.getElementById('saveStatus'), st0 = st;
   if (st) st.textContent = '⏳ Abriendo hojas grandes…';
   x21Tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
     var porHoja = {};
@@ -86115,20 +86186,45 @@ function x21CargarLista(lista) {
     return new Promise(function (ok) {
       (function sig() {
         if (i >= lista.length) return ok();
-        var h = lista[i++], ks = porHoja[h] || [];
-        x21Tx('readonly', function (s) { var res = []; ks.forEach(function (k) { var rq = s.get(k); rq.onsuccess = function () { res.push(rq.result); }; }); return { result: res }; }).then(function (res) {
-          // Se arma directo por columnas (sin pasar por un objeto gigante en memoria)
-          var st = new X25Store();
-          function poner(k, v) { var m = X25_RX.exec(k); if (m) st.set(colIndex(m[1]), +m[2] - 1, v); else st.base[k] = v; }
-          (res || []).forEach(function (pz) { for (var k in pz) poner(k, pz[k]); });
-          var actual = sheetData[h] || {};
-          Object.keys(actual).forEach(function (k2) { poner(k2, actual[k2]); }); // lo que se haya escrito mientras cargaba
+        var h = lista[i++], ks = (porHoja[h] || []).slice().sort(function (a, b) { return (+String(a).split('|').pop()) - (+String(b).split('|').pop()); });
+        // Se arma directo por columnas (sin pasar por un objeto gigante en memoria), de a pocos pedazos
+        // por vez: la pantalla sigue respondiendo y la barra de abajo dice cuánto falta
+        var st = new X25Store(), pre = { formulas: new Set(), maxCol: 0, maxFila: 0, arr: new Set(), orden: [], trozo: [] }, viejos = false, j = 0;
+        function poner(k, v) { var m = X25_RX.exec(k); if (m) st.set(colIndex(m[1]), +m[2] - 1, v); else st.base[k] = v; }
+        function ponerPedazo(pz) {
+          if (!pz) return;
+          if (pz.v === 3 && Array.isArray(pz.cols)) {
+            pre.trozo = [];
+            pz.cols.forEach(function (cc) { st.ponerTrozo(cc[0], pz.r1, cc[1], cc[2], cc[3], pre); });
+            // Las fórmulas del pedazo, por fila y columna (los pedazos van en orden): el orden de cálculo queda hecho
+            var tz = pre.trozo, nz = tz.length / 2, ix = new Array(nz);
+            for (var q = 0; q < nz; q++) ix[q] = q;
+            ix.sort(function (a, b) { return tz[2 * a] - tz[2 * b]; });
+            for (q = 0; q < nz; q++) pre.orden.push(tz[2 * ix[q] + 1]);
+            pre.trozo = null;
+            return;
+          }
+          viejos = true; for (var k in pz) poner(k, pz[k]);
+        }
+        function terminar() {
+          var actual = sheetData[h] || {}, escritas = Object.keys(actual);
+          escritas.forEach(function (k2) { poner(k2, actual[k2]); }); // lo que se haya escrito mientras cargaba
           sheetData[h] = x25Vista(st);
           delete x21Cargando[h];
-          var rec = x33DebeVigilar(st.n) ? x21Envolver(h) : null;
-          if (rec) rec.todoSucio = false;
+          // (con pedazos viejos o celdas escritas mientras cargaba, las fórmulas se buscan como siempre)
+          var rec = x33DebeVigilar(st.n) ? x21Envolver(h, viejos || escritas.length ? null : pre) : null;
+          if (rec) rec.todoSucio = viejos;
           setTimeout(sig, 0);
-        }).catch(function () { delete x21Cargando[h]; setTimeout(sig, 0); });
+        }
+        (function tanda() {
+          if (j >= ks.length) return terminar();
+          var lote = ks.slice(j, j + 5); j += 5;
+          x21Tx('readonly', function (s) { var res = new Array(lote.length); lote.forEach(function (k, q) { var rq = s.get(k); rq.onsuccess = function () { res[q] = rq.result; }; }); return { result: res }; }).then(function (res) {
+            (res || []).forEach(ponerPedazo);
+            if (st0 && ks.length > 16) st0.textContent = '⏳ Abriendo hojas grandes… ' + Math.round(100 * Math.min(j, ks.length) / ks.length) + ' %';
+            setTimeout(tanda, 0);
+          }).catch(function () { delete x21Cargando[h]; setTimeout(sig, 0); });
+        })();
       })();
     }).then(function () { return hojas; });
   }).then(function () {
@@ -86140,7 +86236,9 @@ function x21CargarLista(lista) {
     });
     cacheCalculo = null;
     try { reiniciarBaseHistorial(); } catch (e) {}
+    if (typeof x16Esperando !== 'undefined') x16Esperando = {};
     buildTable();
+    try { if (typeof x16FondoProgramar === 'function') x16FondoProgramar(); } catch (e2) {}
     if (st) st.textContent = '✅ Hojas grandes listas';
   }).catch(function () {
     lista.forEach(function (h) { delete x21Cargando[h]; });
@@ -86430,6 +86528,7 @@ function x23CompilarCrit(critOriginal) {
     return res;
   }
   function preparar(a) {
+    x21EsperarCarga(a);
     if (!x21Activo() || parseRef3D(a)) return null;
     var info = partirRango(a), R = x23Rango(info.hoja, info.from, info.to);
     if (R) R.hoja = info.hoja;
