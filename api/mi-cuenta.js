@@ -7,6 +7,8 @@
  *   POST { accion: 'pagos', idToken }              → plan, próximo cobro y pagos hechos
  *   POST { accion: 'cancelar', idToken, motivo }   → cancela su suscripción de PayPal
  *                                                     (el Pro sigue hasta lo que ya pagó)
+ *   POST { accion: 'cancelarTodo', idToken }       → antes de eliminar la cuenta: cancela todo lo que PayPal
+ *                                                     le cobraría (Matriz, WC Legal o las dos)
  *   POST { accion: 'invitacion', idToken }         → su código para invitar colegas y cuántos van
  *   POST { accion: 'usarInvitacion', idToken, codigo } → anota quién invitó a esta cuenta nueva
  *   POST { accion: 'sinpe', idToken, plan, monto, comprobante, foto } → manda un comprobante de SINPE
@@ -18,7 +20,7 @@
  *
  * Variables de Vercel que ya existen: FIREBASE_SERVICE_ACCOUNT y las de PayPal.
  */
-import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle, CAMPOS_PRODUCTO } from './_paypal.js'
+import { ponerCors, leerCuerpo, tokenPaypal, baseApiPaypal, leerSuscripcion, planesConfigurados, tokenGoogle, CAMPOS_PRODUCTO, cancelarSuscripcion } from './_paypal.js'
 import { verificarToken } from './_token-firebase.js'
 import { miInvitacion, usarInvitacion } from './_invitaciones.js'
 import { registrarSinpe, pagosSinpeDeCuenta, sinpePendientes, fotoSinpe, resolverSinpe } from './_sinpe.js'
@@ -147,6 +149,41 @@ export async function cancelarMiSuscripcion(uid, motivo, app) {
   return { cancelada: true, pagadoHasta: plan[c.hasta] || null }
 }
 
+// Antes de eliminar la cuenta: que PayPal no le cobre más. Si algo no se puede comprobar, da error,
+// para que la app no borre la cuenta y deje un cobro andando que la persona ya no podría cancelar.
+export async function cancelarTodo(uid) {
+  const FALLO = 'No se pudo comprobar tu suscripción de PayPal. No se borró nada: probá de nuevo en un rato.'
+  const token = await tokenGoogle()
+  // Aquí no sirve leerDoc: trata cualquier falla como "no tiene plan"
+  const r = await fetch(BASE_FS + '/planes/' + uid, { headers: { Authorization: 'Bearer ' + token } })
+  if (r.status === 404) return { canceladas: 0 }
+  if (!r.ok) throw new Error(FALLO)
+  const f = (await r.json()).fields || {}
+  const ids = [...new Set(Object.values(CAMPOS_PRODUCTO).map((c) => valorFs(f[c.sus])).filter((id) => /^I-[A-Z0-9]+$/.test(id || '')))]
+  if (!ids.length) return { canceladas: 0 }
+  const tp = await tokenPaypal()
+  // null: PayPal no la conoce, así que no cobra nada
+  const estadoDe = async (id) => {
+    const q = await fetch(baseApiPaypal() + '/v1/billing/subscriptions/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tp } })
+    if (q.status === 404) return null
+    if (!q.ok) throw new Error(FALLO)
+    return q.json()
+  }
+  const cobra = (s) => !!s && s.custom_id === uid && !/^(CANCELLED|EXPIRED|APPROVAL_PENDING)$/.test(s.status)
+  const cambios = {}
+  let canceladas = 0
+  for (const id of ids) {
+    if (!cobra(await estadoDe(id))) continue
+    await cancelarSuscripcion(id, tp, 'La persona eliminó su cuenta')
+    if (cobra(await estadoDe(id))) throw new Error('PayPal todavía no canceló tu suscripción. No se borró nada: probá de nuevo en unos minutos.')
+    canceladas++
+    for (const c of Object.values(CAMPOS_PRODUCTO)) if (valorFs(f[c.sus]) === id) cambios[c.estado] = 'CANCELLED'
+  }
+  // PayPal ya no cobra: si esto falla no hay que detener nada (el aviso de PayPal lo anota igual)
+  if (canceladas) await cambiarCampos('planes/' + uid, { ...cambios, actualizado: new Date() }, token).catch(() => {})
+  return { canceladas }
+}
+
 export default async function handler(req, res) {
   ponerCors(res)
   if (req.method === 'OPTIONS') {
@@ -181,6 +218,8 @@ export default async function handler(req, res) {
       res.status(200).json(await fotoSinpe(body.idToken, quien.uid, String(body.id || '')))
     } else if (body.accion === 'sinpeResolver') {
       res.status(200).json(await resolverSinpe(body.idToken, quien.uid, String(body.id || ''), body.aprobar === true, body.motivo))
+    } else if (body.accion === 'cancelarTodo') {
+      res.status(200).json(await cancelarTodo(quien.uid))
     } else if (body.accion === 'cancelar') {
       res.status(200).json(await cancelarMiSuscripcion(quien.uid, String(body.motivo || '').slice(0, 80), body.app))
     } else {

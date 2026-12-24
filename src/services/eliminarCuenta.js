@@ -4,7 +4,9 @@
 //
 // Orden:
 //   1. Volver a verificar la contraseña (Firebase lo pide para borrar).
-//   2. Borrar los datos en Firestore que son de la persona.
+//   2. Cancelar la suscripción de PayPal. Si no se puede, no se borra nada:
+//      sin cuenta, la persona ya no podría cancelar el cobro.
+//      Después, borrar los datos en Firestore que son de la persona.
 //   3. Salirse de las matrices que otros le compartieron.
 //   4. Borrar el certificado de Hacienda y salir del negocio (Worker).
 //   5. Borrar el usuario de Firebase Auth.
@@ -19,6 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { auth, db } from './firebase'
 import { borrarCopiaLegal } from './borrarCopiaLegal'
 
+const URL_MI_CUENTA = 'https://matriz-contable-app.vercel.app/api/mi-cuenta'
 const WORKER_CERTIFICADOS = 'https://matriz-certificados.kacn1z.workers.dev'
 
 // Subcolecciones que cuelgan de cada matriz
@@ -49,6 +52,30 @@ async function borrarDocsDelDueno(nombreColeccion, uid, subcolecciones = []) {
   return snap.size
 }
 
+// Cancela lo que PayPal le cobraría. Da error si no se pudo comprobar.
+async function cancelarCobros(usuario) {
+  const control = new AbortController()
+  const reloj = setTimeout(() => control.abort(), 45000)
+  let respuesta, datos
+  try {
+    const idToken = await usuario.getIdToken()
+    respuesta = await fetch(URL_MI_CUENTA, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'cancelarTodo', idToken }),
+      signal: control.signal,
+    })
+    datos = await respuesta.json()
+  } catch (e) {
+    throw new Error('No se pudo revisar tu suscripción. No se borró nada: revisá tu conexión y probá de nuevo.')
+  } finally {
+    clearTimeout(reloj)
+  }
+  if (!respuesta.ok || typeof datos.canceladas !== 'number') {
+    throw new Error((datos && datos.error) || 'No se pudo revisar tu suscripción. No se borró nada: probá de nuevo en un rato.')
+  }
+}
+
 // avisar(texto) sirve para mostrar en pantalla en qué paso va
 export async function eliminarMiCuenta(contrasena, avisar = () => {}) {
   const usuario = auth.currentUser
@@ -72,7 +99,11 @@ export async function eliminarMiCuenta(contrasena, avisar = () => {}) {
     throw new Error('No se pudo verificar la contraseña: ' + ((error && error.message) || error))
   }
 
-  // 2. Datos propios en Firestore
+  // 2. Que PayPal no le cobre más
+  avisar('Cancelando tu suscripción…')
+  await cancelarCobros(usuario)
+
+  // Datos propios en Firestore
   avisar('Borrando tus matrices…')
   await borrarDocsDelDueno('matrices', uid, SUBCOLECCIONES_MATRIZ)
 

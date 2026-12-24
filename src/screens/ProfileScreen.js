@@ -153,7 +153,7 @@ export default function ProfileScreen({ navigation }) {
   function pedirEliminarCuenta() {
     Alert.alert(
       '¿Eliminar tu cuenta?',
-      'Se borran para siempre tu cuenta, tus matrices de la nube, formularios, publicaciones, plantillas, contactos, el certificado de Hacienda y, si usás WC Legal con esta cuenta, su copia en la nube. Esto no se puede deshacer.',
+      'Se borran para siempre tu cuenta, tus matrices de la nube, formularios, publicaciones, plantillas, contactos, el certificado de Hacienda y, si usás WC Legal con esta cuenta, su copia en la nube. Si tenés una suscripción de PayPal, se cancela y no te cobra más. Esto no se puede deshacer.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
