@@ -153,7 +153,7 @@ export default function ProfileScreen({ navigation }) {
   function pedirEliminarCuenta() {
     Alert.alert(
       '¿Eliminar tu cuenta?',
-      'Se borran para siempre tu cuenta, tus matrices de la nube, formularios, publicaciones, plantillas, contactos y el certificado de Hacienda. Esto no se puede deshacer.',
+      'Se borran para siempre tu cuenta, tus matrices de la nube, formularios, publicaciones, plantillas, contactos, el certificado de Hacienda y, si usás WC Legal con esta cuenta, su copia en la nube. Esto no se puede deshacer.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -302,7 +302,7 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.modalCaja}>
             <Text style={styles.modalTitulo}>🗑 Eliminar mi cuenta</Text>
             <Text style={styles.modalTexto}>
-              Se borra todo lo que está a nombre de {usuario?.email}. Las matrices que otras personas te compartieron no se borran: solo salís de ellas.
+              Se borra todo lo que está a nombre de {usuario?.email}, también la copia en la nube de WC Legal. Las matrices que otras personas te compartieron no se borran: solo salís de ellas.
             </Text>
 
             <Text style={styles.label}>Tu contraseña</Text>

@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { auth, db } from './firebase'
+import { borrarCopiaLegal } from './borrarCopiaLegal'
 
 const WORKER_CERTIFICADOS = 'https://matriz-certificados.kacn1z.workers.dev'
 
@@ -80,6 +81,9 @@ export async function eliminarMiCuenta(contrasena, avisar = () => {}) {
   await borrarDocsDelDueno('publicaciones', uid)
   await borrarDocsDelDueno('plantillasUsuario', uid)
   await borrarDocsDelDueno('contactos', uid)
+
+  avisar('Borrando la copia de WC Legal…')
+  await borrarCopiaLegal(db, uid)
 
   // 3. Salirse de las matrices compartidas por otras personas
   avisar('Saliendo de las matrices compartidas…')
