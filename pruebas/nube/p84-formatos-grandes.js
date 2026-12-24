@@ -89,11 +89,14 @@ function ver(nombre, obtenido, esperado) {
   ver('volver a abrir no deja pasos para deshacer', await page.evaluate(() => undoStack.length), 0);
   // Al abrir, los formatos iguales quedan compartidos (menos memoria); cambiar una celda no cambia las otras
   ver('cambiar una celda no cambia las que compartían su formato', await page.evaluate(() => {
+    // (la sombra de deshacer de la hoja grande es una marca: no copia el millón de formatos)
+    var orig = x36Plano(sheetFormats.Grande).A101;
     __paso(function () { sheetFormats.Grande.A100.bold = true; });
-    var r = [sheetFormats.Grande.A100.bold, sheetFormats.Grande.A101.bold, x26.S.sheetFormats.Grande.A101.bold, x26.S.sheetFormats.Grande.A100.bold];
-    undo(); r.push(sheetFormats.Grande.A100.bold, sheetFormats.Grande.A101.bold); redo(); undo();
+    x26Cerrar(true); var marca = x26EsMarca(x26.S.sheetFormats.Grande);
+    var r = [marca, sheetFormats.Grande.A100.bold, sheetFormats.Grande.A101.bold, orig.bold, undoStack[undoStack.length - 1].e.length];
+    undo(); r.push(sheetFormats.Grande.A100.bold, sheetFormats.Grande.A101.bold); redo(); r.push(sheetFormats.Grande.A100.bold); undo();
     return r;
-  }), [true, undefined, undefined, undefined, undefined, undefined]);
+  }), [true, true, undefined, undefined, 1, undefined, undefined, true]);
   // Un cambio después de abrir se guarda (solo su pedazo) y se puede deshacer
   await page.evaluate(() => { activeSheet = 'Grande'; buildTable(); __paso(function () { sheetFormats.Grande.A20000 = { bold: true }; }); });
   await esperarOcio(); await esperarGuardado();
