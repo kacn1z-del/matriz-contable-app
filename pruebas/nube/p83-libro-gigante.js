@@ -149,10 +149,13 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   // ── 6) Buscar un texto cerca del final ──
   const busq = await medir('buscar «Movimiento ' + (N - 5) + '»', async () => page.evaluate((t) => {
     let hallada = null;
-    if (typeof buscarCeldas === 'function') hallada = buscarCeldas(t);
+    // (el botón Buscar de la app: busca en la hoja activa)
+    if (typeof brFindMatches === 'function') { activeSheet = 'Movimientos'; hallada = brFindMatches(t)[0] || null; }
+    else if (typeof buscarCeldas === 'function') hallada = buscarCeldas(t);
     else { const d = sheetData.Movimientos; for (const k in d) { if (d[k] === t) { hallada = k; break; } } }
     return { hallada: JSON.stringify(hallada).slice(0, 40) };
   }, 'Movimiento ' + (N - 5)));
+  ver('buscar encuentra la celda', busq.hallada, JSON.stringify('C' + (N - 5)));
 
   // ── 7) Ordenar por monto, de mayor a menor ──
   // (como el botón Ordenar: en un rango enorme, por tandas y con la ventanita de avance)
