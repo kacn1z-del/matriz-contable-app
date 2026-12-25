@@ -2,7 +2,7 @@
 
 **Hoja de cálculo contable con herramientas fiscales de Costa Rica**, facturación electrónica ante Hacienda y **Sibö ✦**, un asistente de IA. Disponible en Android, iPhone y web.
 
-Versión de la app: `39.1.0` · Paquete Android: `com.kenychinchilla.matrizcontable`
+Versión de la app: `39.2.0` · Paquete Android: `com.kenychinchilla.matrizcontable`
 Diseño y programación: **Keny Chinchilla Navarro (KCN Studio)**
 
 > Software propietario. Todos los derechos reservados. Ver [LICENSE](./LICENSE).
