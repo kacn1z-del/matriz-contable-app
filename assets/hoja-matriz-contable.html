@@ -24993,6 +24993,21 @@ var VENT_COLCHON = 40;
 // las nuevas la hoja queda un instante más corta y, al final de la hoja, el navegador sube la barra
 // para que quepa: las cuentas usan la posición de antes y después se devuelve la barra a su lugar.
 var ventanaTopFijo = null;
+// Última vez que la persona desplazó, tocó o escribió (los trabajos largos de fondo esperan a que pare)
+var appUltimoMovimiento = 0;
+['scroll', 'wheel', 'pointerdown', 'keydown', 'touchmove'].forEach(function (ev) { document.addEventListener(ev, function () { appUltimoMovimiento = performance.now(); }, { capture: true, passive: true }); });
+// Medidas de la pantalla tomadas al empezar un paso de desplazamiento (antes de cambiar filas):
+// leerlas después obliga al navegador a recalcular la tabla entera cada vez
+var ventanaMedFijas = null;
+function ventanaVh(wrap) { return ventanaMedFijas ? ventanaMedFijas.vh : (wrap ? (wrap.clientHeight || 600) : 600); }
+function ventanaHeadH() { if (ventanaMedFijas) return ventanaMedFijas.headH; var th = document.querySelector('#sheetTable thead'); return th ? th.offsetHeight : 31; }
+function ventanaConMedidas(wrap, fn) {
+  if (ventanaMedFijas || !wrap) return fn();
+  var fijo0 = ventanaTopFijo, top = wrap.scrollTop;
+  ventanaMedFijas = { vh: wrap.clientHeight || 600, headH: ventanaHeadH() };
+  if (fijo0 === null) ventanaTopFijo = top;
+  try { return fn(); } finally { ventanaMedFijas = null; ventanaTopFijo = fijo0; }
+}
 var ventana = { activa: false, ini: 0, fin: 0, alto: 27, calibrado: false, congeladas: 0, ocultas: {}, nCols: 19, construirFila: null, forzarCompleta: false, combinadas: [] };
 // Celdas que hay que repasar al pintar: con la hoja virtualizada solo las que están dibujadas
 // (las pasadas de pintura buscan cada una en pantalla; recorrer el formato de un millón de
@@ -25168,9 +25183,8 @@ function revisarCrecimientoPorScroll() {
 var _crecerUltTop = -1;
 function ventanaRangoVisible() {
   var wrap = document.getElementById('gridWrap');
-  var top = ventanaTopFijo !== null ? ventanaTopFijo : (wrap ? wrap.scrollTop : 0), vh = wrap ? (wrap.clientHeight || 600) : 600;
-  var th = document.querySelector('#sheetTable thead');
-  var headH = th ? th.offsetHeight : 31;
+  var top = ventanaTopFijo !== null ? ventanaTopFijo : (wrap ? wrap.scrollTop : 0), vh = ventanaVh(wrap);
+  var headH = ventanaHeadH();
   var congelado = ventanaAlto(0, ventana.congeladas - 1);
   var y0 = Math.max(0, top - headH), k = x19K();
   if (k > 1) { var kk = x19KK(k); return { primera: ventanaFilaEnY(y0 * kk + congelado), ultima: ventanaFilaEnY(y0 * kk + congelado + vh) }; }
@@ -25187,7 +25201,7 @@ function x19K() {
 }
 // Factor para la posición: así el final de la barra coincide con la última fila
 function x19KK(k) {
-  var wrap = document.getElementById('gridWrap'), vh = wrap ? (wrap.clientHeight || 600) : 600;
+  var wrap = document.getElementById('gridWrap'), vh = ventanaVh(wrap);
   var real = ventanaAlto(ventana.congeladas, ROWS - 1), comprimido = real / k;
   return comprimido > vh ? Math.max(1, (real - vh) / (comprimido - vh)) : k;
 }
@@ -25197,8 +25211,8 @@ function x19Espacios() {
   if (wAnc) { var anc = k > 1 ? 'none' : ''; if (wAnc.style.overflowAnchor !== anc) wAnc.style.overflowAnchor = anc; }
   var sinEscala = { h1: ventanaAlto(ventana.congeladas, ventana.ini - 1), h2: ventanaAlto(ventana.fin + 1, ROWS - 1) };
   if (k <= 1) return sinEscala;
-  var wrap = document.getElementById('gridWrap'), th = document.querySelector('#sheetTable thead');
-  var headH = th ? th.offsetHeight : 31, C = ventanaAlto(0, ventana.congeladas - 1);
+  var wrap = document.getElementById('gridWrap');
+  var headH = ventanaHeadH(), C = ventanaAlto(0, ventana.congeladas - 1);
   var y0 = Math.max(0, (ventanaTopFijo !== null ? ventanaTopFijo : (wrap ? wrap.scrollTop : 0)) - headH), yL = y0 * x19KK(k) + C;
   var p = ventanaFilaEnY(yL), f = Math.max(0, yL - ventanaAlto(0, p - 1));
   var dibujado = ventanaAlto(ventana.ini, ventana.fin), h1;
@@ -25318,6 +25332,12 @@ function ventanaActualizar() {
   var abajoSinCubrir = ventana.fin < ROWS - 1 && v.ultima > ventana.fin - margen;
   if (!arribaSinCubrir && !abajoSinCubrir) return;
   var nIni = Math.max(ventana.congeladas, v.primera - VENT_COLCHON), nFin = Math.min(ROWS - 1, v.ultima + VENT_COLCHON);
+  // Un salto lejos (arrastrar la barra en una hoja enorme): primero solo lo que se ve y un margen
+  // corto; el margen completo se dibuja cuando se deja de desplazar
+  if (v.primera > ventana.fin || v.ultima < ventana.ini) {
+    nIni = Math.max(ventana.congeladas, v.primera - VENT_COLCHON_SALTO); nFin = Math.min(ROWS - 1, v.ultima + VENT_COLCHON_SALTO);
+    ventanaProgramarColchon();
+  }
   // Si se está editando una celda dentro de la ventana actual, su fila no se descarta.
   var ae = document.activeElement;
   if (ae && ae.classList && ae.classList.contains('cell') && ae.dataset.id && ae.dataset.editado === '1') {
@@ -25331,6 +25351,20 @@ function ventanaActualizar() {
     }
   }
   ventanaAplicar(nIni, nFin);
+}
+var VENT_COLCHON_SALTO = 12, _ventanaColchonT = 0;   // (más que el margen de ventanaActualizar: si no, el cuadro siguiente lo vuelve a correr)
+function ventanaProgramarColchon() {
+  clearTimeout(_ventanaColchonT);
+  _ventanaColchonT = setTimeout(function () {
+    _ventanaColchonT = 0;
+    if (!ventana.activa) return;
+    var v = ventanaRangoVisible();
+    if (v.primera < ventana.ini || v.ultima > ventana.fin) return;   // (ya se movió: lo hará el próximo paso)
+    var a = Math.min(ventana.ini, Math.max(ventana.congeladas, v.primera - VENT_COLCHON)), b = Math.max(ventana.fin, Math.min(ROWS - 1, v.ultima + VENT_COLCHON));
+    if (a === ventana.ini && b === ventana.fin) return;
+    ventanaAplicar(a, b);
+    if (x19K() > 1) ventanaPonerEspaciadores();
+  }, 160);
 }
 // Garantiza que la fila r esté dibujada (centrando la ventana ahí si hace falta).
 function ventanaAsegurarFila(r) {
@@ -25373,9 +25407,11 @@ function celdaEl(id) {
   if (wrap) wrap.addEventListener('scroll', ventanaProgramarActualizacion, { passive: true });
   if (wrap) wrap.addEventListener('scroll', function () {
     if (!ventana.activa || x19K() <= 1) return;
-    var ae = document.activeElement;
-    if (!(ae && ae.classList && ae.classList.contains('cell') && ae.dataset.editado === '1')) ventanaActualizar();
-    ventanaPonerEspaciadores();
+    ventanaConMedidas(wrap, function () {
+      var ae = document.activeElement;
+      if (!(ae && ae.classList && ae.classList.contains('cell') && ae.dataset.editado === '1')) ventanaActualizar();
+      ventanaPonerEspaciadores();
+    });
   }, { passive: true });
   if (wrap) wrap.addEventListener('scroll', revisarCrecimientoPorScroll, { passive: true });
   if (wrap) wrap.addEventListener('scroll', revisarColumnasPorScroll, { passive: true });
@@ -28253,10 +28289,35 @@ function reenviarCorreoDesdeHistorial(registro) {
 // BUSCAR Y REEMPLAZAR
 // ══════════════════════════════════════════════
 var brMatches = [], brMatchIdx = -1;
+// Hoja grande: busca directo en las columnas del almacén, en orden de fila y columna (sin armar los
+// millones de nombres de celda ni leer cada valor por el Proxy). prueba(v) recibe el valor como lo da
+// la hoja. Devuelve null si la hoja no es grande; si no, { ids: [...], otros: [claves aparte] }.
+function x25BuscarEnHoja(h, prueba) {
+  var rec = typeof x21Rec === 'function' ? x21Rec(h) : null, st = rec && rec.st;
+  if (!st || !st.cols || typeof st.get !== 'function') return null;
+  var hall = [];
+  for (var c = 0; c < st.cols.length; c++) {
+    var col = st.cols[c]; if (!col) continue;
+    var tipos = col.tipos, nums = col.nums, vals = col.vals, cap = col.cap;
+    for (var r = 0; r < cap; r++) {
+      var tp = tipos[r]; if (tp === 0) continue;
+      var v = tp === 1 ? String(nums[r]) : tp === 2 ? nums[r] : vals[r];
+      if (prueba(v)) hall.push(r * 16384 + c);
+    }
+  }
+  var orden = new Float64Array(hall); orden.sort();
+  var ids = new Array(orden.length);
+  for (var i = 0; i < orden.length; i++) { var x = orden[i], rr = Math.floor(x / 16384); ids[i] = cellId(rr, x - rr * 16384); }
+  var otros = [];
+  for (var k in st.base) if (prueba(st.base[k])) otros.push(k);
+  return { ids: ids, otros: otros };
+}
 function brFindMatches(query) {
   var data = sheetData[activeSheet] || {};
   var q = query.toLowerCase();
   var matches = [];
+  var rapida = x25BuscarEnHoja(activeSheet, function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
+  if (rapida && !rapida.otros.length) return rapida.ids;
   Object.keys(data).forEach(function (id) {
     var raw = String(data[id] || '');
     if (raw.toLowerCase().indexOf(q) >= 0) matches.push(id);
@@ -52620,21 +52681,40 @@ function rgCorrerSync(g) {
 var rgW = null, rgWPromesa = null, rgWSeq = 0, rgWPend = {};
 function rgCodigoTrabajador() {
   var LIBRO = null, LECT = null;
-  self.onmessage = function (e) {
-    var m = e.data;
+  // El zip se descomprime con el descompresor nativo del navegador (unas 4 veces más rápido que
+  // el de SheetJS) y se arma el mismo contenedor que daría XLSX.CFB.read. Ante cualquier cosa
+  // rara (zip64, otro método, sin DecompressionStream) se rechaza y se usa SheetJS como siempre.
+  function zipNativo(bin) {
+    if (typeof DecompressionStream === 'undefined' || typeof bin !== 'string' || !XLSX.CFB.utils || !XLSX.CFB.utils.cfb_add) return Promise.reject(new Error('sin descompresor nativo'));
+    var n0 = bin.length, u8 = new Uint8Array(n0);
+    for (var i = 0; i < n0; i++) u8[i] = bin.charCodeAt(i);
+    var dv = new DataView(u8.buffer), eo = n0 - 22, lim = Math.max(0, n0 - 65558);
+    while (eo >= lim && dv.getUint32(eo, true) !== 0x06054b50) eo--;
+    if (eo < lim) return Promise.reject(new Error('no es un zip'));
+    var total = dv.getUint16(eo + 10, true), p = dv.getUint32(eo + 16, true), ents = [];
+    if (total === 0xFFFF || p === 0xFFFFFFFF) return Promise.reject(new Error('zip64'));
+    for (var k = 0; k < total; k++) {
+      if (p + 46 > n0 || dv.getUint32(p, true) !== 0x02014b50) return Promise.reject(new Error('directorio del zip raro'));
+      var flags = dv.getUint16(p + 8, true), met = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      if (csz === 0xFFFFFFFF || off === 0xFFFFFFFF || (met !== 0 && met !== 8) || (flags & 1) || off + 30 > n0 || dv.getUint32(off, true) !== 0x04034b50) return Promise.reject(new Error('entrada del zip rara'));
+      var nb = u8.subarray(p + 46, p + 46 + nl), nombre = (flags & 0x800) ? new TextDecoder('utf-8').decode(nb) : String.fromCharCode.apply(null, nb);
+      var ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      if (ini + csz > n0) return Promise.reject(new Error('entrada del zip cortada'));
+      ents.push({ nombre: nombre, met: met, d: u8.subarray(ini, ini + csz) });
+      p += 46 + nl + el + cl;
+    }
+    bin = null;
+    return Promise.all(ents.map(function (en) {
+      if (en.met === 0 || /\/$/.test(en.nombre)) return Promise.resolve(en.d.slice());
+      return new Response(new Blob([en.d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+    })).then(function (cs) {
+      var z = XLSX.CFB.utils.cfb_new();
+      ents.forEach(function (en, j) { if (!/\/$/.test(en.nombre)) XLSX.CFB.utils.cfb_add(z, en.nombre, cs[j], { unsafe: true }); });
+      return z;
+    });
+  }
+  function leer(m, zipN) {
     try {
-      if (m.op === 'ping') { self.postMessage({ id: m.id, ok: true, v: typeof XLSX }); return; }
-      // El libro llega por partes: primero el esqueleto, después las celdas por tandas
-      if (m.op === 'inicio') { LIBRO = m.wb; self.postMessage({ id: m.id, ok: true }); return; }
-      if (m.op === 'celdas') { var hj = LIBRO.Sheets[m.hoja], cs = m.celdas; for (var k in cs) hj[k] = cs[k]; self.postMessage({ id: m.id, ok: true }); return; }
-      if (m.op === 'write') {
-        var libro = m.wb || LIBRO; LIBRO = null;
-        var u8 = new Uint8Array(XLSX.write(libro, { bookType: 'xlsx', type: 'array', compression: !m.sinComprimir }));
-        self.postMessage({ id: m.id, ok: true, v: u8 }, [u8.buffer]); return;
-      }
-      if (m.op === 'zip') { self.postMessage({ id: m.id, ok: true, v: rgBase64(XLSX.CFB.write(m.cfb, { type: 'array', fileType: 'zip', compression: true })) }); return; }
-      // Importar: se lee el libro aquí y se devuelve el esqueleto; las celdas van por tandas
-      if (m.op === 'leer') {
         // Hojas grandes: lector propio (celdas en arreglos compactos); si algo falla, SheetJS completo
         var res = null, aviso = null;
         // La página recibe una copia del zip ya descomprimido (así no lo descomprime ella)
@@ -52643,8 +52723,17 @@ function rgCodigoTrabajador() {
           copia.FileIndex = z.FileIndex.map(function (f) { var o = {}; for (var kf in f) o[kf] = f[kf]; if (o.content && !(o.content instanceof Uint8Array)) o.content = new Uint8Array(o.content); return o; });
           self.postMessage({ id: m.id, parcial: true, v: copia });
         };
-        if (typeof rgLectorRapido === 'function' && m.umbral != null) { try { res = rgLectorRapido(XLSX, m.bin, m.umbral, mandarZip); mandarZip = null; } catch (eR) { res = null; aviso = String(eR && eR.message || eR); } }
-        if (!res) res = { wb: XLSX.read(m.bin, { type: 'binary', cellNF: true, cellStyles: true }), compactas: {} };
+        var enviadas = 0;
+        var alLote = !m.enVivo ? null : function (hoja, lt) {
+          enviadas++;
+          self.postMessage({ id: m.id, parcial: true, v: { __lote: true, hoja: hoja, lote: lt, n: lt.n } }, [lt.r.buffer, lt.c.buffer, lt.t.buffer, lt.num.buffer, lt.zi.buffer]);
+        };
+        if (typeof rgLectorRapido === 'function' && m.umbral != null) { try { res = rgLectorRapido(XLSX, m.bin, m.umbral, mandarZip, zipN, alLote); mandarZip = null; } catch (eR) { res = null; aviso = String(eR && eR.message || eR); enviadas = -1; } }
+        if (!res) {
+          var origR = XLSX.CFB.read; if (zipN) XLSX.CFB.read = function () { return zipN; };
+          try { res = { wb: XLSX.read(m.bin, { type: 'binary', cellNF: true, cellStyles: true }), compactas: {} }; } finally { XLSX.CFB.read = origR; }
+          if (mandarZip && zipN) mandarZip(zipN);
+        }
         var wbL = res.wb, esq = {}, total = 0;
         LECT = { colas: [], iH: 0, iC: 0 };
         for (var kw in wbL) if (kw !== 'Sheets' && kw !== 'Strings' && kw !== 'Styles' && kw !== 'Themes') esq[kw] = wbL[kw];
@@ -52661,7 +52750,26 @@ function rgCodigoTrabajador() {
           for (var kc in ws) { if (kc.charAt(0) === '!') base[kc] = ws[kc]; else claves.push(kc); }
           esq.Sheets[n] = base; LECT.colas.push({ n: n, ws: ws, claves: claves }); total += claves.length;
         });
-        self.postMessage({ id: m.id, ok: true, v: { wb: esq, total: total, aviso: aviso, rapidas: Object.keys(res.compactas) } }); return;
+        self.postMessage({ id: m.id, ok: true, v: { wb: esq, total: total, aviso: aviso, rapidas: Object.keys(res.compactas), nativo: !!zipN, enviadas: enviadas } });
+    } catch (err) { self.postMessage({ id: m.id, ok: false, error: String(err && err.message || err) }); }
+  }
+  self.onmessage = function (e) {
+    var m = e.data;
+    try {
+      if (m.op === 'ping') { self.postMessage({ id: m.id, ok: true, v: typeof XLSX }); return; }
+      // El libro llega por partes: primero el esqueleto, después las celdas por tandas
+      if (m.op === 'inicio') { LIBRO = m.wb; self.postMessage({ id: m.id, ok: true }); return; }
+      if (m.op === 'celdas') { var hj = LIBRO.Sheets[m.hoja], cs = m.celdas; for (var k in cs) hj[k] = cs[k]; self.postMessage({ id: m.id, ok: true }); return; }
+      if (m.op === 'write') {
+        var libro = m.wb || LIBRO; LIBRO = null;
+        var u8 = new Uint8Array(XLSX.write(libro, { bookType: 'xlsx', type: 'array', compression: !m.sinComprimir }));
+        self.postMessage({ id: m.id, ok: true, v: u8 }, [u8.buffer]); return;
+      }
+      if (m.op === 'zip') { self.postMessage({ id: m.id, ok: true, v: rgBase64(XLSX.CFB.write(m.cfb, { type: 'array', fileType: 'zip', compression: true })) }); return; }
+      // Importar: se lee el libro aquí y se devuelve el esqueleto; las celdas van por tandas
+      if (m.op === 'leer') {
+        zipNativo(m.bin).then(function (z) { leer(m, z); }, function () { leer(m, null); });
+        return;
       }
       if (m.op === 'leerLote') {
         var L = LECT;
@@ -52729,7 +52837,7 @@ function rgPedir(m, transferir, alParcial) {
 // Lector rápido de celdas para hojas grandes de .xlsx (se copia tal cual a la página).
 // Reproduce lo que hace SheetJS 0.18.5 (parse_ws_xml_data) con cellNF/cellStyles para
 // t, v, f, z y w; las hojas con algo fuera de lo común se dejan a SheetJS.
-function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
+function rgLectorRapido(XLSX, bin, umbral, alAbrir, zipHecho, alLote) {
   var IMPL = { 5: '"$"#,##0_);\\("$"#,##0\\)', 6: '"$"#,##0_);[Red]\\("$"#,##0\\)', 7: '"$"#,##0.00_);\\("$"#,##0.00\\)', 8: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)', 23: 'General', 24: 'General', 25: 'General', 26: 'General', 27: 'm/d/yy', 28: 'm/d/yy', 29: 'm/d/yy', 30: 'm/d/yy', 31: 'm/d/yy', 32: 'h:mm:ss', 33: 'h:mm:ss', 34: 'h:mm:ss', 35: 'h:mm:ss', 36: 'm/d/yy', 41: '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)', 42: '_("$"* #,##0_);_("$"* \\(#,##0\\);_("$"* "-"_);_(@_)', 43: '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)', 44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 50: 'm/d/yy', 51: 'm/d/yy', 52: 'm/d/yy', 53: 'm/d/yy', 54: 'm/d/yy', 55: 'm/d/yy', 56: 'm/d/yy', 57: 'm/d/yy', 58: 'm/d/yy', 59: '0', 60: '0.00', 61: '#,##0', 62: '#,##0.00', 63: '"$"#,##0_);\\("$"#,##0\\)', 64: '"$"#,##0_);[Red]\\("$"#,##0\\)', 65: '"$"#,##0.00_);\\("$"#,##0.00\\)', 66: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)', 67: '0%', 68: '0.00%', 69: '# ?/?', 70: '# ??/??', 71: 'm/d/yy', 72: 'm/d/yy', 73: 'd-mmm-yy', 74: 'd-mmm', 75: 'mmm-yy', 76: 'h:mm', 77: 'h:mm:ss', 78: 'm/d/yy h:mm', 79: 'mm:ss', 80: '[h]:mm:ss', 81: 'mmss.0' };
   var RBErr = { '#NULL!': 0, '#DIV/0!': 7, '#VALUE!': 15, '#REF!': 23, '#NAME?': 29, '#NUM!': 36, '#N/A': 42, '#GETTING_DATA': 43, '#WTF?': 255 };
   var ENC = { '&quot;': '"', '&apos;': "'", '&gt;': '>', '&lt;': '<', '&amp;': '&' };
@@ -52776,7 +52884,7 @@ function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
   }
   function aU8(c) { return c instanceof Uint8Array ? c : new Uint8Array(c); }
 
-  var CFB = XLSX.CFB, orig = CFB.read, zip = orig(bin, { type: 'binary' }), td = new TextDecoder('utf-8');
+  var CFB = XLSX.CFB, orig = CFB.read, zip = zipHecho || orig(bin, { type: 'binary' }), td = new TextDecoder('utf-8');
   if (alAbrir) alAbrir(zip);
   var grandes = [];
   for (var i = 0; i < zip.FullPaths.length; i++) {
@@ -52820,7 +52928,7 @@ function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
     if (!ws) throw new Error('hoja no ubicada ' + g.ruta);
     var extra = Object.keys(ws).filter(function (k) { return k.charAt(0) !== '!'; }), buscados = {};
     extra.forEach(function (k) { buscados[k] = 1; });
-    var r = leerHoja(g.datos, buscados);
+    var r = leerHoja(g.datos, buscados, nombre);
     g.datos = null;
     // Celdas que SheetJS creó por comentarios o vínculos: se juntan con las leídas
     extra.forEach(function (ref) {
@@ -52838,12 +52946,15 @@ function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
   });
   return { wb: wb, compactas: compactas };
 
-  function leerHoja(S, buscados) {
+  function leerHoja(S, buscados, nombreHoja) {
     var hayBuscados = false; for (var kb in buscados) { hayBuscados = true; break; }
     var LOTE = 100000, lotes = [], lote = null, pos = {}, sharedf = [], filas = [];
     var guess = { s: { r: 2000000, c: 2000000 }, e: { r: 0, c: 0 } };
     var ztab = [], zidx = {}, porFmt = [];
+    // Cada tanda llena se manda enseguida a la página (sin celdas de comentarios por juntar)
+    var mandar = alLote && !hayBuscados ? alLote : null;
     function nuevoLote() {
+      if (mandar && lote) { lotes.pop(); mandar(nombreHoja, lote); }
       lote = { n: 0, r: new Int32Array(LOTE), c: new Int32Array(LOTE), t: new Uint8Array(LOTE), num: new Float64Array(LOTE), str: [], f: [], zi: new Int32Array(LOTE), w: {}, ztab: ztab };
       lotes.push(lote);
     }
@@ -52992,10 +53103,24 @@ function rgLectorRapido(XLSX, bin, umbral, alAbrir) {
 var RG_LOTE_LEER = 50000;
 // Hojas de al menos este tamaño (XML sin comprimir) usan el lector propio en el trabajador
 var RG_UMBRAL_RAPIDO = 262144;
-function rgLeerEnTrabajador(bin, alAvance, alZip) {
-  return rgTrabajador().then(function () { return rgPedir({ op: 'leer', bin: bin, umbral: RG_UMBRAL_RAPIDO, zip: !!alZip }, null, alZip); }).then(function (meta) {
+function rgLeerEnTrabajador(bin, alAvance, alZip, alLote) {
+  // (alLote: las tandas que el trabajador manda mientras sigue leyendo; alLote(null) = descartarlas)
+  var previas = [];
+  function parcial(v) {
+    if (v && v.__lote) { previas.push(v); if (alLote) try { alLote(v.lote); } catch (eL) {} return; }
+    if (alZip) alZip(v);
+  }
+  return rgTrabajador().then(function () { return rgPedir({ op: 'leer', bin: bin, umbral: RG_UMBRAL_RAPIDO, zip: !!alZip, enVivo: !!alLote }, null, parcial); }).then(function (meta) {
     var wb = meta.wb, recibidas = 0;
     if (meta.aviso) console.warn('Lector rápido no usado:', meta.aviso);
+    // Las tandas adelantadas van primero (son las primeras filas); si el trabajador cambió de
+    // lector a medio camino, se descartan (el lector completo las vuelve a dar)
+    if (previas.length && meta.enviadas === previas.length) {
+      var porHoja = {};
+      previas.forEach(function (p) { (porHoja[p.hoja] || (porHoja[p.hoja] = [])).push(p.lote); recibidas += p.n; });
+      Object.keys(porHoja).forEach(function (h) { var hj = wb.Sheets[h]; if (hj) hj['!rgLotes'] = porHoja[h].concat(hj['!rgLotes'] || []); });
+    } else if (previas.length && alLote) { try { alLote(null); } catch (eD) {} }
+    previas = null;
     function lote() {
       return rgPedir({ op: 'leerLote', lote: RG_LOTE_LEER }).then(function (r) {
         if (!r) { if (meta.total >= RG_SOLTAR_CELDAS) rgReciclarTrabajador(); return wb; }
@@ -53077,38 +53202,66 @@ function rgValorImportado(cel, fechaPorZ) {
 // Las celdas que llegaron del trabajador se convierten por tandas (fórmulas al español, fechas…)
 // mientras la pantalla sigue viva; después armar la hoja solo las guarda
 var RG_TROZO_CONVERTIR_MS = 30;
-function rgPreconvertirLotes(wb, es1904, alAvance, alTerminar) {
+// Convierte una tanda desde donde quedó (lt.kConv) hasta la hora tope; true si la terminó
+var RG_TIPOS_LOTE = ['z', 'n', 's', 'b', 'e'];
+function rgConvertirLote(lt, tope, fechaPorZ, cel) {
+  if (!lt.val) { lt.val = new Array(lt.n); lt.der = new Uint8Array(lt.n); lt.kConv = 0; }
+  var k = lt.kConv || 0, TIPOS = RG_TIPOS_LOTE;
+  while (k < lt.n) {
+    var fin = Math.min(lt.n, k + 2000);
+    for (; k < fin; k++) {
+      var t = TIPOS[lt.t[k]], nm = lt.num[k];
+      cel.t = t;
+      cel.v = t === 'n' ? nm : t === 'b' ? !!nm : t === 's' ? lt.str[k] : (t === 'z' && !isNaN(nm)) ? nm : undefined;
+      cel.w = t === 'e' ? lt.str[k] : lt.w[k];
+      cel.f = lt.f[k];
+      cel.z = lt.zi[k] >= 0 ? lt.ztab[lt.zi[k]] : undefined;
+      var vC = lt.val[k] = rgValorImportado(cel, fechaPorZ);
+      // De una vez se anota si la fórmula puede derramar (así no se revisan todas al dibujar)
+      if (cel.f && typeof vC === 'string' && (vC.indexOf('#') !== -1 || (RX_PUEDE_DERRAMAR.test(vC) && formulaArrayInfo(vC)))) { (lt.matriz || (lt.matriz = [])).push(k); lt.der[k] = 1; }
+    }
+    lt.kConv = k;
+    if (performance.now() > tope) break;
+  }
+  return k >= lt.n;
+}
+// Mientras el trabajador sigue leyendo, las tandas que ya llegaron se van convirtiendo aquí
+// (antes la página esperaba quieta a que terminara de leer todo)
+function rgConvertidorEnVivo(es1904Fn, fechaPorZ) {
+  var cola = [], corriendo = false, parado = false, cel = {};
+  function trozo() {
+    corriendo = false;
+    if (parado || !cola.length) return;
+    var tope = performance.now() + RG_TROZO_CONVERTIR_MS, antes = x15Import1904; x15Import1904 = es1904Fn() || antes;
+    try {
+      while (cola.length && performance.now() < tope) { if (rgConvertirLote(cola[0], tope, fechaPorZ, cel)) cola.shift(); }
+    } catch (e) {
+      // Si algo falla, esa tanda se deja para convertir después, como siempre
+      parado = true; if (cola[0]) { delete cola[0].val; delete cola[0].der; delete cola[0].matriz; delete cola[0].kConv; }
+    } finally { x15Import1904 = antes; }
+    if (cola.length && !parado) { corriendo = true; setTimeout(trozo, 0); }
+  }
+  return {
+    poner: function (lt) { if (parado) return; cola.push(lt); if (!corriendo) { corriendo = true; setTimeout(trozo, 0); } },
+    parar: function () { parado = true; cola = []; }
+  };
+}
+function rgPreconvertirLotes(wb, es1904, alAvance, alTerminar, fechaPorZ0) {
   var lotes = [], total = 0, hechas = 0;
   try {
     (wb && wb.SheetNames || []).forEach(function (n) { var ws = wb.Sheets[n]; (ws && ws['!rgLotes'] || []).forEach(function (lt) { lotes.push(lt); total += lt.n; }); });
   } catch (e) { lotes = []; }
   if (!lotes.length) { alTerminar(); return; }
-  var TIPOS = ['z', 'n', 's', 'b', 'e'], cel = {}, fechaPorZ = {}, iL = 0, k = 0;
+  var cel = {}, fechaPorZ = fechaPorZ0 || {}, iL = 0;
   function trozo() {
-    var t0 = performance.now(), antes = x15Import1904; x15Import1904 = es1904 || antes;
+    var tope = performance.now() + RG_TROZO_CONVERTIR_MS, antes = x15Import1904; x15Import1904 = es1904 || antes;
     try {
-      while (iL < lotes.length && performance.now() - t0 < RG_TROZO_CONVERTIR_MS) {
-        var lt = lotes[iL];
-        if (!lt.val) lt.val = new Array(lt.n);
-        var fin = Math.min(lt.n, k + 2000);
-        for (; k < fin; k++) {
-          var t = TIPOS[lt.t[k]], nm = lt.num[k];
-          cel.t = t;
-          cel.v = t === 'n' ? nm : t === 'b' ? !!nm : t === 's' ? lt.str[k] : (t === 'z' && !isNaN(nm)) ? nm : undefined;
-          cel.w = t === 'e' ? lt.str[k] : lt.w[k];
-          cel.f = lt.f[k];
-          cel.z = lt.zi[k] >= 0 ? lt.ztab[lt.zi[k]] : undefined;
-          var vC = lt.val[k] = rgValorImportado(cel, fechaPorZ);
-          // De una vez se anota si la fórmula puede derramar (así no se revisan todas al dibujar)
-          if (cel.f && typeof vC === 'string' && (vC.indexOf('#') !== -1 || (RX_PUEDE_DERRAMAR.test(vC) && formulaArrayInfo(vC)))) (lt.matriz || (lt.matriz = [])).push(k);
-        }
-        if (k >= lt.n) { iL++; k = 0; }
-      }
+      while (iL < lotes.length && performance.now() < tope) { if (rgConvertirLote(lotes[iL], tope, fechaPorZ, cel)) iL++; }
     } catch (e) {
       // Si algo falla, lo que falte se convierte al armar, como siempre
-      console.warn('Convertir celdas:', e); lotes.forEach(function (l) { delete l.val; }); alTerminar(); return;
+      console.warn('Convertir celdas:', e); lotes.forEach(function (l) { delete l.val; delete l.der; delete l.matriz; delete l.kConv; }); alTerminar(); return;
     } finally { x15Import1904 = antes; }
-    hechas = 0; for (var j = 0; j < iL; j++) hechas += lotes[j].n; hechas += k;
+    hechas = 0; for (var j = 0; j < iL; j++) hechas += lotes[j].n; if (iL < lotes.length) hechas += lotes[iL].kConv || 0;
     if (iL >= lotes.length) { alTerminar(); return; }
     try { alAvance(total ? hechas / total : 1); } catch (eA) {}
     setTimeout(trozo, 0);
@@ -53140,9 +53293,14 @@ function rgPrepararImportacion(bin, alTerminar) {
   }
   // Los lectores de la página empiezan cuando llega el zip descomprimido del trabajador
   // (o enseguida, si el trabajador no está)
-  var lectoresIniciados = false;
-  function iniciarLectores() { if (lectoresIniciados) return; lectoresIniciados = true; setTimeout(function () { es1904 = rgEs1904(bin); siguiente(); }, 0); }
-  var pWb = rgLeerEnTrabajador(bin, function (f) { fracCeldas = f; aviso(); }, function (z) { if (deshacerZip.fijar) deshacerZip.fijar(z); iniciarLectores(); }).then(function (wb) { celdasListas = true; iniciarLectores(); return wb; }, function (err) {
+  var lectoresIniciados = false, es1904Listo = false, esperando1904 = [];
+  function iniciarLectores() { if (lectoresIniciados) return; lectoresIniciados = true; setTimeout(function () { es1904 = rgEs1904(bin); es1904Listo = true; if (enVivo) esperando1904.splice(0).forEach(function (lt) { enVivo.poner(lt); }); siguiente(); }, 0); }
+  var fechaPorZ = {}, enVivo = typeof rgConvertidorEnVivo === 'function' ? rgConvertidorEnVivo(function () { return es1904; }, fechaPorZ) : null;
+  var pWb = rgLeerEnTrabajador(bin, function (f) { fracCeldas = f; aviso(); }, function (z) { if (deshacerZip.fijar) deshacerZip.fijar(z); iniciarLectores(); }, !enVivo ? null : function (lt) {
+    // (se convierten cuando ya se sabe si el libro usa fechas de 1904)
+    if (lt === null) { enVivo.parar(); esperando1904 = []; return; }
+    if (lectoresIniciados && es1904Listo) enVivo.poner(lt); else esperando1904.push(lt);
+  }).then(function (wb) { celdasListas = true; iniciarLectores(); return wb; }, function (err) {
     console.warn('Leer en segundo plano no disponible, se lee aquí:', err && err.message); celdasListas = true; iniciarLectores(); return null;
   });
   rgProgreso(null, 'Abriendo el archivo…', 0.3);
@@ -53176,6 +53334,7 @@ function rgPrepararImportacion(bin, alTerminar) {
     pWb.then(function (wb) {
       pre.wb = wb;
       rgProgreso(null, 'Preparando las celdas…', 0.8);
+      if (enVivo) enVivo.parar();
       rgPreconvertirLotes(wb, es1904, function (f) { rgProgreso(null, 'Preparando las celdas… ' + Math.round(f * 100) + ' %', 0.8 + 0.08 * f); }, function () {
         rgProgreso(null, 'Armando las hojas…', 0.88);
         // Se deja pintar el aviso antes de armar
@@ -57931,6 +58090,8 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           return [new RegExp("'" + esc + "'!", 'g'), "'" + renombradas[viejo] + "'!", new RegExp('(^|[^A-Za-z0-9_\'])' + esc + '!', 'g'), '$1' + renombradas[viejo] + '!'];
         });
         var fechaPorZ = {};
+        // derPre: si ya se revisó al convertir si la fórmula puede derramar (así no se analiza dos veces)
+        var derPre;
         // valorPre: el texto ya convertido antes (rgPreconvertirLotes), sin los cambios de nombre de hoja
         function celdaImp(cel, pos, valorPre) {
           if (pos.r >= MAX_FILAS || pos.c >= MAX_COLS) { recortadas++; return; }
@@ -57953,7 +58114,7 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
           if (preImp) {
             if (typeof valor === 'string' && x21EsFormula(valor)) {
               preImp.formulas.add(id = id || cellId(pos.r, pos.c)); ultFormula = true;
-              if (x21PuedeDerramar(valor)) preImp.arr.add(id);
+              if (derPre !== undefined ? derPre : x21PuedeDerramar(valor)) preImp.arr.add(id);
               // (las fórmulas llegan por fila y columna: ya quedan en el orden en que se calculan)
               if (preImp.enOrden) { if (pos.r > preImp.uR || (pos.r === preImp.uR && pos.c > preImp.uC)) { preImp.orden.push(id); preImp.uR = pos.r; preImp.uC = pos.c; } else { preImp.enOrden = false; preImp.orden = null; } }
             }
@@ -57990,7 +58151,9 @@ document.getElementById('excelFileInput').addEventListener('change', function (e
             celRg.z = lt.zi[kR] >= 0 ? lt.ztab[lt.zi[kR]] : undefined;
             posRg.r = lt.r[kR]; posRg.c = lt.c[kR];
             var vPre = lt.val ? lt.val[kR] : undefined;
+            derPre = vPre !== undefined && lt.der && !renomRx.length ? lt.der[kR] === 1 : undefined;
             celdaImp(celRg, posRg, vPre);
+            derPre = undefined;
             // (las fórmulas que vienen de estas tandas: rgAdoptarMatrices las cuenta para confiar en ellas)
             if (preImp && ultFormula && lt.f[kR] && typeof vPre === 'string' && vPre.charAt(0) === '=') preImp.nF++;
           };
@@ -60760,6 +60923,7 @@ function guardarMatrizEnNubeV1() {
 // PERSISTENCIA
 // ══════════════════════════════════════════════
 function autoSave() {
+  if (arrRescatando) return; // se está devolviendo lo guardado: no se pisa con el libro en blanco
   try { lbTrasCambio(); lbProgramarAuto(); } catch (eLb) {}
   if (typeof vbaDetectarCambiosUsuario === 'function') { try { vbaDetectarCambiosUsuario(); } catch (eDet) {} }
   if (typeof autoTrasCambio === 'function') { try { autoTrasCambio(); } catch (eAuto) {} }
@@ -60808,6 +60972,7 @@ function autoSave() {
     if (logoPdfDataUrl) localStorage.setItem('mcr_logopdf_v6', logoPdfDataUrl); else localStorage.removeItem('mcr_logopdf_v6');
     localStorage.setItem('mcr_pdfencabezado_v6', pdfEncabezadoTexto || '');
     localStorage.setItem('mcr_pdfpiepagina_v6', pdfPiePaginaTexto || '');
+    arrProgramarCopia();
     if (!currentMatrizId) document.getElementById('saveStatus').textContent = '💾 ' + new Date().toLocaleTimeString('es-CR');
     if (currentMatrizId && currentUser) {
       clearTimeout(saveDebounceTimer);
@@ -60852,9 +61017,10 @@ function restore() {
     var lg = localStorage.getItem('mcr_logopdf_v6');
     var pdfEnc = localStorage.getItem('mcr_pdfencabezado_v6');
     var pdfPie = localStorage.getItem('mcr_pdfpiepagina_v6');
+    arrHabiaGuardado = !!s;
     if (s) sheets = JSON.parse(s);
     if (d) { sheetData = JSON.parse(d); x21RestaurarHojasGrandes(); }
-    else x21Rescatar(); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
+    else x21Rescatar(!s); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
     if (f) { sheetFormats = JSON.parse(f); x36Restaurar(); }
     if (no) sheetNotes = JSON.parse(no);
     if (at) sheetAttachments = JSON.parse(at);
@@ -60890,6 +61056,82 @@ function restore() {
     if (pdfEnc !== null) pdfEncabezadoTexto = pdfEnc;
     if (pdfPie !== null) pdfPiePaginaTexto = pdfPie;
   } catch (e) {}
+}
+
+// ── Copia de lo guardado en localStorage, también en IndexedDB ──
+// localStorage guarda la lista de hojas, el libro abierto y las hojas chicas. Si el navegador
+// lo pierde (pasó al volver a abrir con un libro de un millón de filas), la app abría en
+// blanco y el libro grande quedaba huérfano en IndexedDB. Con esta copia se devuelve todo.
+var ARR_DB = { db: null }, arrHabiaGuardado = false, arrListo = false, arrRescatando = false, arrTimer = null;
+function arrDb() {
+  return new Promise(function (ok, no) {
+    if (ARR_DB.db) return ok(ARR_DB.db);
+    if (!window.indexedDB) return no(new Error('sin IndexedDB'));
+    var rq = indexedDB.open('mcr_respaldo_arranque', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('copia'); };
+    rq.onsuccess = function () { ARR_DB.db = rq.result; ok(ARR_DB.db); };
+    rq.onerror = function () { no(rq.error); };
+  });
+}
+function arrProgramarCopia() {
+  if (!arrListo || arrRescatando || arrTimer) return;
+  arrTimer = setTimeout(function () { arrTimer = null; arrGuardarCopia(); }, 2000);
+}
+function arrGuardarCopia() {
+  if (!arrListo || arrRescatando) return Promise.resolve(false);
+  var kv = {}, n = 0;
+  try {
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mcr_') === 0) { kv[k] = localStorage.getItem(k); n++; } }
+  } catch (e) { return Promise.resolve(false); }
+  if (!n || kv.mcr_sheets_v6 == null) return Promise.resolve(false);
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var tx = db.transaction('copia', 'readwrite');
+      tx.objectStore('copia').put({ t: Date.now(), kv: kv, intentos: 0 }, 'ultima');
+      tx.oncomplete = function () { ok(true); }; tx.onerror = tx.onabort = function () { ok(false); };
+    });
+  }).catch(function () { return false; });
+}
+function arrLeerCopia() {
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var rq = db.transaction('copia', 'readonly').objectStore('copia').get('ultima');
+      rq.onsuccess = function () { ok(rq.result || null); }; rq.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+}
+// Cambia solo el contador de intentos, leyendo y escribiendo en la misma transacción
+// (así no se pisa una copia más nueva que se haya guardado entre medio)
+function arrPonerIntentos(n) {
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var tx = db.transaction('copia', 'readwrite'), st = tx.objectStore('copia'), rq = st.get('ultima');
+      rq.onsuccess = function () { var c = rq.result; if (c && (c.intentos || 0) !== n) { c.intentos = n; st.put(c, 'ultima'); } };
+      tx.oncomplete = function () { ok(true); }; tx.onerror = tx.onabort = function () { ok(false); };
+    });
+  }).catch(function () { return false; });
+}
+// Al abrir: si localStorage no tenía la lista de hojas pero hay copia, se devuelve y se vuelve a abrir.
+// Si aun así se sigue perdiendo (el navegador no deja guardar), a los 2 intentos seguidos se abre
+// con lo que haya, para no recargar sin fin.
+var ARR_MAX_INTENTOS = 2;
+function arrRevisarArranque() {
+  if (arrHabiaGuardado) {
+    arrListo = true;
+    // abrió bien: se vuelve a permitir recuperar si alguna vez hace falta
+    arrPonerIntentos(0);
+    return Promise.resolve(false);
+  }
+  return arrLeerCopia().then(function (c) {
+    var kv = c && c.kv;
+    if (!kv || kv.mcr_sheets_v6 == null || (c.intentos || 0) >= ARR_MAX_INTENTOS) { arrListo = true; return false; }
+    arrRescatando = true;
+    try {
+      Object.keys(kv).forEach(function (k) { if (kv[k] != null) localStorage.setItem(k, kv[k]); });
+    } catch (e) { arrRescatando = false; arrListo = true; return false; }
+    try { document.getElementById('saveStatus').textContent = '⏳ Recuperando el libro guardado…'; } catch (e) {}
+    return arrPonerIntentos((c.intentos || 0) + 1).then(function () { location.reload(); return true; });
+  });
 }
 
 // ── Modo oscuro ──
@@ -81845,19 +82087,16 @@ function x14CargarUsadas() {
   ids.forEach(function (id) { var n = F[id] && F[id].fontFamily; if (n && !vistas[n]) { vistas[n] = 1; x14Cargar(n); } });
 }
 function x14RepasarGrande(r36) {
-  var t = r36.t, letras = [], vistas = {}, maxPz = r36.maxPz;
-  r36.cols.forEach(function (c) { letras.push(colLetter(c)); });
+  var t = r36.t, vistas = {}, ks = null, j = 0, prev;
   function ver(v) { var f = v && v.fontFamily; if (f && !vistas[f]) { vistas[f] = 1; x14Cargar(f); } }
-  r36.otros.forEach(function (k) { ver(t[k]); });
-  // (por tramos de 2000 filas de una columna: cada nombre de celda es un texto nuevo que buscar)
-  var j = 0, r0 = 1, rMax = (maxPz + 1) * X36_PEDAZO;
+  // Por tandas, solo por las celdas que tienen formato (antes se armaba cada nombre posible de cada
+  // columna y fila: millones de búsquedas vacías); los formatos compartidos seguidos se ven una vez
   (function tanda() {
     var tope = performance.now() + 25;
-    while (j < letras.length) {
-      var L = letras[j], r2 = Math.min(rMax, r0 + 2000);
-      for (var r = r0; r <= r2; r++) ver(t[L + r]);
-      r0 = r2 + 1;
-      if (r0 > rMax) { j++; r0 = 1; }
+    if (!ks) { try { ks = Object.keys(t); } catch (e) { return; } if (performance.now() > tope) { setTimeout(tanda, 0); return; } }
+    while (j < ks.length) {
+      var hasta = Math.min(ks.length, j + 20000);
+      for (; j < hasta; j++) { var v = t[ks[j]]; if (v !== prev) { prev = v; ver(v); } }
       if (performance.now() > tope) { setTimeout(tanda, 0); return; }
     }
   })();
@@ -83134,6 +83373,11 @@ function x15Buscar(q, o, fmt) {
   hojas.forEach(function (h) {
     var d = sheetData[h] || {}, F = sheetFormats[h] || {}, ids;
     if (o.en === 'notas') ids = Object.keys(sheetNotes[h] || {});
+    else if (o.en !== 'valores' && !fmt && re) {
+      // (hoja grande: se busca directo en el almacén; solo quedan los nombres que coinciden)
+      var rapida = x25BuscarEnHoja(h, function (v) { if (v === undefined) return false; re.lastIndex = 0; return re.test(String(v)); });
+      ids = rapida ? rapida.ids.concat(rapida.otros) : Object.keys(d);
+    }
     else { ids = Object.keys(d); if (fmt) Object.keys(F).forEach(function (k) { if (d[k] === undefined) ids.push(k); }); }
     ids.forEach(function (id) {
       if (!/^[A-Z]+\d+$/.test(id)) return;
@@ -86830,6 +87074,37 @@ function x36Pedazos(rec, todos, fin, pz) {
   }
   var letras = []; rec.cols.forEach(function (c) { letras.push(colLetter(c)); });
   var lista = []; pz.forEach(function (n) { lista.push(n); });
+  // Muchos pedazos (una hoja recién importada o un orden entero): se pasa una vez por los nombres que
+  // existen, en vez de armar cada nombre posible de cada columna y fila (millones de búsquedas vacías)
+  if (lista.length > 16) {
+    var quiero = {}, ks2 = null, i3 = 0, espera0 = performance.now();
+    lista.forEach(function (n) { quiero[n] = 1; res[n] = {}; mapas[n] = new Map(); });
+    // (listar el millón de nombres es una pausa de medio segundo: se espera a que no se esté
+    // desplazando ni escribiendo, hasta 10 s como mucho)
+    (function empezar() {
+      if (performance.now() - appUltimoMovimiento < 800 && performance.now() - espera0 < 10000) { setTimeout(empezar, 400); return; }
+      try { ks2 = Object.keys(t); } catch (e) { rec.todoP = true; fin({}); return; }
+      setTimeout(tanda3, 0);
+    })();
+    function tanda3() {
+      try {
+        var tope3 = performance.now() + 30;
+        while (i3 < ks2.length) {
+          var hasta3 = Math.min(ks2.length, i3 + 20000);
+          for (; i3 < hasta3; i3++) {
+            var k3 = ks2[i3], v3 = t[k3], n3;
+            if (v3 === undefined) continue;
+            if (x25Partir(k3)) n3 = Math.floor(X25_F / X36_PEDAZO); else n3 = rec.otros && rec.otros.has(k3) ? -1 : null;
+            if (n3 === null || !quiero[n3]) continue;
+            res[n3][k3] = x36Unico(v3, mapas[n3], firmas);
+          }
+          if (performance.now() > tope3) break;
+        }
+      } catch (e) { rec.todoP = true; fin({}); return; }
+      if (i3 < ks2.length) setTimeout(tanda3, 0); else fin(res);
+    }
+    return;
+  }
   function uno(n) {
     var o = {}, mapa = new Map();
     if (n < 0) rec.otros.forEach(function (k) { if (t[k] !== undefined) o[k] = x36Unico(t[k], mapa, firmas); });
@@ -87064,7 +87339,7 @@ function x21RestaurarHojasGrandes() {
 // Red de seguridad: si la marca de localStorage se perdió (el sistema borró
 // el almacenamiento chico pero no IndexedDB), se recuperan las hojas grandes
 // que siguen guardadas aparte, en vez de abrir el libro vacío.
-function x21Rescatar() {
+function x21Rescatar(sinLista) {
   if (!window.indexedDB) return;
   x21Tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
     var lista = [];
@@ -87073,7 +87348,7 @@ function x21Rescatar() {
       if (n !== 'meta' || lista.indexOf(h) !== -1) return;
       var d = sheetData[h];
       var vacia = !d || !Object.keys(d).length;
-      var existe = !Array.isArray(sheets) || sheets.indexOf(h) !== -1 || !sheets.length;
+      var existe = sinLista || !Array.isArray(sheets) || sheets.indexOf(h) !== -1 || !sheets.length;
       if (vacia && existe) lista.push(h);
     });
     if (!lista.length) return;
@@ -99195,6 +99470,7 @@ zoomLevel = 100; // abrir siempre al 100%
 applyZoom();
 try { lbIniciar(); } catch (eLbIni) { console.error('Libro abierto:', eLbIni); }
 try { archivoRecibidoIniciar(); } catch (eArch) { console.error('Archivo recibido:', eArch); }
+try { arrRevisarArranque(); } catch (eArr) { arrListo = true; }
 window.addEventListener('beforeunload', autoSave);
 // (mientras se arma por tandas una hoja importada, el libro está a medias: se guarda al terminar)
 setInterval(function () { if (!window.rgArmandoHojas) autoSave(); }, 20000);
