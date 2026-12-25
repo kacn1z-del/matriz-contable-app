@@ -26072,6 +26072,49 @@ function ogMoverCalculos(rec, o, adelante) {
     else { for (i = 0; i < n; i++) { R[r0 + perm[i]] = R0[i]; K[r0 + perm[i]] = K0[i]; } }
   }
 }
+// Formas de fórmula: con un millón de filas, casi todas repiten unas pocas fórmulas que solo cambian el
+// número de fila (=D5+E5, =D6+E6…). La forma cambia cada número de fila relativo por su distancia a la
+// fila de la celda; se ajusta una vez con ajustarFormulaRelativa y, si al rearmarla da exactamente lo
+// mismo, las demás de esa forma se rearman poniendo los números de la fila nueva. Devuelve [textos, distancias].
+function ogFormaFormula(f, r) {
+  var lit = [], dist = [], i = 0, L = f.length, ult = 0;
+  while (i < L) {
+    var ch = f.charCodeAt(i);
+    if (ch >= 65 && ch <= 90) {
+      var pv = i > 0 ? f.charCodeAt(i - 1) : 0;
+      if ((pv >= 65 && pv <= 90) || (pv >= 97 && pv <= 122) || (pv >= 48 && pv <= 57) || pv === 95 || pv === 46) { i++; continue; }
+      var j = i; while (j < L && j - i < 3 && f.charCodeAt(j) >= 65 && f.charCodeAt(j) <= 90) j++;
+      var abs = false; if (j < L && f.charCodeAt(j) === 36) { abs = true; j++; }
+      var k = j, fila = 0; while (k < L && f.charCodeAt(k) >= 48 && f.charCodeAt(k) <= 57 && k - j < 8) { fila = fila * 10 + f.charCodeAt(k) - 48; k++; }
+      var nx = k < L ? f.charCodeAt(k) : 0;
+      if (k > j && !((nx >= 48 && nx <= 57) || (nx >= 65 && nx <= 90) || (nx >= 97 && nx <= 122) || nx === 95 || nx === 46 || nx === 40)) {
+        if (!abs && f.charCodeAt(j) !== 48) { lit.push(f.slice(ult, j)); dist.push(fila - r); ult = k; }
+        i = k; continue;
+      }
+      i = j; continue;
+    }
+    i++;
+  }
+  lit.push(f.slice(ult));
+  return [lit, dist];
+}
+function ogArmarForma(lit, dist, r) {
+  var s = lit[0];
+  for (var i = 0; i < dist.length; i++) s += (dist[i] + r) + lit[i + 1];
+  return s;
+}
+// Igual que ajustarFormulaRelativa(v, rN - rV, 0) para la fórmula v que pasa de la fila rV a la rN
+function ogAjustarConForma(formas, v, rV, rN) {
+  var fo = ogFormaFormula(v, rV), dist = fo[1], clave = fo[0].join('\u0001') + '\u0002' + dist.join(','), g = formas.get(clave);
+  if (g) {
+    // (si alguna referencia quedara fuera de la hoja, va por el camino de siempre: da #REF!)
+    for (var q = 0; q < dist.length; q++) { var nr = dist[q] + rN; if (nr < 1 || nr > MAX_FILAS_HOJA) return ajustarFormulaRelativa(v, rN - rV, 0); }
+    return ogArmarForma(fo[0], dist, rN);
+  }
+  var adj = ajustarFormulaRelativa(v, rN - rV, 0);
+  if (g === undefined) { if (formas.size > 50000) formas.clear(); formas.set(clave, ogArmarForma(fo[0], dist, rN) === adj); }
+  return adj;
+}
 function ogEsFormula(v) { if (typeof v !== 'string') return false; var ch = v.charCodeAt(0); return ch === 61 || ch === 123; }
 // Las fórmulas que derraman (o que faltan por revisar) se mueven con su fila: que una fórmula derrame
 // depende de su forma, no del número de fila, así que no hace falta revisar de nuevo las que se movieron
@@ -26092,12 +26135,36 @@ function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
   var h = activeSheet, st = rec.st, n = bounds.maxR - r0 + 1, c1 = bounds.minC, c2 = bounds.maxC, L = niveles.length, i, l, c;
   // 1) Lo que se ve en la celda de cada nivel, y los formatos que viajan con cada fila
   var K = [], F = {}, colsFmt = [], idsL = x36Plano(ids); // (leer no anota nada: EXCEL 36)
-  for (l = 0; l < L; l++) K.push(new Array(n));
+  // Niveles por valor en columnas de puros números (y vacías): la clave es el número mismo, en un arreglo
+  // de números, sin pedir cada valor ni armar un objeto por fila (da el mismo orden que claveOrdenable)
+  var KN = [], KT = [];
+  for (l = 0; l < L; l++) {
+    K.push(null); KN.push(null); KT.push(null);
+    var nvR = niveles[l], colR = nvR.modo === 'valor' ? st.cols[nvR.col] : null;
+    if (colR && colR.nums) {
+      var kn = new Float64Array(n), kt = new Uint8Array(n), sirve = true;
+      for (i = 0; i < n && sirve; i++) {
+        if ((i & 16383) === 16383 && ogCeder()) yield { etapa: 'leer', frac: (l + i / n) / (L + 1) };
+        var rR = r0 + i, tR = rR < colR.cap ? colR.tipos[rR] : 0;
+        if (tR === 1 || tR === 2) {
+          var xR = colR.nums[rR], sR = String(xR);
+          if (/^-?\d+(\.\d+)?$/.test(sR)) { kn[i] = parseFloat(sR); kt[i] = 1; } else sirve = false;
+        } else {
+          var cR = claveOrdenable(computeValue(cellId(rR, nvR.col)));
+          if (cR.vacia) kt[i] = 2; else sirve = false;
+        }
+      }
+      if (sirve) { KN[l] = kn; KT[l] = kt; }
+    }
+    if (!KT[l]) K[l] = new Array(n);
+  }
   for (c = c1; c <= c2; c++) if (!conFmt || conFmt[c - c1]) colsFmt.push(c);
+  var lentos = []; for (l = 0; l < L; l++) if (K[l]) lentos.push(l);
   for (i = 0; i < n; i++) {
     if ((i & 1023) === 1023 && ogCeder()) yield { etapa: 'leer', frac: i / n };
     var r = r0 + i;
-    for (l = 0; l < L; l++) {
+    for (var lq = 0; lq < lentos.length; lq++) {
+      l = lentos[lq];
       var nv = niveles[l], idk = cellId(r, nv.col);
       K[l][i] = nv.modo === 'valor' ? claveOrdenable(computeValue(idk)) : (nv.modo === 'lista' ? posicionEnLista(nv.lista, computeValue(idk)) : colorDeCeldaOrden(idk, nv.modo));
     }
@@ -26112,7 +26179,17 @@ function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
   for (i = 0; i < n; i++) idx[i] = i;
   yield* ogOrdenarIndices(idx, function (a, b) {
     for (var q = 0; q < L; q++) {
-      var nq = niveles[q], ka = K[q][a], kb = K[q][b], cmp;
+      var nq = niveles[q], cmp, tq = KT[q];
+      if (tq) {
+        // (vacías siempre al final; los números de menor a mayor o al revés)
+        var ta = tq[a], tb = tq[b];
+        if (ta !== tb) return ta === 2 ? 1 : -1;
+        if (ta === 2) continue;
+        cmp = KN[q][a] - KN[q][b]; if (nq.desc) cmp = -cmp;
+        if (cmp) return cmp;
+        continue;
+      }
+      var ka = K[q][a], kb = K[q][b];
       if (nq.modo === 'valor') { cmp = compararClavesOrdenables(ka, kb); if (nq.desc && !ka.vacia && !kb.vacia) cmp = -cmp; }
       else if (nq.modo === 'lista') { cmp = ka - kb; if (nq.desc) cmp = -cmp; }
       else { var ma = ka === (nq.color || ''), mb = kb === (nq.color || ''); cmp = (ma === mb) ? 0 : (ma ? -1 : 1); if (nq.desc) cmp = -cmp; }
@@ -26120,9 +26197,9 @@ function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
     }
     return a - b;
   });
-  K = null;
+  K = null; KN = null; KT = null;
   // 3) Las fórmulas que cambian de fila se ajustan (sus referencias relativas), sin tocar la hoja todavía
-  var otro = {}, dolar = {}, nForm = 0, hechas = 0, total = 0;
+  var otro = {}, dolar = {}, nForm = 0, hechas = 0, total = 0, formas = new Map();
   for (c = c1; c <= c2; c++) if (st.cols[c] && st.cols[c].vals) total += n;
   for (c = c1; c <= c2; c++) {
     var col = st.cols[c]; if (!col || !col.vals) continue;
@@ -26137,7 +26214,7 @@ function* ogOrdenarGrande(rec, bounds, r0, niveles, ids, letrasO, conFmt) {
       var v = col.vals[rs];
       if (v.charAt(0) !== '=') continue;
       if (!dolar[c] && v.indexOf('$') !== -1) dolar[c] = 1;
-      var adj = ajustarFormulaRelativa(v, i - p, 0);
+      var adj = ogAjustarConForma(formas, v, rs, r0 + i);
       if (adj !== v) { (o || (o = new Array(n)))[i] = adj; nForm++; }
     }
     hechas += n;
@@ -26228,7 +26305,16 @@ function* ordenarFilasGen(bounds, niveles, encabezado) {
   var conFmt = null;
   if (bounds.maxR - r0 > 20000) {
     conFmt = new Uint8Array(nC);
-    for (var kF in ids) { if (ids[kF] && x25Partir(kF) && X25_C >= bounds.minC && X25_C <= bounds.maxC) conFmt[X25_C - bounds.minC] = 1; }
+    // (sobre el objeto mismo, no por el que anota lo que se lee; y se para apenas todas tienen alguno)
+    var idsP = typeof x36Plano === 'function' ? x36Plano(ids) : ids, faltanF = nC;
+    for (var kF in idsP) {
+      if (!idsP[kF]) continue;
+      var cF = 0, q = 0, ch;
+      while (q < kF.length && (ch = kF.charCodeAt(q)) >= 65 && ch <= 90) { cF = cF * 26 + ch - 64; q++; }
+      if (!q || q === kF.length) { if (x25Partir(kF)) cF = X25_C + 1; else continue; }
+      cF--;
+      if (cF >= bounds.minC && cF <= bounds.maxC && !conFmt[cF - bounds.minC]) { conFmt[cF - bounds.minC] = 1; if (--faltanF === 0) break; }
+    }
   }
   var recRap = ogRapidoPuede(sheetData[activeSheet], datosL);
   if (recRap) return yield* ogOrdenarGrande(recRap, bounds, r0, niveles, ids, letrasO, conFmt);
@@ -84404,6 +84490,8 @@ function x16FondoPaso() {
   if (typeof x21Cargando !== 'undefined') { for (var hC in x21Cargando) { x16Fondo.timer = setTimeout(x16FondoPaso, 300); return; } }
   // Mientras se exporta, la exportación calcula lo mismo (y lo deja guardado): no se calcula dos veces a la vez
   if (typeof rgExportando !== 'undefined' && rgExportando) { x16Fondo.timer = setTimeout(x16FondoPaso, 400); return; }
+  // Mientras se ordena una hoja grande tampoco: lo que se calculara ahora se tira al terminar el orden
+  if (typeof ogOcupado !== 'undefined' && ogOcupado) { x16Fondo.timer = setTimeout(x16FondoPaso, 400); return; }
   if (!calcInc || calcInc.libro !== sheetData) { x16Fondo.ocupado = false; x16RedibujarGraficosEsperando(); return; } // todavía no hubo una pasada normal
   if (!x16Fondo.cola) { x16Fondo.cola = x16FondoArmarCola(); x16Fondo.i = 0; x16Fondo.total = x16Fondo.cola.n; x16Fondo.inicio = performance.now(); }
   if (!x16Fondo.total) { x16FondoChip(''); x16Fondo.cola = null; x16Fondo.ocupado = false; x16RedibujarGraficosEsperando(); return; }
@@ -87082,7 +87170,7 @@ function x36Pedazos(rec, todos, fin, pz) {
     // (listar el millón de nombres es una pausa de medio segundo: se espera a que no se esté
     // desplazando ni escribiendo, hasta 10 s como mucho)
     (function empezar() {
-      if (performance.now() - appUltimoMovimiento < 800 && performance.now() - espera0 < 10000) { setTimeout(empezar, 400); return; }
+      if (((typeof ogOcupado !== 'undefined' && ogOcupado) || performance.now() - appUltimoMovimiento < 800) && performance.now() - espera0 < 10000) { setTimeout(empezar, 400); return; }
       try { ks2 = Object.keys(t); } catch (e) { rec.todoP = true; fin({}); return; }
       setTimeout(tanda3, 0);
     })();
