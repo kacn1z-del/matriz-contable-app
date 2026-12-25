@@ -52576,10 +52576,19 @@ function rgFlujoEstilo(E, cel) {
 // Una celda tal como la escribe la librería (mismas reglas de texto, tipos y espacios)
 var RG_ERRX = { 0: '#NULL!', 7: '#DIV/0!', 15: '#VALUE!', 23: '#REF!', 29: '#NAME?', 36: '#NUM!', 42: '#N/A', 43: '#GETTING_DATA', 255: '#WTF?' };
 var RG_ENTX = { '"': '&quot;', "'": '&apos;', '>': '&gt;', '<': '&lt;', '&': '&amp;' };
+var RG_ESCX_HAY = /[&<>'"\u0000-\u0008\u000b-\u001f]/;
 function rgEscX(t) {
-  return String(t).replace(/[&<>'"]/g, function (y) { return RG_ENTX[y]; }).replace(/[\u0000-\u0008\u000b-\u001f]/g, function (y) { return '_x' + ('000' + y.charCodeAt(0).toString(16)).slice(-4) + '_'; });
+  // (lo común: un número o un texto sin nada que cambiar; no hace falta revisar letra por letra dos veces)
+  if (typeof t === 'number') return '' + t;
+  t = String(t); if (!RG_ESCX_HAY.test(t)) return t;
+  return t.replace(/[&<>'"]/g, function (y) { return RG_ENTX[y]; }).replace(/[\u0000-\u0008\u000b-\u001f]/g, function (y) { return '_x' + ('000' + y.charCodeAt(0).toString(16)).slice(-4) + '_'; });
 }
-function rgPresX(g) { return /(^\s|\s$|\n)/.test(g) ? ' xml:space="preserve"' : ''; }
+function rgPresX(g) {
+  // (si empieza y termina con una letra visible y no tiene saltos de línea, no hay espacios que cuidar)
+  var a = g.charCodeAt(0), b = g.charCodeAt(g.length - 1);
+  if (a > 32 && a < 127 && b > 32 && b < 127 && g.indexOf('\n') === -1) return '';
+  return /(^\s|\s$|\n)/.test(g) ? ' xml:space="preserve"' : '';
+}
 function rgCeldaXml(ref, c, sIdx) {
   if ((c.v === undefined && typeof c.f !== 'string') || (c.t === 'z' && !c.f)) return '';
   var vv, t = '';
@@ -52608,28 +52617,63 @@ function rgCrc32Mas(crc, u8) {
 function rgCodigoCompresor() {
   var T = new Int32Array(256);
   for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c; }
-  var w = null, salida = null, crc = -1, tam = 0, malo = null;
+  var w = null, salida = null, crc = -1, tam = 0, malo = null, enc = new TextEncoder();
+  function escribir(u8) {
+    var cc = crc; for (var i = 0, L = u8.length; i < L; i++) cc = T[(cc ^ u8[i]) & 0xFF] ^ (cc >>> 8); crc = cc; tam += u8.length;
+    if (tam > 0xFFFFFFFF) throw new Error('la hoja pasa de 4 GB sin comprimir');
+    w.write(u8).then(function () { self.postMessage({ op: 'ack' }); }, function (err) { malo = String(err && err.message || err); self.postMessage({ op: 'mal', error: malo }); });
+  }
+  // Filas de la hoja enorme en una "cinta" (rgDeflateFlujo): se arman aquí con las mismas funciones de la
+  // página (rgCeldaXml y compañía, copiadas tal cual), así la página no tiene que armar el texto
+  function filasDeCinta(I, N, S) {
+    var i = 0, p = 0, q = 0, trozos = [], cel;
+    while (i < I.length) {
+      if (I[i++] === 0) { trozos.push(S[q++]); continue; }
+      var r = I[i++], n = I[i++], partes = new Array(n), fila = '' + (r + 1);
+      for (var k = 0; k < n; k++) {
+        var kind = I[i++], c = I[i++], sI = '' + I[i++];
+        if (kind === 0) { partes[k] = S[q++]; continue; }
+        if (kind === 1) cel = { t: 'n', v: N[p++] };
+        else if (kind === 2) cel = { t: 'n', v: N[p++], f: S[q++] };
+        else if (kind === 3) cel = { t: 's', v: S[q++] };
+        else { cel = { t: 's', f: S[q++] }; cel.v = S[q++]; }
+        partes[k] = rgCeldaXml(colLetter(c) + fila, cel, sI);
+      }
+      var cont = partes.join('');
+      trozos.push('<row r="' + fila + '"' + rgPresX(cont) + '>' + cont + '</row>');
+    }
+    return trozos.join('');
+  }
   self.onmessage = function (e) {
     var m = e.data;
     try {
+      if (m.op === 'filas') { escribir(enc.encode(filasDeCinta(m.I, m.N, m.S))); return; }
       if (m.op === 'ini') { var cs = new CompressionStream('deflate-raw'); w = cs.writable.getWriter(); salida = new Response(cs.readable).arrayBuffer(); crc = -1; tam = 0; malo = null; self.postMessage({ op: 'ok' }); return; }
-      if (m.op === 'trozo') {
-        var u8 = m.u8, cc = crc; for (var i = 0, L = u8.length; i < L; i++) cc = T[(cc ^ u8[i]) & 0xFF] ^ (cc >>> 8); crc = cc; tam += u8.length;
-        w.write(u8).then(function () { self.postMessage({ op: 'ack' }); }, function (err) { malo = String(err && err.message || err); self.postMessage({ op: 'mal', error: malo }); });
-        return;
-      }
+      if (m.op === 'trozo') { escribir(m.u8); return; }
       if (m.op === 'fin') {
-        w.close().then(function () { return salida; }).then(function (b) { self.postMessage({ op: 'listo', z: b, crc: (crc ^ -1) >>> 0, tam: tam }, [b]); },
-          function (err) { self.postMessage({ op: 'mal', error: String(err && err.message || err) }); });
+        // (lo de este pedazo queda guardado aquí: con varios pedazos, el siguiente 'ini' llega antes de que cierre)
+        var w0 = w, s0 = salida, c0 = (crc ^ -1) >>> 0, t0 = tam, seg = m.seg;
+        w0.close().then(function () { return s0; }).then(function (b) {
+          // (un pedazo de la compresión repartida se deja listo para pegarle el siguiente detrás)
+          if (m.cadena) { var zc = rgDeflateEncadenable(new Uint8Array(b)); b = zc.slice().buffer; }
+          self.postMessage({ op: 'listo', z: b, crc: c0, tam: t0, seg: seg }, [b]);
+        }).then(null, function (err) { self.postMessage({ op: 'mal', error: String(err && err.message || err) }); });
       }
     } catch (err) { self.postMessage({ op: 'mal', error: String(err && err.message || err) }); }
   };
+}
+// El código del trabajador que comprime, con las funciones que arman cada celda (copiadas tal cual de la
+// página, para que escriba las filas allá) y la que deja un pedazo listo para pegarle el siguiente
+function rgUrlCompresor() {
+  var ayudas = 'var RG_ERRX = ' + JSON.stringify(RG_ERRX) + ', RG_ENTX = ' + JSON.stringify(RG_ENTX) + ', RG_ESCX_HAY = ' + RG_ESCX_HAY.toString() + ';\n' +
+    [rgEscX, rgPresX, rgCeldaXml, colLetter, rgDeflateEncadenable].map(function (fn) { return fn.toString(); }).join('\n') + '\n';
+  return URL.createObjectURL(new Blob([ayudas + '(' + rgCodigoCompresor.toString() + ')();'], { type: 'text/javascript' }));
 }
 var RG_COMP_EN_VUELO = 6; // trozos de ~1 MB que pueden esperar en el trabajador
 function rgCompresorTrabajador() {
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof CompressionStream === 'undefined') return Promise.reject(new Error('sin trabajador'));
   return new Promise(function (ok, mal) {
-    var url = URL.createObjectURL(new Blob(['(' + rgCodigoCompresor.toString() + ')();'], { type: 'text/javascript' })), wk;
+    var url = rgUrlCompresor(), wk;
     try { wk = new Worker(url); } catch (e) { URL.revokeObjectURL(url); mal(e); return; }
     var enVuelo = 0, esperando = [], fin = null, error = null, enc = new TextEncoder(), tam = 0, listo = false;
     function soltar() { while (esperando.length && (error || enVuelo < RG_COMP_EN_VUELO)) esperando.shift()(); }
@@ -52651,12 +52695,218 @@ function rgCompresorTrabajador() {
         if (enVuelo < RG_COMP_EN_VUELO) return Promise.resolve();
         return new Promise(function (res, rej) { esperando.push(function () { if (error) rej(error); else res(); }); });
       },
+      // Filas en cinta (las arma el trabajador): I enteros, N números, S textos
+      mandarFilas: function (K) {
+        if (error) return Promise.reject(error);
+        var I = new Int32Array(K.I), N = new Float64Array(K.N);
+        enVuelo++; wk.postMessage({ op: 'filas', I: I, N: N, S: K.S }, [I.buffer, N.buffer]);
+        if (enVuelo < RG_COMP_EN_VUELO) return Promise.resolve();
+        return new Promise(function (res, rej) { esperando.push(function () { if (error) rej(error); else res(); }); });
+      },
       terminar: function () { if (error) return Promise.reject(error); return new Promise(function (res, rej) { fin = { ok: res, mal: rej }; wk.postMessage({ op: 'fin' }); }); },
       abortar: cerrar
     };
     setTimeout(function () { if (!listo) { cerrar(); mal(new Error('el compresor no respondió')); } }, 5000);
     wk.postMessage({ op: 'ini' });
   });
+}
+// ── Compresión repartida: la hoja enorme se comprime por pedazos en varios trabajadores a la vez ──
+// Cada pedazo es un deflate aparte; al terminar se le quita la marca de "último bloque" y se cierra en un
+// byte entero con un bloque vacío, así los pedazos pegados en orden son un solo deflate válido. El CRC de
+// la hoja se arma con los de cada pedazo (como crc32_combine de zlib).
+// Funciones para la compresión repartida (se copian tal cual a la app)
+function rgDeflateEncadenable(z) {
+  // Recorre el deflate (sin descomprimir: solo lee los códigos) hasta el fin del último bloque; le quita la
+  // marca de "último" y le agrega un bloque vacío sin comprimir, que deja el final en un byte entero.
+  var ip = 0, bb = 0, bc = 0, L = z.length, ultimoBit = -1;
+  function bits(n) { while (bc < n) { if (ip >= L) throw new Error('deflate cortado'); bb |= z[ip++] << bc; bc += 8; } var v = bb & ((1 << n) - 1); bb >>>= n; bc -= n; return v; }
+  function arbol(largos, n) {
+    var cuenta = new Uint16Array(16), offs = new Uint16Array(16), sim = new Uint16Array(n), i;
+    for (i = 0; i < n; i++) cuenta[largos[i]]++;
+    cuenta[0] = 0;
+    for (i = 0, offs[0] = 0; i < 15; i++) offs[i + 1] = offs[i] + cuenta[i];
+    for (i = 0; i < n; i++) if (largos[i]) sim[offs[largos[i]]++] = i;
+    return { c: cuenta, s: sim };
+  }
+  function simbolo(t) {
+    var suma = 0, cur = 0, largo = 0, c = t.c;
+    do {
+      if (bc === 0) { if (ip >= L) throw new Error('deflate cortado'); bb = z[ip++]; bc = 8; }
+      cur = 2 * cur + (bb & 1); bb >>>= 1; bc--;
+      if (++largo > 15) throw new Error('código inválido');
+      suma += c[largo]; cur -= c[largo];
+    } while (cur >= 0);
+    return t.s[suma + cur];
+  }
+  var LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  var DEXT = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  var ORDEN = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  var fijoL = null, fijoD = null, final = 0;
+  while (!final) {
+    var hdr = ip * 8 - bc;
+    final = bits(1); var tipo = bits(2);
+    if (final) ultimoBit = hdr;
+    if (tipo === 0) {
+      var q = bc & 7; bb >>>= q; bc -= q;
+      var len = bits(16), nlen = bits(16);
+      if ((len ^ 0xFFFF) !== nlen) throw new Error('bloque guardado inválido');
+      while (bc >= 8 && len > 0) { bb >>>= 8; bc -= 8; len--; }
+      ip += len; if (ip > L) throw new Error('deflate cortado');
+      continue;
+    }
+    var tl, td;
+    if (tipo === 1) {
+      if (!fijoL) {
+        var lf = new Uint8Array(288), k;
+        for (k = 0; k < 144; k++) lf[k] = 8; for (; k < 256; k++) lf[k] = 9; for (; k < 280; k++) lf[k] = 7; for (; k < 288; k++) lf[k] = 8;
+        fijoL = arbol(lf, 288); var df = new Uint8Array(30); df.fill(5); fijoD = arbol(df, 30);
+      }
+      tl = fijoL; td = fijoD;
+    } else if (tipo === 2) {
+      var hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4, cl = new Uint8Array(19), j;
+      for (j = 0; j < hclen; j++) cl[ORDEN[j]] = bits(3);
+      var tc = arbol(cl, 19), largos = new Uint8Array(hlit + hdist), n = 0;
+      while (n < hlit + hdist) {
+        var sy = simbolo(tc);
+        if (sy < 16) largos[n++] = sy;
+        else if (sy === 16) { if (!n) throw new Error('repetición sin anterior'); var pr = largos[n - 1], rp = 3 + bits(2); while (rp--) largos[n++] = pr; }
+        else if (sy === 17) { var z3 = 3 + bits(3); while (z3--) largos[n++] = 0; }
+        else { var z7 = 11 + bits(7); while (z7--) largos[n++] = 0; }
+        if (n > hlit + hdist) throw new Error('largos de más');
+      }
+      tl = arbol(largos.subarray(0, hlit), hlit); td = arbol(largos.subarray(hlit), hdist);
+    } else throw new Error('tipo de bloque inválido');
+    for (;;) {
+      var s = simbolo(tl);
+      if (s < 256) continue;
+      if (s === 256) break;
+      s -= 257; if (s > 28) throw new Error('largo inválido');
+      if (LEXT[s]) bits(LEXT[s]);
+      var ds = simbolo(td); if (ds > 29) throw new Error('distancia inválida');
+      if (DEXT[ds]) bits(DEXT[ds]);
+    }
+  }
+  var finBit = ip * 8 - bc, finByte = (finBit + 7) >> 3;
+  if (finByte !== L) throw new Error('sobran bytes después del deflate');
+  var out = new Uint8Array(finByte + 5);
+  out.set(z.subarray(0, finByte));
+  out[ultimoBit >> 3] &= ~(1 << (ultimoBit & 7));
+  var resto = finBit & 7, cola = finByte;
+  if (resto) out[finByte - 1] &= (1 << resto) - 1; // (lo que sobra del último byte, en cero)
+  // bloque vacío sin comprimir y sin marca de último: 3 bits en cero, hasta el byte siguiente, LEN 0 y NLEN FFFF
+  if (resto === 0 || 8 - resto < 3) { out[cola++] = 0; }
+  out[cola++] = 0; out[cola++] = 0; out[cola++] = 0xFF; out[cola++] = 0xFF;
+  return out.subarray(0, cola);
+}
+// CRC-32 de A+B a partir del de A, el de B y el largo de B (como crc32_combine de zlib)
+function rgCrcUnir(crc1, crc2, len2) {
+  if (len2 <= 0) return crc1 >>> 0;
+  function por(m, v) { var s = 0, i = 0; v >>>= 0; while (v) { if (v & 1) s ^= m[i]; v >>>= 1; i++; } return s >>> 0; }
+  function cuadrado(sq, m) { for (var n = 0; n < 32; n++) sq[n] = por(m, m[n]); }
+  var par = new Array(32), impar = new Array(32), fila = 1;
+  impar[0] = 0xEDB88320; for (var n = 1; n < 32; n++) { impar[n] = fila >>> 0; fila <<= 1; }
+  cuadrado(par, impar); cuadrado(impar, par);
+  do {
+    cuadrado(par, impar);
+    if (len2 & 1) crc1 = por(par, crc1);
+    len2 = Math.floor(len2 / 2);
+    if (!len2) break;
+    cuadrado(impar, par);
+    if (len2 & 1) crc1 = por(impar, crc1);
+    len2 = Math.floor(len2 / 2);
+  } while (len2);
+  return (crc1 ^ crc2) >>> 0;
+}
+var RG_REP_PEDAZO = 6291456; // ~6 MB de XML por pedazo (con pedazos chicos los trabajadores se turnan)
+var RG_REP_EN_VUELO = 12;
+function rgCompresorRepartido(n) {
+  if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof CompressionStream === 'undefined') return Promise.reject(new Error('sin trabajador'));
+  return new Promise(function (ok, mal) {
+    var url = rgUrlCompresor();
+    var ws = [], error = null, listos = 0, enc = new TextEncoder(), cerrado = false;
+    var pedazos = [], seg = -1, actual = null, enPedazo = 0, faltan = 0, fin = null;
+    function cerrar() { if (cerrado) return; cerrado = true; ws.forEach(function (t) { try { t.wk.terminate(); } catch (e) {} }); URL.revokeObjectURL(url); }
+    function fallar(e) {
+      if (e && typeof e === 'object') e.rgComp = true; // (de la compresión repartida: se puede volver a intentar con uno solo)
+      if (!error) error = e;
+      ws.forEach(function (t) { while (t.esperando.length) t.esperando.shift()(); });
+      if (fin) fin.mal(error);
+      if (listos < n) mal(error);
+      cerrar();
+    }
+    function nuevo(i) {
+      var t = { wk: null, enVuelo: 0, esperando: [], abierto: false };
+      try { t.wk = new Worker(url); } catch (e) { fallar(e); return t; }
+      t.wk.onmessage = function (e) {
+        var d = e.data;
+        if (d.op === 'ok') { if (!t.listo) { t.listo = true; if (++listos === n && !error) ok(api); } return; }
+        if (d.op === 'ack') { t.enVuelo--; while (t.esperando.length && t.enVuelo < RG_REP_EN_VUELO) t.esperando.shift()(); return; }
+        if (d.op === 'mal') { fallar(new Error(d.error)); return; }
+        if (d.op === 'listo') { pedazos[d.seg] = { z: new Uint8Array(d.z), crc: d.crc, tam: d.tam }; faltan--; armar(); }
+      };
+      t.wk.onerror = function () { fallar(new Error('falló el compresor')); };
+      return t;
+    }
+    for (var i = 0; i < n; i++) ws.push(nuevo(i));
+    // (el primer pedazo abre en el primer trabajador; los 'ini' que ya se mandaron cuentan como su arranque)
+    function abrir() {
+      seg++; actual = ws[seg % n]; enPedazo = 0;
+      if (actual.abierto) actual.wk.postMessage({ op: 'ini' }); else actual.abierto = true;
+    }
+    function cerrarPedazo() { if (!actual) return; faltan++; actual.wk.postMessage({ op: 'fin', cadena: true, seg: seg }); actual = null; }
+    function turno(est) {
+      if (!actual) abrir();
+      else if (enPedazo >= RG_REP_PEDAZO) { cerrarPedazo(); abrir(); }
+      enPedazo += est;
+      var t = actual; t.enVuelo++;
+      return t;
+    }
+    function esperar(t) {
+      if (t.enVuelo < RG_REP_EN_VUELO) return Promise.resolve();
+      return new Promise(function (res, rej) { t.esperando.push(function () { if (error) rej(error); else res(); }); });
+    }
+    function armar() {
+      if (!fin || faltan > 0 || error) return;
+      var total = 5, crc = 0, tam = 0, k;
+      for (k = 0; k < pedazos.length; k++) { total += pedazos[k].z.length; crc = rgCrcUnir(crc, pedazos[k].crc, pedazos[k].tam); tam += pedazos[k].tam; }
+      if (tam > 0xFFFFFFFF) { fallar(new Error('la hoja pasa de 4 GB sin comprimir')); return; }
+      var z = new Uint8Array(total), o = 0;
+      for (k = 0; k < pedazos.length; k++) { z.set(pedazos[k].z, o); o += pedazos[k].z.length; pedazos[k] = null; }
+      z.set([1, 0, 0, 0xFF, 0xFF], o); // (bloque vacío con la marca de último)
+      cerrar(); var f = fin; fin = null; f.ok({ z: z, crc: crc, tam: tam });
+    }
+    var api = {
+      mandar: function (texto) {
+        if (error) return Promise.reject(error);
+        if (!texto) return Promise.resolve();
+        var u8 = enc.encode(texto), t = turno(u8.length);
+        t.wk.postMessage({ op: 'trozo', u8: u8 }, [u8.buffer]);
+        return esperar(t);
+      },
+      mandarFilas: function (K) {
+        if (error) return Promise.reject(error);
+        var est = K.I.length * 4 + K.N.length * 8; for (var q = 0; q < K.S.length; q++) est += K.S[q].length;
+        var I = new Int32Array(K.I), N = new Float64Array(K.N), t = turno(est);
+        t.wk.postMessage({ op: 'filas', I: I, N: N, S: K.S }, [I.buffer, N.buffer]);
+        return esperar(t);
+      },
+      terminar: function () {
+        if (error) return Promise.reject(error);
+        if (!actual && seg < 0) abrir();
+        cerrarPedazo();
+        return new Promise(function (res, rej) { fin = { ok: res, mal: rej }; armar(); });
+      },
+      abortar: cerrar,
+      repartido: true
+    };
+    setTimeout(function () { if (listos < n) fallar(new Error('el compresor no respondió')); }, 5000);
+    ws.forEach(function (t) { if (t.wk) t.wk.postMessage({ op: 'ini' }); });
+  });
+}
+// Cuántos trabajadores comprimen la hoja enorme (la página sigue armando las celdas mientras tanto)
+function rgCuantosCompresores() {
+  var h = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
+  return Math.max(1, Math.min(3, h - 1));
 }
 function rgCompresorAqui() {
   var enc = new TextEncoder(), crc = -1, tam = 0;
@@ -52673,7 +52923,7 @@ function rgCompresorAqui() {
 }
 // Escribe la hoja enorme d a partir de su esqueleto (bytes del XML que armó la librería) y la
 // comprime por tandas. Devuelve { z, crc, tam } como rgDeflateNativo + rgCrc32.
-function rgDeflateFlujo(esqueleto, d, alAvance) {
+function rgDeflateFlujo(esqueleto, d, alAvance, unSolo) {
   var xml = new TextDecoder('utf-8').decode(esqueleto);
   var iA = xml.indexOf('<sheetData'), iA2 = xml.indexOf('>', iA);
   if (iA < 0 || iA2 < 0) return Promise.reject(new Error('la hoja ' + d.hoja + ' no tiene filas en el esqueleto'));
@@ -52727,11 +52977,47 @@ function rgDeflateFlujo(esqueleto, d, alAvance) {
     var cont = partes.join('');
     return '<row' + (e ? e.at : ' r="' + (r + 1) + '"') + rgPresX(cont) + '>' + cont + '</row>';
   }
-  return rgCompresorTrabajador().catch(function (e) { console.warn('Exportar: se comprime en la página (' + (e && e.message || e) + ')'); return rgCompresorAqui(); })
+  // Lo mismo que fila(r), pero en la cinta que lee el trabajador: las celdas simples (número o texto, con o
+  // sin fórmula) van como datos y él arma el texto con rgCeldaXml; lo demás va ya armado, como siempre
+  function filaCinta(r, K) {
+    var e = filasE.get(r);
+    if (e || r > d.maxRow) { var xF = fila(r); if (xF) { K.I.push(0); K.S.push(xF); } return; }
+    celT = {};
+    var I = K.I, ini = I.length, n = 0;
+    I.push(1, r, 0);
+    for (var c = 0; c <= d.maxCol; c++) {
+      var ref = d.armar(r, c, celT, prefT, false, true), cel = d.armar.celda;
+      if (cel) d.armar.celda = null;
+      else {
+        cel = celT[ref];
+        if (!cel) continue;
+        if (d.especiales[ref]) continue;
+      }
+      var sI = sDe(cel), f = cel.f, v = cel.v, conF = typeof f === 'string' && f !== '';
+      var simple = !cel.F && !cel.D && (f === undefined || typeof f === 'string') && sI.length < 10 && String(+sI) === sI;
+      if (simple && cel.t === 'n' && typeof v === 'number') { I.push(conF ? 2 : 1, c, +sI); K.N.push(v); if (conF) K.S.push(f); n++; continue; }
+      if (simple && cel.t === 's' && typeof v === 'string' && v.length <= 32767) { I.push(conF ? 4 : 3, c, +sI); if (conF) K.S.push(f); K.S.push(v); n++; continue; }
+      var x = rgCeldaXml(ref, cel, sI); if (x) { I.push(0, c, 0); K.S.push(x); n++; }
+    }
+    if (!n) { I.length = ini; return; }
+    I[ini + 2] = n;
+  }
+  var nComp = unSolo ? 1 : rgCuantosCompresores();
+  return (nComp > 1 ? rgCompresorRepartido(nComp).catch(function (e) { console.warn('Exportar: se comprime en un solo trabajador (' + (e && e.message || e) + ')'); return rgCompresorTrabajador(); }) : rgCompresorTrabajador())
+  .catch(function (e) { console.warn('Exportar: se comprime en la página (' + (e && e.message || e) + ')'); return rgCompresorAqui(); })
   .then(function (c) { comp = c; return mandar(pre); }).then(function tanda() {
     if (r > hasta) return null;
     var t0 = performance.now(), trozos = [], largo = 0, antes = activeSheet;
     activeSheet = d.hoja; prefT = {};
+    // (con el trabajador, las filas van en cinta y él las arma: la página solo prepara cada celda)
+    if (comp.mandarFilas) {
+      var K = { I: [], N: [], S: [] };
+      try {
+        while (r <= hasta && K.I.length < 300000 && performance.now() - t0 < 40) filaCinta(r++, K);
+      } finally { activeSheet = antes; }
+      try { if (alAvance) alAvance(Math.min(1, r / (hasta + 1))); } catch (eA2) {}
+      return comp.mandarFilas(K).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); }).then(tanda);
+    }
     try {
       while (r <= hasta && largo < 1048576 && performance.now() - t0 < 40) { var x = fila(r++); if (x) { trozos.push(x); largo += x.length; } }
     } finally { activeSheet = antes; }
@@ -52742,6 +53028,11 @@ function rgDeflateFlujo(esqueleto, d, alAvance) {
     return comp.terminar();
   }).then(null, function (err) {
     try { if (comp) comp.abortar(err); } catch (eW) {}
+    // (si falló la compresión repartida, la hoja se vuelve a escribir entera con un solo trabajador, como antes)
+    if (!unSolo && comp && comp.repartido && err && err.rgComp) {
+      console.warn('Exportar: la compresión repartida falló (' + (err.message || err) + '); se escribe la hoja otra vez con un solo trabajador');
+      return rgDeflateFlujo(esqueleto, d, alAvance, true);
+    }
     throw err;
   });
 }
