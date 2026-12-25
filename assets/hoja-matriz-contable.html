@@ -60760,6 +60760,7 @@ function guardarMatrizEnNubeV1() {
 // PERSISTENCIA
 // ══════════════════════════════════════════════
 function autoSave() {
+  if (arrRescatando) return; // se está devolviendo lo guardado: no se pisa con el libro en blanco
   try { lbTrasCambio(); lbProgramarAuto(); } catch (eLb) {}
   if (typeof vbaDetectarCambiosUsuario === 'function') { try { vbaDetectarCambiosUsuario(); } catch (eDet) {} }
   if (typeof autoTrasCambio === 'function') { try { autoTrasCambio(); } catch (eAuto) {} }
@@ -60808,6 +60809,7 @@ function autoSave() {
     if (logoPdfDataUrl) localStorage.setItem('mcr_logopdf_v6', logoPdfDataUrl); else localStorage.removeItem('mcr_logopdf_v6');
     localStorage.setItem('mcr_pdfencabezado_v6', pdfEncabezadoTexto || '');
     localStorage.setItem('mcr_pdfpiepagina_v6', pdfPiePaginaTexto || '');
+    arrProgramarCopia();
     if (!currentMatrizId) document.getElementById('saveStatus').textContent = '💾 ' + new Date().toLocaleTimeString('es-CR');
     if (currentMatrizId && currentUser) {
       clearTimeout(saveDebounceTimer);
@@ -60852,9 +60854,10 @@ function restore() {
     var lg = localStorage.getItem('mcr_logopdf_v6');
     var pdfEnc = localStorage.getItem('mcr_pdfencabezado_v6');
     var pdfPie = localStorage.getItem('mcr_pdfpiepagina_v6');
+    arrHabiaGuardado = !!s;
     if (s) sheets = JSON.parse(s);
     if (d) { sheetData = JSON.parse(d); x21RestaurarHojasGrandes(); }
-    else x21Rescatar(); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
+    else x21Rescatar(!s); // el sistema borró el guardado chico: se recuperan las hojas grandes de IndexedDB
     if (f) { sheetFormats = JSON.parse(f); x36Restaurar(); }
     if (no) sheetNotes = JSON.parse(no);
     if (at) sheetAttachments = JSON.parse(at);
@@ -60890,6 +60893,82 @@ function restore() {
     if (pdfEnc !== null) pdfEncabezadoTexto = pdfEnc;
     if (pdfPie !== null) pdfPiePaginaTexto = pdfPie;
   } catch (e) {}
+}
+
+// ── Copia de lo guardado en localStorage, también en IndexedDB ──
+// localStorage guarda la lista de hojas, el libro abierto y las hojas chicas. Si el navegador
+// lo pierde (pasó al volver a abrir con un libro de un millón de filas), la app abría en
+// blanco y el libro grande quedaba huérfano en IndexedDB. Con esta copia se devuelve todo.
+var ARR_DB = { db: null }, arrHabiaGuardado = false, arrListo = false, arrRescatando = false, arrTimer = null;
+function arrDb() {
+  return new Promise(function (ok, no) {
+    if (ARR_DB.db) return ok(ARR_DB.db);
+    if (!window.indexedDB) return no(new Error('sin IndexedDB'));
+    var rq = indexedDB.open('mcr_respaldo_arranque', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('copia'); };
+    rq.onsuccess = function () { ARR_DB.db = rq.result; ok(ARR_DB.db); };
+    rq.onerror = function () { no(rq.error); };
+  });
+}
+function arrProgramarCopia() {
+  if (!arrListo || arrRescatando || arrTimer) return;
+  arrTimer = setTimeout(function () { arrTimer = null; arrGuardarCopia(); }, 2000);
+}
+function arrGuardarCopia() {
+  if (!arrListo || arrRescatando) return Promise.resolve(false);
+  var kv = {}, n = 0;
+  try {
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('mcr_') === 0) { kv[k] = localStorage.getItem(k); n++; } }
+  } catch (e) { return Promise.resolve(false); }
+  if (!n || kv.mcr_sheets_v6 == null) return Promise.resolve(false);
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var tx = db.transaction('copia', 'readwrite');
+      tx.objectStore('copia').put({ t: Date.now(), kv: kv, intentos: 0 }, 'ultima');
+      tx.oncomplete = function () { ok(true); }; tx.onerror = tx.onabort = function () { ok(false); };
+    });
+  }).catch(function () { return false; });
+}
+function arrLeerCopia() {
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var rq = db.transaction('copia', 'readonly').objectStore('copia').get('ultima');
+      rq.onsuccess = function () { ok(rq.result || null); }; rq.onerror = function () { ok(null); };
+    });
+  }).catch(function () { return null; });
+}
+// Cambia solo el contador de intentos, leyendo y escribiendo en la misma transacción
+// (así no se pisa una copia más nueva que se haya guardado entre medio)
+function arrPonerIntentos(n) {
+  return arrDb().then(function (db) {
+    return new Promise(function (ok) {
+      var tx = db.transaction('copia', 'readwrite'), st = tx.objectStore('copia'), rq = st.get('ultima');
+      rq.onsuccess = function () { var c = rq.result; if (c && (c.intentos || 0) !== n) { c.intentos = n; st.put(c, 'ultima'); } };
+      tx.oncomplete = function () { ok(true); }; tx.onerror = tx.onabort = function () { ok(false); };
+    });
+  }).catch(function () { return false; });
+}
+// Al abrir: si localStorage no tenía la lista de hojas pero hay copia, se devuelve y se vuelve a abrir.
+// Si aun así se sigue perdiendo (el navegador no deja guardar), a los 2 intentos seguidos se abre
+// con lo que haya, para no recargar sin fin.
+var ARR_MAX_INTENTOS = 2;
+function arrRevisarArranque() {
+  if (arrHabiaGuardado) {
+    arrListo = true;
+    // abrió bien: se vuelve a permitir recuperar si alguna vez hace falta
+    arrPonerIntentos(0);
+    return Promise.resolve(false);
+  }
+  return arrLeerCopia().then(function (c) {
+    var kv = c && c.kv;
+    if (!kv || kv.mcr_sheets_v6 == null || (c.intentos || 0) >= ARR_MAX_INTENTOS) { arrListo = true; return false; }
+    arrRescatando = true;
+    try {
+      Object.keys(kv).forEach(function (k) { if (kv[k] != null) localStorage.setItem(k, kv[k]); });
+    } catch (e) { arrRescatando = false; arrListo = true; return false; }
+    try { document.getElementById('saveStatus').textContent = '⏳ Recuperando el libro guardado…'; } catch (e) {}
+    return arrPonerIntentos((c.intentos || 0) + 1).then(function () { location.reload(); return true; });
+  });
 }
 
 // ── Modo oscuro ──
@@ -87064,7 +87143,7 @@ function x21RestaurarHojasGrandes() {
 // Red de seguridad: si la marca de localStorage se perdió (el sistema borró
 // el almacenamiento chico pero no IndexedDB), se recuperan las hojas grandes
 // que siguen guardadas aparte, en vez de abrir el libro vacío.
-function x21Rescatar() {
+function x21Rescatar(sinLista) {
   if (!window.indexedDB) return;
   x21Tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
     var lista = [];
@@ -87073,7 +87152,7 @@ function x21Rescatar() {
       if (n !== 'meta' || lista.indexOf(h) !== -1) return;
       var d = sheetData[h];
       var vacia = !d || !Object.keys(d).length;
-      var existe = !Array.isArray(sheets) || sheets.indexOf(h) !== -1 || !sheets.length;
+      var existe = sinLista || !Array.isArray(sheets) || sheets.indexOf(h) !== -1 || !sheets.length;
       if (vacia && existe) lista.push(h);
     });
     if (!lista.length) return;
@@ -99195,6 +99274,7 @@ zoomLevel = 100; // abrir siempre al 100%
 applyZoom();
 try { lbIniciar(); } catch (eLbIni) { console.error('Libro abierto:', eLbIni); }
 try { archivoRecibidoIniciar(); } catch (eArch) { console.error('Archivo recibido:', eArch); }
+try { arrRevisarArranque(); } catch (eArr) { arrListo = true; }
 window.addEventListener('beforeunload', autoSave);
 // (mientras se arma por tandas una hoja importada, el libro está a medias: se guarda al terminar)
 setInterval(function () { if (!window.rgArmandoHojas) autoSave(); }, 20000);

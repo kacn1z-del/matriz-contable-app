@@ -44,6 +44,8 @@ XLSX.writeFile(wb, ARCH, { compression: true });
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--js-flags=--max-old-space-size=4096', '--enable-precise-memory-info'] });
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 }, acceptDownloads: true });
   const page = await ctx.newPage();
+  // Cuenta las cargas de la página (sin tocar localStorage): si al volver a abrir hay una de más, la app recuperó el libro de su copia
+  await page.addInitScript(() => { try { if (window.top === window) sessionStorage.setItem('__cargas', String((+sessionStorage.getItem('__cargas') || 0) + 1)); } catch (e) {} });
   const errores = []; page.on('pageerror', e => errores.push(e.message)); page.on('dialog', d => d.accept());
   await page.route(/xlsx(-js-style)?[@\/].*\.js/, r => r.fulfill({ body: fs.readFileSync(LIB, 'utf8'), contentType: 'application/javascript' }));
   await page.route(/^https?:/, r => /xlsx/.test(r.request().url()) ? r.fallback() : r.abort());
@@ -218,6 +220,8 @@ XLSX.writeFile(wb, ARCH, { compression: true });
     await ocioso();
   });
   await page.evaluate(() => { document.querySelectorAll('[role=dialog].show').forEach(x => x.classList.remove('show')); });
+  const cargasRe = await page.evaluate(() => +sessionStorage.getItem('__cargas'));
+  console.log('      cargas de la página al volver a abrir: ' + cargasRe + (cargasRe > 2 ? ' (el navegador perdió localStorage y la app recuperó el libro de su copia)' : ''));
   await revisar('al volver a abrir', esperado);
   ver('al volver a abrir, las fechas conservan su formato', await page.evaluate(() => JSON.stringify(((sheetFormats || {}).Movimientos || {}).A2 || null)), fmtAntes);
   ver('al volver a abrir sigue en la hoja Movimientos', await page.evaluate(() => activeSheet), 'Movimientos');
